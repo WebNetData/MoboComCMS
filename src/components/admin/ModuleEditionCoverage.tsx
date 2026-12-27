@@ -10,7 +10,8 @@ import type { NotificationCoverageModule } from '@/modules/notifications/domain/
 type PendingTranslations = { missing: number; unpublished: number; stale: number }
 type Counts = { total: number; live: Partial<Record<TranslationLocale, number>>;
   pending?: Partial<Record<TranslationLocale, PendingTranslations>>; modules?: NotificationCoverageModule[] }
-export type ModuleCoverageGroup = { id: string; label: string; unit?: 'text' | 'notice'; detail?: string } & (
+type CoverageSurface = 'public' | 'admin' | 'interface'
+export type ModuleCoverageGroup = { id: string; label: string; unit?: 'text' | 'notice'; detail?: string; owner?: string; surface?: CoverageSurface } & (
   { scopes: CoverageScope[]; snapshot?: never; unmeasured?: never }
   | { snapshot: Counts; scopes?: never; unmeasured?: never }
   | { unmeasured: true; scopes?: never; snapshot?: never }
@@ -23,6 +24,9 @@ const formatPercent = new Intl.NumberFormat('fa-IR', { style: 'percent', maximum
 const scopeLabels = {
   content: 'محتوای عمومی', text: 'متن‌های رابط و تنظیمات', notice: 'اعلان‌های صندوق',
 } as const
+const surfaceLabels: Record<CoverageSurface, string> = {
+  public: 'محتوای عمومی', admin: 'مدیریت', interface: 'رابط کاربران',
+}
 
 function appendNotificationModules(current: NotificationCoverageModule[] = [], page: NotificationCoverageModule[]) {
   const grouped = new Map(current.map(row => [row.id, row]))
@@ -35,10 +39,11 @@ function appendNotificationModules(current: NotificationCoverageModule[] = [], p
   return [...grouped.values()].sort((a, b) => a.label.localeCompare(b.label, 'fa'))
 }
 
-export default function ModuleEditionCoverage({ groups, codes, initialLocale }: {
-  groups: ModuleCoverageGroup[]; codes: TranslationLocale[]; initialLocale: TranslationLocale
+export default function ModuleEditionCoverage({ groups, owners, codes, initialLocale }: {
+  groups: ModuleCoverageGroup[]; owners: { id: string; label: string }[]; codes: TranslationLocale[]; initialLocale: TranslationLocale
 }) {
   const [locale, setLocale] = useState(initialLocale)
+  const [owner, setOwner] = useState('')
   const [report, setReport] = useState(initial)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
@@ -116,14 +121,30 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
   const done = report.group === groups.length
   const unavailable = report.finished.filter((entry, index) => entry === 'unavailable' && !groups[index].unmeasured).length
   const canResume = !done && (report.group > 0 || report.source > 0 || report.after > 0)
+  const visible = groups.flatMap<{ group: ModuleCoverageGroup; index: number }>((group, index) => {
+    if (!owner || group.owner === owner) return [{ group, index }]
+    if (group.unit !== 'notice') return []
+    const result = report.finished[index]
+    if (!result || result === 'unavailable') return [{ group, index }]
+    const row = result.modules?.find(entry => entry.id === owner)
+    if (!row) return []
+    return [{ index, group: {
+      id: group.id, label: `${group.label} · ${row.label}`, unit: 'notice',
+      snapshot: { total: row.total, live: { [locale]: locale === 'en' ? row.english : row.localized } },
+    } }]
+  })
   return <section className={s.desk} data-hue="sea" aria-labelledby="module-edition-coverage">
     <h2 id="module-edition-coverage">پوشش ترجمهٔ ماژول‌ها</h2>
-    <p>هر درصد به دامنهٔ همان ردیف مربوط است. ماژول‌ها و افزونه‌های فاقد منبع شمارش با پوشش نامشخص نمایش داده می‌شوند.</p>
+    <p>هر درصد برای متن‌های همان ردیف است. متن جایگزین زبان دیگر شمرده نمی‌شود. ردیف بدون متن قابل شمارش، درصد پوشش ندارد.</p>
     <div className={s.tools}>
       <label>زبان گزارش<select value={locale} onChange={event => {
         if (isTranslationLocale(event.target.value)) setLocale(event.target.value)
       }}>
         {codes.map(code => <option key={code} value={code}>{languageName(code)}</option>)}
+      </select></label>
+      <label>ماژول یا افزونه<select value={owner} onChange={event => setOwner(event.currentTarget.value)}>
+        <option value="">همهٔ ماژول‌ها و افزونه‌ها</option>
+        {owners.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
       </select></label>
       {running ? <button type="button" onClick={() => pending.current?.abort()}>توقف بررسی</button> : <>
         <button type="button" className={s.primary} onClick={() => void scan(initial)}>بررسی همهٔ ماژول‌ها</button>
@@ -135,11 +156,11 @@ export default function ModuleEditionCoverage({ groups, codes, initialLocale }: 
       canResume ? 'بررسی متوقف شد' : 'آمادهٔ بررسی'}</p>
     {error && <p role="alert">{error}</p>}
     <ul className={s.coverageModules} role="list" aria-label="گزارش ماژول‌ها">
-      {groups.map(({ id, label, unit, snapshot, detail, unmeasured }, index) => {
+      {visible.map(({ group: { id, label, unit, snapshot, detail, unmeasured, surface }, index }) => {
         if (unmeasured) return <li className={s.row} key={id}><div><strong>{label}</strong>
           <small>پوشش نامشخص است. {detail ?? 'منبع شمارش برای این ماژول ثبت نشده است.'}</small></div></li>
         const entry = snapshot ?? report.finished[index]
-        const scope = scopeLabels[unit ?? 'content']
+        const scope = surface ? surfaceLabels[surface] : scopeLabels[unit ?? 'content']
         const live = typeof entry === 'object' ? entry.live[locale] ?? 0 : 0
         const remaining = typeof entry === 'object' ? entry.pending?.[locale] : undefined
         return <li className={s.row} key={id}>

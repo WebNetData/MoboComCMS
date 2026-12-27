@@ -3,16 +3,10 @@ require('./crm-engagement.cases.cjs')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const ts = require('typescript-api')
 
 const root = path.resolve(__dirname, '..')
 const read = (relative) => fs.readFileSync(path.resolve(root, relative), 'utf8')
-function load(relative) {
-  const source = ts.transpileModule(read(relative), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const mod = { exports: {} }
-  new Function('require', 'module', 'exports', source)(require, mod, mod.exports)
-  return mod.exports
-}
+const load = require('./connected-source-loader.cjs')()
 const a = load('src/modules/automation/domain/automation.ts')
 test('concurrent workers send each daily or weekly report once per Tehran schedule window', async () => {
   const sent = []

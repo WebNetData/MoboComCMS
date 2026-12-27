@@ -1,5 +1,7 @@
 # Site editions and editorial review · 2026-12-27
 
+The [localization and SEO follow-up](LOCALIZATION_SEO_FOLLOWUP.md) covers automation templates, Store interactions, coverage counts and anonymous checks of published routes. The source and runtime receipts distinguish isolated validation from deployment.
+
 ## Shared public translations · 2026-12-27
 
 Worktree `.mobocom/free-only-translations`, branch `fix/free-only-translations`, base `e28de7eb` (1.7.47). These instructions supersede the older draft-only operation below. See [the operator guide](../../specs/multilingual-publication/SPEC.md) for Persian setup instructions.

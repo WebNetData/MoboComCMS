@@ -8,7 +8,9 @@ import { getSmsConfig, isReady } from './settings'
 import { brandVars } from './variables'
 
 /** Customer alert for an inbox event, delivered by its queued channel job. */
-export async function notifyUserEventResult(event: { id?: number; userId: number; kind: string; titleFa: string; bodyFa?: string; href: string }, options?: { deliveryKey?: string; legacyAttempt?: boolean }): Promise<SmsDeliveryResult | null> {
+export async function notifyUserEventResult(event: { id?: number; userId: number; kind: string; titleFa: string; bodyFa?: string; href: string }, options?: {
+  deliveryKey?: string; legacyAttempt?: boolean; copy?: () => Promise<{ locale: 'fa' | 'en'; title: string; body: string }>
+}): Promise<SmsDeliveryResult | null> {
   const key = options?.deliveryKey || (event.id ? `notification:${event.id}:sms` : undefined)
   const prior = key ? await readSmsDelivery(key, { event: event.kind, userId: event.userId }) : null
   if (prior) return prior
@@ -39,7 +41,11 @@ export async function notifyUserEventResult(event: { id?: number; userId: number
   if (!user.smsAlerts || !await (await import('@/modules/notifications/server/preferences')).isNotificationChannelEnabled(event.userId, event.kind, 'sms')) return skip('RECIPIENT_OPTOUT')
   const { brand, site } = await brandVars()
   const pickupCode=counterTarget?.codeSecret?(await import('@/modules/catalog/server/digital-delivery')).decryptDigitalDelivery(counterTarget.codeSecret):''
-  const vars = { name: user.name || 'کاربر', title: event.titleFa, body: pickupCode?`سفارش شما آمادهٔ تحویل از فروشگاه است. کد تحویل: ${pickupCode}`:event.bodyFa || event.titleFa, link: site ? `${site}${event.href}` : event.href, brand }
+  const copy = !counterTarget && (owner === 'store' || owner === 'automation') ? await options?.copy?.() : undefined
+  const english = copy?.locale === 'en'
+  const title = english ? copy.title : event.titleFa
+  const body = pickupCode ? `سفارش شما آمادهٔ تحویل از فروشگاه است. کد تحویل: ${pickupCode}` : (english ? copy.body : event.bodyFa) || title
+  const vars = { name: user.name || (english ? 'Customer' : 'کاربر'), title, body, link: site ? `${site}${event.href}` : event.href, brand }
   return sendSmsResult({ deliveryKey: key, legacyAttempt: options?.legacyAttempt, phone: user.phone, event: event.kind, userId: event.userId, text: renderTemplate(setting.text, vars), pattern: setting.pattern || undefined, params: eventPatternParams(def, setting, vars) }, config)
 }
 

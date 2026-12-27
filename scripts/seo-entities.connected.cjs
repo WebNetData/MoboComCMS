@@ -64,6 +64,7 @@ function load(file) {
           games: { ...runtime.games, enabled: runtime.games?.enabled !== false && !disabledModules.has('games') },
           cinema: { ...runtime.cinema, enabled: runtime.cinema?.enabled !== false && !disabledModules.has('cinema') },
           community: { ...runtime.community, enabled: runtime.community?.enabled !== false && !disabledModules.has('community') },
+          vpn: { ...runtime.vpn, enabled: !disabledModules.has('vpn') },
           forum: { ...runtime.forum, enabled: runtime.forum?.enabled !== false && !disabledModules.has('forum') },
           software: { ...runtime.software, enabled: runtime.software?.enabled !== false && !disabledModules.has('software') },
           'mobocom-pay': { ...runtime['mobocom-pay'], enabled: !disabledModules.has('mobocom-pay') },
@@ -334,6 +335,14 @@ async function main() {
       originals: {}, originalIds: { 'forum-profile': after }, translations: {},
     })).samples.filter(row => row.section === 'forum-profile').map(row => row.path)
     assert.deepEqual(await scheduled(privateIdentity.id), [canonicalPath])
+    const profiles = async after => (await scheduledEditionSamples(null, {
+      originals: {}, originalIds: { 'community-profile': after }, translations: {},
+    })).samples.filter(row => row.section === 'community-profile').map(row => row.path)
+    assert.deepEqual(await profiles(privateIdentity.id - 1), [])
+    assert.deepEqual(await profiles(privateIdentity.id), [canonicalPath])
+    disabledModules.add('community')
+    assert.deepEqual(await profiles(privateIdentity.id), [])
+    disabledModules.delete('community')
     disabledModules.add('forum')
     assert.deepEqual(await scheduled(visibleAuthor.id - 1), [])
   } finally {
@@ -1351,6 +1360,9 @@ async function main() {
   const cross = await prisma.contentTranslation.findFirstOrThrow({ where: { pageId: crossTarget.id, locale: 'en' } })
   const legacySlug = cross.liveSlug + '-previous'
   await prisma.contentTranslationPath.create({ data: { kind: 'pages', locale: 'en', slug: legacySlug, translationId: cross.id } })
+  const { publishedRedirectPaths } = load('src/modules/content/server/translations/public.ts')
+  assert.deepEqual(await publishedRedirectPaths('en', 'pages', cross.id, '/en/p/' + cross.liveSlug), ['/en/p/' + legacySlug])
+  assert.deepEqual(await publishedRedirectPaths('en', 'pages', cross.id, '/en/p/unrelated'), [])
   const crossSource = await editionBody(await buildPage('edition-outgoing-cross', 'PUBLISHED'), 'pages', 'ar', {
     body: savedLink(`/en/p/${legacySlug}?via=translated`),
   })
@@ -1921,6 +1933,12 @@ async function main() {
     assert.equal(await latestScheduledMarkup(), null)
     scheduledMarkupEnabled = true
     process.env.INTERNAL_APP_ORIGIN = 'http://127.0.0.1:4401'
+    const formerEnglish = enFirst + '-old'
+    const formerArabic = arabic + '-old'
+    for (const [locale, path] of [['en', formerEnglish], ['ar', formerArabic]]) {
+      const { id } = await prisma.contentTranslation.findFirstOrThrow({ where: { pageId: source.id, locale } })
+      await prisma.contentTranslationPath.create({ data: { kind: 'pages', locale, slug: path.split('/').at(-1), translationId: id } })
+    }
     global.fetch = async (url, init) => {
       assert.equal(url.origin, process.env.INTERNAL_APP_ORIGIN)
       assert.equal(init.credentials, 'omit')
@@ -1928,6 +1946,8 @@ async function main() {
       assert.equal(init.headers.cookie, undefined)
       assert.ok(!url.pathname.includes('/admin') && (!url.search || [cinemaTab, musicTab].includes(url.pathname + url.search) || isCanonicalListingPath(url.pathname + url.search)))
       fixtures.push(url.pathname + url.search)
+      if (url.pathname === formerEnglish) return new Response(null, { status: 308, headers: { location: enFirst } })
+      if (url.pathname === formerArabic) return new Response(null, { status: 308, headers: { location: 'https://other.invalid' + arabic } })
       return new Response('<html><head></head><body>synthetic only</body></html>', { headers: { 'Content-Type': 'text/html' } })
     }
     const reports = (await Promise.all([runScheduledMarkup(), runScheduledMarkup()])).filter(Boolean)
@@ -1945,6 +1965,7 @@ async function main() {
     assert.deepEqual(markupSummary.scheduledMarkup, reports[0])
     assert.equal(reports[0].translatedLocale, 'en')
     assert.ok(reports[0].rows.some(row => row.path === enFirst))
+    assert.deepEqual(reports[0].rows.find(row => row.path === formerEnglish), { path: formerEnglish, section: 'page', issues: 0 })
     const paired = '/p/' + source.slug
     assert.equal(fixtures.filter(path => path === paired).length, 1)
     // Both hreflang values and x-default are missing from the synthetic original HTML.
@@ -1963,6 +1984,7 @@ async function main() {
     const stored = async () => JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: reportKey } })).value)
     const arRun = await tick(7)
     assert.equal(arRun.translatedLocale, 'ar')
+    assert.deepEqual(arRun.rows.find(row => row.path === formerArabic), { path: formerArabic, section: 'page', issues: 1 })
     assert.ok(arRun.rows.some(row => row.path === arabic))
     const nextEn = await tick(14)
     assert.equal(nextEn.translatedLocale, 'en')
@@ -2448,12 +2470,17 @@ async function main() {
     } finally { global.fetch = markupFetch }
     const servicePaths = [english.samples.find(row => row.section === 'public-service')?.path]
     let serviceProgress = english.progress
-    for (let step = 1; step < 5; step++) {
+    for (let step = 1; step < 6; step++) {
       const next = await scheduledEditionSamples(null, serviceProgress)
       serviceProgress = next.progress
       servicePaths.push(next.samples.find(row => row.section === 'public-service')?.path)
     }
-    assert.deepEqual(servicePaths, ['/advertise', '/copyright', '/newsletter', '/pay', '/prompts'])
+    assert.deepEqual(servicePaths, ['/advertise', '/copyright', '/newsletter', '/pay', '/plans', '/prompts'])
+    disabledModules.add('vpn')
+    try {
+      const noVpn = await scheduledEditionSamples(null, { originals: { 'public-service': '/pay' }, translations: {} })
+      assert.equal(noVpn.samples.find(row => row.section === 'public-service')?.path, '/prompts')
+    } finally { disabledModules.delete('vpn') }
     assert.deepEqual(english.samples.filter(row => row.section === 'membership-index').map(row => row.path), ['/vip', '/en/vip'])
     const arabicIndexes = await scheduledEditionSamples('en', english.progress)
     assert.equal(arabicIndexes.samples.find(row => row.section === 'public-service')?.path, '/copyright')
@@ -2564,7 +2591,10 @@ async function main() {
   const original = await publicEditions.translationLinks('pages', source.id)
   assert.deepEqual(original, { en: enFirst, ar: arabic })
   const { localizedSitemap } = load('src/modules/site/server/pages/localized-sitemap.ts')
-  const firstShard = await localizedSitemap(new Request('https://site.invalid/en/sitemap.xml?part=pages&after=0'), 'en')
+  // Sequences advance even after synthetic rows have been removed from the database.
+  const shardAfter = Math.floor((firstBatch.next - 1) / 250) * 250
+  const sourceShard = () => localizedSitemap(new Request('https://site.invalid/en/sitemap.xml?part=pages&after=' + shardAfter), 'en')
+  const firstShard = await sourceShard()
   assert.equal(firstShard.status, 200)
   assert.ok((await firstShard.text()).includes(arabic))
   editions = ['en']
@@ -2574,7 +2604,8 @@ async function main() {
   assert.deepEqual(article.alternates, { fa: '/p/' + source.slug, en: enFirst, 'x-default': '/p/' + source.slug })
   assert.deepEqual((await auditEdition('en', 'page')).markupSamples[0].alternatePaths, article.alternates)
   assert.equal((await localizedSitemap(new Request('https://site.invalid/ar/sitemap.xml?part=pages&after=0'), 'ar')).status, 404)
-  const activeShard = await localizedSitemap(new Request('https://site.invalid/en/sitemap.xml?part=pages&after=0'), 'en')
+  const activeShard = await sourceShard()
+  assert.equal(activeShard.status, 200)
   assert.ok(!(await activeShard.text()).includes(arabic))
   editions = ['en', 'ar']
   assert.deepEqual(await publicEditions.translationLinks('pages', source.id), original)

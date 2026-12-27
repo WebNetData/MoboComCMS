@@ -1,5 +1,9 @@
 'use client'
 
+import { expertServiceCopy, type ServiceLocale } from '@/modules/store/domain/expert-service-copy'
+import { orderLineDeliveryCopy } from '@/modules/store/domain/order-line-delivery-copy'
+import { productDownloadCopy } from '@/modules/store/domain/product-download-copy'
+
 import { useState } from 'react'
 import type { DeliveryFileView, DeliveryItem, DeliveryNotice } from '@/modules/store/domain/delivery-details'
 import DeliveryCard from '@/components/store/DeliveryCard'
@@ -9,7 +13,8 @@ import { formatBytes } from '@/components/media/api'
 const MASK = '••••••••••'
 
 /** One delivered value: copied on its own; a secret stays hidden until the buyer asks to see it. */
-function Row({ item }: { item: DeliveryItem }) {
+function Row({ item, locale }: { item: DeliveryItem; locale: ServiceLocale }) {
+  const labels = orderLineDeliveryCopy(locale)
   const [shown, setShown] = useState(!item.secret)
   const [copied, setCopied] = useState(false)
   async function copy() {
@@ -19,8 +24,8 @@ function Row({ item }: { item: DeliveryItem }) {
     <span className="sx-dlv-label">{item.label}</span>
     <code className={`sx-dlv-value${shown ? '' : ' is-hidden'}`} dir="ltr" aria-live="polite">{shown ? item.value : MASK}</code>
     <span className="sx-dlv-actions">
-      {item.secret && <button type="button" aria-pressed={shown} aria-label={`${shown ? 'پنهان کردن' : 'نمایش'} ${item.label}`} onClick={() => setShown((value) => !value)}>{shown ? 'پنهان' : 'نمایش'}</button>}
-      <button type="button" className={copied ? 'is-done' : undefined} aria-label={`کپی ${item.label}`} onClick={() => void copy()}>{copied ? 'کپی شد' : 'کپی'}</button>
+      {item.secret && <button type="button" aria-pressed={shown} aria-label={`${shown ? labels.hideValue : labels.showValue} ${item.label}`} onClick={() => setShown((value) => !value)}>{shown ? labels.hideValue : labels.showValue}</button>}
+      <button type="button" className={copied ? 'is-done' : undefined} aria-label={`${labels.copy} ${item.label}`} onClick={() => void copy()}>{copied ? labels.copied : labels.copy}</button>
     </span>
   </li>
 }
@@ -29,7 +34,10 @@ function Row({ item }: { item: DeliveryItem }) {
  * What the specialist delivered, on the buyer's order page (store/domain/delivery-details): the product's notices, then
  * the delivery as a card (when the product asks for one) or as rows, its files and the note.
  */
-export default function DeliveredDetails({ orderId, items, note, files = [], notices = [], card = null, downloadBase = `/api/store/orders/${orderId}` }: { orderId: number; items: DeliveryItem[]; note: string; files?: DeliveryFileView[]; notices?: DeliveryNotice[]; card?: DeliveryCardData | null; downloadBase?: string }) {
+export default function DeliveredDetails({ orderId, locale = 'fa', items, note, files = [], notices = [], card = null, downloadBase = `/api/store/orders/${orderId}` }: { orderId: number; items: DeliveryItem[]; note: string; files?: DeliveryFileView[]; notices?: DeliveryNotice[]; card?: DeliveryCardData | null; downloadBase?: string; locale?: ServiceLocale }) {
+  const labels = orderLineDeliveryCopy(locale)
+  const copy = expertServiceCopy(locale)
+  const download = productDownloadCopy(locale).download
   const [all, setAll] = useState(false)
   const lines = items.map((item) => `${item.label}: ${item.value}`).join('\n')
   async function copyAll() {
@@ -39,15 +47,15 @@ export default function DeliveredDetails({ orderId, items, note, files = [], not
   // The text file and «copy text» of the card: what was bought, every row, the note and the notices.
   const text = [card ? [card.product, card.brand.title].filter(Boolean).join(' — ') : '', lines, note, notices.map((notice) => `• ${notice.text}`).join('\n')].filter(Boolean).join('\n\n')
   return <>
-    {notices.length > 0 && <ul className="sx-dlv-notices" aria-label="نکته‌های مهم">{notices.map((notice, index) => <li key={index} className={`is-${notice.tone}`}>{notice.text}</li>)}</ul>}
-    {asCard && card && <DeliveryCard orderId={orderId} items={items} card={card} text={text} />}
-    {!asCard && items.length > 0 && <ul className="sx-dlv-rows">{items.map((item, index) => <Row key={`${item.label}-${index}`} item={item} />)}</ul>}
-    {files.length > 0 && <ul className="sx-dlv-files" aria-label="فایل‌های تحویل">{files.map((file) => <li key={file.id}>
+    {notices.length > 0 && <ul className="sx-dlv-notices" aria-label={copy.important}>{notices.map((notice, index) => <li key={index} className={`is-${notice.tone}`}>{notice.text}</li>)}</ul>}
+    {asCard && card && <DeliveryCard locale={locale} orderId={orderId} items={items} card={card} text={text} />}
+    {!asCard && items.length > 0 && <ul className="sx-dlv-rows">{items.map((item, index) => <Row key={`${item.label}-${index}`} item={item} locale={locale} />)}</ul>}
+    {files.length > 0 && <ul className="sx-dlv-files" aria-label={labels.files}>{files.map((file) => <li key={file.id}>
       <span className="sx-dlv-ext" aria-hidden="true">{(file.filename.split('.').pop() || '').slice(0, 4).toUpperCase() || 'FILE'}</span>
       <span className="sx-dlv-file"><b><bdi>{file.label}</bdi></b><small dir="ltr">{formatBytes(Number(file.sizeBytes))}</small></span>
-      <a className="sx-dlv-get" href={`${downloadBase}/files/${file.id}`} download aria-label={`دریافت ${file.label}`}>دریافت</a>
+      <a className="sx-dlv-get" href={`${downloadBase}/files/${file.id}`} download aria-label={`${download} ${file.label}`}>{download}</a>
     </li>)}</ul>}
     {note && <p className="sx-dlv-note">{note}</p>}
-    {!asCard && items.length > 1 && <button type="button" className={`sx-dlv-all${all ? ' is-done' : ''}`} onClick={() => void copyAll()}>{all ? 'همه کپی شد' : 'کپی همهٔ موارد'}</button>}
+    {!asCard && items.length > 1 && <button type="button" className={`sx-dlv-all${all ? ' is-done' : ''}`} onClick={() => void copyAll()}>{all ? copy.allCopied : copy.copyAll}</button>}
   </>
 }

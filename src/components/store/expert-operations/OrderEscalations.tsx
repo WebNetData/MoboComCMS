@@ -1,11 +1,15 @@
 'use client'
 
+import { expertServiceCopy, type ServiceLocale } from '@/modules/store/domain/expert-service-copy'
+import { inputAmendmentCopy } from '@/modules/store/domain/input-amendment-copy'
+import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
+
 import Link from '@/components/AppLink'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { ESCALATION_KINDS, ESCALATION_REASONS, ESCALATION_RESOLUTIONS, type EscalationView, type OrderEscalationsView } from '@/modules/store/domain/escalations'
 import styles from './OrderEscalations.module.css'
 
-type Props = { orderId: number; role: 'customer' | 'manager'; onChanged?: () => void }
+type Props = { locale?: ServiceLocale; orderId: number; role: 'customer' | 'manager'; onChanged?: () => void }
 type RequestIdentity = Pick<EscalationView, 'id' | 'version'>
 type Command = { action: 'REQUEST'; kind: EscalationView['kind']; reason: EscalationView['reason']; requestKey: string }
   | ({ action: 'CANCEL' } & RequestIdentity)
@@ -23,13 +27,13 @@ const successMessages: Record<Command['action'], string> = {
   REQUEST: 'درخواست برای بررسی مدیر ثبت شد.', CANCEL: 'درخواست لغو شد.', RESOLVE: 'نتیجهٔ بررسی ثبت شد.',
   REJECT: 'نپذیرفتن درخواست ثبت شد.', REASSIGN: 'سفارش به کارشناس انتخاب‌شده سپرده شد.',
 }
-const dateFormat = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })
 const idFormat = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 const readError = 'دریافت درخواست‌های بررسی سفارش ممکن نشد'
 
-function showDate(value: string) {
+function showDate(value: string, locale: ServiceLocale) {
+  const dateFormat = new Intl.DateTimeFormat(languageTag(locale), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran' })
   const date = new Date(value)
-  return Number.isFinite(date.getTime()) ? <time dateTime={value}>{dateFormat.format(date)}</time> : 'زمان نامشخص'
+  return Number.isFinite(date.getTime()) ? <time dateTime={value}>{dateFormat.format(date)}</time> : '—'
 }
 
 function isView(body: unknown): body is OrderEscalationsView {
@@ -46,19 +50,42 @@ function errorText(body: unknown, fallback: string) {
   return body && typeof body === 'object' && 'error' in body && typeof body.error === 'string' && body.error ? body.error : fallback
 }
 
-function RequestSummary({ row, expired }: { row: EscalationView; expired?: boolean }) {
+function RequestSummary({ row, expired, locale }: { locale: ServiceLocale; row: EscalationView; expired?: boolean }) {
+  const { kinds, reasons } = requestLabels(locale)
+  const copy = expertServiceCopy(locale)
+  const common = inputAmendmentCopy(locale)
+  const labels = locale === 'fa' ? statuses : {
+    REQUESTED: copy.pendingReview, RESOLVED: copy.reviewed, REASSIGNED: copy.reassigned,
+    REJECTED: common.REJECTED, CANCELLED: common.CANCELLED, EXPIRED: common.EXPIRED,
+  }
+  const resolutions = locale === 'fa' ? ESCALATION_RESOLUTIONS : {
+    KEEP_SPECIALIST: copy.keep, ALREADY_HANDLED: copy.handled, NO_CHANGE_NEEDED: copy.declined,
+    CONTACT_IN_THREAD: copy.contact, EXPERT_CHANGED: copy.reassigned,
+  }
   return <>
-    <div className={styles.rowTitle}><strong>{ESCALATION_KINDS[row.kind]}</strong><span>{statuses[expired ? 'EXPIRED' : row.status]}</span></div>
-    <p>{ESCALATION_REASONS[row.reason]}</p>
-    {row.resolution && <p>{ESCALATION_RESOLUTIONS[row.resolution]}</p>}
-    <p className={styles.meta}>ثبت {showDate(row.createdAt)}
-      {row.status === 'REQUESTED' && !expired && <> · مهلت بررسی تا {showDate(row.expiresAt)} به وقت تهران</>}
-      {row.decidedAt && <> · ثبت نتیجه {showDate(row.decidedAt)}</>}
+    <div className={styles.rowTitle}><strong>{kinds[row.kind]}</strong><span>{labels[expired ? 'EXPIRED' : row.status]}</span></div>
+    <p>{reasons[row.reason]}</p>
+    {row.resolution && <p>{resolutions[row.resolution]}</p>}
+    <p className={styles.meta}>{locale === 'fa' && 'ثبت '}{showDate(row.createdAt, locale)}
+      {row.status === 'REQUESTED' && !expired && <> · {copy.deadline} {showDate(row.expiresAt, locale)} {locale === 'fa' ? 'به وقت تهران' : 'Asia/Tehran'}</>}
+      {row.decidedAt && <> · {locale === 'fa' ? 'ثبت نتیجه' : common.decidedNotice} {showDate(row.decidedAt, locale)}</>}
     </p>
   </>
 }
 
-function CustomerRequest({ submit }: { submit: (command: Command) => void }) {
+function requestLabels(locale: ServiceLocale) {
+  const t = expertServiceCopy(locale)
+  return {
+    kinds: locale === 'fa' ? ESCALATION_KINDS : { REVIEW: t.manager, CHANGE_EXPERT: t.change },
+    reasons: locale === 'fa' ? ESCALATION_REASONS : {
+      WAITING_TOO_LONG: t.waiting, COMMUNICATION: t.communication, SPECIALIST_CHANGE: t.other, REVIEW_NEEDED: t.progress,
+    },
+  }
+}
+
+function CustomerRequest({ submit, locale }: { locale: ServiceLocale; submit: (command: Command) => void }) {
+  const { kinds, reasons } = requestLabels(locale)
+  const copy = expertServiceCopy(locale)
   const [kind, setKind] = useState('')
   const [reason, setReason] = useState('')
   function request(event: FormEvent<HTMLFormElement>) {
@@ -68,16 +95,16 @@ function CustomerRequest({ submit }: { submit: (command: Command) => void }) {
   }
   return <form className={styles.form} onSubmit={request}>
     <div className={styles.fields}>
-      <label>نوع درخواست<select className="input" value={kind} onChange={event => setKind(event.target.value)} required>
-        <option value="">نوع درخواست را انتخاب کنید</option>
-        {Object.entries(ESCALATION_KINDS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      <label>{copy.kind}<select className="input" value={kind} onChange={event => setKind(event.target.value)} required>
+        <option value="">{locale === 'fa' ? 'نوع درخواست را انتخاب کنید' : '—'}</option>
+        {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
-      <label>دلیل درخواست<select className="input" value={reason} onChange={event => setReason(event.target.value)} required>
-        <option value="">دلیل درخواست را انتخاب کنید</option>
-        {Object.entries(ESCALATION_REASONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      <label>{copy.reason}<select className="input" value={reason} onChange={event => setReason(event.target.value)} required>
+        <option value="">{locale === 'fa' ? 'دلیل درخواست را انتخاب کنید' : '—'}</option>
+        {Object.entries(reasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
     </div>
-    <button className="btn btn-primary" type="submit">ثبت درخواست بررسی</button>
+    <button className="btn btn-primary" type="submit">{locale === 'fa' ? 'ثبت درخواست بررسی' : copy.submit}</button>
   </form>
 }
 
@@ -127,7 +154,9 @@ export default function OrderEscalations(props: Props) {
   return <EscalationPanel key={`${props.role}-${props.orderId}`} {...props} />
 }
 
-function EscalationPanel({ orderId, role, onChanged }: Props) {
+function EscalationPanel({ orderId, role, onChanged, locale = 'fa' }: Props) {
+  const copy = expertServiceCopy(locale)
+  const common = inputAmendmentCopy(locale)
   const endpoint = `/api/${role === 'manager' ? 'admin/' : ''}store/orders/${orderId}/escalations`
   const headingId = `order-escalations-${role}-${orderId}`
   const [read, setRead] = useState<ReadState>({ kind: 'loading' })
@@ -210,7 +239,8 @@ function EscalationPanel({ orderId, role, onChanged }: Props) {
     if (controller.signal.aborted) return
     if (!updated) { setRetry(attempt); return }
     setRetry(null)
-    setFeedback({ kind: 'success', message: successMessages[attempt.action] })
+    setFeedback({ kind: 'success', message: locale === 'fa' ? successMessages[attempt.action]
+      : attempt.action === 'REQUEST' ? copy.pendingReview : attempt.action === 'CANCEL' ? common.CANCELLED : common.decidedNotice })
     refresh(updated)
     onChanged?.()
   }
@@ -230,42 +260,42 @@ function EscalationPanel({ orderId, role, onChanged }: Props) {
   const history = data?.requests.filter(row => row.id !== active?.id) ?? []
   const refreshDisabled = writing || read.kind === 'loading'
 
-  return <section className={styles.panel} dir="rtl" aria-labelledby={headingId}>
+  return <section className={styles.panel} dir={directionOfLanguage(locale)} lang={languageTag(locale)} aria-labelledby={headingId}>
     <header className={styles.header}>
-      <h2 id={headingId} ref={heading} tabIndex={-1}>درخواست بررسی سفارش</h2>
+      <h2 id={headingId} ref={heading} tabIndex={-1}>{copy.review}</h2>
       <div className={styles.headerActions}>
         {role === 'manager' && <Link className="btn btn-ghost" href="/admin/store/orders?work=escalations">صف درخواست‌های بررسی</Link>}
         <button className="btn btn-secondary" type="button" aria-disabled={refreshDisabled} onClick={() => {
           if (refreshDisabled || readController.current || writeController.current) return
           setFeedback(null)
           refresh(data)
-        }}>تازه‌سازی درخواست‌ها</button>
+        }}>{locale === 'fa' ? 'تازه‌سازی درخواست‌ها' : common.refresh}</button>
       </div>
     </header>
-    {role === 'customer' && <p className={styles.meta}>با ثبت درخواست، مدیر وضعیت سفارش را بررسی می‌کند. ثبت درخواست وضعیت فعلی رسیدگی را تغییر نمی‌دهد. تغییر کارشناس به تصمیم مدیر بستگی دارد.</p>}
-    {read.kind === 'loading' && <p role="status">در حال دریافت درخواست‌ها…</p>}
-    {read.kind === 'failed' && <p className={styles.error} role="alert">{read.message}</p>}
-    {writing && <p role="status">در حال ثبت…</p>}
-    {feedback && <p className={feedback.kind === 'error' ? styles.error : undefined} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}
+    {role === 'customer' && <p className={styles.meta}>{locale === 'fa' ? 'با ثبت درخواست، مدیر وضعیت سفارش را بررسی می‌کند. ثبت درخواست وضعیت فعلی رسیدگی را تغییر نمی‌دهد. تغییر کارشناس به تصمیم مدیر بستگی دارد.' : copy.decision}</p>}
+    {read.kind === 'loading' && <p role="status">{common.loading}</p>}
+    {read.kind === 'failed' && <p className={styles.error} role="alert">{locale === 'fa' ? read.message : common.readFailed}</p>}
+    {writing && <p role="status">{common.saving}</p>}
+    {feedback && <p className={feedback.kind === 'error' ? styles.error : undefined} role={feedback.kind === 'error' ? 'alert' : 'status'}>{locale !== 'fa' && feedback.kind === 'error' ? copy.failed : feedback.message}</p>}
     {read.kind === 'ready' && retry && !writing && <div className={styles.review}>
-      <p role="alert">نتیجهٔ ثبت قبلی مشخص نیست. برای بررسی نتیجه، همان درخواست را دوباره بفرستید.</p>
-      <button className="btn btn-secondary" type="button" onClick={() => void send(retry)}>ارسال دوبارهٔ همان درخواست</button>
+      <p role="alert">{common.writeUncertain}</p>
+      <button className="btn btn-secondary" type="button" onClick={() => void send(retry)}>{locale === 'fa' ? 'ارسال دوبارهٔ همان درخواست' : copy.submit}</button>
     </div>}
 
     {active && <div className={styles.active}>
-      <RequestSummary row={active} />
-      {controls && role === 'customer' && <button className="btn btn-secondary" type="button" onClick={() => submit({ action: 'CANCEL', id: active.id, version: active.version })}>لغو درخواست بررسی</button>}
+      <RequestSummary locale={locale} row={active} />
+      {controls && role === 'customer' && <button className="btn btn-secondary" type="button" onClick={() => submit({ action: 'CANCEL', id: active.id, version: active.version })}>{locale === 'fa' ? 'لغو درخواست بررسی' : common.cancel}</button>}
       {controls && role === 'manager' && data?.canDecide && <ManagerDecision row={active} view={data} submit={submit} effectsId={`${headingId}-effects`} />}
       {controls && role === 'manager' && !data?.canDecide && <p className={styles.meta}>این درخواست در حال حاضر فقط برای مشاهده در دسترس است</p>}
     </div>}
     {controls && !active && role === 'customer' && (data?.canRequest
-      ? <details className={styles.newRequest}><summary>درخواست بررسی مدیر یا تغییر کارشناس</summary><CustomerRequest submit={submit} /></details> : <p className={styles.meta}>در حال حاضر امکان ثبت درخواست تازه برای این سفارش وجود ندارد</p>)}
-    {read.kind === 'ready' && !active && history.length === 0 && <p className={styles.meta}>درخواستی برای بررسی این سفارش ثبت نشده است</p>}
+      ? <details className={styles.newRequest}><summary>{locale === 'fa' ? 'درخواست بررسی مدیر یا تغییر کارشناس' : <>{copy.manager} · {copy.change}</>}</summary><CustomerRequest locale={locale} submit={submit} /></details> : <p className={styles.meta}>{locale === 'fa' ? 'در حال حاضر امکان ثبت درخواست تازه برای این سفارش وجود ندارد' : copy.obsolete}</p>)}
+    {read.kind === 'ready' && !active && history.length === 0 && <p className={styles.meta}>{locale === 'fa' ? 'درخواستی برای بررسی این سفارش ثبت نشده است' : copy.noRequests}</p>}
 
     {history.length > 0 && <details className={styles.history}>
-      <summary>سابقهٔ بررسی‌ها ({idFormat.format(history.length)})</summary>
-      <ul className={styles.historyRows} tabIndex={0} aria-label="سابقهٔ درخواست‌های بررسی سفارش">
-        {history.map(row => <li key={row.id}><RequestSummary row={row} expired={row.status === 'REQUESTED'} /></li>)}
+      <summary>{locale === 'fa' ? 'سابقهٔ بررسی‌ها' : copy.history} ({history.length.toLocaleString(languageTag(locale))})</summary>
+      <ul className={styles.historyRows} tabIndex={0} aria-label={copy.history}>
+        {history.map(row => <li key={row.id}><RequestSummary locale={locale} row={row} expired={row.status === 'REQUESTED'} /></li>)}
       </ul>
     </details>}
   </section>

@@ -29,6 +29,8 @@ import { trashDecisionNoticeCopy } from '@/modules/notifications/domain/trash-de
 import { entitlementNoticeCopy } from '@/modules/notifications/domain/entitlement-notice-copy'
 import { storeTransactionNoticeCopy } from '@/modules/notifications/domain/store-transaction-notice-copy'
 import { storeStatusNoticeCopy } from '@/modules/notifications/domain/store-status-notice-copy'
+import { storeFulfillmentNoticeCopy } from '@/modules/notifications/domain/store-fulfillment-notice-copy'
+import { storeWorkflowNoticeCopy } from '@/modules/notifications/domain/store-workflow-notice-copy'
 import { invoiceNoticeCopy } from '@/modules/notifications/domain/invoice-notice-copy'
 import { hostingRenewalNoticeCopy } from '@/modules/notifications/domain/hosting-renewal-notice-copy'
 import { releaseNoticeCopy } from '@/modules/notifications/domain/release-notice-copy'
@@ -180,7 +182,7 @@ export default function NotificationCenter({ viewLanguage, noticeLanguages }: {
         const trashCopy = additionalLanguage ? trashDecisionNoticeCopy(row, additionalLanguage) : undefined
         const entitlementCopy = isTranslationLocale(selectedLanguage) ? entitlementNoticeCopy(row, selectedLanguage) : undefined
         const transactionCopy = isTranslationLocale(selectedLanguage)
-          ? invoiceNoticeCopy(row, selectedLanguage) ?? storeStatusNoticeCopy(row, selectedLanguage) ?? storeTransactionNoticeCopy(row, selectedLanguage)
+          ? invoiceNoticeCopy(row, selectedLanguage) ?? storeStatusNoticeCopy(row, selectedLanguage) ?? storeWorkflowNoticeCopy(row, selectedLanguage) ?? storeFulfillmentNoticeCopy(row, selectedLanguage) ?? storeTransactionNoticeCopy(row, selectedLanguage)
           : undefined
         const renewalCopy = isTranslationLocale(selectedLanguage) ? hostingRenewalNoticeCopy(row, selectedLanguage) : undefined
         const nameserverCopy = isTranslationLocale(selectedLanguage) ? nameserverNoticeCopy(row, selectedLanguage) : undefined

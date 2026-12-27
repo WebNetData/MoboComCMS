@@ -9,6 +9,7 @@ import { ProductGrid } from '@/components/store/Storefront'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { productCards } from '@/modules/store/server/catalog'
 import { pageMeta } from '@/modules/site/server/seo'
+import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 import { publicSeller, sellerBySlug, sellerReviews } from '@/modules/marketplace/server/marketplace'
 import { RatingChip, RatingMeter } from '@/components/engage/RatingMeter'
 
@@ -37,6 +38,7 @@ export async function SellerShopView({ slug, sort }: { slug: string; sort: strin
   ])
   const months = Math.max(1, Math.round((Date.now() - new Date(seller.since).getTime()) / (30 * 86_400_000)))
   return <>
+    <CollectionPageMarkup path={`/shop/${seller.slug}`} name={seller.shopName} />
     <ThemeHeader context={SHOP_CONTEXT} theme={theme} locale={locale} navPages={navPages} />
     <SectionBarSlot section="shop" />
     <main className="container sx-page mk-shop">

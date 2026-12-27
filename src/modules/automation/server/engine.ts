@@ -8,6 +8,8 @@ import { db } from '@/platform/database/prisma'
 import { logEvent } from '@/platform/observability/logger'
 import { getSettings } from '@/modules/settings/server'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
+import { getUserLocale } from '@/modules/notifications/server/telegram-locale'
+import { automationInboxCopy, automationRecipeCopy } from '@/modules/automation/domain/notice-copy'
 import { recordExpertWorkWait } from '@/modules/support/server/expert-work-wait'
 import { sendMail } from '@/modules/mail/server/mailer'
 import { getSmsConfig, sendSms } from '@/modules/sms/server/sms'
@@ -204,7 +206,10 @@ async function runAction(rule: Rule, action: Action, index: number, subject: Sub
     }
     case 'notify_user': {
       if (!subject.userId) throw new AutomationError('کاربری ندارد')
-      await createInboxEvent({ userId: subject.userId, kind: 'AUTOMATION', dedupeKey: stamp, titleFa: say(p.title).slice(0, 200), titleEn: '', bodyFa: say(p.text).slice(0, 500), bodyEn: '', href: href(p.href) })
+      await createInboxEvent({
+        userId: subject.userId, kind: 'AUTOMATION', dedupeKey: stamp,
+        ...automationInboxCopy(action, facts, automationRecipeCopy(rule.trigger, action, facts)), href: href(p.href),
+      })
       return 'اعلان کاربر'
     }
     case 'email_user': {
@@ -220,19 +225,25 @@ async function runAction(rule: Rule, action: Action, index: number, subject: Sub
       const user = await db.user.findUnique({ where: { id: subject.userId }, select: { phone: true, phoneVerifiedAt: true, smsAlerts: true } })
       // Only to a number the member verified and agreed to receive messages on.
       if (!user?.phone || !user.phoneVerifiedAt || !user.smsAlerts) return 'پیامک: کاربر شمارهٔ تأییدشده یا رضایت ندارد'
-      const sent = await sendSms({ phone: user.phone, event: 'AUTOMATION', text: say(p.text), userId: subject.userId })
+      const english = automationRecipeCopy(rule.trigger, action, facts)?.text
+      const text = english && await getUserLocale(subject.userId).catch(() => null) === 'en' ? english : say(p.text)
+      const sent = await sendSms({ phone: user.phone, event: 'AUTOMATION', text, userId: subject.userId })
       return sent ? 'پیامک کاربر' : 'پیامک فرستاده نشد (پنل یا سقف روزانه)'
     }
     case 'discount_user': {
       if (!subject.userId) throw new AutomationError('کاربری ندارد')
       return issuePersonalDiscount({ userId: subject.userId, ruleId: rule.id!, subjectKey: subject.key,
-        actionIndex: index, occurrence, params: p, facts })
+        actionIndex: index, occurrence, params: p, facts, trigger: rule.trigger })
     }
     case 'notify_staff': {
+      const copy = automationInboxCopy(action, facts, automationRecipeCopy(rule.trigger, action, facts))
       const ids = await staffIds(p.to, facts)
       for (const id of ids) {
         if (!await automationAvailable()) break
-        await createInboxEvent({ userId: id, kind: 'AUTOMATION', dedupeKey: `${stamp}:${id}`, titleFa: say(p.title).slice(0, 200), titleEn: '', bodyFa: say(p.text).slice(0, 500), bodyEn: '', href: staffHref(facts) }).catch(() => undefined)
+        await createInboxEvent({
+          userId: id, kind: 'AUTOMATION', dedupeKey: `${stamp}:${id}`,
+          ...copy, href: staffHref(facts),
+        }).catch(() => undefined)
       }
       return `اعلان به ${ids.length.toLocaleString('fa-IR')} کارمند`
     }
@@ -260,8 +271,8 @@ async function runAction(rule: Rule, action: Action, index: number, subject: Sub
       const { STAGE_LABEL } = await import('@/modules/forms/domain/forms')
       return `وضعیت: ${STAGE_LABEL[p.stage as keyof typeof STAGE_LABEL] || p.stage}`
     }
-    case 'close_ticket': return closeTicket(Number(facts.ticket_id), say(p.text))
-    case 'ticket_to_user': return ticketToUser(subject.userId, say(p.subject), say(p.text))
+    case 'close_ticket': return closeTicket(Number(facts.ticket_id), say(p.text), automationRecipeCopy(rule.trigger, action, facts)?.text)
+    case 'ticket_to_user': return ticketToUser(subject.userId, say(p.subject), say(p.text), automationRecipeCopy(rule.trigger, action, facts))
     case 'webhook': return postWebhook(p.url, p.secret, rule.trigger, { rule: rule.name, subject: subject.key, facts })
   }
   throw new AutomationError('اقدام ناشناخته')
@@ -297,7 +308,7 @@ async function firstAdminId() {
   return admin.id
 }
 
-async function closeTicket(ticketId: number, message: string) {
+async function closeTicket(ticketId: number, message: string, english?: string) {
   const ticket = await db.ticket.findUnique({ where: { id: ticketId }, select: { id: true, userId: true, status: true, subject: true, updatedAt: true, lastStaffAt: true, expertRequestKey: true, orderId: true } })
   if (!ticket) throw new AutomationError('تیکت پیدا نشد')
   if (ticket.status === 'CLOSED') return 'از قبل بسته بود'
@@ -309,17 +320,22 @@ async function closeTicket(ticketId: number, message: string) {
     if (message) await tx.ticketMessage.create({ data: { ticketId, userId: author, fromAdmin: true, internal: false, body: `<p>${message.replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]!))}</p>` } })
     await recordExpertWorkWait(tx, ticket, 'CLOSED', now, author || null)
   })
-  await createInboxEvent({ userId: ticket.userId, kind: 'TICKET_REPLY', dedupeKey: `auto:ticket-closed:${ticketId}:${now.getTime()}`, titleFa: `تیکت «${ticket.subject.slice(0, 80)}» بسته شد`, titleEn: 'Your ticket was closed', bodyFa: message.slice(0, 300), bodyEn: '', href: `/dashboard/tickets/${ticketId}` }).catch(() => undefined)
+  const subject = ticket.subject.slice(0, 80)
+  await createInboxEvent({ userId: ticket.userId, kind: 'TICKET_REPLY', dedupeKey: `auto:ticket-closed:${ticketId}:${now.getTime()}`,
+    titleFa: `تیکت «${subject}» بسته شد`, titleEn: `Ticket “${subject}” was closed`, bodyFa: message.slice(0, 300),
+    bodyEn: english?.slice(0, 300) ?? '', href: `/dashboard/tickets/${ticketId}` }).catch(() => undefined)
   return 'تیکت بسته شد'
 }
 
-async function ticketToUser(userId: number | null, subject: string, message: string) {
+async function ticketToUser(userId: number | null, subject: string, message: string, english: ReturnType<typeof automationRecipeCopy>) {
   if (!userId) throw new AutomationError('کاربری ندارد')
   const author = await firstAdminId()
   const now = new Date()
   const body = `<p>${message.replace(/[<>&]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[ch]!))}</p>`
   const ticket = await db.ticket.create({ data: { userId, subject: subject.slice(0, 200), priority: 'normal', department: 'GENERAL', status: 'PENDING', lastStaffAt: now, firstResponseAt: now, messages: { create: { userId: author, fromAdmin: true, internal: false, body } } } })
-  await createInboxEvent({ userId, kind: 'TICKET_REPLY', dedupeKey: `ticket:${ticket.id}:opened-by-automation`, titleFa: `پیام تازه از پشتیبانی: ${subject.slice(0, 80)}`, titleEn: 'A message from support', bodyFa: message.slice(0, 300), bodyEn: '', href: `/dashboard/tickets/${ticket.id}` }).catch(() => undefined)
+  await createInboxEvent({ userId, kind: 'TICKET_REPLY', dedupeKey: `ticket:${ticket.id}:opened-by-automation`,
+    titleFa: `پیام تازه از پشتیبانی: ${subject.slice(0, 80)}`, titleEn: `A message from support: ${(english?.title || subject).slice(0, 80)}`,
+    bodyFa: message.slice(0, 300), bodyEn: english?.text.slice(0, 300) ?? '', href: `/dashboard/tickets/${ticket.id}` }).catch(() => undefined)
   return `تیکت #${ticket.id}`
 }
 

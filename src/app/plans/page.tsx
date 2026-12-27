@@ -14,8 +14,16 @@ import { trialPolicy } from '@/modules/trials/server/trials'
 import { getPublicOffers } from '@/modules/offers/server/offers'
 import { legacyNumber } from '@/shared/money'
 import { getViewer } from '@/modules/membership/server/membership'
+import WebPageMarkup from '@/components/site/WebPageMarkup'
+import { pageMeta } from '@/modules/site/server/seo'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata() {
+  const locale = await getServerLocale()
+  const t = dict(locale)
+  return pageMeta({ title: t.plansTitle, description: t.plansSub, path: '/plans', locale })
+}
 
 export default async function PlansPage() {
   await requireModule('vpn')
@@ -39,6 +47,7 @@ export default async function PlansPage() {
 
   return (
     <>
+      <WebPageMarkup path="/plans" name={t.plansTitle} description={t.plansSub} />
       <ThemeHeader context={{ route: 'other' }} theme={theme} locale={locale} navPages={navPages} />
       <main className="container page-main">
         <div className="section-head">

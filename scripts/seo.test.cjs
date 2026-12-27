@@ -11,6 +11,28 @@ function load(relative) {
   return mod.exports
 }
 const seo = load('src/modules/seo/domain/seo.ts')
+test('translated packages and hosting editions are checked without requesting plan fragments', async () => {
+  const read = require('./connected-source-loader.cjs')()
+  const { validMarkupPath, isHostingPlanReference } = read('src/modules/seo/domain/edition-audit.ts')
+  const { checkEditionMarkupRange } = read('src/modules/seo/domain/edition-markup.ts')
+  assert.ok(validMarkupPath('/ar/catalog/repository-package/42', 'repository-package'))
+  for (const path of ['/ar/catalog/product/42', '/ar/catalog/repository-package/0', '/ar/admin', '/invalid']) {
+    assert.equal(validMarkupPath(path, 'repository-package'), false)
+  }
+  const source = '/servers?plan=cloud#plan-cloud'
+  assert.ok(isHostingPlanReference(source))
+  for (const path of ['/servers?plan=a#plan-b', '/admin?plan=a#plan-a', '/hosting?plan=%2F#plan-%2F', '/servers?plan=a&b#plan-a&b']) {
+    assert.equal(isHostingPlanReference(path), false)
+  }
+  const path = '/en/catalog/hosting-plan/42'
+  const sample = { path, title: '', section: 'hosting-plan', alternatePaths: { en: path, fa: source, 'x-default': source } }
+  const seen = []
+  await checkEditionMarkupRange([sample], 'https://example.test', new AbortController().signal, {
+    read: async url => { seen.push(url); return new Response('', { status: 404 }) },
+  })
+  assert.deepEqual(seen, [path])
+  await assert.rejects(checkEditionMarkupRange([{ ...sample, path: source }], 'https://example.test', new AbortController().signal))
+})
 test('only canonical category and storefront landing queries are eligible for public SEO probes', () => {
   const read = require('./connected-source-loader.cjs')()
   const { validMarkupPath } = read('src/modules/seo/domain/edition-audit.ts')

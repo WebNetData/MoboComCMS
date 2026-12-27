@@ -7,5 +7,5 @@ export { sellerProducts, sellerProduct, categoryForm, saveSellerProduct, quickUp
 export { sellerOrders, moveLine } from '@/modules/marketplace/server/marketplace/orders'
 export { recordMarketplaceSale, recoverMarketplaceSales, reverseSellerShare, sellerFinance, requestPayout } from '@/modules/marketplace/server/marketplace/ledger'
 export { reviewableSellers, reviewSeller, sellerReviews, replyReview } from '@/modules/marketplace/server/marketplace/reviews'
-export { publicSeller, productSeller, sellerBySlug } from '@/modules/marketplace/server/marketplace/public'
+export { publicSeller, productSeller, sellerBySlug, publicShopSeoRows } from '@/modules/marketplace/server/marketplace/public'
 export { adminSellers, decideSeller, pendingProducts, decideProduct, adminPayouts, processPayout, marketplaceOverview, sellerLedgerForAdmin, adjustSeller } from '@/modules/marketplace/server/marketplace/admin'

@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { db } from '@/platform/database/prisma'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
-import { AutomationError, renderMessage, type Facts } from '@/modules/automation/domain/automation'
+import { AutomationError, renderMessage, type Facts, type Rule } from '@/modules/automation/domain/automation'
+import { automationRecipeCopy } from '@/modules/automation/domain/notice-copy'
 import { BASE_CURRENCY } from '@/shared/money/base'
 
 export async function issuePersonalDiscount(input: {
@@ -12,8 +13,9 @@ export async function issuePersonalDiscount(input: {
   occurrence: string
   params: Record<string, string>
   facts: Facts
+  trigger?: Rule['trigger']
 }) {
-  const { userId, ruleId, subjectKey, actionIndex, occurrence, params, facts } = input
+  const { userId, ruleId, subjectKey, actionIndex, occurrence, params, facts, trigger } = input
   const issueKey = createHash('sha256').update(JSON.stringify([ruleId, subjectKey, actionIndex, occurrence, userId])).digest('hex')
   return db.$transaction(async tx => {
     if (!await tx.user.findFirst({ where: { id: userId, status: 'ACTIVE', erasedAt: null }, select: { id: true } })) {
@@ -36,13 +38,17 @@ export async function issuePersonalDiscount(input: {
       throw new AutomationError('صدور کد تخفیف انجام نشد')
     }
     const withCode = { ...facts, code }
-    const message = renderMessage(params.text, withCode).slice(0, 500)
+    const withVisibleCode = (body: string) => {
+      const message = body.slice(0, 500)
+      return message.includes(code) ? message : `${message.slice(0, 499 - code.length)} ${code}`
+    }
+    const english = trigger ? automationRecipeCopy(trigger, { type: 'discount_user', params }, withCode) : null
     await createInboxEvent({
       userId, kind: 'AUTOMATION', dedupeKey: `auto:discount:${issueKey}`,
       titleFa: renderMessage(params.title || 'کد تخفیف شما', withCode).slice(0, 200),
-      titleEn: 'Your personal discount',
-      bodyFa: message.includes(code) ? message : `${message.slice(0, 499 - code.length)} ${code}`,
-      bodyEn: `Use discount code ${code} when you check out.`,
+      titleEn: english ? english.title.slice(0, 200) || 'Your discount code' : '',
+      bodyFa: withVisibleCode(renderMessage(params.text, withCode)),
+      bodyEn: english ? withVisibleCode(english.text) : '',
       href: '/cart',
       expiresAt,
     }, tx)

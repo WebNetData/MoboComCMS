@@ -15,6 +15,9 @@ const sourceTypes: Partial<Record<ScheduledMarkupSection, readonly string[]>> = 
   'forum-tag': ['CollectionPage'],
   'community-tag': ['CollectionPage'],
   'forum-profile': ['ProfilePage'],
+  'community-profile': ['ProfilePage'],
+  'package-page': ['WebPage'],
+  'seller-shop': ['CollectionPage'],
   'forum-related': ['CollectionPage'],
   track: ['MusicRecording'],
   album: ['MusicAlbum'],
@@ -62,6 +65,7 @@ export function inspectEditionStructuredData(
   const expected = language && section !== 'post' && section !== 'magazine-index' && section !== 'site-index' ? ['WebPage'] : sourceTypes[section]
   const canonical = new URL(path, origin).href
   const directoryPage = section === 'directory' || section === 'taxonomy' || section === 'forum-category'
+    || section === 'seller-shop' || section === 'package-page'
     || section === 'franchise' || section === 'media-home' || section === 'section-directory' || section === 'studio-section' || section === 'music-playlist' || section === 'studio-reviews' || section === 'forum-tag' || section === 'forum-related'
     || section === 'community-tag' || section === 'site-index' || section === 'magazine-index' || section === 'membership-index' || section === 'public-service' || section === 'cloud-entry'
     || section === 'repository-index' || section === 'repository-package' || section === 'magazine-category' || section === 'store-listing'
@@ -97,7 +101,7 @@ export function inspectEditionStructuredData(
           foundReference ||= node.url === canonical && node.inLanguage === 'fa'
         } else if (section === 'collection') {
           foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['ItemList'])
-        } else if (section === 'forum-profile') {
+        } else if (section === 'forum-profile' || section === 'community-profile') {
           foundReference ||= node.url === canonical && isRecord(node.mainEntity) && mentionsType(node.mainEntity, ['Person']) && node.mainEntity.url === canonical
         } else if (directoryPage) {
           foundReference ||= node.url === canonical
@@ -109,6 +113,6 @@ export function inspectEditionStructuredData(
   if (invalid) findings.push('schema-invalid')
   if (expected && !foundType) findings.push('schema-missing')
   if (foundType && (section === 'post' || section === 'form' || section === 'thread' || section === 'collection' || section === 'software-release' || section === 'forum-profile'
-    || directoryPage || (language && sourcePath)) && !foundReference) findings.push('schema-reference')
+    || section === 'community-profile' || directoryPage || (language && sourcePath)) && !foundReference) findings.push('schema-reference')
   return findings
 }

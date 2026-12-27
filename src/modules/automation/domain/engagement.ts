@@ -1,4 +1,5 @@
 import { CRM_TAG } from '@/modules/livechat/domain/livechat';
+import { sameTemplateFields } from './template-fields';
 export const ENGAGEMENT_KINDS = ['birthday', 'product-interest', 'segment-offer', 'winback'] as const;
 export type EngagementKind = typeof ENGAGEMENT_KINDS[number];
 export const ENGAGEMENT_LABELS: Record<EngagementKind, string> = {
@@ -29,6 +30,8 @@ export type EngagementJourney = {
   enabled: boolean;
   title: string;
   body: string;
+  titleEn?: string;
+  bodyEn?: string;
   href: string;
   channels: EngagementChannel[];
   segment: typeof SEGMENTS[number];
@@ -105,8 +108,12 @@ export function normalizeEngagement(input: unknown): EngagementSettings {
       const name = text(row.name, 100),
         title = text(row.title, 160),
         body = text(row.body, 1500),
+        titleEn = text(row.titleEn, 160),
+        bodyEn = text(row.bodyEn, 1500),
         href = String(row.href || '/dashboard');
       if (!name || !title || !body) throw new EngagementError('نام، عنوان و متن ارتباط لازم است');
+      if ((titleEn || bodyEn) && (!sameTemplateFields(title, titleEn) || !sameTemplateFields(body, bodyEn)))
+        throw new EngagementError('عنوان و متن انگلیسی باید همان جایگزین‌های نسخهٔ اصلی را داشته باشند');
       if (!/^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) || href.startsWith('//') || href.length > 500) throw new EngagementError('پیوند باید یک مسیر همین سایت باشد');
       if (row.channels !== undefined && !Array.isArray(row.channels)) throw new EngagementError('فهرست کانال‌ها معتبر نیست');
       if (row.tags !== undefined && !Array.isArray(row.tags)) throw new EngagementError('فهرست برچسب‌ها معتبر نیست');
@@ -128,6 +135,7 @@ export function normalizeEngagement(input: unknown): EngagementSettings {
         enabled: row.enabled === true,
         title,
         body,
+        ...(titleEn && bodyEn ? { titleEn, bodyEn } : {}),
         href,
         channels: [...new Set(channels)] as EngagementChannel[],
         tags: [...new Set(tags)],

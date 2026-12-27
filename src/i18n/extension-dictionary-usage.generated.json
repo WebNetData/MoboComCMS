@@ -1,0 +1,1347 @@
+{
+  "ads:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "ads:admin": {
+    "keys": [],
+    "total": 361,
+    "en": 0
+  },
+  "ads:interface": {
+    "keys": [],
+    "total": 2,
+    "en": 0
+  },
+  "ai-assistant:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "ai-assistant:admin": {
+    "keys": [],
+    "total": 627,
+    "en": 0
+  },
+  "ai-assistant:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "analytics:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "analytics:admin": {
+    "keys": [],
+    "total": 123,
+    "en": 24
+  },
+  "analytics:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "announcement:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "announcement:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "announcement:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "automation:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "automation:admin": {
+    "keys": [],
+    "total": 196,
+    "en": 0
+  },
+  "automation:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "block-editor:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "block-editor:admin": {
+    "keys": [],
+    "total": 20,
+    "en": 0
+  },
+  "block-editor:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "businesses:public": {
+    "keys": [],
+    "total": 97,
+    "en": 5
+  },
+  "businesses:admin": {
+    "keys": [],
+    "total": 2,
+    "en": 0
+  },
+  "businesses:interface": {
+    "keys": [],
+    "total": 204,
+    "en": 21
+  },
+  "cinema:public": {
+    "keys": [],
+    "total": 60,
+    "en": 55
+  },
+  "cinema:admin": {
+    "keys": [],
+    "total": 257,
+    "en": 0
+  },
+  "cinema:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "classic-editor:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "classic-editor:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "classic-editor:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "community:public": {
+    "keys": [],
+    "total": 77,
+    "en": 0
+  },
+  "community:admin": {
+    "keys": [],
+    "total": 86,
+    "en": 0
+  },
+  "community:interface": {
+    "keys": [],
+    "total": 55,
+    "en": 0
+  },
+  "compare:public": {
+    "keys": [],
+    "total": 12,
+    "en": 0
+  },
+  "compare:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "compare:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "content-pdf:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "content-pdf:admin": {
+    "keys": [],
+    "total": 45,
+    "en": 0
+  },
+  "content-pdf:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "copyright:public": {
+    "keys": [],
+    "total": 8,
+    "en": 0
+  },
+  "copyright:admin": {
+    "keys": [],
+    "total": 24,
+    "en": 0
+  },
+  "copyright:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "core:public": {
+    "keys": [
+      "allCategories",
+      "amount",
+      "amountDue",
+      "billedTo",
+      "blog",
+      "contactSupportForPayment",
+      "date",
+      "days",
+      "description",
+      "discount",
+      "dueAt",
+      "emailLabel",
+      "errGeneric",
+      "gateway",
+      "haveAccount",
+      "howToPay",
+      "invoice",
+      "invoiceUnpaidHint",
+      "invoicesAdmin",
+      "issuedAt",
+      "loading",
+      "loggingIn",
+      "login",
+      "loginBtn",
+      "loginFailed",
+      "loginTitle",
+      "manualTransfer",
+      "minRead",
+      "myInvoices",
+      "nameLabel",
+      "noAccount",
+      "noPosts",
+      "paidAmount",
+      "passwordLabel",
+      "payRemaining",
+      "payWithCrypto",
+      "paymentHistory",
+      "provider",
+      "qty",
+      "register",
+      "registerBtn",
+      "registerTitle",
+      "relatedPosts",
+      "simultaneous",
+      "status",
+      "subtotal",
+      "tax",
+      "thankYouPurchase",
+      "total",
+      "viewSubscription",
+      "views",
+      "walletCreditApplied"
+    ],
+    "total": 652,
+    "en": 154
+  },
+  "core:admin": {
+    "keys": [
+      "accountSettings",
+      "actions",
+      "activatePanel",
+      "active",
+      "activeKeys",
+      "activeSubs",
+      "add",
+      "addExpense",
+      "addGateway",
+      "addInvoice",
+      "addNote",
+      "admin",
+      "all",
+      "amount",
+      "amountLabel",
+      "apiAccess",
+      "apiKey",
+      "avgOrderValue",
+      "balanceAfter",
+      "ban",
+      "billing",
+      "byCategory",
+      "byGateway",
+      "byPlan",
+      "cancel",
+      "chargeNotePlaceholder",
+      "chargeWallet",
+      "chargeWalletHint",
+      "collected",
+      "confirmDelete",
+      "content",
+      "copyIt",
+      "cover",
+      "create",
+      "createdAtLabel",
+      "credit",
+      "crmNotes",
+      "crypto",
+      "cryptoCurrencies",
+      "currency",
+      "customer",
+      "customers",
+      "customersCount",
+      "dashboard",
+      "date",
+      "days",
+      "deactivate",
+      "debit",
+      "defaultGateway",
+      "delete",
+      "description",
+      "disableSub",
+      "draft",
+      "edit",
+      "emailLabel",
+      "enableSub",
+      "envHint",
+      "errGeneric",
+      "expenseCategory",
+      "expenseTitle",
+      "expenses",
+      "expensesAdmin",
+      "expensesHint",
+      "extendBy",
+      "extendDays",
+      "feePercent",
+      "fiatCurrency",
+      "finance",
+      "financeAdmin",
+      "financeHint",
+      "gateway",
+      "gatewayDeactivatedInUse",
+      "gatewayFees",
+      "gatewayName",
+      "gatewaysAdmin",
+      "gatewaysHint",
+      "generatedPass",
+      "grossRevenue",
+      "gwConnected",
+      "gwFailed",
+      "gwIncomplete",
+      "gwNoneUsable",
+      "gwNoneUsableHint",
+      "instructionsOptional",
+      "invoice",
+      "invoiceNumber",
+      "invoicesAdmin",
+      "keysIn",
+      "lastLogin",
+      "leaveEmptyNoChange",
+      "ledger",
+      "ledgerHint",
+      "lifetimePaid",
+      "loading",
+      "logout",
+      "makeDefault",
+      "manageCustomer",
+      "manageExpenses",
+      "mapLocations",
+      "markPaid",
+      "minAmount",
+      "monthlyRevenue",
+      "months",
+      "myInvoices",
+      "myOrders",
+      "nameLabel",
+      "netProfit",
+      "newCustomer",
+      "noExpenses",
+      "noNotes",
+      "noOrders",
+      "noPayments",
+      "noSubs",
+      "noTickets",
+      "noTx",
+      "notSet",
+      "notes",
+      "openTickets",
+      "orders",
+      "ordersShort",
+      "overview",
+      "pageBuilder",
+      "paidWith",
+      "panelActive",
+      "panelInactive",
+      "panels",
+      "passAuto",
+      "paymentInstructions",
+      "paymentsCount",
+      "pendingOrders",
+      "phoneLabel",
+      "plan",
+      "plansAdmin",
+      "provider",
+      "published",
+      "recentActivity",
+      "recentOrders",
+      "recentPayments",
+      "refund",
+      "refunds",
+      "requests",
+      "resellers",
+      "resetDevices",
+      "resetTraffic",
+      "revenue",
+      "role",
+      "rotateLink",
+      "save",
+      "saveNote",
+      "saved",
+      "savedOk",
+      "search",
+      "searchPayments",
+      "secretKey",
+      "settingsAdmin",
+      "showInNav",
+      "siteUrl",
+      "slug",
+      "sortOrder",
+      "spentAt",
+      "stADMIN",
+      "stCANCELLED",
+      "stCUSTOMER",
+      "stEXPIRED",
+      "stFAILED",
+      "stPAID",
+      "stPENDING",
+      "stUNPAID",
+      "status",
+      "subsShort",
+      "subscriptions",
+      "supportEmail",
+      "supportTelegram",
+      "syncNow",
+      "testGateway",
+      "testing",
+      "tickets",
+      "ticketsShort",
+      "title",
+      "topCustomers",
+      "totalExpenses",
+      "txHistory",
+      "txId",
+      "type",
+      "unban",
+      "unpaidAmount",
+      "usdRate",
+      "viewAll",
+      "viewNotes",
+      "void",
+      "wallet",
+      "walletBalance"
+    ],
+    "total": 4376,
+    "en": 278
+  },
+  "core:interface": {
+    "keys": [
+      "accountCreated",
+      "accountDeleted",
+      "accountsUsed",
+      "actions",
+      "activeAccounts",
+      "activeSubs",
+      "admin",
+      "all",
+      "allowUnlimitedTraffic",
+      "amountLabel",
+      "bandwidth",
+      "browsePlans",
+      "buy",
+      "changePassword",
+      "choosePlan",
+      "closePanel",
+      "configNameHint",
+      "configNameLabel",
+      "configNamePlaceholder",
+      "confirmDelete",
+      "connect",
+      "contactSupport",
+      "copied",
+      "copy",
+      "copyLink",
+      "create",
+      "createAccount",
+      "createKey",
+      "currentPassword",
+      "customSpec",
+      "customerEmail",
+      "dashSub",
+      "days",
+      "daysLeft",
+      "deleteAccount",
+      "deleteConfirm",
+      "devices",
+      "devicesLabel",
+      "disable",
+      "disableSub",
+      "duration",
+      "editorAlignCenter",
+      "editorAlignLeft",
+      "editorAlignRight",
+      "editorBold",
+      "editorBullets",
+      "editorClear",
+      "editorCode",
+      "editorCodeInline",
+      "editorExitFullscreen",
+      "editorFullscreen",
+      "editorH2",
+      "editorH3",
+      "editorH4",
+      "editorHtmlSource",
+      "editorImage",
+      "editorImagePrompt",
+      "editorImageTooBig",
+      "editorItalic",
+      "editorLink",
+      "editorLinkPrompt",
+      "editorNumbers",
+      "editorParagraph",
+      "editorPlaceholder",
+      "editorQuote",
+      "editorRedo",
+      "editorRule",
+      "editorStrike",
+      "editorTaskList",
+      "editorUnderline",
+      "editorUndo",
+      "editorUploadImage",
+      "enable",
+      "enableSub",
+      "errGeneric",
+      "expires",
+      "inThisArticle",
+      "instantActivation",
+      "keyName",
+      "keyNameHint",
+      "keyPrefix",
+      "keyShownOnce",
+      "lastSynced",
+      "lastUsed",
+      "limitMaxDays",
+      "limitMaxDevices",
+      "limitTrafficPerAccount",
+      "linkChecking",
+      "linkDown",
+      "linkHealthy",
+      "loading",
+      "login",
+      "logout",
+      "manageDevices",
+      "miniAuthError",
+      "miniHome",
+      "miniNoTx",
+      "miniOpenInTelegram",
+      "miniOpenInTelegramHint",
+      "miniOrderCreated",
+      "miniPaid",
+      "miniPayWallet",
+      "miniPlans",
+      "miniRedirectPay",
+      "miniTransactions",
+      "miniWallet",
+      "monthly",
+      "mostPopular",
+      "myAccounts",
+      "myInvoices",
+      "myOrders",
+      "myPanel",
+      "mySubs",
+      "nameLabel",
+      "needHelp",
+      "newPlan",
+      "noAccounts",
+      "noDevices",
+      "noGatewayConfigured",
+      "noKeys",
+      "noOrders",
+      "noSubs",
+      "noTx",
+      "openConnectPage",
+      "passChanged",
+      "passWrong",
+      "password",
+      "payNow",
+      "perMonth",
+      "plan",
+      "price",
+      "quotaLeft",
+      "recentActivity",
+      "refresh",
+      "register",
+      "removeDevice",
+      "renewNow",
+      "requests",
+      "reseller",
+      "resellerDiscount",
+      "resellerInactive",
+      "resellerLink",
+      "resellerOverview",
+      "resellerPanel",
+      "resellerPanelSub",
+      "resellerPriceCustom",
+      "resetTraffic",
+      "revoke",
+      "revoked",
+      "save",
+      "saved",
+      "searchAccounts",
+      "server",
+      "share",
+      "simultaneous",
+      "specPlaceholderHint",
+      "stACTIVE",
+      "status",
+      "subLink",
+      "subUrl",
+      "supportCenter",
+      "sync",
+      "syncNow",
+      "telegramConnect",
+      "telegramDashHint",
+      "telegramTitle",
+      "toman",
+      "topUp",
+      "topUpHint",
+      "topUpNote",
+      "topUpTitle",
+      "topUpToCreate",
+      "topUpWallet",
+      "totalSpent",
+      "totalToppedUp",
+      "traffic",
+      "trafficGB",
+      "trafficGranted",
+      "trafficQuotaLeft",
+      "trafficUsed",
+      "txCount",
+      "txHistory",
+      "unknownDevice",
+      "unlimited",
+      "unpaidAmount",
+      "usage",
+      "usernameChecking",
+      "usernameFree",
+      "usernameHint",
+      "usernameOptional",
+      "usernameRules",
+      "usernameSub",
+      "usernameTaken",
+      "usernameTitle",
+      "usernameUse",
+      "viewPlans",
+      "wallet",
+      "walletBalance",
+      "walletCoversPlan",
+      "walletInsufficient",
+      "walletPartialBadge",
+      "walletPayHint",
+      "walletSub",
+      "welcomeBack",
+      "why3d",
+      "yourKeys"
+    ],
+    "total": 2885,
+    "en": 516
+  },
+  "download-guard:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "download-guard:admin": {
+    "keys": [],
+    "total": 142,
+    "en": 0
+  },
+  "download-guard:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "forms:public": {
+    "keys": [],
+    "total": 9,
+    "en": 0
+  },
+  "forms:admin": {
+    "keys": [],
+    "total": 466,
+    "en": 0
+  },
+  "forms:interface": {
+    "keys": [],
+    "total": 77,
+    "en": 0
+  },
+  "forum:public": {
+    "keys": [],
+    "total": 218,
+    "en": 0
+  },
+  "forum:admin": {
+    "keys": [],
+    "total": 314,
+    "en": 0
+  },
+  "forum:interface": {
+    "keys": [],
+    "total": 362,
+    "en": 3
+  },
+  "forwarder:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "forwarder:admin": {
+    "keys": [],
+    "total": 52,
+    "en": 0
+  },
+  "forwarder:interface": {
+    "keys": [],
+    "total": 5,
+    "en": 0
+  },
+  "games:public": {
+    "keys": [],
+    "total": 71,
+    "en": 6
+  },
+  "games:admin": {
+    "keys": [],
+    "total": 217,
+    "en": 0
+  },
+  "games:interface": {
+    "keys": [],
+    "total": 70,
+    "en": 0
+  },
+  "google-translate:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "google-translate:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "google-translate:interface": {
+    "keys": [],
+    "total": 4,
+    "en": 2
+  },
+  "hosting:public": {
+    "keys": [],
+    "total": 19,
+    "en": 0
+  },
+  "hosting:admin": {
+    "keys": [],
+    "total": 322,
+    "en": 0
+  },
+  "hosting:interface": {
+    "keys": [],
+    "total": 380,
+    "en": 0
+  },
+  "instore:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "instore:admin": {
+    "keys": [],
+    "total": 285,
+    "en": 0
+  },
+  "instore:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "journal:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "journal:admin": {
+    "keys": [
+      "content",
+      "cover",
+      "draft",
+      "excerpt",
+      "published",
+      "slug",
+      "special",
+      "status",
+      "title"
+    ],
+    "total": 184,
+    "en": 6
+  },
+  "journal:interface": {
+    "keys": [],
+    "total": 33,
+    "en": 16
+  },
+  "livechat:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "livechat:admin": {
+    "keys": [],
+    "total": 371,
+    "en": 0
+  },
+  "livechat:interface": {
+    "keys": [],
+    "total": 20,
+    "en": 1
+  },
+  "marketplace:public": {
+    "keys": [],
+    "total": 10,
+    "en": 0
+  },
+  "marketplace:admin": {
+    "keys": [],
+    "total": 72,
+    "en": 0
+  },
+  "marketplace:interface": {
+    "keys": [],
+    "total": 11,
+    "en": 0
+  },
+  "mega-menu:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "mega-menu:admin": {
+    "keys": [],
+    "total": 68,
+    "en": 0
+  },
+  "mega-menu:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "membership:public": {
+    "keys": [],
+    "total": 9,
+    "en": 9
+  },
+  "membership:admin": {
+    "keys": [],
+    "total": 137,
+    "en": 23
+  },
+  "membership:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "mobocom-pay:public": {
+    "keys": [],
+    "total": 26,
+    "en": 0
+  },
+  "mobocom-pay:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "mobocom-pay:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "music:public": {
+    "keys": [],
+    "total": 91,
+    "en": 81
+  },
+  "music:admin": {
+    "keys": [],
+    "total": 144,
+    "en": 3
+  },
+  "music:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "operations-monitor:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "operations-monitor:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "operations-monitor:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "page-builder:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "page-builder:admin": {
+    "keys": [],
+    "total": 60,
+    "en": 0
+  },
+  "page-builder:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "paywall:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "paywall:admin": {
+    "keys": [],
+    "total": 42,
+    "en": 0
+  },
+  "paywall:interface": {
+    "keys": [],
+    "total": 25,
+    "en": 0
+  },
+  "performance:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "performance:admin": {
+    "keys": [],
+    "total": 76,
+    "en": 0
+  },
+  "performance:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "popups:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "popups:admin": {
+    "keys": [],
+    "total": 80,
+    "en": 0
+  },
+  "popups:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "prompt-master:public": {
+    "keys": [],
+    "total": 80,
+    "en": 0
+  },
+  "prompt-master:admin": {
+    "keys": [],
+    "total": 2,
+    "en": 0
+  },
+  "prompt-master:interface": {
+    "keys": [],
+    "total": 281,
+    "en": 0
+  },
+  "publication-languages:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "publication-languages:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "publication-languages:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "remnawave-control:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "remnawave-control:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "remnawave-control:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "repository:public": {
+    "keys": [],
+    "total": 20,
+    "en": 0
+  },
+  "repository:admin": {
+    "keys": [],
+    "total": 297,
+    "en": 0
+  },
+  "repository:interface": {
+    "keys": [],
+    "total": 11,
+    "en": 0
+  },
+  "reseller:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "reseller:admin": {
+    "keys": [
+      "accounts",
+      "actions",
+      "active",
+      "activeAccounts",
+      "allowUnlimitedDays",
+      "allowUnlimitedTraffic",
+      "cancel",
+      "customerCard",
+      "deleteConfirm",
+      "deleted",
+      "disable",
+      "edit",
+      "editReseller",
+      "email",
+      "enable",
+      "errGeneric",
+      "limitDaysHint",
+      "limitMaxAccounts",
+      "limitMaxActive",
+      "limitMaxDays",
+      "limitMaxDevices",
+      "limitPerAccountHint",
+      "limitTrafficPerAccount",
+      "limitTrafficQuota",
+      "limitZeroHint",
+      "listPrice",
+      "loading",
+      "name",
+      "newReseller",
+      "noResellers",
+      "note",
+      "password",
+      "plan",
+      "plansCustomPriced",
+      "reseller",
+      "resellerCreated",
+      "resellerDeactivated",
+      "resellerDiscount",
+      "resellerEmailHint",
+      "resellerInactive",
+      "resellerLimits",
+      "resellerPrice",
+      "resellerPriceCustom",
+      "resellerPriceDiscount",
+      "resellerPriceHint",
+      "resellerPriceMode",
+      "resellerPricing",
+      "resellerVolumeHint",
+      "resellers",
+      "resellersSub",
+      "save",
+      "saved",
+      "status",
+      "trafficGranted",
+      "unlimited",
+      "walletBalance"
+    ],
+    "total": 6,
+    "en": 3
+  },
+  "reseller:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "reviews:public": {
+    "keys": [],
+    "total": 13,
+    "en": 0
+  },
+  "reviews:admin": {
+    "keys": [],
+    "total": 25,
+    "en": 0
+  },
+  "reviews:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "search:public": {
+    "keys": [],
+    "total": 46,
+    "en": 0
+  },
+  "search:admin": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "search:interface": {
+    "keys": [],
+    "total": 30,
+    "en": 4
+  },
+  "server-panel:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "server-panel:admin": {
+    "keys": [],
+    "total": 489,
+    "en": 0
+  },
+  "server-panel:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "social-publisher:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "social-publisher:admin": {
+    "keys": [],
+    "total": 66,
+    "en": 0
+  },
+  "social-publisher:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "software:public": {
+    "keys": [],
+    "total": 85,
+    "en": 4
+  },
+  "software:admin": {
+    "keys": [],
+    "total": 122,
+    "en": 0
+  },
+  "software:interface": {
+    "keys": [],
+    "total": 24,
+    "en": 1
+  },
+  "store:public": {
+    "keys": [],
+    "total": 72,
+    "en": 4
+  },
+  "store:admin": {
+    "keys": [
+      "active",
+      "category",
+      "cover",
+      "currency",
+      "description",
+      "englishTitle",
+      "price",
+      "slug",
+      "sortOrder",
+      "special",
+      "stock",
+      "title",
+      "unlimited"
+    ],
+    "total": 2072,
+    "en": 128
+  },
+  "store:interface": {
+    "keys": [],
+    "total": 701,
+    "en": 44
+  },
+  "vpn:public": {
+    "keys": [
+      "allPlansInclude",
+      "amount",
+      "bandwidth",
+      "choosePlan",
+      "comparison",
+      "createAccount",
+      "days",
+      "devices",
+      "duration",
+      "faq",
+      "faqAppsA",
+      "faqAppsQ",
+      "faqPayA",
+      "faqPayQ",
+      "faqWhenA",
+      "faqWhenQ",
+      "guarantee",
+      "heroTitleA",
+      "instantActivation",
+      "plan",
+      "planPricing",
+      "plansSub",
+      "plansTitle",
+      "securePayment",
+      "shop",
+      "support",
+      "trust",
+      "trustedBy",
+      "why3d",
+      "why4d"
+    ],
+    "total": 10,
+    "en": 9
+  },
+  "vpn:admin": {
+    "keys": [
+      "actions",
+      "activatePanel",
+      "active",
+      "activeOnSave",
+      "add",
+      "addPanel",
+      "adminPass",
+      "cancel",
+      "city",
+      "confirmDelete",
+      "connFail",
+      "connOk",
+      "country",
+      "countryFa",
+      "currency",
+      "customer",
+      "days",
+      "deactivate",
+      "delete",
+      "devicesLeft",
+      "disable",
+      "durationDays",
+      "edit",
+      "enable",
+      "errGeneric",
+      "expires",
+      "extend",
+      "extendDays",
+      "flag",
+      "inboundGroups",
+      "inboundGroupsHint",
+      "inbounds",
+      "inboundsPasarHint",
+      "internalSquads",
+      "internalSquadsHint",
+      "lat",
+      "leaveEmptyNoChange",
+      "lng",
+      "loadGroups",
+      "loadSquads",
+      "noGroupsOnPanel",
+      "noGroupsSelected",
+      "noPanelSet",
+      "noSquadsSelected",
+      "noSubsAdmin",
+      "panelActive",
+      "panelInactive",
+      "panelName",
+      "panelType",
+      "panelUrl",
+      "panelUser",
+      "panels",
+      "panelsAdmin",
+      "panelsHint",
+      "pasarUser",
+      "plan",
+      "plansAdmin",
+      "price",
+      "refreshList",
+      "remnaToken",
+      "revoke",
+      "save",
+      "selectPanel",
+      "simultaneous",
+      "sortOrder",
+      "special",
+      "status",
+      "subscriptions",
+      "sync",
+      "targetPanel",
+      "testConn",
+      "testing",
+      "trafficGB",
+      "trafficUsed"
+    ],
+    "total": 42,
+    "en": 13
+  },
+  "vpn:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "web-push:public": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  },
+  "web-push:admin": {
+    "keys": [],
+    "total": 19,
+    "en": 0
+  },
+  "web-push:interface": {
+    "keys": [],
+    "total": 0,
+    "en": 0
+  }
+}

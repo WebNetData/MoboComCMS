@@ -58,7 +58,8 @@ export function safeDocument(path: string, routing: Routing, studioPaths: Readon
   const alias = decision?.kind === 'redirect' ? publicAliasDecision(canonical, routing) : null
   const internal = alias?.kind === 'rewrite' ? alias.path : canonical
   if (publicProbePath(canonical) && publicProbePath(internal) && (
-    cloudEntries.has(internal) || extraDocument.test(internal)
+    cloudEntries.has(internal) || extraDocument.test(internal) || internal === '/plans'
+    || /^\/(?:u\/[a-z0-9_]{3,20}|shop\/[a-z0-9_-]+|ext\/[a-z0-9_-]+\/[a-z0-9_-]+)$/.test(internal)
     || validMarkupPath(internal, 'repository-index') || validMarkupPath(internal, 'repository-package')
     || Boolean(matchPermalink(canonical, routing.permalinks, aliases))
     || taxonomyBases.some(base => internal.startsWith(base + '/') && internal.slice(base.length + 1).split('/').length <= MAX_DEPTH)

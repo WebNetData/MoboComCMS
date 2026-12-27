@@ -65,6 +65,14 @@ export const getPackageRuntime = cache(async (locale: string): Promise<PublicPac
   return runtime
 })
 
+/** Enumerate the same publicly routable pages without rendering any package files. */
+export async function publicPackagePagePaths() {
+  const [site, runtime] = await Promise.all([getSiteConfig(), getPublicExtensionRuntime()])
+  const packages = await activePackages(site.themeId, runtime)
+  return packages.flatMap(({ manifest }) =>
+    (manifest.pages ?? []).map(page => packagePagePath(manifest.id, page.slug)))
+}
+
 /** A public page contributed by an enabled plugin package (or the active theme package). */
 export async function getPackagePage(id: string, slug: string, locale: string) {
   const site = await getSiteConfig()
