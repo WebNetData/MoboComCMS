@@ -82,7 +82,8 @@ export async function listingFacets(query: ShopQuery, now: Date) {
 
   function observe(row: SpecRow, card: Summary) {
     visitCategory(row.categoryId)
-    const specs = knownSpecs.size || selected.length ? specsFor(row, now.getTime()) : null
+    const hasSpecs = row.specifications !== '{}' || row.variants.some(variant => variant.active && variant.attributes !== '{}')
+    const specs = selected.length || (knownSpecs.size && hasSpecs) ? specsFor(row, now.getTime()) : null
     function keep(skip = '', facet?: [string, string]) {
       if (skip !== 'price' && ((query.min && card.price < query.min) || (query.max && card.price > query.max))) return false
       if (skip !== 'available' && query.available && !card.inStock) return false

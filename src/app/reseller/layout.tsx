@@ -1,4 +1,6 @@
 'use client'
+import '@/app/ticket-center.css'
+import '@/app/workspace-shell.css'
 
 import { useEffect, useRef, useState } from 'react'
 import { useSession, signOut } from 'next-auth/react'

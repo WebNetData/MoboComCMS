@@ -1,11 +1,14 @@
 'use client'
+import dynamic from 'next/dynamic'
 
 import { usePathname } from '@/platform/routing/navigation'
-import ContentRequest from '@/components/site/ContentRequest'
 import { DEMAND_SECTIONS } from '@/modules/support/domain/demand'
 import { useLowData } from '@/components/site/LowDataProvider'
 import ReportProblemControl from '@/components/site/ReportProblemControl'
 import styles from './site-utility-controls.module.css'
+
+const ContentRequest = dynamic(() => import('@/components/site/ContentRequest'))
+
 
 export default function SiteUtilityControls() {
   const { ready } = useLowData()

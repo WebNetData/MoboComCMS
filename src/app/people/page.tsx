@@ -1,3 +1,4 @@
+import '@/app/community.css'
 import type { Metadata } from 'next'
 import { requireModule } from '@/extensions/server/modules'
 import { getViewer } from '@/modules/membership/server/membership'

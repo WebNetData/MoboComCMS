@@ -1,5 +1,5 @@
 import { trackLanguage } from './media'
-import { subtitleLanguage } from './found-subtitles'
+import { subtitleLanguage } from './subtitle-language'
 
 /**
  * What a film file holds, read from its own track list when its subtitles are looked for (found-subtitles), and kept

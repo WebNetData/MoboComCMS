@@ -12,6 +12,8 @@ import { minorToNumber } from '@/shared/money'
 import { unitPrice } from '@/modules/store/server/pricing'
 import { publicProductOffer } from '@/modules/store/server/public-offer'
 import { catalogSearchBatches } from '@/modules/store/server/catalog-search'
+import { LISTING_SELECT, OFFER_VARIANTS, postgresListingBatches, type ListingRow } from '@/modules/store/server/catalog-listing-batches'
+import { ListingPrices } from '@/modules/store/server/catalog-listing-prices'
 import { simplePage } from '@/modules/store/server/catalog-simple-page'
 import { listingFacets } from '@/modules/store/server/catalog-listing-facets'
 import { normalizeDeviceModel } from '@/modules/catalog/domain/device-compatibility'
@@ -71,11 +73,6 @@ export type ProductCard = {
   createdAt: string
   excerpt: string
 }
-
-const OFFER_VARIANTS = {
-  orderBy: { id: 'asc' },
-  select: { id: true, active: true, price: true, priceMinor: true, memberPriceMinor: true, compareAtMinor: true, stock: true, attributes: true },
-} satisfies NonNullable<Prisma.ProductInclude['variants']>
 
 const CARD_INCLUDE = {
   brand: { select: { name: true, slug: true } },
@@ -285,15 +282,6 @@ export async function shopDivisions(): Promise<ShopDivision[]> {
 // ------------------------------------------------------------------ listing
 
 const LISTING_BATCH_SIZE = 500
-const LISTING_SELECT = {
-  id: true, categoryId: true, kind: true, digitalMode: true, sellerId: true,
-  stock: true, purchaseInfo: true, onlineSalePauses: true, specifications: true,
-  currency: true, price: true, priceMinor: true, memberPriceMinor: true, compareAtMinor: true,
-  saleEndsAt: true, saleChannel: true, soldCount: true, views: true, createdAt: true,
-  variants: OFFER_VARIANTS,
-} satisfies Prisma.ProductSelect
-
-type ListingRow = Prisma.ProductGetPayload<{ select: typeof LISTING_SELECT }>
 type PriceEntry = { id: number; inStock: boolean; discount: number; currency: string; rank: number }
 const rankValue: Record<ShopQuery['sort'], (row: ListingRow, price: number) => number> = {
   newest: row => -row.createdAt.getTime(),
@@ -321,7 +309,7 @@ async function* listingBatches(
     }, LISTING_BATCH_SIZE)) {
       const where = { AND: [scope, { id: { in: ids } }] }
       const [rows, brands] = await Promise.all([productRows(where), brandsFor(where)])
-      yield { rows, brands }
+      yield { rows, brands, rated: await ratings(rows.map(row => row.id)) }
     }
     return
   }
@@ -330,7 +318,7 @@ async function* listingBatches(
   for (;;) {
     const where = before === undefined ? scope : { AND: [scope, { id: { lt: before } }] }
     const [rows, brands] = await Promise.all([productRows(where), before === undefined ? brandsFor(scope) : []])
-    yield { rows, brands }
+    yield { rows, brands, rated: await ratings(rows.map(row => row.id)) }
     if (rows.length < LISTING_BATCH_SIZE) return
     before = rows[rows.length - 1].id
   }
@@ -352,9 +340,14 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     scope.digitalMode = 'FILES'
     scope.files = { some: { active: true } }
   }
-  if (query.model) scope.deviceCompatibility = { some: { normalizedModel: normalizeDeviceModel(query.model), status: 'COMPATIBLE' } }
+  const model = query.model ? normalizeDeviceModel(query.model) : undefined
+  if (model !== undefined) scope.deviceCompatibility = { some: { normalizedModel: model, status: 'COMPATIBLE' } }
   const audiences = typeof audience.audienceGroups === 'string' ? [audience.audienceGroups] : audience.audienceGroups.in
   const brand = query.brands.length ? { brand: { slug: { in: query.brands } } } : {}
+  // Extra audience constraints need Prisma's full predicate to remain authoritative.
+  const sqlScope = process.env.DATABASE_URL?.startsWith('postgres') && Object.keys(audience).every(key => key === 'audienceGroups')
+    ? { audience: audiences, categoryIds, kind: query.files ? 'VIRTUAL' : query.kind || undefined, files: query.files === true, model }
+    : null
 
   async function pageCards(visibleIds: number[], brandCounts: Map<number, number>) {
     const [productRows, rated, brandRows] = await Promise.all([
@@ -377,7 +370,7 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     }
   }
 
-  const direct = await simplePage(query, scope, brand, pageSize, settings.ordersPaused)
+  const direct = sqlScope ? await simplePage(query, sqlScope, pageSize, settings.ordersPaused, row => offerSummary(row, false, now)) : null
   if (direct) {
     const { visibleIds, brandCounts, quartiles, ...summary } = direct
     return {
@@ -398,14 +391,17 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
   let fallbackCurrency: string | undefined
   let priceCurrency: string | undefined
   let mixedCurrency = false
-  const prices: number[] = []
+  const prices = new ListingPrices()
+  let priceCount = 0
   let priceMin = Infinity, priceMax = -Infinity
-  for await (const { rows, brands } of listingBatches(scope, brand, query, audiences, categoryIds)) {
+  const batches = sqlScope
+    ? postgresListingBatches(sqlScope, query.q, query.brands, LISTING_BATCH_SIZE)
+    : listingBatches(scope, brand, query, audiences, categoryIds)
+  for await (const { rows, brands, rated } of batches) {
     for (const { brandId, _count } of brands) {
       if (brandId !== null) brandCounts.set(brandId, (brandCounts.get(brandId) ?? 0) + _count._all)
     }
     fallbackCurrency ??= rows[0]?.currency
-    const rated = await ratings(rows.map(row => row.id))
     for (const row of rows) {
       const { inStock, price, discount, currency } = offerSummary(row, settings.ordersPaused, now)
       const { matches, matchesWithoutPrice } = facets.observe(row, {
@@ -421,9 +417,10 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
       if (matchesWithoutPrice && !mixedCurrency) {
         priceCurrency ??= currency
         mixedCurrency = priceCurrency !== currency
-        if (mixedCurrency) prices.length = 0
+        if (mixedCurrency) prices.clear()
         else {
-          prices.push(price)
+          priceCount++
+          prices.add(price)
           priceMin = Math.min(priceMin, price)
           priceMax = Math.max(priceMax, price)
         }
@@ -444,8 +441,8 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
     tree, category: found, ...await pageCards(visibleIds, brandCounts),
     total, page, pages, capped: false,
     priceBounds: fallbackCurrency === undefined ? { min: 0, max: 0 } : { min, max },
-    priceSteps: priceBuckets(prices),
-    priceRange: prices.length > 1 ? { min: Math.floor(priceMin), max: Math.ceil(priceMax) } : null,
+    priceSteps: bucketEdges(prices.quartiles()),
+    priceRange: !mixedCurrency && priceCount > 1 ? { min: Math.floor(priceMin), max: Math.ceil(priceMax) } : null,
     priceCurrency: !mixedCurrency ? priceCurrency ?? null : null,
     ...facets.result(),
     currency: list[0]?.currency || fallbackCurrency || 'IRT',
@@ -454,9 +451,9 @@ export async function shopListing(query: ShopQuery, pageSize = 24) {
 
 /** Four price ranges with round edges from the listed prices (none for a handful of products). */
 export function priceBuckets(prices: number[]): { min: number; max: number }[] {
-  const sorted = prices.filter((price) => price > 0).sort((a, b) => a - b)
-  if (sorted.length < 6) return []
-  return bucketEdges([0.25, 0.5, 0.75].map(at => sorted[Math.floor(at * (sorted.length - 1))]))
+  const distribution = new ListingPrices()
+  for (const price of prices) distribution.add(price)
+  return bucketEdges(distribution.quartiles())
 }
 
 function bucketEdges(quartiles: number[]) {
@@ -511,10 +508,6 @@ export async function relatedProducts(product: { id: number; categoryId: number 
 /** Best-effort view counter (never blocks the page). */
 export function countProductView(id: number) {
   void db.product.update({ where: { id }, data: { views: { increment: 1 } } }).catch(() => {})
-}
-
-export async function brandBySlug(slug: string) {
-  return db.productBrand.findUnique({ where: { slug } })
 }
 
 // ------------------------------------------------------------------ file store

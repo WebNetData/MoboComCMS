@@ -1,3 +1,9 @@
+## Store, route loading and monitoring after PR #669 — 2026-12-27
+
+Source `1f36e97d` on `perf/platform-scale-1748`, based on `93e9ba22`. See the [scale review](../audits/2026-12-27-platform-scale.md) for before/after results, scope limits and rollback. Reproduce the Store comparison on isolated PostgreSQL with `node --expose-gc scripts/store-search-intent.connected.cjs --measure-listings`. Run `node scripts/measure-route-assets.cjs` after a trusted Production build. Keep each revision's JSON separate.
+
+Monitoring groups are process-local. Save and compare a browser baseline only with similar traffic. Large variant and specification catalogs still use the general batched path. Review the remaining cycles and cleanup candidates against their public entry points before future changes. Keep local worktrees and the source mount intact.
+
 ## Platform review 2026-12-27
 
 Source `d02a1ec5` on `perf/platform-stability-1748`, based on `8dffd743`. Local development uses the existing `mobocom-local / mobocom-app` on port 3000. No migration, payment write, package upgrade or public URL change.

@@ -16,46 +16,22 @@ import '@/themes/code/orbital/chrome.css'
 import './application-polish.css'
 import './fonts.css'
 import './editor-fonts.css'
-import './ticket-center.css'
 import './subscription-hub.css'
 import './store-design.css'
-import './journal-design.css'
-import './journal-post-styles.css'
 import './language-menu.css'
 import './media-design.css'
-import './forum.css'
 import './engage.css'
-import './shipping.css'
 import './megamenu.css'
 import './taxonomy.css'
 import './software-portal.css'
 import './games-portal.css'
 import './games-posts.css'
-import './journal-liona.css'
 import './store-front.css'
-import './store-marketing.css'
-import './store-pro.css'
-import './store-shop.css'
-import './store-cards.css'
-import './celebrities.css'
-import './admin-uploads.css'
-import './community.css'
 import './account-home.css'
-import './dashboard-tidy.css'
-import './auth.css'
-import './store-admin.css'
-import './server-panel.css'
-import './dashboard-shell.css'
-import './workspace-shell.css'
-import './official-invoice.css'
-import './invoice-desk.css'
 import './paywall.css'
-import './marketplace.css'
 import './livechat.css'
 import './promo.css'
 import './brand.css'
-import './formbuilder.css'
-import './forms-pro.css'
 import Providers from '@/components/Providers'
 import { LocaleProvider } from '@/i18n/LocaleProvider'
 import LocaleSetter from '@/i18n/LocaleSetter'
@@ -185,20 +161,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (requestHeaders.get(RECOVERY_LOGIN_HEADER) === '1') {
     return <html lang="fa" dir="rtl" data-theme="dark" data-core-recovery="" translate="no"><body><LocaleProvider locale="fa">{children}</LocaleProvider></body></html>
   }
-  const locale = await getServerLocale()
-  const theme = await getServerTheme()
+  const [locale, theme] = await Promise.all([getServerLocale(), getServerTheme()])
   // The nonce of this response (set by the middleware); the one inline script written here carries it.
   const sent = requestHeaders.get('x-nonce')
   const nonce = isNonce(sent) ? sent : undefined
   const studioPreview = requestHeaders.get(STUDIO_PREVIEW_HEADER) === '1'
-  const siteCode = studioPreview ? [] : await siteCodeForRender()
   // Set by the middleware for the people who run a section that is in maintenance: they see it as it is, and are told.
   const previewed = requestHeaders.get('x-maintenance-preview')
   const siteClosed = requestHeaders.get('x-site-maintenance') === '1'
   const previewSection = isMaintenanceSection(previewed) ? MAINTENANCE_SECTIONS.find((item) => item.id === previewed) : null
-  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy, entryHosts] = await Promise.all([organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale), loadRoutingState(), getAutomaticForwarderPolicy(), loadSectionHosts().catch(() => null)])
-  const lowDataEnabled = (await cookies()).get('mobocom-low-data')?.value === '1'
-  const sectionNames = await getSectionNames().catch(() => ({}))
+  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy, entryHosts, siteCode, sectionNames, cookieStore] = await Promise.all([
+    organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale),
+    loadRoutingState(), getAutomaticForwarderPolicy(), loadSectionHosts().catch(() => null),
+    studioPreview ? [] : siteCodeForRender(), getSectionNames().catch(() => ({})), cookies(),
+  ])
+  const lowDataEnabled = cookieStore.get('mobocom-low-data')?.value === '1'
   const routeAliases = publicRouteAliases(routing.aliases)
   setRouteAliases(routeAliases)
   // Menus never link into disabled feature modules (e.g. /blog while the journal is off) — for every theme.
@@ -220,7 +197,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     languageLinks[toPublicPath('/blog')] = '/' + storedLanguage + '/blog'
   }
   const scope = !studioPreview && editionsConfig.widget && translation?.enabled ? requestHeaders.get(TRANSLATION_SCOPE_HEADER) : null
-  const translationCookie = scope === 'public' || scope === 'guest' ? (await cookies()).get('googtrans')?.value : undefined
+  const translationCookie = scope === 'public' || scope === 'guest' ? cookieStore.get('googtrans')?.value : undefined
   const requestedTarget = translationTarget(translationCookie)
   const allowWidget = !storedLanguage || (storedLanguage === requestedTarget && translation?.settings.translate_gaps !== false)
   const target = allowWidget && offeredTranslationLanguages(translation?.settings.languages).includes(requestedTarget) ? requestedTarget : ''
@@ -252,6 +229,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={documentLanguage} data-scroll-behavior="smooth" translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} data-studio-theme={studioTheme?.id} style={tokens} suppressHydrationWarning>
       <head>
+        {locale === 'fa' && fonts.body === defaultSiteFonts('fa').body && <link rel="preload" as="font" href="/fonts/1abbc144918f74fd-s.p.woff2" type="font/woff2" crossOrigin="anonymous" />}
         {!studioTheme && locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
         {site.customCss?.trim() ? <style data-site-custom dangerouslySetInnerHTML={{ __html: safeCustomCss(site.customCss) }} /> : null}

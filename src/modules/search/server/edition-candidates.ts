@@ -53,6 +53,10 @@ export async function editionCandidates(options: {
   const normalize = (value: Prisma.Sql) => Prisma.sql`regexp_replace(
     translate(lower(${value}), ${letters}, ${replacements}), ${separators}, ' ', 'g'
   )`
+  // Plain ASCII words separated by single spaces already have canonical boundaries.
+  // Leave other whitespace, punctuation and non-ASCII input to the full normalizer.
+  const title = Prisma.sql`CASE WHEN candidate.title COLLATE "C" ~ '^[A-Za-z0-9]+( [A-Za-z0-9]+)*$'
+    THEN lower(candidate.title) ELSE ${normalize(Prisma.sql`candidate.title`)} END`
   const publicationRules: Prisma.Sql[] = []
   if (includePages) publicationRules.push(Prisma.sql`edition.kind = 'pages' AND page.status = 'PUBLISHED'`)
   if (includePosts) publicationRules.push(Prisma.sql`edition.kind = 'posts' AND post.status = 'PUBLISHED'
@@ -95,8 +99,11 @@ export async function editionCandidates(options: {
     SELECT candidate.source, candidate.type, candidate.id
     FROM (${Prisma.join(sources, ' UNION ALL ')}) AS candidate(source, type, id, title, summary, body, published)
     CROSS JOIN LATERAL (
-      SELECT ${normalize(Prisma.sql`candidate.title`)} AS title,
-        ${normalize(Prisma.sql`concat_ws(' ', candidate.title, candidate.summary)`)} AS metadata
+      SELECT ${title} AS title,
+        ${titleOnly ? Prisma.sql`''` : normalize(Prisma.sql`concat_ws(' ', candidate.title, candidate.summary)`)} AS metadata
+      -- Keep the projection intact. Flattening repeats Unicode normalization
+      -- for every trigram of a typo, and for both metadata and body matches.
+      OFFSET 0
     ) AS normalized
     WHERE (${titleOnly ? titleTypoMatch(tokens) : Prisma.sql`CASE WHEN ${matches(Prisma.sql`normalized.metadata`)} THEN true
       ELSE ${matches(Prisma.sql`concat_ws(' ', normalized.metadata, candidate.body)`)}

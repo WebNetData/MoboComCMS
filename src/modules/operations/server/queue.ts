@@ -252,13 +252,29 @@ export async function runQueue(budgetMs = 45_000, kinds?: string[]) {
       if (failed.count) logEvent('error', 'queue.job_failed', { jobId: job.id, kind: job.kind, attempts, error: message })
     }
   }
-  // Finished rows are kept for a week.
-  if (ran) await db.backgroundJob.deleteMany({ where: { status: { in: ['DONE', 'FAILED'] }, finishedAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } })
   return { ran }
+}
+
+/** One bounded maintenance pass, shared by built-in and external schedulers. */
+export async function pruneFinishedJobs() {
+  const { acquireLease } = await import('@/modules/settings/server')
+  if (!await acquireLease('jobs.queue-retention', 5 * 60_000)) return 0
+  const expired = { status: { in: ['DONE', 'FAILED'] }, finishedAt: { lt: new Date(Date.now() - 7 * 86_400_000) } }
+  const rows = await db.backgroundJob.findMany({
+    where: expired, select: { id: true }, orderBy: [{ finishedAt: 'asc' }, { id: 'asc' }], take: 500,
+  })
+  if (!rows.length) return 0
+  // A manual retry can return a failed job to the queue after the read.
+  return (await db.backgroundJob.deleteMany({ where: { ...expired, id: { in: rows.map(row => row.id) } } })).count
 }
 
 export async function runScheduledQueue(budgetMs?: number) {
   if (!runtimeOwnsBackgroundWork()) return { ran: 0 }
+  try {
+    await pruneFinishedJobs()
+  } catch (error) {
+    logEvent('error', 'queue.retention_failed', { errorName: error instanceof Error ? error.name : 'unknown' })
+  }
   try {
     const { runManagementReviews } = await import('@/modules/ai/server/management-review')
     await runManagementReviews()

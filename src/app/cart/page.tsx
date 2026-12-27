@@ -1,3 +1,7 @@
+import '@/app/dashboard-tidy.css'
+import '@/app/shipping.css'
+import '@/app/store-pro.css'
+import '@/app/store-cards.css'
 import { CartView, cartMetadata } from '@/modules/store/server/pages/cart'
 import { resolvePublicCartLanguage } from '@/modules/store/server/cart-language'
 

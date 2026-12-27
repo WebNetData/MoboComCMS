@@ -250,7 +250,19 @@ export async function kvHealth() {
 // ------------------------------------------------------------------ read-through cache
 
 const local = new Map<string, { value: unknown; expires: number }>()
-const inflight = new Map<string, Promise<unknown>>()
+type Load = { result: Promise<unknown>; write?: Promise<unknown> }
+const inflight = new Map<string, Load>()
+const invalidations = new Map<Promise<void>, string>()
+const MAX_LOCAL_ENTRIES = 5_000
+
+function remember(key: string, value: unknown, ttl: number) {
+  local.delete(key)
+  if (local.size >= MAX_LOCAL_ENTRIES) {
+    const oldest = local.keys().next()
+    if (!oldest.done) local.delete(oldest.value)
+  }
+  local.set(key, { value, expires: Date.now() + ttl })
+}
 export const cacheStats = { hits: 0, misses: 0, errors: 0 }
 /** Local copies are short-lived so instances converge quickly after a write elsewhere. */
 const LOCAL_TTL_MS = 5_000
@@ -264,34 +276,56 @@ export async function cached<T>(key: string, ttlMs: number, load: () => Promise<
   const hit = local.get(key)
   if (hit && hit.expires > now) { cacheStats.hits++; return hit.value as T }
   const pending = inflight.get(key)
-  if (pending) return pending as Promise<T>
-  const task = (async () => {
+  if (pending) return pending.result as Promise<T>
+  // A read started after a write must not join an older load or read a Redis
+  // value that is about to be removed. Unrelated prefixes proceed independently.
+  const barriers = [...invalidations].filter(([, prefix]) => key.startsWith(prefix)).map(([task]) => task)
+  const flight: Load = { result: Promise.resolve().then(async () => {
+    if (barriers.length) await Promise.all(barriers)
     const store = await kv()
     if (store.kind === 'redis') {
       const raw = await store.get(`c:${key}`).catch(() => { cacheStats.errors++; return null })
       if (raw !== null) {
-        cacheStats.hits++
-        const value = JSON.parse(raw, reviveBigInt) as T
-        local.set(key, { value, expires: Date.now() + Math.min(LOCAL_TTL_MS, ttlMs) })
-        return value
+        try {
+          const value = JSON.parse(raw, reviveBigInt) as T
+          cacheStats.hits++
+          if (inflight.get(key) === flight) remember(key, value, Math.min(LOCAL_TTL_MS, ttlMs))
+          return value
+        } catch { cacheStats.errors++ }
       }
     }
     cacheStats.misses++
     const value = await load()
-    local.set(key, { value, expires: Date.now() + (store.kind === 'redis' ? Math.min(LOCAL_TTL_MS, ttlMs) : ttlMs) })
-    if (local.size > 5000) for (const [k, row] of local) if (row.expires <= Date.now()) local.delete(k)
-    if (store.kind === 'redis') await store.set(`c:${key}`, JSON.stringify(value, replaceBigInt), ttlMs).catch(() => { cacheStats.errors++ })
+    if (inflight.get(key) !== flight) return value
+    remember(key, value, store.kind === 'redis' ? Math.min(LOCAL_TTL_MS, ttlMs) : ttlMs)
+    if (store.kind === 'redis') {
+      flight.write = store.set(`c:${key}`, JSON.stringify(value, replaceBigInt), ttlMs).catch(() => { cacheStats.errors++ })
+      await flight.write
+    }
     return value
-  })().finally(() => inflight.delete(key))
-  inflight.set(key, task)
-  return task
+  }).finally(() => {
+    if (inflight.get(key) === flight) inflight.delete(key)
+  }) }
+  inflight.set(key, flight)
+  return flight.result as Promise<T>
 }
 
 /** Drops cached values whose key starts with `prefix` (here and in the shared store). */
 export async function invalidate(prefix: string) {
   for (const key of local.keys()) if (key.startsWith(prefix)) local.delete(key)
-  const store = await kv()
-  if (store.kind === 'redis') await store.delPrefix(`c:${prefix}`).catch(() => { cacheStats.errors++ })
+  const writes: Promise<unknown>[] = []
+  for (const [key, flight] of inflight) {
+    if (!key.startsWith(prefix)) continue
+    inflight.delete(key)
+    if (flight.write) writes.push(flight.write)
+  }
+  const task = (async () => {
+    if (writes.length) await Promise.all(writes)
+    const store = await kv()
+    if (store.kind === 'redis') await store.delPrefix(`c:${prefix}`).catch(() => { cacheStats.errors++ })
+  })()
+  invalidations.set(task, prefix)
+  try { await task } finally { invalidations.delete(task) }
 }
 
 function replaceBigInt(_key: string, value: unknown) { return typeof value === 'bigint' ? { __bigint: value.toString() } : value }

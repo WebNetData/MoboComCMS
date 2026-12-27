@@ -2,6 +2,7 @@ import { DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
 import Link from '@/components/AppLink'
+import SiteImage from '@/components/media/SiteImage'
 import type { CSSProperties, ReactNode } from 'react'
 import { cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
 import { getBuilderLandingData, type BuilderLanding } from '@/modules/site/server/homepage'
@@ -17,8 +18,7 @@ import { getModuleStates } from '@/extensions/server/modules'
 import { SOCIAL_NETWORKS, toEmbedUrl, type BuilderCode, type BuilderDoc, type BuilderSection, type BuilderWidget, type SlotWidgetType } from '@/modules/site/domain/builder'
 import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { listUserTemplates } from '@/modules/site/server/builder'
-import PlanCards from '@/components/PlanCards'
-import PublicForm from '@/components/site/PublicForm'
+import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
 import NetworkGlobe from '@/components/site/NetworkGlobe'
 import AdvancedCode from '@/components/content/builder/AdvancedCode'
 import { formatAmount } from '@/shared/money/format'
@@ -289,7 +289,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
         <div className="br-quotes">{itemsOf(props.items).map((item, index) => { const quote = pick(locale, item.quote, item.quoteEn); const avatar = safeSrc(item.avatar); return quote ? <figure className="br-quote" style={radius} key={index}>
           <blockquote>{quote}</blockquote>
-          <figcaption>{avatar ? <img src={avatar} alt="" loading="lazy" /> : <span className="br-quote-initial" aria-hidden="true">{(item.name || '؟').trim().slice(0, 1)}</span>}<span><strong>{item.name || ''}</strong><small>{pick(locale, item.role, item.roleEn)}</small></span></figcaption>
+          <figcaption>{avatar ? <SiteImage source={avatar} requestWidth={160} alt="" loading="lazy" decoding="async" /> : <span className="br-quote-initial" aria-hidden="true">{(item.name || '؟').trim().slice(0, 1)}</span>}<span><strong>{item.name || ''}</strong><small>{pick(locale, item.role, item.roleEn)}</small></span></figcaption>
         </figure> : null })}</div>
       </>)
     }
@@ -304,7 +304,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const pictures = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '' })).filter((item) => item.src)
       if (!pictures.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
       return frame(widget, ctx, <div className="br-gallery" style={{ ['--br-gallery-cols' as string]: ['2', '3', '4', '5'].includes(props.columns) ? props.columns : '3' }}>
-        {pictures.map((picture, index) => <a key={index} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><img src={picture.src} alt={picture.alt} loading="lazy" /></a>)}
+        {pictures.map((picture, index) => <a key={index} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
       </div>)
     }
     case 'accordion': {

@@ -4,12 +4,25 @@ const prisma = new PrismaClient(), seed = `queue-jobs-${Date.now()}`
 const baseline = process.env.QUEUE_JOBS_BASELINE
 const state = {fail: false, runs: 0}
 const own = args => ({...args, where: {...args.where, dedupeKey: {startsWith: seed}}})
-const jobs = new Proxy(prisma.backgroundJob, {get(target, key) {return ['findFirst', 'updateMany', 'deleteMany'].includes(key) ? args => target[key](own(args)) : typeof target[key] === 'function' ? target[key].bind(target) : target[key]}})
+const jobs = new Proxy(prisma.backgroundJob, {get(target, key) {return ['findFirst', 'findMany', 'updateMany', 'deleteMany'].includes(key) ? async args => {
+ if (key === 'deleteMany' && state.retry) {
+   await prisma.backgroundJob.update({ where: { id: state.retry }, data: { status: 'QUEUED', runAt: new Date(Date.now() + 60000) } })
+   state.retry = null
+ }
+ return target[key](own(args))
+} : typeof target[key] === 'function' ? target[key].bind(target) : target[key]}})
 const db = new Proxy(prisma, {get(target, key) {return key === 'backgroundJob' ? jobs : typeof target[key] === 'function' ? target[key].bind(target) : target[key]}})
 // QUEUE_JOBS_BASELINE=<git ref> runs the queue of that revision to reproduce the old behaviour.
 const file = 'src/modules/operations/server/queue.ts'
 const source = baseline ? execFileSync('git', ['show', `${baseline}:${file}`], {encoding: 'utf8'}) : fs.readFileSync(file, 'utf8')
 const mocks = {
+ '@/modules/settings/server': { acquireLease: async (name, ttl) => {
+   assert.equal(name, 'jobs.queue-retention')
+   assert.equal(ttl, 300000)
+   if (state.leased) return false
+   state.leased = true
+   return true
+ } },
  '@/platform/database/prisma': {db},
  '@/platform/observability/logger': {logEvent: () => {}},
  '@/modules/site/server/images': {clearImageCache: async () => {state.runs++; if (state.fail) throw new Error('disk unavailable'); return {cleared: 3}}},
@@ -82,6 +95,20 @@ async function main() {
  const before = state.runs
  assert.deepEqual(await queue.runQueue(20_000), {ran: 1}); assert.equal(state.runs, before + 1)
  await assert.rejects(queue.enqueue('retired.kind'), /unknown job kind/)
+ const finishedAt = new Date(Date.now() - 8 * 86400000)
+ const old = await job({status:'DONE', finishedAt})
+ const retry = await job({status:'FAILED', finishedAt})
+ const recent = await job({status:'DONE', finishedAt:new Date()})
+ const waiting = await job({status:'QUEUED', runAt:new Date(Date.now() + 60000), finishedAt})
+ state.retry = retry.id
+ assert.equal(await queue.pruneFinishedJobs(), 1)
+ assert.equal(await prisma.backgroundJob.findUnique({where:{id:old.id}}), null)
+ assert.equal((await read(retry)).status, 'QUEUED')
+ assert.equal((await read(waiting)).attempts, 0)
+ assert.equal((await read(recent)).status, 'DONE')
+ const later = await job({status:'FAILED', finishedAt})
+ assert.equal(await queue.pruneFinishedJobs(), 0)
+ assert.equal((await read(later)).status, 'FAILED')
  console.log('PostgreSQL unknown kind failed, five-times-interrupted job stopped, interrupted job retried, Admin retry, backoff and final failure, live lease kept, concurrent same-key enqueue passed')
 }
 main().catch(error => {console.error(error); process.exitCode = 1}).finally(async () => {

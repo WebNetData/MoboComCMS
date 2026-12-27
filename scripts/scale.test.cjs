@@ -57,12 +57,91 @@ test('read-through cache shares one load between concurrent misses and invalidat
   assert.equal(loads, 2)
 })
 
+test('invalidating while a load runs retires it without evicting its replacement', async () => {
+  const { cached, invalidate } = load('src/platform/cache/kv')
+  const started = Promise.withResolvers(), old = Promise.withResolvers(), fresh = Promise.withResolvers()
+  const original = cached('race:x', 10000, () => { started.resolve(); return old.promise })
+  await started.promise
+  await invalidate('race:')
+  const replacement = cached('race:x', 10000, () => fresh.promise)
+  old.resolve('old')
+  assert.equal(await original, 'old')
+  const joined = cached('race:x', 10000, async () => 'duplicate')
+  fresh.resolve('fresh')
+  assert.deepEqual(await Promise.all([replacement, joined]), ['fresh', 'fresh'])
+  assert.equal(await cached('race:x', 10000, async () => 'unexpected'), 'fresh')
+})
+
+test('malformed Redis values fall back to source and invalidation orders pending writes', async () => {
+  const { cached, invalidate, cacheStats } = load('src/platform/cache/kv')
+  const state = globalThis.__mobocomKvState
+  const saved = state.store
+  const writing = Promise.withResolvers(), complete = Promise.withResolvers()
+  let raw = '{invalid'
+  try {
+    state.store = Promise.resolve({ kind: 'redis', get: async () => raw,
+      set: async (_, data) => { writing.resolve(); await complete.promise; raw = data },
+      delPrefix: async () => { raw = null },
+    })
+    const errors = cacheStats.errors
+    const original = cached('broken:x', 10000, async () => 1)
+    await writing.promise
+    const clearing = invalidate('broken:')
+    const replacement = cached('broken:x', 10000, async () => 2)
+    complete.resolve()
+    await Promise.all([original, clearing])
+    assert.equal(await replacement, 2)
+    assert.equal(raw, '2')
+    assert.equal(cacheStats.errors, errors + 1)
+  } finally { state.store = saved }
+})
+
+test('read-through cache bounds even long-lived local entries', async () => {
+  const { cached, invalidate } = load('src/platform/cache/kv')
+  for (let i = 0; i <= 5000; i++) await cached('bounded:' + i, 3600000, async () => i)
+  assert.equal(await cached('bounded:0', 3600000, async () => -1), -1)
+  assert.equal(await cached('bounded:5000', 3600000, async () => -1), 5000)
+  await invalidate('bounded:')
+})
+
+test('a confirmed value-only lease refresh skips settings invalidation, unknown writes still invalidate', async () => {
+  const calls = []
+  let middleware
+  const saved = [globalThis.prisma, globalThis.__mobocomDbHook]
+  globalThis.prisma = { $use: fn => { middleware = fn }, $queryRawUnsafe: async () => [] }
+  globalThis.__mobocomDbHook = false
+  try {
+    require('./connected-source-loader.cjs')({
+      '@/platform/observability/metrics': { recordQuery() {} },
+      '@/platform/cache/kv': { invalidate: async key => calls.push(key) },
+    })('src/platform/database/prisma.ts')
+    const write = args => middleware({ model: 'Setting', action: 'updateMany', args }, async () => 1)
+    assert.equal(await write({ where: { key: 'lease.worker' }, data: { value: 'later' } }), 1)
+    assert.deepEqual(calls, [])
+    await write({ where: { key: 'lease.worker' }, data: { key: 'ordinary' } })
+    await write({ where: { key: 'ordinary' }, data: { value: 'new' } })
+    await write({ where: {}, data: { value: 'new' } })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, ['settings:', 'settings:', 'settings:'])
+  } finally { [globalThis.prisma, globalThis.__mobocomDbHook] = saved }
+})
+
 test('rate limiter blocks over the limit and resets after the window', async () => {
   const { rateLimitHit } = load('src/platform/http/rate-limit')
   for (let i = 0; i < 3; i++) assert.equal(rateLimitHit('rl-test', 3, 60).ok, true)
   assert.equal(rateLimitHit('rl-test', 3, 60).ok, false)
   await new Promise((r) => setTimeout(r, 80))
   assert.equal(rateLimitHit('rl-test', 3, 60).ok, true)
+})
+
+test('HTTP timings use fixed groups and retain only the last 128 requests', () => {
+  const { timingGroup, recordHttpTiming, httpTimingSnapshot } = load('src/platform/observability/http-timing')
+  assert.equal(timingGroup('/api/products/987?user=private'), '/api/products')
+  assert.equal(timingGroup('/account/private'), '/account')
+  assert.equal(timingGroup('/api/unknown-secret/token'), '/api/…')
+  assert.equal(timingGroup('/_next/static/file.js'), null)
+  for (let i = 1; i <= 130; i++) recordHttpTiming('/api/products', i, i === 129 ? 500 : 200)
+  assert.deepEqual(httpTimingSnapshot().find(r => r.group === '/api/products'), { group: '/api/products', count: 128, p95: 124, failures: 1 })
 })
 
 test('web vitals: percentiles and Google thresholds', () => {

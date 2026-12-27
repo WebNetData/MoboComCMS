@@ -1,3 +1,4 @@
+import { FileError } from './file-error'
 import fs from 'node:fs/promises'
 import { createReadStream, createWriteStream } from 'node:fs'
 import path from 'node:path'
@@ -16,9 +17,7 @@ import { IMAGE_WIDTHS } from '@/shared/media/image'
 // download host address when one is set (e.g. https://dl.mobocom.net),
 // otherwise through /files/… on the site itself.
 
-export class FileError extends Error {
-  constructor(message: string, readonly status = 400) { super(message) }
-}
+export { FileError }
 
 export const filesRoot = () => path.resolve(env('DOWNLOADS_ROOT') || path.join(process.cwd(), 'storage', 'downloads'))
 const incoming = () => path.join(filesRoot(), '.incoming')

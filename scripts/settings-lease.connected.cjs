@@ -10,7 +10,11 @@ function load() {
   const code = ts.transpileModule(fs.readFileSync('src/modules/settings/server.ts', 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020}}).outputText
   new Function('require', 'module', 'exports', code)(name => {
     if (name === '@/platform/database/prisma') return {db}
-    if (name === '@/platform/cache/kv') return {cached: (_key, _ttl, fn) => fn()}
+    if (name === '@/modules/settings/server/general' || name === '@/modules/settings/server/section-history') return {}
+    if (name === '@/platform/cache/kv') return {cached: (key, _ttl, fn) => {
+      assert(!key.startsWith('settings:key:lease.'), 'lease reads cannot use the shared settings cache')
+      return fn()
+    }}
     throw Error(`Unexpected dependency ${name}`)
   }, mod, mod.exports)
   return mod.exports
@@ -28,6 +32,7 @@ async function main() {
   assert.equal((await contenders()).filter(Boolean).length, 1, 'one winner when expired')
   assert.ok((await db.setting.findUniqueOrThrow({where: {key}})).value > held.value)
   assert.equal((await service.getSettings())[key], undefined, 'lease rows remain outside ordinary settings reads')
+  assert.equal(await service.readJsonSetting(key), undefined)
   assert.equal(await db.setting.count({where: {key}}), 1)
   assert.deepEqual(errors, [], 'contention must not emit Prisma errors')
   console.log(`${process.env.SQLITE_PRISMA_CLIENT ? 'SQLite' : 'PostgreSQL'}: 20-way first/held/expired lease contention, unchanged held expiry, settings exclusion and zero Prisma error events passed`)

@@ -1,3 +1,4 @@
+import '@/app/journal-design.css'
 import PageView from '@/modules/site/server/pages/p/[slug]/page'
 
 export const dynamic = 'force-dynamic'

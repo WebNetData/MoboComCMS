@@ -143,7 +143,8 @@ test('chat wiring: messages and status changes are announced; streams catch up f
   assert.match(read('src/app/api/chat/stream/route.ts'), /GET_visitorStream as GET/)
   assert.match(read('src/app/api/admin/chat/stream/route.ts'), /GET_agentStream as GET/)
   // Widget and console fall back to polling when the stream is unavailable
-  const widget = read('src/plugins/livechat/client.tsx')
+  assert.match(read('src/plugins/livechat/client.tsx'), /import\('\.\/LiveChat'\)/)
+  const widget = read('src/plugins/livechat/LiveChat.tsx')
   assert.match(widget, /new EventSource\(`\/api\/chat\/stream/)
   assert.match(widget, /if \(!visible \|\| !status \|\| live\) return/)
   const console_ = read('src/app/admin/chat/page.tsx')

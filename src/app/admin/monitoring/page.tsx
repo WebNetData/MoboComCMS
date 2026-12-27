@@ -1,6 +1,7 @@
 'use client'
 
 import Hotspots from './Hotspots'
+import RequestTiming from './RequestTiming'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Notice, fa } from '../store/shared'
@@ -33,6 +34,7 @@ type Overview = {
   queue: { counts: Record<string, number>; recent: { id: number; kind: string; label: string; status: string; attempts: number; lastError: string; result: string; createdAt: string; finishedAt: string | null }[] }
   fulfillment: Record<string, number>
   scheduler: { name: string; until: string }[]
+  http?: import('./RequestTiming').TimingReport
   runtime: { startedAt: string; errors: { at: string; event: string; message: string; path: string }[]; errorCount: number; slowQueries: { at: string; model: string; action: string; ms: number }[]; queries: number; avgQueryMs: number }
   vitals: { samples: number; metrics: { kind: string; p75: number; rating: string; count: number; mobile: number; desktop: number }[]; slowPages: { page: string; lcp: number; count: number }[]; publication: VitalGroup[]; capped: boolean }
   cdn: { assetPrefix: string; mediaCdn: string }
@@ -135,7 +137,17 @@ export default function Monitoring() {
       if (!controller.signal.aborted) setLoadError(true)
     }
   }, [])
-  useEffect(() => { void load(); const timer = setInterval(() => void load(), 15_000); return () => { clearInterval(timer); request.current?.abort() } }, [load])
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) void load() }
+    refresh()
+    const timer = setInterval(refresh, 15_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      request.current?.abort()
+    }
+  }, [load])
   async function act(body: Record<string, unknown>, done: string) {
     setBusy(String(body.kind || body.op)); setNotice(null)
     const response = await fetch('/api/admin/performance', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -153,6 +165,7 @@ export default function Monitoring() {
     {loadError && <Notice tone="error">به‌روزرسانی ناموفق بود؛ اطلاعات زیر مربوط به {clock(data.now)} است. <button type="button" className="sa-link" onClick={() => void load()}>تلاش دوباره</button></Notice>}
     {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
+    {data.http && <RequestTiming report={data.http} />}
     <Hotspots runtime={data.runtime} />
     <section className="sa-card" aria-labelledby="monitoring-actions-title">
       <header className="sa-card-head"><h2 id="monitoring-actions-title">سلامت عملیاتی و اقدام‌های لازم</h2><small className="sa-sub">آخرین دریافت: {clock(data.now)}</small></header>
@@ -180,7 +193,7 @@ export default function Monitoring() {
     <StorageHealth capacity={s.storage} />
 
     <section className="sa-card">
-      <header className="sa-card-head"><h2>سرعت واقعی کاربران (Web Vitals، صدک ۷۵ در ۲۴ ساعت)</h2><small className="sa-sub">{fa(data.vitals.samples)} نمونه از بازدیدها</small></header>
+      <header className="sa-card-head"><h2>سرعت واقعی کاربران (Web Vitals، صدک ۷۵ در ۲۴ ساعت)</h2><small className="sa-sub">{fa(data.vitals.samples)} نمونه از بازدیدها · به‌روزرسانی آمار حداکثر هر ۳۰ ثانیه</small></header>
       {data.vitals.capped && <p className="sa-hint">آمار بر پایهٔ {fa(data.vitals.samples)} نمونهٔ تازه‌تر محاسبه شده است.</p>}
       {data.vitals.samples ? <div className="mo-vitals">{data.vitals.metrics.map((m) => <div key={m.kind} className={`mo-vital ${(RATING[m.rating] || ['', ''])[1]}`}>
         <small>{VITAL[m.kind]?.[0] || m.kind}</small>

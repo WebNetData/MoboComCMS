@@ -1,3 +1,5 @@
+import { httpTimingSnapshot } from '@/platform/observability/http-timing'
+import { coreVersion } from '@/platform/extensions/version'
 import os from 'node:os'
 import fs from 'node:fs/promises'
 import { db } from '@/platform/database/prisma'
@@ -34,19 +36,45 @@ export const rateVital = (kind: string, value: number): 'good' | 'needs' | 'poor
 }
 
 /** One sampled measurement from a visitor's browser. Bad input is ignored. */
-export async function recordVital(input: Record<string, unknown>, userAgent: string) {
-  const kind = String(input.name || '')
-  const value = Number(input.value)
+function sample(input: unknown, device: string) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return
+  const { name, value: rawValue, page: rawPage } = input as Record<string, unknown>
+  if (typeof name !== 'string' || (typeof rawValue !== 'number' && typeof rawValue !== 'string')) return
+  const kind = name
+  const value = Number(rawValue)
   if (!vitalKinds.includes(kind as (typeof vitalKinds)[number]) || !Number.isFinite(value) || value < 0 || value > (kind === 'CLS' ? 10 : 120_000)) return
-  const page = String(input.page || '/').split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, '/:id').slice(0, 120)
-  await db.perfSample.create({ data: { kind, value, page, device: /Mobi|Android|iPhone/i.test(userAgent) ? 'mobile' : 'desktop' } }).catch(() => undefined)
+  const page = (typeof rawPage === 'string' && rawPage || '/').split(/[?#]/)[0].replace(/\/\d+(?=\/|$)/g, '/:id').slice(0, 120)
+  if (page.includes('\0')) return
+  return { kind, value, page, device }
+}
+
+export async function recordVitals(inputs: unknown[], userAgent: string) {
+  const device = /Mobi|Android|iPhone/i.test(userAgent) ? 'mobile' : 'desktop'
+  const data = inputs.slice(0, 10).map(input => sample(input, device)).filter(row => row !== undefined)
+  if (data.length) await db.perfSample.createMany({ data }).catch(() => undefined)
+}
+
+export async function recordVital(input: Record<string, unknown>, userAgent: string) {
+  await recordVitals([input], userAgent)
 }
 
 export async function prunePerfSamples() {
   await db.perfSample.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 7 * 86_400_000) } } })
 }
 
-async function vitals() {
+// Share the aggregate only. Authorization, operational health and job status stay live.
+let report: { until: number; pending: Promise<Awaited<ReturnType<typeof collectVitals>>> } | undefined
+function vitals() {
+  if (report && report.until > Date.now()) return report.pending
+  const pending = collectVitals().catch(error => {
+    if (report?.pending === pending) report = undefined
+    throw error
+  })
+  report = { pending, until: Date.now() + 30_000 }
+  return pending
+}
+
+async function collectVitals() {
   const limit = 50_000
   const [collected, aliases] = await Promise.all([
     db.perfSample.findMany({ where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } },
@@ -55,9 +83,15 @@ async function vitals() {
   ])
   const capped = collected.length > limit
   const rows = capped ? collected.slice(0, limit) : collected
-  const byKind = (kind: string, device?: string) => rows.filter((row) => row.kind === kind && (!device || row.device === device)).map((row) => row.value)
+  const groups = new Map<string, { all: number[]; mobile: number[]; desktop: number[] }>()
+  for (const kind of vitalKinds) groups.set(kind, { all: [], mobile: [], desktop: [] })
   const pages = new Map<string, number[]>()
   for (const row of rows) {
+    const group = groups.get(row.kind)
+    if (group) {
+      group.all.push(row.value)
+      if (row.device === 'desktop' || row.device === 'mobile') group[row.device].push(row.value)
+    }
     if (row.kind !== 'LCP') continue
     const values = pages.get(row.page)
     if (values) values.push(row.value)
@@ -68,8 +102,9 @@ async function vitals() {
     capped,
     publication: vitalsByPublication(rows, routableSections(), aliases),
     metrics: vitalKinds.map((kind) => {
-      const p75 = percentile(byKind(kind), 75)
-      return { kind, p75, rating: rateVital(kind, p75), count: byKind(kind).length, mobile: percentile(byKind(kind, 'mobile'), 75), desktop: percentile(byKind(kind, 'desktop'), 75) }
+      const { all, mobile, desktop } = groups.get(kind)!
+      const p75 = percentile(all, 75)
+      return { kind, p75, rating: rateVital(kind, p75), count: all.length, mobile: percentile(mobile, 75), desktop: percentile(desktop, 75) }
     }),
     slowPages: [...pages].filter(([, values]) => values.length >= 3).map(([page, values]) => ({ page, lcp: percentile(values, 75), count: values.length })).sort((a, b) => b.lcp - a.lcp).slice(0, 10),
   }
@@ -131,6 +166,7 @@ export async function monitoringOverview() {
     fulfillment: Object.fromEntries(fulfillment.map((row) => [row.status, row._count._all])),
     scheduler: leases.map((row) => ({ name: row.key.slice(6), until: row.value })).sort((a, b) => a.name.localeCompare(b.name)),
     runtime,
+    http: { version: coreVersion, groups: httpTimingSnapshot() },
     vitals: perf,
     cdn: { assetPrefix: process.env.CDN_URL || '', mediaCdn: process.env.NEXT_PUBLIC_MEDIA_CDN || '' },
   }
