@@ -1,3 +1,4 @@
+import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
@@ -26,6 +27,7 @@ export default async function BusinessDirectoryPage({ searchParams }: { searchPa
   const query = (page: number) => '/businesses?' + new URLSearchParams({ q: data.q, category: data.category, kind: data.kind, page: String(page) }).toString()
   const filtered = !!(data.q || data.category || data.kind)
   return <main className={styles.page} data-testid="business-directory">
+    <SectionFrame slug="businesses" enabled={!Object.keys(params).length}>
     <CollectionPageMarkup path="/businesses" name={title} description={description} />
     <nav className={styles.topNav} aria-label="تجربهٔ خرید"><span><Icon name="bag" size={18} /> {fa ? 'تجربهٔ خرید موبوکام' : 'MoboCom reviews'}</span><Link href="/businesses/activity"><Icon name="clock" size={16} /> {fa ? 'فعالیت‌ها و درخواست‌های من' : 'My activity and requests'}</Link></nav>
     <BusinessDirectoryHero fa={fa} data={data} suggestions={policy.suggestions} />
@@ -40,5 +42,6 @@ export default async function BusinessDirectoryPage({ searchParams }: { searchPa
     </section>
     {policy.suggestions && <BusinessRequestForm loggedIn={!!viewer.userId} categories={await businessCategoryNames()} />}
     <section className={styles.faq} aria-labelledby="business-faq"><div><span className={styles.eyebrow}>راهنمای تجربهٔ خرید</span><h2 id="business-faq">شفاف، از اولین تجربه</h2><p className={styles.muted}>پیش از نوشتن یا خواندن تجربه‌ها، این نکته‌ها را بدانید.</p></div><div><details><summary>آیا هر تجربه به معنی خرید تأییدشده است؟</summary><p>خیر. نشان خرید فقط زمانی نمایش داده می‌شود که سابقهٔ خرید واجد شرایط در موبوکام وجود داشته باشد. تجربهٔ سایت بیرونی به‌تنهایی نشان خرید نمی‌گیرد. نشان جداگانهٔ «مدرک خرید بررسی‌شده» فقط پس از تطبیق تصویر خصوصی با تجربه توسط مدیر مستقل نمایش داده می‌شود و تضمین کیفیت کسب‌وکار نیست.</p></details><details><summary>آیا کسب‌وکار می‌تواند نظر منفی را حذف کند؟</summary><p>خیر. نماینده فقط به تجربه‌های منتشرشده پاسخ می‌دهد. ثبت نظر مثبت یا منفی، به‌تنهایی دلیل تأیید یا رد نیست.</p></details><details><summary>پس از ویرایش تجربه چه اتفاقی می‌افتد؟</summary><p>تغییر واقعی در متن، امتیاز یا جزئیات تجربه ممکن است نیاز به بررسی دوباره داشته باشد. امتیاز عمومی از نظرهای منتشرشده محاسبه می‌شود.</p></details></div></section>
+    </SectionFrame>
   </main>
 }

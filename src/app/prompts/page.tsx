@@ -1,3 +1,4 @@
+import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
@@ -36,6 +37,7 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
   const generationId = typeof query.generation === 'string' && /^\d+$/.test(query.generation) ? query.generation : ''
   const featured = directory.templates.slice(0,6), category = (code: string) => policy.categories.find(c => c.code === code)?.name || code
   return <main className={s.page} data-testid="prompt-master">
+    <SectionFrame slug="prompts" enabled={!Object.keys(query).length}>
     {!Object.keys(query).length && <JsonLd data={{
       '@context': 'https://schema.org', '@type': 'WebPage',
       name: fa ? policy.title : 'Prompt Master', url: new URL(toPublicPath('/prompts'), await siteBase()).href,
@@ -47,5 +49,6 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
     <section aria-labelledby="prompt-featured-title"><div className={s.sectionHead}><div><h2 id="prompt-featured-title">از یک الگوی خوب شروع کن</h2><p>الگو را انتخاب کن، جزئیات خودت را اضافه کن و خروجی را بساز.</p></div><Link href="/prompts/library">همهٔ الگوها<Icon name="arrow" size={17} /></Link></div><div className={s.templateGrid}>{featured.map(entry => <TemplateCard key={entry.id} template={entry} category={category(entry.category)} variant="compact" />)}{!featured.length && <div className={s.empty}><Icon name="layers" size={28} /><h2>کتابخانه در حال آماده‌شدن است</h2><p>تا انتشار الگوها، با ایدهٔ خودتان از استودیو استفاده کنید.</p></div>}</div></section>
     <section className={s.steps} aria-label="روش استفاده"><div><b>۱</b><h3>ایده‌ات را روشن کن</h3><p>نوع خروجی و هدفت را بنویس. زمینه و محدودیت‌ها به دقت بیشتر کمک می‌کنند.</p></div><div><b>۲</b><h3>پرامپت را بساز و ویرایش کن</h3><p>ساختار آماده را متناسب با نیازت تنظیم کن؛ کنترل متن نهایی در اختیار توست.</p></div><div><b>۳</b><h3>در ابزار دلخواهت امتحان کن</h3><p>متن را کپی کن و در ابزار مقصد استفاده کن. نتیجه را بررسی و پرامپت را دقیق‌تر کن.</p></div></section>
     </ThemeSectionComposition>
+    </SectionFrame>
   </main>
 }

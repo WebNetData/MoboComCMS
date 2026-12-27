@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Destination defaults and quick styles — 2026-12-28
+
+Open `/admin/design-studio` → `/admin/homepage` (optional `?destination=music`).
+Choose a blank draft, copy an assigned design, or use a specialist starter.
+Edit, save and preview, then confirm publication. Restore the native view or
+select an earlier version without deleting it. Direct edits to a published
+document still affect the live view.
+
+Home, journal, shop, music, cinema, games, software, forum and VIP use their
+existing landing resolvers. Feed, people, businesses, prompts, celebrities and
+studios support explicit frames on unfiltered URLs. Place one “Current owner
+content” widget to move the native content. Without a unique slot it follows
+the design. The existing homepage PUT accepts an optional destination, defaulting
+to home. The same revisioned theme index and strict audit own selection.
+Destination permissions also govern changes to existing placements, deletion,
+active saves and history. Studio exposes archive, search and 404 starters.
+Block and template search accepts Persian and English. Four surfaces and four
+motion choices can be applied independently.
+
+On mobocom-app port 3000 authenticated Chromium navigated from Studio through
+feed and music, created a disposable draft, searched for heading, saved Persian
+text with glass and reveal and verified it in preview. At 390 and 1440 widths
+the defaults panel had zero overflow and zero scoped axe WCAG A/AA findings.
+Temporary staff and draft were removed. Immediate preview navigation once logged
+a React mount warning. It did not recur after save settled. No uncaught page errors.
+The owner’s default was left unchanged. Publication, reversal, effective
+permissions, native slot/fallback and module disable ran on disposable PostgreSQL
+via `node scripts/run-pg-checks.cjs site-identity-homepages visual-studio`.
+Frame checks inspect slot inputs with a substitute renderer. Public visual
+coverage does not include every destination.
+
+TypeScript, architecture and 39 builder/looks tests passed. React Doctor completed
+all 16 affected TSX files with zero errors and 19 warnings including complexity,
+effect fetching and a button type. No full release build or deployment.
+Restore native destinations before reverting. No schema migration or WordPress runtime.
+
 ## MoboCom Unified parent theme — 2026-12-11
 
 The generated Unified theme catalog offers `mobocom-unified` from Site Studio. The owner's document (9).html provides the header, homepage and footer layouts. The theme follows the current data owners, settings and child palettes. [Usage and verification](../../specs/section-theme-assignments/MOBOCOM_UNIFIED.md).

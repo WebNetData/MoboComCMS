@@ -1,3 +1,4 @@
+import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import { notFound } from 'next/navigation'
@@ -26,6 +27,7 @@ export default async function StudiosPage({ searchParams }: Props) {
     return `/studios${query.size ? `?${query}` : ''}`
   }
   return <MediaShell section={software ? 'software' : 'games'}>
+    <SectionFrame slug="studios" enabled={!Object.keys(params).length}>
     {!params.q && result.page === 1 && <CollectionPageMarkup path="/studios" name="سازندگان و ناشران" />}
     <div className="container org-page">
       <nav className="org-crumbs" aria-label="مسیر صفحه"><Link href={software ? '/software' : '/games'}>{software ? 'نرم‌افزار' : 'بازی'}</Link><span>›</span><span aria-current="page">سازندگان و ناشران</span></nav>
@@ -34,5 +36,6 @@ export default async function StudiosPage({ searchParams }: Props) {
       {result.items.length ? <ul className="org-grid">{result.items.map((studio) => <li key={studio.id}><Link href={`/studios/${studio.id}`} className="org-tile"><span className="org-logo">{studio.logo ? <img src={studio.logo} alt="" loading="lazy" /> : studio.name.slice(0, 1)}</span><span className="org-tile-body"><b>{studio.name}</b>{studio.summary && <small>{studio.summary}</small>}<span>{games && `${studio.counts.games.toLocaleString('fa-IR')} نقش در بازی`}{games && software && ' · '}{software && `${studio.counts.software.toLocaleString('fa-IR')} نقش در نرم‌افزار`}</span></span><span className="org-arrow" aria-hidden="true">←</span></Link></li>)}</ul> : <p className="org-empty">سازنده یا ناشری با این نام پیدا نشد.</p>}
       <Pager page={result.page} pages={result.pages} href={href} fa />
     </div>
+    </SectionFrame>
   </MediaShell>
 }

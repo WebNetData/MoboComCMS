@@ -19,6 +19,6 @@ export default async function PeopleRoute({ searchParams }: { searchParams: Prom
   const [viewer, p] = await Promise.all([getViewer(), searchParams])
   return <>
     {!p.q && !p.sort && !p.page && <CollectionPageMarkup path="/people" name="کاربران جامعهٔ موبوکام" />}
-    <PeoplePage viewerId={viewer.userId ?? null} q={p.q} sort={p.sort} page={Number(p.page) || 1} />
+    <PeoplePage unfiltered={!Object.keys(p).length} viewerId={viewer.userId ?? null} q={p.q} sort={p.sort} page={Number(p.page) || 1} />
   </>
 }

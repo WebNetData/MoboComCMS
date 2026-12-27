@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client'
+import { placementPermissions } from '@/modules/site/domain/page-destinations'
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
@@ -8,7 +10,7 @@ import {
   createThemeTemplate, deleteThemeTemplate, duplicateThemeTemplate, getPostCategoryOptions, getProductCategoryOptions,
   getThemeTemplate, listThemeTemplates, updateThemeTemplate, ThemeIndexError,
 } from '@/modules/site/server/theme-templates'
-import { THEME_TEMPLATE_TYPES, TYPE_CODE, validatePlacement, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
+import { THEME_TEMPLATE_TYPES, TYPE_CODE, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { isBuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
@@ -24,7 +26,12 @@ function presetsFor(type: ThemeTemplateType): BundledTemplate[] {
   return THEME_PRESETS[type]
 }
 
-const PLACEMENT_PERMISSION = { home: 'settings.manage', blog: 'cms.posts', shop: 'cms.products', section: 'cms.pages', none: 'cms.pages' } as const
+async function checkWrite(req: NextRequest, tx: Prisma.TransactionClient, ...entries: ThemeTemplateMeta[]) {
+  const permissions = new Set([TYPE_PERMISSION(entries[0].type) as string, ...entries.flatMap(t => placementPermissions(t.placement))])
+  for (const permission of permissions) {
+    if (!await requirePerm(req, permission, tx)) throw new ThemeIndexError('forbidden', 403)
+  }
+}
 
 async function anyBuilderUser(req: NextRequest) {
   for (const permission of ['cms.pages', 'cms.posts', 'cms.products', 'settings.manage']) {
@@ -91,16 +98,13 @@ export async function PATCH(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   const patch: Record<string, unknown> = {}
   for (const key of ['name', 'nameEn', 'status', 'conditions', 'placement', 'priority', 'sticky', 'expectedUpdatedAt']) if (body && key in body) patch[key] = body[key]
-  if (existing.type === 'page' && 'placement' in patch) {
-    let placement
-    try { placement = validatePlacement(patch.placement) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid placement') }
-    if (!await requirePerm(req, PLACEMENT_PERMISSION[placement.kind])) return err('forbidden', 403)
-  }
   try {
-    const meta = await updateThemeTemplate(existing.id, patch, async (tx, updated) => { await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: { status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind } }, tx) })
+    const meta = await updateThemeTemplate(existing.id, patch, async (tx, updated, previous) => {
+      await checkWrite(req, tx, previous, updated)
+      await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: { status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind } }, tx) })
     return ok({ template: meta })
   } catch (e) {
-    return err(e instanceof Error ? e.message : 'Could not update the template', e instanceof ThemeIndexError ? 409 : 400)
+    return err(e instanceof Error ? e.message : 'Could not update the template', e instanceof ThemeIndexError ? e.status : 400)
   }
 }
 
@@ -112,7 +116,14 @@ export async function DELETE(req: NextRequest) {
   if (!existing) return err('Template not found', 404)
   const admin = await requirePerm(req, TYPE_PERMISSION(existing.type))
   if (!admin) return err('forbidden', 403)
-  await deleteThemeTemplate(id)
-  await auditAdmin({ req, actor: admin, action: 'theme.template.delete', targetType: 'Setting', targetId: id, metadata: { type: existing.type, name: existing.name } })
+  try {
+    await deleteThemeTemplate(id, async (tx, current) => {
+      await checkWrite(req, tx, current)
+      await auditAdminStrict({ req, actor: admin, action: 'theme.template.delete', targetType: 'Setting', targetId: id, metadata: { type: current.type, name: current.name } }, tx)
+    })
+  } catch (e) {
+    if (e instanceof ThemeIndexError) return err(e.message, e.status)
+    throw e
+  }
   return ok({ deleted: true })
 }

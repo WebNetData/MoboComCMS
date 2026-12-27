@@ -282,7 +282,7 @@ export default function AdminLayout({ children, sectionTheme, draftLocales = [] 
 
     { id: 'design', area: 'website', order: 10, title: L('ظاهر و برند', 'Design & brand'), icon: 'palette', items: [
       { href: '/admin/studio', label: L('صفحه اصلی و ظاهر', 'Homepage & design'), icon: 'sliders', perm: 'settings.manage' },
-      { href: '/admin/homepage', label: L('طرح صفحهٔ اول', 'Home page designs'), icon: 'home', perm: 'settings.manage' },
+      { href: '/admin/homepage', label: L('طرح خانه و بخش‌ها', 'Home and section designs'), icon: 'home', perm: 'settings.manage' },
       { href: '/admin/branding', label: L('لوگو و هویت برند', 'Logo & brand'), icon: 'image', perm: 'settings.manage' },
       { href: '/admin/menus', label: L('مدیریت منوها', 'Menus'), icon: 'layout', perm: 'settings.manage' },
       { href: '/admin/custom-code', label: L('کد سفارشی سایت', 'Custom site code'), icon: 'code', perm: 'settings.manage' },

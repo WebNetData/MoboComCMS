@@ -60,7 +60,17 @@ async function main(){
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'',status:'DRAFT'}})
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'unpublished media cannot become a public sample')
   } finally { await db.cinemaTitle.delete({where:{id:sample.id}}) }
-  viewer=editor;assert.equal((await call(api.PUT,'PUT',path,{pageId:'post-98765',doc:d1})).status,403)
+  const landing=await themes.createThemeTemplate({type:'page',name:stamp,doc:d1})
+  templateIds.push(landing.id)
+  await themes.updateThemeTemplate(landing.id,{status:'published',placement:{kind:'home'}})
+  viewer=editor
+  assert.equal((await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:landing.id,status:'draft'})).status,403)
+  assert.equal((await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:landing.id,placement:{kind:'none'}})).status,403)
+  assert.equal((await call(themeApi.DELETE,'DELETE','/api/admin/theme-templates?id='+landing.id)).status,403)
+  assert.equal((await call(api.PUT,'PUT',path,{pageId:landing.id,doc:d2})).status,403)
+  assert.equal((await themes.resolvePlacedPage('home')).meta.id,landing.id)
+  assert.deepEqual(await builder.getBuilderDoc(landing.id),domain.parseBuilderDoc(d1))
+  assert.equal((await call(api.PUT,'PUT',path,{pageId:'post-98765',doc:d1})).status,403)
   const aiPath='/api/admin/builder/design',input={pageId:'post-98765',instruction:'طراحی ساده و خوانا با عنوان'};modelText=JSON.stringify(d1)
   assert.equal((await call(aiApi.POST,'POST',aiPath,input)).status,403);assert.equal(modelCalls,0)
   viewer=owner;assert.equal((await call(aiApi.POST,'POST',aiPath,input,false)).status,403);assert.equal(modelCalls,0)

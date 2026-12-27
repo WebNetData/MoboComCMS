@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType, POST_SLOT_TYPES, PRODUCT_SLOT_TYPES } from '@/modules/site/domain/builder'
 import type { Sel } from './state'
 import type { DragState } from './canvas'
+import { BuilderDiscovery } from './builder-discovery'
+import { discoveryTerms, matchesDiscovery } from './discovery-search'
 
 type L = (en: string, fa: string) => string
 
@@ -56,8 +58,14 @@ function snippet(widget: BuilderDoc['sections'][number]['columns'][number]['widg
 }
 
 export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, onAddSection, onAddWidget, onDropWidget, onDropSection }: Props) {
-  const groups = groupsFor(pageId)
   const [folded, setFolded] = useState<Record<string, boolean>>({})
+  const [query, setQuery] = useState('')
+  const terms = discoveryTerms(query)
+  const groups = groupsFor(pageId).map(group => ({
+    ...group,
+    types: group.types.filter(type => matchesDiscovery(terms, type, WIDGET_LABELS[type].en, WIDGET_LABELS[type].fa, group.titleEn, group.titleFa)),
+  })).filter(group => group.types.length)
+  const count = groups.reduce((total, group) => total + group.types.length, 0)
   return <aside className="builder-panel">
     <h2>{L('Add a block', 'افزودن بلوک')}</h2>
     <div className="bld-sect-add">
@@ -73,6 +81,7 @@ export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, 
         {count === 1 ? L('Section', 'بخش') : L(`${count}-col section`, `بخش ${count} ستونه`)}
       </button>)}
     </div>
+    <BuilderDiscovery label={L('Search blocks', 'جست‌وجوی بلوک‌ها')} query={query} onQuery={setQuery} count={count} L={L} />
     {groups.map((group) => <div className="bld-group" key={group.titleEn}>
       <h3>{L(group.titleEn, group.titleFa)}</h3>
       <div className="builder-palette">

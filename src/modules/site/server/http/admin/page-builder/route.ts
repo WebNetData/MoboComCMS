@@ -4,7 +4,7 @@ import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { auditAdminStrict } from '@/platform/audit/server'
 import {
-  readBuilderState, BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, docUsesScripts, introducesScripts, getBuilderDoc, getBuilderDraft, permFor, sanitizeBuilderDoc, saveBuilderDoc,
+  activePagePermissions, readBuilderState, BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, docUsesScripts, introducesScripts, getBuilderDoc, getBuilderDraft, permFor, sanitizeBuilderDoc, saveBuilderDoc,
 } from '@/modules/site/server/builder'
 import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
@@ -75,6 +75,9 @@ export async function PUT(req: NextRequest) {
   let revision: string
   try {
     revision = await saveBuilderDoc(pageId, doc, { id: admin.id, email: admin.email }, undefined, body.expectedRevision, async tx => {
+      for (const permission of await activePagePermissions(pageId, tx)) {
+        if (!await requirePerm(req, permission, tx)) throw new RevisionError('دسترسی ویرایش این جایگاه را ندارید', 403)
+      }
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.update', targetType: 'Setting', targetId: pageId, metadata: { mode: doc.mode, sections: doc.sections.length, pageId, advancedCode: scripts } }, tx)
     })
   } catch (error) { if (error instanceof RevisionError) return err(error.message, error.status); throw error }

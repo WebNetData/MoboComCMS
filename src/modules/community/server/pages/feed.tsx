@@ -1,3 +1,4 @@
+import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import Link from '@/components/AppLink'
 import MediaShell from '@/components/media/MediaShell'
 import { profileCards, suggestions, peopleDirectory } from '@/modules/identity/server/profile'
@@ -17,7 +18,7 @@ async function Sidebar({ viewerId }: { viewerId: number | null }) {
 }
 
 /** /feed — the social home: following / everyone / hashtag, composer and infinite scroll. */
-export async function FeedPage({ viewerId, mode, tag: tagParam }: { viewerId: number | null; mode?: string; tag?: string }) {
+export async function FeedPage({ viewerId, mode, tag: tagParam, unfiltered }: { unfiltered?: boolean; viewerId: number | null; mode?: string; tag?: string }) {
   const tag = normalizeTag(tagParam)
   const [data, settings, me] = await Promise.all([
     homeFeed(viewerId, { mode: mode || (viewerId ? 'following' : 'all'), tag }),
@@ -26,6 +27,7 @@ export async function FeedPage({ viewerId, mode, tag: tagParam }: { viewerId: nu
   ])
   const query = tag ? `tag=${encodeURIComponent(tag)}` : `mode=${data.mode}`
   return <MediaShell section="community">
+    <SectionFrame slug="feed" enabled={!!unfiltered}>
     <div className="container cm-layout is-feed">
       <nav className="cm-side-nav" aria-label="تازه‌ها">
         {me && <Link href={`/u/${me.username}`} className="cm-me"><Avatar person={me} size={48} /><span><b>{me.name}</b><small dir="ltr">@{me.username}</small></span></Link>}
@@ -47,6 +49,7 @@ export async function FeedPage({ viewerId, mode, tag: tagParam }: { viewerId: nu
       </div>
       <Sidebar viewerId={viewerId} />
     </div>
+    </SectionFrame>
   </MediaShell>
 }
 
@@ -64,10 +67,11 @@ export async function PostPage({ id, viewerId }: { id: number; viewerId: number 
   </MediaShell>
 }
 
-export async function PeoplePage({ viewerId, q, sort, page }: { viewerId: number | null; q?: string; sort?: string; page?: number }) {
+export async function PeoplePage({ viewerId, q, sort, page, unfiltered }: { unfiltered?: boolean; viewerId: number | null; q?: string; sort?: string; page?: number }) {
   const data = await peopleDirectory({ q, sort, page }, viewerId)
   const href = (patch: Record<string, string | undefined>) => { const params = new URLSearchParams(Object.entries({ q, sort, ...patch }).filter(([, v]) => v) as [string, string][]); return params.toString() ? `/people?${params}` : '/people' }
   return <MediaShell section="community">
+    <SectionFrame slug="people" enabled={!!unfiltered}>
     <div className="container cm-people-page">
       <header className="cm-feed-head">
         <div><h1>کاربران موبوکام</h1><p className="cm-muted">{fa(data.total)} عضو · دنبال کنید تا پست‌ها و فعالیت‌هایشان را در تازه‌ها ببینید.</p></div>
@@ -77,5 +81,6 @@ export async function PeoplePage({ viewerId, q, sort, page }: { viewerId: number
       <PeopleList people={data.people} signedIn={!!viewerId} />
       {data.pages > 1 && <nav className="cm-pager" aria-label="صفحه‌بندی">{data.page > 1 && <Link href={href({ page: String(data.page - 1) })}>قبلی</Link>}<span className="num">{fa(data.page)} از {fa(data.pages)}</span>{data.page < data.pages && <Link href={href({ page: String(data.page + 1) })}>بعدی</Link>}</nav>}
     </div>
+    </SectionFrame>
   </MediaShell>
 }

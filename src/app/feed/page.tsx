@@ -31,6 +31,6 @@ export default async function FeedRoute({ searchParams }: { searchParams: Promis
   return <>
     {tag && <CollectionPageMarkup path={communityTagPath(tag)} name={`#${tag}`} />}
     {params.tag === undefined && !params.mode && <CollectionPageMarkup path="/feed" name="تازه‌ها — جامعهٔ موبوکام" />}
-    <FeedPage viewerId={viewer.userId ?? null} mode={params.mode} tag={typeof params.tag === 'string' ? params.tag : undefined} />
+    <FeedPage unfiltered={!Object.keys(params).length} viewerId={viewer.userId ?? null} mode={params.mode} tag={typeof params.tag === 'string' ? params.tag : undefined} />
   </>
 }

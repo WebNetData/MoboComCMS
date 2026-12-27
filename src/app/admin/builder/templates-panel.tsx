@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type BuilderDoc, type BuilderSection, cloneSections, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { ensureTemplateForms } from './template-forms'
+import { BuilderDiscovery } from './builder-discovery'
+import { discoveryTerms, matchesDiscovery } from './discovery-search'
 
 type L = (en: string, fa: string) => string
 type Bundled = { id: string; fa: string; en: string; descFa: string; descEn: string; sections: number; doc: BuilderDoc }
@@ -32,6 +34,9 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
   const [nameEn, setNameEn] = useState('')
   const [kind, setKind] = useState<'page' | 'post'>('page')
   const [busy, setBusy] = useState(false)
+  const [query, setQuery] = useState('')
+  const dialog = useRef<HTMLDivElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
   const isPost = pageId.startsWith('post-')
 
   async function load() {
@@ -43,8 +48,28 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
     setLoading(false)
   }
   useEffect(() => { if (open) void load() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement
+    closeButton.current?.focus({ preventScroll: true })
+    return () => { if (opener instanceof HTMLElement) opener.focus({ preventScroll: true }) }
+  }, [open])
 
   if (!open) return null
+
+  const terms = discoveryTerms(query)
+  const filtered = (templates: Bundled[], en: string, fa: string) => templates.filter(template =>
+    matchesDiscovery(terms, template.en, template.fa, template.descEn, template.descFa, en, fa))
+  const pageResults = isPost ? [] : filtered(pages, 'Whole pages', 'صفحه‌های کامل')
+  const sectionResults = filtered(bundled, 'Prebuilt sections', 'بخش‌های آماده')
+  const postResults = !isPost ? [] : [
+    ...filtered(postBundled, 'Post layouts', 'قالب‌های مقاله').map(template => ({ ...template, mine: false })),
+    ...mine.filter(entry => entry.kind === 'post' && matchesDiscovery(terms, entry.name, entry.nameEn, 'Post layouts', 'قالب‌های مقاله'))
+      .map(entry => ({ id: entry.id, fa: entry.name, en: entry.nameEn || entry.name, descFa: '', descEn: '', sections: entry.doc.sections.length, doc: entry.doc, mine: true })),
+  ]
+  const savedResults = mine.filter(template => matchesDiscovery(terms, template.name, template.nameEn,
+    'Your templates', 'قالب‌های شما', ...(template.kind === 'post' ? ['Post template', 'قالب مقاله'] : ['Page template', 'قالب صفحه'])))
+  const count = pageResults.length + sectionResults.length + postResults.length + savedResults.length
 
   async function saveAs() {
     setBusy(true); setError('')
@@ -70,11 +95,22 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
   // A whole page also brings the forms its form blocks name, made from the form builder's templates as drafts.
   const usePage = (doc: BuilderDoc) => { insert(doc); void ensureTemplateForms(doc).then((notice) => { if (notice) onNotice?.(notice) }) }
 
-  return <div className="bld-modal" role="dialog" aria-modal="true" aria-labelledby="bld-templates-title" onClick={onClose}>
+  return <div ref={dialog} className="bld-modal" role="dialog" aria-modal="true" aria-labelledby="bld-templates-title" onClick={onClose}
+    onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab') return
+      const controls = [...(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]') ?? [])]
+        .filter(control => control.getClientRects().length > 0)
+      const first = controls[0], last = controls.at(-1)
+      if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first).focus()
+      }
+    }}>
     <div className="bld-modal-box" onClick={(event) => event.stopPropagation()}>
       <header>
         <h2 id="bld-templates-title">{L('Templates', 'قالب‌ها')}</h2>
-        <button aria-label={L('Close', 'بستن')} type="button" className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
+        <button ref={closeButton} aria-label={L('Close', 'بستن')} type="button" className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
       </header>
       {error && <p role="status" className="bld-warning">{error}</p>}
 
@@ -96,11 +132,13 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
           : L('Saved templates are available on every page you edit.', 'قالب‌های ذخیره‌شده روی همه صفحه‌ها در دسترس‌اند.')}</p>
       </section>
 
-      {!isPost && pages.length > 0 && <section>
+      <BuilderDiscovery label={L('Search templates', 'جست‌وجوی قالب‌ها')} query={query} onQuery={setQuery} count={count} pending={loading} L={L} />
+
+      {pageResults.length > 0 && <section>
         <h3>{L('Whole pages', 'صفحه‌های کامل')}</h3>
         <p className="muted text-sm">{L('A complete page to start from; every part stays a block to edit, move or delete.', 'یک صفحهٔ کامل برای شروع؛ همهٔ بخش‌ها بلوک‌های عادی‌اند و ویرایش، جابه‌جایی و حذف می‌شوند.')}</p>
         <div className="bld-tpl-grid">
-          {pages.map((template) => <article className="bld-tpl bld-tpl-page" key={template.id}>
+          {pageResults.map((template) => <article className="bld-tpl bld-tpl-page" key={template.id}>
             <b>{L(template.en, template.fa)}</b>
             <p className="muted text-sm">{L(template.descEn, template.descFa)}</p>
             <footer>
@@ -111,11 +149,10 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
         </div>
       </section>}
 
-      <section>
+      {(!terms.length || sectionResults.length > 0) && <section>
         <h3>{L('Prebuilt sections', 'بخش‌های آماده')}</h3>
-        {loading && <p className="muted">{L('Loading…', 'در حال بارگذاری…')}</p>}
         <div className="bld-tpl-grid">
-          {bundled.map((template) => <article className="bld-tpl" key={template.id}>
+          {sectionResults.map((template) => <article className="bld-tpl" key={template.id}>
             <b>{L(template.en, template.fa)}</b>
             <p className="muted text-sm">{L(template.descEn, template.descFa)}</p>
             <footer>
@@ -124,13 +161,13 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
             </footer>
           </article>)}
         </div>
-      </section>
+      </section>}
 
-      {isPost && (
+      {isPost && (!terms.length || postResults.length > 0 || (onSetTemplate && postTemplateId)) && (
         <section>
           <h3>{L('Post layouts — choose for this article', 'قالب‌های مقاله — انتخاب برای این مطلب')}</h3>
           <div className="bld-tpl-grid">
-            {[...postBundled.map((template) => ({ ...template, mine: false })), ...mine.filter((entry) => entry.kind === 'post').map((entry) => ({ id: entry.id, fa: entry.name, en: entry.nameEn || entry.name, descFa: '', descEn: '', sections: entry.doc.sections.length, doc: entry.doc, mine: true }))]
+            {postResults
               .map((template) => {
                 const active = postTemplateId === template.id
                 return <article className={`bld-tpl${active ? ' is-active' : ''}`} key={template.id}>
@@ -155,11 +192,11 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
         </section>
       )}
 
-      <section>
+      {(!terms.length || savedResults.length > 0) && <section>
         <h3>{L('Your templates', 'قالب‌های شما')}</h3>
         {!mine.length && <p className="muted text-sm">{L('Nothing saved yet.', 'هنوز چیزی ذخیره نشده.')}</p>}
         <div className="bld-tpl-grid">
-          {mine.map((template) => <article className="bld-tpl" key={template.id}>
+          {savedResults.map((template) => <article className="bld-tpl" key={template.id}>
             <b>{template.name}{template.nameEn ? <span dir="ltr"> · {template.nameEn}</span> : null}</b>
             <p className="muted text-sm">{template.kind === 'post' ? L('Post template', 'قالب مقاله') : `${template.doc.sections.length} ${L('sections', 'بخش')}`}</p>
             <footer>
@@ -168,7 +205,7 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
             </footer>
           </article>)}
         </div>
-      </section>
+      </section>}
     </div>
   </div>
 }
