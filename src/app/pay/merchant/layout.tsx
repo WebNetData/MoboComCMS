@@ -1,5 +1,6 @@
 import '@/app/ticket-center.css'
 import '@/app/dashboard-tidy.css'
+import '@/app/store-admin.css'
 import type { Metadata } from 'next'
 import { requestMerchantAccess } from '@/components/pay/merchant-entry'
 import { PayRestricted } from '@/components/pay/pay-public'

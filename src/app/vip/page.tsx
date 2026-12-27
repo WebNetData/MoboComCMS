@@ -1,3 +1,4 @@
+import '@/app/shipping.css'
 import type { Metadata } from 'next'
 import { withSectionSeo } from '@/modules/site/server/section-seo'
 import Link from '@/components/AppLink'

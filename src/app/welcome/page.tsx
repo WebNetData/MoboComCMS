@@ -1,5 +1,6 @@
 'use client'
 import '@/app/community.css'
+import '@/app/auth.css'
 import '@/app/dashboard-shell.css'
 
 import { useEffect, useState, type FormEvent } from 'react'
