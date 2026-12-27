@@ -1,5 +1,7 @@
+import { CardCover } from './LiveGrid'
+import FeedGrid from './FeedGrid'
+import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
-import GridControls from './LiveGrid'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
@@ -13,7 +15,7 @@ import { getBuilderLandingData, type BuilderLanding } from '@/modules/site/serve
 import { withCanonicalContentLinks } from '@/modules/site/server/routes'
 import { getPublicNavigationPages, type PublicNavigationPage } from '@/modules/site/server/navigation'
 import type { LandingData, LandingPost, LandingProduct } from '@/modules/site/domain/homepage'
-import { getBuilderPosts, getBuilderProducts, postQueryKey, productQueryKey, type PostQuery, type ProductQuery } from '@/modules/site/server/builder-data'
+import { getBuilderPosts, getBuilderProducts, postQueryKey, productQueryKey, type PostQuery, type ProductQuery, postQueryOf, productQueryOf, type BuilderContext } from '@/modules/site/server/builder-data'
 import { getServerTheme } from '@/i18n/server'
 import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
@@ -25,13 +27,11 @@ import { listUserTemplates } from '@/modules/site/server/builder'
 import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
 import NetworkGlobe from '@/components/site/NetworkGlobe'
 import AdvancedCode from '@/components/content/builder/AdvancedCode'
-import { formatAmount } from '@/shared/money/format'
 import { getBuilderMedia, type BuilderMediaFeed } from '@/modules/media/server/queries'
 import { AlbumCard, GameCard, PosterCard, SoftwareCard } from '@/components/media/MediaCards'
 import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
-import { plainText } from '@/shared/text/plain'
 import { builderMediaModule as mediaModule, builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 import { advancedCss, pointerClass, styleClass, type AdvancedStyle } from '@/modules/site/domain/builder-style'
 import Icon from '@/components/site/Icon'
@@ -52,13 +52,7 @@ export type BuilderLocale = 'fa' | 'en'
 /** Node slots a single-post / single-product template places the real entry parts into. */
 export type BuilderSlots = Partial<Record<SlotWidgetType | `dashboard-${DashboardPart}`, ReactNode>>
 
-/** What the document is rendered for — lets "current section / category" blocks filter. */
-export type BuilderContext = {
-  postCategoryId?: number | null
-  productCategoryId?: number | null
-  currentPostId?: number | null
-  currentProductId?: number | null
-}
+export type { BuilderContext } from '@/modules/site/server/builder-data'
 
 type Ctx = {
   locale: BuilderLocale
@@ -75,6 +69,8 @@ type Ctx = {
   preview?: boolean
   /** Rendering a saved template inside another document: omit editor ids. */
   nested?: boolean
+  gridPath?: string
+  inCard?: boolean
   context: BuilderContext
   /** Feature module switches — blocks of disabled modules render nothing. */
   modules: Record<string, boolean>
@@ -86,34 +82,6 @@ type Ctx = {
 
 const DYNAMIC = new Set(['plans', 'network', 'form'])
 const SLOT_TYPES = new Set<string>(['post-header', 'post-cover', 'content', 'post-footer', 'product-hero', 'product-gallery', 'product-info', 'product-purchase', 'product-usp', 'product-tabs', 'surface-content'])
-const LIVE_SELECTOR = /^@(section|current)$/
-
-function postQueryOf(widget: BuilderWidget, context: BuilderContext): PostQuery {
-  const raw = String(widget.props.category || '').trim()
-  const current = LIVE_SELECTOR.test(raw)
-  return {
-    sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
-    category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
-    categoryId: current ? context.postCategoryId ?? null : null,
-    limit: Number(widget.props.limit) || 3,
-    exclude: context.currentPostId ?? null,
-  }
-}
-
-function productQueryOf(widget: BuilderWidget, context: BuilderContext): ProductQuery {
-  const raw = String(widget.props.category || '').trim()
-  const current = LIVE_SELECTOR.test(raw)
-  const kind = widget.props.kind === 'VIRTUAL' || widget.props.kind === 'PHYSICAL' ? widget.props.kind : ''
-  return {
-    sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
-    category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
-    categoryId: current ? context.productCategoryId ?? null : null,
-    kind,
-    limit: Number(widget.props.limit) || 3,
-    exclude: context.currentProductId ?? null,
-  }
-}
-
 /** All widgets of a document, including those inside saved templates it embeds. */
 function collectWidgets(doc: BuilderDoc, templates: Map<string, BuilderDoc> | null, depth = 0): BuilderWidget[] {
   const own = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
@@ -180,6 +148,17 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
     maxWidth: style.width ? `${style.width}%` : undefined,
     marginInline: style.width ? 'auto' : undefined,
   }
+  if (widget.type === 'posts' || widget.type === 'products') {
+    const { columnsD, columnsT, columnsM, cardGap } = widget.props
+    if (columnsD || columnsT || columnsM || cardGap) {
+      const tracks = (value: string) => value ? `repeat(${Number(value)},minmax(0,1fr))` : undefined
+      classes.push('br-grid-custom')
+      Object.assign(css, {
+        '--br-grid-d': tracks(columnsD), '--br-grid-t': tracks(columnsT),
+        '--br-grid-m': tracks(columnsM), '--br-grid-gap': cardGap ? cardGap + 'px' : undefined,
+      })
+    }
+  }
   if (style.paddingY) css.paddingBlock = `${style.paddingY}px`
   return <div className={classes.join(' ')} style={css} data-bid={ctx.nested ? undefined : widget.id}>{node}</div>
 }
@@ -189,13 +168,6 @@ const radiusOf = (widget: BuilderWidget): CSSProperties | undefined =>
 
 /** Which feature module a block belongs to. */
 const mediaKey = (widget: BuilderWidget) => `${widget.props.source || 'music-new'}:${Number(widget.props.limit) || 6}`
-
-function LiveGrid(props: React.ComponentProps<typeof GridControls>) {
-  if ((!props.filter || props.filter === 'none') && (!props.pageSize || props.pageSize >= props.entries.length)) {
-    return <div className={'br-' + props.kind}>{props.children}</div>
-  }
-  return <GridControls {...props} />
-}
 
 function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
   const { locale, landing } = ctx
@@ -212,7 +184,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const embedded = (id: string) => {
         const design = ctx.templates?.get(id)
         if (!design || ctx.depth >= 3 || !design.sections.length) return null
-        const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined }
+        const child: Ctx = { ...ctx, gridPath: JSON.stringify([ctx.gridPath, widget.id, id]), depth: ctx.depth + 1, nested: true, slots: undefined }
         return design.sections.map(section => renderSection(section, child, section.id, true))
       }
       const node = renderInteractiveBlock({ type: widget.type, props, fa: locale === 'fa', preview: !!ctx.preview,
@@ -223,7 +195,12 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'dynamic-value': {
       const field = DYNAMIC_FIELDS.find(key => key === props.field) || 'title', text = ctx.values?.[field] || props.fallback || ''
       if (!text) return ctx.preview ? frame(widget, ctx, <p className="muted">دادهٔ پویا در این نمونه موجود نیست</p>) : null
-      if (field === 'cover') return frame(widget, ctx, safeSrc(text) ? <img src={safeSrc(text)} alt={ctx.values?.title || ''} style={radius} /> : null)
+      if (field === 'cover') {
+        const source = safeSrc(text)
+        if (!source) return null
+        return frame(widget, ctx, ctx.inCard ? <CardCover key={source} source={source} style={radius} />
+          : <img src={source} alt={ctx.values?.title || ''} style={radius} />)
+      }
       if (field === 'url') return frame(widget, ctx, <Link href={safeHref(text)}>{props.label || 'مشاهدهٔ محتوا'}</Link>)
       const Tag = props.as === 'h1' ? 'h1' : props.as === 'h3' ? 'h3' : props.as === 'p' ? 'p' : 'h2'
       return frame(widget, ctx, <Tag>{text}</Tag>)
@@ -474,7 +451,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'template': {
       const doc = ctx.templates?.get(props.templateId || '')
       if (!doc || ctx.depth >= 3) return ctx.preview ? <div className="br-widget muted" data-bid={ctx.nested ? undefined : widget.id}>{locale === 'fa' ? 'قالب پیدا نشد' : 'Template not found'}</div> : null
-      const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true }
+      const child: Ctx = { ...ctx, gridPath: JSON.stringify([ctx.gridPath, widget.id]), depth: ctx.depth + 1, nested: true }
       const hide = widget.style.hideOn && widget.style.hideOn !== 'none' ? ` br-hide-${widget.style.hideOn}` : ''
       return <div className={`br-template${hide}`} data-bid={ctx.nested ? undefined : widget.id}>{doc.sections.map((section, index) => renderSection(section, child, `t${index}`, true))}</div>
     }
@@ -515,38 +492,24 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         <PlanCards plans={landing.plans.slice(0, limit)} tomanRate={landing.tomanRate} showWallet={false} showCurrencySwitch />
       </>)
     }
-    case 'posts': {
-      const title = pick(locale, props.title, props.titleEn)
-      const posts = ctx.posts.get(postQueryKey(postQueryOf(widget, ctx.context))) || []
-      if (!posts.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'مطلبی با این فیلتر پیدا نشد' : 'No posts match this filter'}</div>) : null
-      return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
-        <LiveGrid kind="posts" fa={locale === 'fa'} filter={props.filter} pageSize={Number(props.pageSize)}
-          entries={posts.map(row => ({ title: pick(locale, row.title, row.titleEn), category: row.category ? pick(locale, row.category.name, row.category.nameEn) : '' }))}>
-          {posts.map((post) => <Link className="br-post" href={`/blog/${post.slug}`} key={post.id}>
-            <div className="br-post-art">{post.cover ? <img src={post.cover} alt="" loading="lazy" /> : <span dir="ltr">HAPP / JOURNAL</span>}</div>
-            <div className="br-post-copy">
-              <small>{post.category ? pick(locale, post.category.name, post.category.nameEn) : 'JOURNAL'} · {new Date(post.publishedAt).toLocaleDateString(locale === 'fa' ? 'fa-IR' : 'en-US')}</small>
-              <h3>{pick(locale, post.title, post.titleEn)}</h3>
-              <p>{plainText(pick(locale, post.excerpt, post.excerptEn), 120)}</p>
-            </div>
-          </Link>)}
-        </LiveGrid>
-      </>)
-    }
+    case 'posts':
     case 'products': {
-      const title = pick(locale, props.title, props.titleEn)
-      const products = ctx.products.get(productQueryKey(productQueryOf(widget, ctx.context))) || []
-      if (!products.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'محصولی با این فیلتر پیدا نشد' : 'No products match this filter'}</div>) : null
-      return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}
-        <LiveGrid kind="products" fa={locale === 'fa'} filter={props.filter} pageSize={Number(props.pageSize)}
-          entries={products.map(row => ({ title: pick(locale, row.name, row.nameEn), category: row.category ? pick(locale, row.category.name, row.category.nameEn) : '' }))}>
-          {products.map((product) => <Link className="br-product" href={`/products/${product.slug}`} key={product.id}>
-            <div className="br-product-art">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <span dir="ltr">HAPP STORE</span>}</div>
-            <h3>{pick(locale, product.name, product.nameEn)}</h3>
-            <strong>{formatAmount(product.price, product.currency, locale === 'fa' ? 'fa-IR' : 'en-US')}</strong>
-          </Link>)}
-        </LiveGrid>
-      </>)
+      if (props.paging !== 'server' && !ctx.preview) {
+        const rows = widget.type === 'posts'
+          ? ctx.posts.get(postQueryKey(postQueryOf(widget, ctx.context)))
+          : ctx.products.get(productQueryKey(productQueryOf(widget, ctx.context)))
+        if (!rows?.length) return null
+      }
+      const renderer = (id: string) => {
+        const card = id ? ctx.templates?.get(id) : undefined
+        if (!card || !isLoopTemplate(card)) return undefined
+        const section = card.sections[0]
+        return (values: BuilderValues) => renderSection(section,
+          { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true }, section.id, true)
+      }
+      return frame(widget, ctx, <FeedGrid widget={widget} kind={widget.type} locale={locale}
+        path={ctx.gridPath} context={ctx.context} preview={ctx.preview} renderCard={renderer(props.cardId)} alternate={renderer(props.alternateCardId)}
+        posts={ctx.posts} products={ctx.products} />)
     }
     case 'hosting': return frame(widget, ctx, <BuilderHosting group={props.group || 'all'} title={props.title || ''} locale={locale} />)
     case 'media': {
@@ -715,7 +678,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
 
 async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext, visible: (design: BuilderDoc) => BuilderDoc) {
   const ownWidgets = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
-  const needsTemplates = ownWidgets.some(widget => linkedTemplates(widget).length > 0)
+  const needsTemplates = ownWidgets.some(widget => linkedTemplates(widget).length > 0 || widget.props.cardId || widget.props.alternateCardId)
   const userTemplates = needsTemplates ? await listUserTemplates() : null
   const templates = needsTemplates
     ? new Map<string, BuilderDoc>([
@@ -739,6 +702,7 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   const postQueries = new Map<string, PostQuery>()
   const productQueries = new Map<string, ProductQuery>()
   for (const widget of widgets) {
+    if (widget.props.paging === 'server') continue
     if (widget.type === 'posts') { const q = postQueryOf(widget, context); postQueries.set(postQueryKey(q), q) }
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }

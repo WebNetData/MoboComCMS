@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import SiteImage from '@/components/media/SiteImage'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import './interactive-design.css'
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '')
@@ -45,4 +46,16 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
       <button type="button" className="btn btn-ghost" disabled={page >= count - 1} onClick={() => setRequested(page + 1)}>{fa ? 'بعدی' : 'Next'}</button>
     </div>}
   </>
+}
+
+/** A failed editorial cover collapses to a text card, without a broken-image placeholder. */
+export function CardCover({ source, style }: { source: string; style?: CSSProperties }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return null
+  // A cached 404 can arrive before React attaches the error listener.
+  return <span ref={node => {
+    const image = node?.querySelector('img')
+    if (image?.complete && !image.naturalWidth) setFailed(true)
+  }}><SiteImage source={source} requestWidth={640} alt="" style={style} loading="lazy"
+    referrerPolicy="no-referrer" onError={() => setFailed(true)} /></span>
 }

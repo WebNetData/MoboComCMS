@@ -1,3 +1,4 @@
+import { nativeFilterKeys } from '@/modules/site/domain/builder-grid'
 import type { Metadata } from 'next'
 import { requireModule } from '@/extensions/server/modules'
 import { getViewer } from '@/modules/membership/server/membership'
@@ -31,6 +32,6 @@ export default async function FeedRoute({ searchParams }: { searchParams: Promis
   return <>
     {tag && <CollectionPageMarkup path={communityTagPath(tag)} name={`#${tag}`} />}
     {params.tag === undefined && !params.mode && <CollectionPageMarkup path="/feed" name="تازه‌ها — جامعهٔ موبوکام" />}
-    <FeedPage unfiltered={!Object.keys(params).length} viewerId={viewer.userId ?? null} mode={params.mode} tag={typeof params.tag === 'string' ? params.tag : undefined} />
+    <FeedPage unfiltered={!nativeFilterKeys(params).length} viewerId={viewer.userId ?? null} mode={params.mode} tag={typeof params.tag === 'string' ? params.tag : undefined} />
   </>
 }

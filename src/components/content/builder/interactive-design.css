@@ -36,3 +36,36 @@
 @media(prefers-reduced-motion:no-preference) and (hover:hover){.bri-photo img{transition:transform .28s ease}.bri-photo:hover img{transform:scale(1.045)}}
 .bri-choice :is(input,select){max-inline-size:100%;min-inline-size:0;flex:1 1 12rem}.bri-caption{margin-block:14px}.bri-caption button{min-block-size:44px}
 .bri-progress::-webkit-progress-bar{background:var(--bg-soft)}.bri-progress::-webkit-progress-value{background:var(--accent)}
+
+/* Owner-designed loop sections keep their own surface, type and spacing. */
+.br-loop-card{min-inline-size:0;display:block;overflow:hidden;overflow-wrap:anywhere;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--border);border-radius:16px}
+.br-loop-card>.br-section{block-size:100%}
+.br-loop-card .br-col{gap:.65rem}
+.br-loop-card .br-cell:not(:has(.br-widget)),.br-loop-card .br-cell:has(.br-w-dynamic-value:empty){display:none}
+.br-loop-card .br-cell:has(.br-w-dynamic-value img){padding:0}
+.br-loop-card .br-w-dynamic-value img{display:block;inline-size:100%;aspect-ratio:16/10;object-fit:cover}
+.br-loop-card .br-cell:not(:has(.br-w-dynamic-value img)){padding-inline:1rem}
+.br-loop-card .br-col:not(:has(.br-cell:first-child img)){padding-block-start:1rem}
+.br-loop-card .br-cell .br-divider{margin-block:.25rem}
+.br-loop-card .br-col{padding-block-end:1rem}
+.br-loop-card :is(p,h1,h2,h3){margin:0;line-height:1.6}
+.br-loop-card:hover{border-color:var(--primary)}
+.br-loop-card:focus-visible,.bri-page :is(button,input,select):focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.bri-page .bri-choice :is(input,select){flex:1 1 11rem;min-inline-size:0;max-inline-size:100%}
+.bri-page .bri-caption{justify-content:center;gap:1rem;margin-block-start:1.2rem}
+.bri-page .bri-caption button{min-block-size:44px}
+.bri-page[aria-busy=true]{cursor:progress}
+.bri-page :is(.br-products,.br-posts){grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+.br-widget.br-grid-custom :is(.br-posts,.br-products){
+  grid-template-columns:var(--br-grid-d,repeat(auto-fit,minmax(min(100%,14rem),1fr)));
+  gap:var(--br-grid-gap,1.1rem)
+}
+.br-grid-custom :is(.br-post,.br-product){min-inline-size:0;overflow-wrap:anywhere}
+@media (max-width:1024px){
+  .br-widget.br-grid-custom :is(.br-posts,.br-products){grid-template-columns:var(--br-grid-t,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
+}
+@media (max-width:767px){
+  .br-widget.br-grid-custom :is(.br-posts,.br-products){grid-template-columns:var(--br-grid-m,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
+}
+.br-loop-full{grid-column:1 / -1}
+@media(min-width:1025px){.br-loop-wide{grid-column:span 2}}

@@ -185,6 +185,15 @@ type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: '
 const TEXT = (max: number): PropRule => ({ max })
 
 const FEED_CONTROLS = {
+  paging: { enum: ['local', 'server'] },
+  cardId: TEXT(80),
+  alternateCardId: TEXT(80),
+  alternateEvery: { enum: ['first', '2', '3', '4', '5', '6'] },
+  alternateWidth: { enum: ['normal', 'wide', 'full'] },
+  columnsD: { enum: ['', '1', '2', '3', '4', '5', '6'] },
+  columnsT: { enum: ['', '1', '2', '3', '4'] },
+  columnsM: { enum: ['', '1', '2'] },
+  cardGap: { enum: ['', '0', '8', '12', '16', '24', '32'] },
   featured: { enum: ['all', 'only'] },
   skip: { enum: ['0','1','2','3','4','6','8','12','24'] },
   pageSize: { enum: ['0','2','3','4','6'] },

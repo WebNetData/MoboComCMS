@@ -1,3 +1,4 @@
+import { nativeFilterKeys } from '@/modules/site/domain/builder-grid'
 import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -68,7 +69,7 @@ export default async function CelebritiesPage({ searchParams }: { searchParams: 
   const nav = [{ key: 'all', href: '/celebrities', label: 'همهٔ چهره‌ها' }, ...(cinema ? [{ key: 'cinema', href: '/celebrities?section=cinema', label: 'سینما و سریال' }] : []), ...(music ? [{ key: 'music', href: '/celebrities?section=music', label: 'موسیقی' }] : [])]
   const pages = Array.from({ length: result.pages }, (_, index) => index + 1).filter((n) => n === 1 || n === result.pages || Math.abs(n - result.page) <= 2)
   return <MediaShell section="celebrities" active={section || 'all'} nav={nav} search={{ action: '/celebrities', placeholder: 'جست‌وجوی بازیگر، کارگردان، خواننده…', value: result.q }}>
-    <SectionFrame slug="celebrities" enabled={!Object.keys(p).length}>
+    <SectionFrame slug="celebrities" enabled={!nativeFilterKeys(p).length}>
     <CollectionPageMarkup path={section ? `/celebrities?section=${section}` : '/celebrities'}
       name={section === 'cinema' ? 'چهره‌های سینما و سریال' : section === 'music' ? 'چهره‌های موسیقی' : 'همهٔ چهره‌های فیلم، سریال و موسیقی'} />
     <ManageBar title="مدیریت چهره‌ها" anyOf={['cinema.manage', 'music.manage']} links={[{ href: '/admin/celebrities', label: 'هنرمندان و چهره‌ها' }]} />

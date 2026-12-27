@@ -1,3 +1,31 @@
+## Professional builder continuation — 2026-12-28
+
+Active, branch `feat/studio-pro-1748`, directory `.mobocom/perf-platform-1748`.
+Next implement responsive grid tracks and per-widget spans under the existing
+column layout, followed by nested composition and multi-layer editing.
+Start with `git grep -n COLUMN_DIRS -- src/modules/site/domain/builder.ts`.
+Use `node --test scripts/builder-interactive.test.cjs` before runtime sync.
+Fallback check concurrent draft recovery in `use-live-preview.ts` against
+`src/modules/site/server/http/builder/draft.ts`. Preserve owner designs.
+No candidate pending. [Matrix](../docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md).
+
+### Verified loop grid candidate
+
+Source d822d322c5b220b88bc36a42e24e2787655bbdb00e7bbc2ef76229c0b20f35d2.
+Runtime parity 6250 files except Next's tsconfig. 48 focused tests, TypeScript,
+architecture and three PostgreSQL checks passed. React Doctor 0 errors, 15 warnings.
+Chromium via `node var/loop-browser.cjs`, receipts var/loop-browser.json and
+var/loop-live.log. See [handoff](../docs/agent/handoffs/VISUAL_SITE_STUDIO.md).
+
+## Loop grid validation — 2026-12-28
+
+Work in `.mobocom/perf-platform-1748`, `feat/studio-pro-1748` on 2c81a39b.
+Candidate d822d322c5b220b88bc36a42e24e2787655bbdb00e7bbc2ef76229c0b20f35d2. Runtime inventory matches except Next tsconfig.
+48 focused unit tests passed. Run `node var/loop-runtime.cjs sync`, then
+`node var/loop-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and `node var/loop-browser.cjs`. Receipts in var/loop-sync.log and var/loop-browser.json.
+Fallback review affected React files and route selection. No other candidate pending.
+
 ## Professional visual builder — 2026-12-28
 
 Active goal. Work in `.mobocom/perf-platform-1748`, branch `feat/studio-pro-1748`,

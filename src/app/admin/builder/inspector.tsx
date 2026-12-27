@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS, DYNAMIC_LABELS } from '@/modules/site/domain/builder-surfaces'
 import { BOX_ICONS, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
@@ -26,9 +27,36 @@ type Field = {
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
 const feedLimits = [...limitOptions, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '9', en: '9 items', fa: '۹ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }]
 
+const gridSizes = (values: string[]) => [{ value: '', en: 'Auto', fa: 'خودکار' },
+  ...values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))]
+
 const gridFields: Field[] = [
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
   { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
+  { key: 'cardId', en: 'Card template', fa: 'قالب کارت', kind: 'template', hint: [
+    'Save a one-section template with a visible Dynamic entry value set to Title. Use up to three columns and ten blocks. Cards support headings, dividers, spacers, and entry values other than URL and Author.',
+    'قالبی یک‌بخشی با بلوک «دادهٔ پویای همین محتوا» روی «عنوان» ذخیره کنید و عنوان را در همه دستگاه‌ها نمایش دهید. تا سه ستون و ده بلوک مجاز است. تیتر، جداکننده، فاصله و داده‌های پویا به‌جز نشانی و نویسنده قابل استفاده‌اند.',
+  ] },
+  { key: 'alternateCardId', en: 'Alternate template', fa: 'قالب کارت شاخص', kind: 'template' },
+  { key: 'alternateEvery', en: 'Feature', fa: 'تکرار کارت شاخص', kind: 'select', options: [
+    { value: 'first', en: 'First result only', fa: 'فقط اولین نتیجه' },
+    ...['2','3','4','5','6'].map(value => ({ value, fa: 'از ابتدا، هر ' + Number(value).toLocaleString('fa-IR') + ' کارت', en: 'Every ' + value + ' cards, starting with the first' })),
+  ] },
+  { key: 'alternateWidth', en: 'Feature width', fa: 'عرض کارت شاخص', kind: 'select', options: [
+    { value: 'normal', en: 'One column', fa: 'یک ستون' }, { value: 'wide', en: 'Span two (set desktop columns first)', fa: 'دو ستون (با تعیین ستون‌های دسکتاپ)' },
+    { value: 'full', en: 'Full row', fa: 'یک ردیف کامل' },
+  ] },
+  { key: 'columnsD', en: 'Desktop columns', fa: 'ستون در دسکتاپ', kind: 'select', options: gridSizes(['1','2','3','4','5','6']) },
+  { key: 'columnsT', en: 'Tablet columns', fa: 'ستون در تبلت', kind: 'select', options: gridSizes(['1','2','3','4']) },
+  { key: 'columnsM', en: 'Phone columns', fa: 'ستون در موبایل', kind: 'select', options: gridSizes(['1','2']) },
+  { key: 'cardGap', en: 'Gap (px)', fa: 'فاصلهٔ کارت‌ها (پیکسل)', kind: 'select', options: gridSizes(['0','8','12','16','24','32']) },
+  { key: 'paging', en: 'Pagination', fa: 'روش صفحه‌بندی', kind: 'select', options: [
+    { value: 'local', en: 'Local', fa: 'محلی' },
+    { value: 'server', en: 'Server', fa: 'سمت سرور' },
+  ], hint: [
+    'Local paging uses the items loaded by this block. Server paging covers all matching records.',
+    'صفحه‌بندی محلی فقط موارد بارگیری‌شدهٔ همین بلوک را ورق می‌زند. حالت سمت سرور همهٔ موارد مطابق تنظیمات فهرست را در بر می‌گیرد.',
+  ] },
   { key: 'pageSize', en: 'Cards per page', fa: 'تعداد در هر صفحه', kind: 'select', options: [{ value: '0', en: 'No paging', fa: 'بدون صفحه‌بندی' }, ...limitOptions] },
   { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
     { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
@@ -500,7 +528,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, L }: { onBusy: (busy:
   </div>
 }
 
-type TemplateOption = { id: string; label: string }
+type TemplateOption = { id: string; label: string; doc?: BuilderDoc }
 type CategoryRow = { id: number; name: string; nameEn: string; slug: string }
 
 let catalogCache: Promise<{ post: CategoryRow[]; product: CategoryRow[] }> | null = null
@@ -524,28 +552,51 @@ function CategoryPicker({ source, value, L, onChange }: { source: 'post' | 'prod
   </select>
 }
 
-function TemplatePicker({ pageId, value, L, onChange }: { pageId: string; value: string; L: L; onChange: (next: string) => void }) {
+// Two card selectors share one in-flight request. Do not retain private templates after it settles.
+type TemplateListing = {
+  bundled?: { id: string; fa: string; en: string; doc?: BuilderDoc }[]
+  mine?: { id: string; name: string; nameEn?: string; kind?: string; doc?: BuilderDoc }[]
+}
+const listings = new Map<string, Promise<TemplateListing | null>>()
+function templateListing(pageId: string) {
+  const request = listings.get(pageId) || fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
+    .then((response): Promise<TemplateListing> | null => response.ok ? response.json() : null)
+    .finally(() => listings.delete(pageId))
+  listings.set(pageId, request)
+  return request
+}
+
+function TemplatePicker({ pageId, value, L, onChange, cardsOnly = false, alternate = false }: { pageId: string; value: string; L: L; onChange: (next: string) => void; cardsOnly?: boolean; alternate?: boolean }) {
   const [options, setOptions] = useState<{ bundled: TemplateOption[]; mine: TemplateOption[] } | null>(null)
   useEffect(() => {
     let cancelled = false
-    void fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
+    void templateListing(pageId)
       .then((data) => {
         if (cancelled || !data) return
         setOptions({
-          bundled: (data.bundled || []).map((entry: { id: string; fa: string; en: string }) => ({ id: entry.id, label: L(entry.en, entry.fa) })),
-          mine: (data.mine || []).filter((entry: { kind?: string }) => entry.kind !== 'post').map((entry: { id: string; name: string; nameEn?: string }) => ({ id: entry.id, label: L(entry.nameEn || entry.name, entry.name) })),
+          bundled: (data.bundled || []).map((entry: { id: string; fa: string; en: string; doc?: BuilderDoc }) => ({
+            id: entry.id, label: L(entry.en, entry.fa), doc: entry.doc,
+          })),
+          mine: (data.mine || []).filter((entry: { kind?: string }) => entry.kind !== 'post').map((entry: { id: string; name: string; nameEn?: string; doc?: BuilderDoc }) => ({
+            id: entry.id, label: L(entry.nameEn || entry.name, entry.name), doc: entry.doc,
+          })),
         })
       })
       .catch(() => undefined)
     return () => { cancelled = true }
   }, [pageId, L])
-  const known = !value || !options || [...options.bundled, ...options.mine].some((entry) => entry.id === value)
-  return <select aria-label={L('Pattern', 'انتخاب الگو')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
-    <option value="">{options ? L('— choose a template —', '— انتخاب قالب —') : L('Loading…', 'در حال بارگذاری…')}</option>
-    {!known && <option value={value}>{value} ({L('missing', 'حذف‌شده')})</option>}
-    {options && options.mine.length > 0 && <optgroup label={L('My templates', 'قالب‌های من')}>{options.mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
-    {options && <optgroup label={L('Built-in', 'آماده')}>{options.bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
+  const allowed = (entry: TemplateOption) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc))
+  const mine = options?.mine.filter(allowed) ?? []
+  const bundled = options?.bundled.filter(allowed) ?? []
+  const known = !value || [...bundled, ...mine].some(entry => entry.id === value)
+  const initialLabel = alternate ? L('Off', 'غیرفعال') : cardsOnly ? L('Default card', 'کارت پیش‌فرض') : L('— choose a template —', '— انتخاب قالب —')
+  const suggested = options && cardsOnly && !mine.length && !bundled.length
+  return <select aria-label={alternate ? L('Alternate template', 'قالب کارت شاخص') : cardsOnly ? L('Card template', 'قالب کارت') : L('Pattern', 'انتخاب الگو')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="">{options ? initialLabel : L('Loading…', 'در حال بارگذاری…')}</option>
+    {!known && <option value={value}>{value}{options && (cardsOnly ? L(' (unavailable for cards)', ' (برای کارت در دسترس نیست)') : L(' (missing)', ' (حذف‌شده)'))}</option>}
+    {suggested && <option disabled>{L('No compatible card templates yet', 'هنوز قالب کارت سازگاری وجود ندارد')}</option>}
+    {!!mine.length && <optgroup label={L('My templates', 'قالب‌های من')}>{mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
+    {!!bundled.length && <optgroup label={L('Built-in', 'آماده')}>{bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
   </select>
 }
 
@@ -554,7 +605,10 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
-    const value = widget.props[field.key] ?? ''
+    const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
+    if (isServerList && field.key === 'pageSize') return null
+    if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
+    const value = widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
@@ -565,7 +619,7 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       {hint}
     </label>
     if (field.kind === 'template') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
-      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)} />
+      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)} cardsOnly={field.key === 'cardId' || field.key === 'alternateCardId'} alternate={field.key === 'alternateCardId'} />
       {hint}
     </label>
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
@@ -575,10 +629,12 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
-    if (field.kind === 'select') return <Row key={field.key} label={L(field.en, field.fa)} ltr>
+    if (field.kind === 'select') return <Row key={field.key}
+      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr>
       <select className="select" value={value} onChange={(event) => onProp(field.key, event.target.value)}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>
+      {hint}
     </Row>
     if (field.kind === 'area' || field.kind === 'rich') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className={`textarea ${field.kind === 'rich' ? 'bld-code mono' : ''}`} dir={field.ltr ? 'ltr' : undefined} rows={field.rows || 3} value={value} onChange={(event) => onProp(field.key, event.target.value)} />

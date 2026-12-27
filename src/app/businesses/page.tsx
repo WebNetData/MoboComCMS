@@ -1,3 +1,4 @@
+import { nativeFilterKeys } from '@/modules/site/domain/builder-grid'
 import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
@@ -27,7 +28,7 @@ export default async function BusinessDirectoryPage({ searchParams }: { searchPa
   const query = (page: number) => '/businesses?' + new URLSearchParams({ q: data.q, category: data.category, kind: data.kind, page: String(page) }).toString()
   const filtered = !!(data.q || data.category || data.kind)
   return <main className={styles.page} data-testid="business-directory">
-    <SectionFrame slug="businesses" enabled={!Object.keys(params).length}>
+    <SectionFrame slug="businesses" enabled={!nativeFilterKeys(params).length}>
     <CollectionPageMarkup path="/businesses" name={title} description={description} />
     <nav className={styles.topNav} aria-label="تجربهٔ خرید"><span><Icon name="bag" size={18} /> {fa ? 'تجربهٔ خرید موبوکام' : 'MoboCom reviews'}</span><Link href="/businesses/activity"><Icon name="clock" size={16} /> {fa ? 'فعالیت‌ها و درخواست‌های من' : 'My activity and requests'}</Link></nav>
     <BusinessDirectoryHero fa={fa} data={data} suggestions={policy.suggestions} />

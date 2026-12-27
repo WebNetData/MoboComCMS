@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Reusable listing cards and server paging — 2026-12-28
+
+The existing live journal and shop blocks accept a saved single section or a
+bundled text or image card. Add a visible dynamic title and up to nine more
+noninteractive elements across at most three columns. The owner supplies the
+destination and public data. A second design can feature the first result or
+repeat across pages. Columns, spacing and alternate widths are independent of
+the source query. Failed covers collapse without a broken-image placeholder.
+
+Server mode carries bounded per-grid page, public title search and category
+selection on the same route. Source, policy, skip, ordering, page size and
+template selection remain in the document and owning server modules. The proxy
+replaces untrusted grid headers and excludes variants from shared page caching.
+Native filters still choose native archive behavior. Original local grids remain
+the default. See the [matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+for layout limits, search bounds and incomplete capabilities.
+
+The 48 scoped builder tests passed. PostgreSQL visual-studio covered 17 matching
+rows per source plus restricted, inactive, draft and nonfeatured items, stable
+page boundaries, offsets, exclusions, case-insensitive and literal wildcard
+search, unavailable categories and a disabled store. The builder-history and site-identity-homepages suites also passed. TypeScript and architecture
+checks passed. React Doctor reviewed 12 changed TSX files with zero errors and
+15 warnings, including component complexity and form handling.
+
+In authenticated Chromium on mobocom-app:3000 a temporary draft was edited
+and saved with both card designs. The preview showed independent journal grids,
+independent shop paging, three product cards, the fallback when a template is missing, filtered empty
+results, reset and category selection. The first-item highlight did not repeat
+on page two. The request URL won over a conflicting incoming grid header and
+the preview response was no-store. Scoped axe checks found no WCAG A/AA
+violations or horizontal overflow at 1440, 820 and 390 pixels. The fixture
+was removed. An earlier development run logged a hydration warning that did
+not recur in the final check. No public defaults changed.
+
+To roll back, restore the previous designs or clear card selections and choose
+Local before reverting. No migration. Published custom placements, draft
+concurrency across editors and all external add-on families still need evidence.
+
 ## Interactive design and editor tools — 2026-12-28
 
 The [capability matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)

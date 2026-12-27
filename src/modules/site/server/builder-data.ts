@@ -1,3 +1,6 @@
+import { containsLiteral } from '@/shared/text/search'
+import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { MAX_GRID_PAGE, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { categoryDescendants } from '@/modules/site/domain/categories'
@@ -14,66 +17,142 @@ export type ProductQuery = FeedOptions & { category: string; categoryId: number 
 export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 
+/** What the document is rendered for — lets "current section / category" blocks filter. */
+export type BuilderContext = {
+  postCategoryId?: number | null
+  productCategoryId?: number | null
+  currentPostId?: number | null
+  currentProductId?: number | null
+}
+
+const LIVE_SELECTOR = /^@(section|current)$/
+
+export function postQueryOf(widget: BuilderWidget, context: BuilderContext): PostQuery {
+  const raw = String(widget.props.category || '').trim()
+  const current = LIVE_SELECTOR.test(raw)
+  return {
+    sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
+    category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
+    categoryId: current ? context.postCategoryId ?? null : null,
+    limit: Number(widget.props.limit) || 3,
+    exclude: context.currentPostId ?? null,
+  }
+}
+
+export function productQueryOf(widget: BuilderWidget, context: BuilderContext): ProductQuery {
+  const raw = String(widget.props.category || '').trim()
+  const current = LIVE_SELECTOR.test(raw)
+  const kind = widget.props.kind === 'VIRTUAL' || widget.props.kind === 'PHYSICAL' ? widget.props.kind : ''
+  return {
+    sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
+    category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
+    categoryId: current ? context.productCategoryId ?? null : null,
+    kind,
+    limit: Number(widget.props.limit) || 3,
+    exclude: context.currentProductId ?? null,
+  }
+}
+
 const clampSkip = (n = 0) => Math.min(24, Math.max(0, Math.round(n) || 0))
 const clampLimit = (n: number) => Math.min(12, Math.max(1, Math.round(n) || 3))
 
+export type FeedPage<T> = { rows: T[]; groups: GridGroup[]; more: boolean; failed?: boolean }
+const empty = (failed = false) => ({ rows: [], groups: [], more: false, failed })
+const groupFields = { id: true, name: true, nameEn: true }
+const groupOrder = [{ name: 'asc' as const }, { id: 'asc' as const }]
+const match = (term: string) => ({
+  contains: containsLiteral(term),
+  ...(/^postgres(?:ql)?:/.test(process.env.DATABASE_URL || '') ? { mode: 'insensitive' as const } : {}),
+})
+
+function windowOf(q: PostQuery | ProductQuery, grid?: GridRequest) {
+  const size = clampLimit(q.limit)
+  const page = grid ? Math.min(MAX_GRID_PAGE, Math.max(1, Math.floor(grid.page) || 1)) : 1
+  const skip = clampSkip(q.skip) + (page - 1) * size
+  const finish = <T>(rows: T[], groups: GridGroup[]): FeedPage<T> => ({
+    rows: rows.slice(0, size), groups, more: page < MAX_GRID_PAGE && rows.length > size,
+  })
+  return { skip, take: size + (grid ? 1 : 0), finish }
+}
+
 export async function getBuilderPosts(q: PostQuery): Promise<LandingPost[]> {
+  return (await getPostPage(q)).rows
+}
+
+export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<FeedPage<LandingPost>> {
+  return postPage(q, grid).catch(() => empty(true))
+}
+
+async function postPage(q: PostQuery, grid?: GridRequest) {
   let where: Record<string, unknown> = livePostWhere()
   if (q.categoryId || q.category) {
-    const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } }).catch(() => [])
+    const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } })
     const selected = q.categoryId ? nodes.find((node) => node.id === q.categoryId) : nodes.find((node) => node.slug === q.category)
-    if (!selected) return []
+    if (!selected) return empty()
     where = { ...where, ...categoryMembership(categoryDescendants(nodes, selected.id)) }
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
   if (q.featured) where = { ...where, featured: true }
-  const posts = await db.post.findMany({
-    where, skip: clampSkip(q.skip), take: clampLimit(q.limit),
-    orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
-      : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
-      : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
-    select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category: { select: { name: true, nameEn: true } } },
-  }).catch(() => [])
-  return posts.map((post) => ({
-    id: post.id,
-    slug: post.slug,
-    title: post.title,
-    titleEn: post.titleEn,
-    excerpt: post.excerpt,
-    excerptEn: post.excerptEn,
-    cover: post.cover,
-    publishedAt: post.publishedAt,
-    category: post.category ? { name: post.category.name, nameEn: post.category.nameEn } : null,
-  }))
+  const { skip, take, finish } = windowOf(q, grid)
+  const scope = where
+  if (grid?.group) where = { AND: [scope, { categoryId: grid.group }] }
+  if (grid?.term) {
+    const search = match(grid.term)
+    where = { AND: [where, { OR: [{ title: search }, { titleEn: search }] }] }
+  }
+  const [rows, groups] = await Promise.all([
+    db.post.findMany({
+      where, skip, take,
+      orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
+        : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
+        : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category: { select: { name: true, nameEn: true } } },
+    }),
+    grid?.facets ? db.postCategory.findMany({
+      where: { posts: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
+    }) : [],
+  ])
+  return finish(rows, groups)
 }
 
 export async function getBuilderProducts(q: ProductQuery): Promise<LandingProduct[]> {
-  const settings = await getSettings().catch(() => null)
-  if (settings?.storeEnabled !== 'true') return []
+  return (await getProductPage(q)).rows
+}
+
+export async function getProductPage(q: ProductQuery, grid?: GridRequest): Promise<FeedPage<LandingProduct>> {
+  return productPage(q, grid).catch(() => empty(true))
+}
+
+async function productPage(q: ProductQuery, grid?: GridRequest) {
+  const settings = await getSettings()
+  if (settings?.storeEnabled !== 'true') return empty()
   let where: Record<string, unknown> = publicProductWhere
   if (q.kind) where = { ...where, kind: q.kind }
   if (q.categoryId || q.category) {
-    const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } }).catch(() => [])
+    const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } })
     const selected = q.categoryId ? nodes.find((node) => node.id === q.categoryId) : nodes.find((node) => node.slug === q.category)
-    if (!selected) return []
+    if (!selected) return empty()
     where = { ...where, categoryId: { in: categoryDescendants(nodes, selected.id) } }
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
   if (q.featured) where = { ...where, featured: true }
-  const products = await db.product.findMany({
-    where, skip: clampSkip(q.skip), take: clampLimit(q.limit),
-    orderBy: q.sort === 'title' ? [{ name: 'asc' }, { id: 'asc' }] : q.sort === 'newest' ? [{ id: 'desc' }]
-      : [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }],
-    select: { id: true, slug: true, name: true, nameEn: true, price: true, currency: true, image: true, category: { select: { name: true, nameEn: true } } },
-  }).catch(() => [])
-  return products.map((product) => ({
-    id: product.id,
-    slug: product.slug,
-    name: product.name,
-    nameEn: product.nameEn,
-    price: product.price,
-    currency: product.currency,
-    image: product.image,
-    category: product.category ? { name: product.category.name, nameEn: product.category.nameEn } : null,
-  }))
+  const { skip, take, finish } = windowOf(q, grid)
+  const scope = where
+  if (grid?.group) where = { AND: [scope, { categoryId: grid.group }] }
+  if (grid?.term) {
+    const search = match(grid.term)
+    where = { AND: [where, { OR: [{ name: search }, { nameEn: search }] }] }
+  }
+  const [rows, groups] = await Promise.all([
+    db.product.findMany({
+      where, skip, take,
+      orderBy: q.sort === 'title' ? [{ name: 'asc' }, { id: 'asc' }] : q.sort === 'newest' ? [{ id: 'desc' }]
+        : [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+      select: { id: true, slug: true, name: true, nameEn: true, price: true, currency: true, image: true, category: { select: { name: true, nameEn: true } } },
+    }),
+    grid?.facets ? db.productCategory.findMany({
+      where: { products: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
+    }) : [],
+  ])
+  return finish(rows, groups)
 }

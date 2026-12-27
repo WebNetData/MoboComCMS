@@ -10,7 +10,11 @@ until a published design works under its owning module's real rules.
 - [Elementor Pro plans](https://elementor.com/pro/) and [feature overview](https://elementor.com/features/)
   identify theme creation, dynamic content, marketing and conditional experiences.
 - [Loop Grid](https://elementor.com/help/loop-grid/) and [Off-Canvas](https://elementor.com/help/off-canvas-widget/)
-  are references for reusable listings and panels.
+  are references for reusable listings and panels. Track [alternate templates](https://elementor.com/help/how-do-i-add-an-alternate-template-in-a-loop-grid/),
+  [pagination](https://elementor.com/help/paginate-loop/) and [taxonomy filtering](https://elementor.com/help/taxonomy-filter-widget/) separately.
+- [Ultimate Addons Posts](https://ultimateelementor.com/docs/posts-widget/) adds
+  masonry, carousel, featured arrangements, numbered paging and infinite scroll to
+  the comparison. These layouts and navigation modes remain separate acceptance items.
 - [Essential Addons](https://essential-addons.com/) includes interactive images,
   filterable galleries, navigation, comparison, forms and marketing widgets.
 - [JetEngine](https://crocoblock.com/plugins/jetengine/) covers data relationships,
@@ -31,11 +35,36 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Blog and shop keep owner filters and support sorting, featured results, offset, category/search and pagination within up to 12 retrieved records. | Editable card template per source, server pagination, cross-filter facets, relationship queries, empty/loading states, scoped REST adapter contracts. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Loop design and navigation
+
+1. Start with **Feature card** or **Editorial brief** in the template library. To
+   author another design, save one visual section with a visible dynamic title.
+   Use up to three columns and ten widgets. Headings, dividers, spacers, dynamic
+   title, cover, excerpt, date, category, price and kind are supported. Data
+   availability depends on the source. The entry owns the entire card link.
+2. On Journal or Products choose a card template, adjust columns independently
+   for desktop, tablet and phone, then choose the gap. An alternate card may span
+   a full row or two explicitly configured desktop columns. Feature the first
+   result or repeat from it every two to six results across server pages.
+   For local lists, patterns belong to the initial selection before filtering.
+   A missing or incompatible
+   template falls back to native cards. Local lists keep their original cap.
+3. Choose Server to query the selected source on the current route. Each request
+   returns up to 12 cards, with one extra row to establish whether Next is available.
+   Filters apply before the configured offset. Titles are searched in both stored
+   languages. The dropdown lists up to 100 primary categories with public entries
+   in scope, before the visitor filter. Changing a filter resets the page.
+4. The URL keeps up to six active grid states with terms up to 80 characters
+   and page numbers through 10,000. Search terms appear in the address, so use
+   public terms. The proxy replaces client-supplied state headers, skips guest
+   page caching and marks variants private. Grid state cannot select templates,
+   sources, sort order, row limits, module or audience policy.
 
 ## Comparative acceptance
 
