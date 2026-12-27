@@ -1,5 +1,4 @@
 /* Marketplace: seller panel (sl-*), public shop and seller box (mk-*). */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .sl-page { min-height: 100vh; background: var(--bg); }
 .sl-top { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-block-end: 1px solid var(--line); }

@@ -85,6 +85,6 @@ html[data-design] .user-shell .app-main { width: 96%; margin-inline: auto; paddi
 .subscription-hub, .ticket-center, .ticket-ops, .ticket-dept-admin, .checkout-flow, .er-archive, .pr-page, .rp-public, .admin-comments, .sh-book { max-width: none !important; }
 .content-surface.covered-article-body .article-content-unframed .prose > p { max-width: none; }
 /* the social feed: its middle column takes what the side columns leave */
-@media (min-width: 1181px) { .cm-layout.is-feed { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(320px, 380px); } }
+@media (min-width: 1181px) { .md-community .cm-layout.is-feed { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(320px, 380px); } }
 /* the cart's bar at the foot of a phone reaches the edges of the window, whatever the page's side margin */
 .sx-cart-sticky { margin-inline: calc((100% - 100vw) / 2); }

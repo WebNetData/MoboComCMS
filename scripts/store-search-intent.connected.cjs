@@ -12,6 +12,29 @@ const load=require('./connected-source-loader.cjs')({
 const {shopListing}=load('src/modules/store/server/catalog.ts'),{parseShopQuery,shopQueryString}=load('src/modules/store/domain/store.ts'),{interpretStoreSearch,applyStoreSearchIntent}=load('src/modules/store/domain/search-intent.ts')
 async function product(name,patch={}){const row=await db.product.create({data:{name:'حساب '+name,slug:stamp+'-'+products.length,kind:'VIRTUAL',price:5000,priceMinor:5000n,currency:'IRT',stock:-1,active:true,approval:'APPROVED',brandId:brand.id,...patch}});products.push(row.id);return row}
 
+// Opt in only on the dedicated scratch fixture. Do not turn host latency into a correctness gate.
+async function measureListing(mode, filter, expectedPrice) {
+  if (!process.argv.includes('--measure-listings')) return
+  assert.ok(global.gc, 'Use node --expose-gc for the heap measurement')
+  const samples = []
+  for (let run = 0; run < 22; run++) {
+    global.gc()
+    const before = process.memoryUsage().heapUsed
+    statements = 0
+    const start = performance.now()
+    const page = await filter({ sort: 'cheap', available: '1' })
+    const elapsed = performance.now() - start
+    const heapDelta = process.memoryUsage().heapUsed - before
+    assert.equal(page.total, 10_000)
+    assert.equal(page.products[0].price, expectedPrice)
+    if (run >= 2) samples.push({ ms: elapsed, heapKiB: heapDelta / 1024, sql: statements })
+  }
+  const sorted = key => samples.map(sample => sample[key]).sort((a, b) => a - b)
+  const median = key => (sorted(key)[9] + sorted(key)[10]) / 2
+  console.log(JSON.stringify({ mode, p95Ms: sorted('ms')[18], medianMs: median('ms'),
+    medianHeapDeltaKiB: median('heapKiB'), medianSql: median('sql'), samples }))
+}
+
 async function largeListing() {
   const search = 'scale' + randomUUID().replaceAll('-', '')
   largeCategory = await db.productCategory.create({ data: { name: search, slug: search } })
@@ -46,6 +69,7 @@ async function largeListing() {
     { min: 0, max: 1000 }, { min: 1000, max: 1500 }, { min: 1500, max: 2500 }, { min: 2500, max: 0 },
   ], 'exact quartile ranks remain stable for repeated prices')
   assert.equal(cheapest.capped, false)
+  await measureListing('simple', filter, 500)
   const page2 = await filter({ sort: 'cheap', available: '1', page: '2' })
   assert.equal(page2.products.length, 24)
   assert.equal(new Set([...cheapest.products, ...page2.products].map(row => row.id)).size, 48, 'price ties stay stable across pages')
@@ -100,6 +124,7 @@ async function largeListing() {
   assert.equal(acrossBrands.total, 10_000)
   assert.equal(acrossBrands.products[0].price, 750)
   assert.equal(acrossBrands.priceBounds.min, 750)
+  await measureListing('sparse-variants', filter, 750)
   const variants = await filter({ brand: brand.slug, available: '1', sort: 'cheap' })
   assert.equal(variants.products[0].price, 750)
   assert.equal(variants.products[0].discount, 0)

@@ -1,4 +1,5 @@
 import '@/app/ticket-center.css'
+import '@/app/journal-design.css'
 import '@/app/journal-post-styles.css'
 import '@/app/forum.css'
 import '@/app/shipping.css'

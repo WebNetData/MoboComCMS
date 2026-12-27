@@ -1,3 +1,4 @@
+import '@/app/journal-design.css'
 import SectionView from '@/modules/site/server/pages/section/page'
 
 export const dynamic = 'force-dynamic'
