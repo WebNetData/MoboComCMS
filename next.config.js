@@ -37,11 +37,15 @@ module.exports = (phase) => ({
   // Webpack retire inactive entries and use Node's module cache for server-only SDKs.
   ...(phase === 'phase-development-server' ? {
     onDemandEntries: { maxInactiveAge: 65_000, pagesBufferLength: 3 },
-    // Bound parallel module work and release oversized backing buffers on
-    // cache reads. Keep Next's compressed filesystem cache and source maps.
+    // Next already caches development modules in memory with generation-based
+    // eviction. Persisting the server graph as well builds multi-GB packs while
+    // routes are being compiled. Keep the smaller compressed browser cache.
     ...(!process.env.TURBOPACK ? {
-      webpack(config) {
-        if (config.cache?.type === 'filesystem') config.cache.allowCollectingMemory = true
+      webpack(config, { isServer }) {
+        if (config.cache?.type === 'filesystem') {
+          if (isServer) config.cache = false
+          else config.cache.allowCollectingMemory = true
+        }
         config.parallelism = Math.min(config.parallelism ?? 100, 24)
         return config
       },

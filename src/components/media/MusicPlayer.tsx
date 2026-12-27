@@ -498,6 +498,15 @@ function PlaybackQueue({ queue, index, fa, lowData, playing, play, setShowQueue 
   )
 }
 
+function attachCaptionTrack(element: HTMLTrackElement, vtt: string) {
+  const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
+  element.src = url
+  return () => {
+    URL.revokeObjectURL(url)
+    element.removeAttribute('src')
+  }
+}
+
 function PlaybackElement({
   fa, audio, current, duration, loadRequestId, reportedTrackId, resumeAt, pendingSeek, progressSyncAt, syncProgress,
   setPlaying, setTime, setLength, setLoading, repeat, next, explainFailure,
@@ -524,15 +533,16 @@ function PlaybackElement({
   const captions = useRef<HTMLTrackElement>(null)
   useEffect(() => {
     const element = captions.current
-    if (!element || !current || typeof VTTCue === 'undefined') return
+    if (!element || !current) return
     const end = Number.isFinite(duration) && duration > 0 ? duration : current.duration
     if (!Number.isFinite(end) || end <= 0) return
-    const track = element.track
-    if (track.mode === 'disabled') track.mode = 'hidden'
+    const two = (n: number) => String(n).padStart(2, '0')
+    const stamp = `${two(Math.floor(end / 3600))}:${two(Math.floor(end / 60) % 60)}:${two(Math.floor(end) % 60)}.${String(Math.floor(end * 1000) % 1000).padStart(3, '0')}`
     const text = `${fa ? 'موسیقی' : 'Music'}: ${current.title} — ${current.artist}`
-    const cue = new VTTCue(0, end, text.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))
-    track.addCue(cue)
-    return () => { if (cue.track === track) track.removeCue(cue) }
+      .replace(/[\r\n\0]+/g, ' ').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    const vtt = `WEBVTT\n\n00:00:00.000 --> ${stamp}\n${text}\n`
+    if (element.track.mode === 'disabled') element.track.mode = 'hidden'
+    return attachCaptionTrack(element, vtt)
   }, [current, duration, fa])
   return (
     <audio
