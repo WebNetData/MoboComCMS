@@ -6,12 +6,27 @@ import { orderLineDeliveryCopy } from '@/modules/store/domain/order-line-deliver
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { patternDataUrl, presetOf, type CardDesign } from '@/modules/store/domain/card-designs'
 import { placeOf, type DeliveryItem } from '@/modules/store/domain/delivery-details'
+import { deliveryRows } from '../delivery-rows'
 import styles from './card.module.css'
 
 export type CardBrand = { title: string; logo: string }
 const MASK = '••••••••'
 const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789#@$%&*'
 const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function cardAppearance(design: CardDesign, face?: string, photo?: string | null) {
+  const preset = presetOf(face || design.preset)
+  const own = !face, image = photo || (own ? design.background : '')
+  const accent = (own && design.accent) || preset.accent
+  const dark = !!image || !preset.light
+  const ink = image ? '#ffffff' : preset.ink
+  const style = {
+    '--dc-bg': preset.bg === 'site' ? 'color-mix(in srgb, var(--primary, #2563eb) 82%, #000)' : preset.bg,
+    '--dc-ink': ink, '--dc-accent': accent,
+    backgroundImage: [`url("${patternDataUrl(preset.pattern, dark ? '#ffffff' : '#000000')}")`, ...(image ? ['linear-gradient(rgb(10 12 18 / 46%), rgb(10 12 18 / 46%))', `url("${image}")`] : [])].join(', '),
+  } as CSSProperties
+  return { preset, own, image, dark, style }
+}
 
 /** A secret that, once shown, settles from random characters into its value (a short one-time change). */
 function Decode({ value, shown }: { value: string; shown: boolean }) {
@@ -75,11 +90,7 @@ export default function CardFace({ locale = 'fa', design, brand, product, items,
 }) {
   const copy = expertServiceCopy(locale)
   const labels = orderLineDeliveryCopy(locale)
-  const preset = presetOf(face || design.preset)
-  const own = !face, image = photo || (own ? design.background : '')
-  const accent = (own && design.accent) || preset.accent
-  const dark = !!image || !preset.light
-  const ink = image ? '#ffffff' : preset.ink
+  const { preset, own, image, dark, style } = cardAppearance(design, face, photo)
   const frame = useRef<HTMLDivElement>(null)
   const [scratched, setScratched] = useState<Record<string, DeliveryItem>>({})
   const scratchMode = design.reveal === 'scratch' && !shown
@@ -107,12 +118,6 @@ export default function CardFace({ locale = 'fa', design, brand, product, items,
       </dd>
     </div>
   }
-  const style = {
-    '--dc-bg': preset.bg === 'site' ? 'color-mix(in srgb, var(--primary, #2563eb) 82%, #000)' : preset.bg,
-    '--dc-ink': ink, '--dc-accent': accent,
-    backgroundImage: [`url("${patternDataUrl(preset.pattern, dark ? '#ffffff' : '#000000')}")`, ...(image ? ['linear-gradient(rgb(10 12 18 / 46%), rgb(10 12 18 / 46%))', `url("${image}")`] : [])].join(', '),
-  } as CSSProperties
-
   return <div ref={frame} className={styles.frame}>
     <div className={`${styles.face}${tilt ? ` ${styles.tilt}` : ''}`} style={style} data-card-face data-pattern={preset.pattern} data-dark={dark ? '1' : '0'} data-image={image || ''} onPointerMove={move} onPointerLeave={leave}>
       <div className={styles.head}>
@@ -123,11 +128,11 @@ export default function CardFace({ locale = 'fa', design, brand, product, items,
         </div>
       </div>
       <i className={styles.rule} aria-hidden="true" data-draw-fill />
-      {groups.hero.length > 0 && <dl className={styles.heroes}>{groups.hero.map((item, index) => row(item, `hero-${index}`, true))}</dl>}
-      {groups.card.length > 0 && <dl className={styles.rows}>{groups.card.map((item, index) => row(item, `card-${index}`))}</dl>}
+      {groups.hero.length > 0 && <dl className={styles.heroes}>{deliveryRows(groups.hero).map(entry => row(entry.row, entry.key, true))}</dl>}
+      {groups.card.length > 0 && <dl className={styles.rows}>{deliveryRows(groups.card).map(entry => row(entry.row, entry.key))}</dl>}
       {groups.email.length > 0 && <div className={styles.email}>
         <span className={styles.emailTitle} data-draw>{copy.email}</span>
-        <dl className={styles.rows}>{groups.email.map((item, index) => row(item, `email-${index}`))}</dl>
+        <dl className={styles.rows}>{deliveryRows(groups.email).map(entry => row(entry.row, entry.key))}</dl>
       </div>}
       {preset.stripe && <div className={styles.stripe} aria-hidden="true">{preset.stripe.map((color) => <i key={color} style={{ background: color }} data-draw-fill />)}</div>}
     </div>

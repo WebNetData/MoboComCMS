@@ -1,8 +1,16 @@
 # Localization and scheduled SEO follow-up
 
-PR #665 merged as `40d577e4`. Work continues on `feat/localization-review-coverage`. The historical release score stays unchanged.
+PR #665 merged as `40d577e4` and #666 as `fdcbd41d`. The historical release score stays unchanged.
 
-## Follow-up verification
+## Automation and delivery state after PR #666
+
+- The rule editor keeps a separate identity for each editable condition and action. Preview and save unwrap the values. The IDs are local to the editor. Store keys use the delivery placement, label, sensitivity and repetition count. They never include a delivered value. Duplicate labels still depend on their relative occurrence. The reveal check compares the actual value before displaying it.
+- A change of order remounts the conversation, including its draft and attachment state. A pending reply prevents polling. The photo preview owns and revokes its object URL on replacement or unmount.
+- The focused run passed 68 tests, the 141-group inventory, architecture checks and project TypeScript. Four isolated PostgreSQL suites passed for automation recovery, specialist delivery, revisions and mixed conversation scope. React Doctor 0.9.17 reported zero errors and zero warnings for the six source files, including the five previously reporting eleven warnings. Its separate dead-code analysis hit the repository JSX node limit. No full-project score is claimed.
+- Edge component tests used synthetic responses. Deleting the first of two conditions and actions preserved the remaining DOM rows and English copy. Preview and save sent identical rule data without internal row IDs. In Arabic at 390 px and English at 1280 px the tests exercised a slow reply, an order switch with a late confirmation, replacement images, preset selection, scratch replacement, delivery masking and the coverage report. The report had no axe violations or overflow in those cases. The full production build and authenticated application run below belong to #666.
+- Development rollback uses the five saved originals and the previously absent helper recorded under `var/finish-local-22500d42a386`. Verify the overlay digest before restoring. Six files matched after restart and readiness returned 200. Reverting the follow-up commit requires no data migration.
+
+## PR #666 follow-up verification
 
 - The inventory now resolves dictionary reads through casts, literal choices and local constants. The status badge and Finance expense list use bounded catalog namespaces. They account for 17 status labels (one previously counted) and six expense categories. A total of 22 distinct missing entries were added in the existing Core interface and admin groups. This measures available labels in the source, not their frequency on a live site. Unrecognized computed expressions remain outside the count.
 - A delivery card now masks secret answers alongside the card. Plain rows and card controls do not carry a reveal action across a replacement value. The drawing code gets the mask while the value is hidden. Copying or downloading the entire text still intentionally includes the delivered values for the buyer. This is display privacy. Order authorization remains server-owned.

@@ -1,3 +1,9 @@
+## Automation and Store state review — 2026-12-27
+
+PR #666 merged at `fdcbd41d`. Active checkout `.mobocom/free-only-translations`, branch `fix/automation-delivery-state`, candidate `22500d42a386`. Owner review with `gh pr view fix/automation-delivery-state --json state,url,baseRefName,headRefOid`. Independent fallback `node --test scripts/store-delivery-masking.test.cjs`. No second candidate pending.
+
+TypeScript and four PostgreSQL suites passed using the seven matched inputs. Receipts in `var/state-22500d42a386-{type,pg}.log`. Edge fixtures `node var/state-browser.cjs` and `node var/state-automation.cjs` passed. React Doctor found no diagnostics on six source files. Its dead-code check hit the JSX node limit. The earlier full build applies to PR #666. The local app matched six files and returned readiness 200. See [the review evidence](../docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md). The 14 destination checks remain open.
+
 ## PR 666 ready for owner review — 2026-12-27
 
 In `.mobocom/free-only-translations` run `gh pr view 666 --json state,url,baseRefName,headRefOid,isDraft` on `feat/localization-review-coverage`. Independent check `node --test scripts/localization-coverage.test.cjs scripts/store-delivery-masking.test.cjs`. Owner merges. The 14 destination checks remain open. No pending implementation candidate.

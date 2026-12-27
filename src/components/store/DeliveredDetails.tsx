@@ -6,6 +6,7 @@ import { productDownloadCopy } from '@/modules/store/domain/product-download-cop
 
 import { useState } from 'react'
 import type { DeliveryFileView, DeliveryItem, DeliveryNotice } from '@/modules/store/domain/delivery-details'
+import { deliveryRows } from './delivery-rows'
 import DeliveryCard from '@/components/store/DeliveryCard'
 import type { DeliveryCardData } from '@/modules/store/domain/card-designs'
 import { formatBytes } from '@/components/media/api'
@@ -48,9 +49,9 @@ export default function DeliveredDetails({ orderId, locale = 'fa', items, note, 
   // The text file and «copy text» of the card: what was bought, every row, the note and the notices.
   const text = [card ? [card.product, card.brand.title].filter(Boolean).join(' — ') : '', lines, note, notices.map((notice) => `• ${notice.text}`).join('\n')].filter(Boolean).join('\n\n')
   return <>
-    {notices.length > 0 && <ul className="sx-dlv-notices" aria-label={copy.important}>{notices.map((notice, index) => <li key={index} className={`is-${notice.tone}`}>{notice.text}</li>)}</ul>}
+    {notices.length > 0 && <ul className="sx-dlv-notices" aria-label={copy.important}>{deliveryRows(notices).map(({ row: notice, key }) => <li key={key} className={`is-${notice.tone}`}>{notice.text}</li>)}</ul>}
     {asCard && card && <DeliveryCard key={orderId} locale={locale} orderId={orderId} items={items} card={card} text={text} />}
-    {!asCard && items.length > 0 && <ul className="sx-dlv-rows">{items.map((item, index) => <Row key={`${orderId}-${item.label}-${index}`} item={item} locale={locale} />)}</ul>}
+    {!asCard && items.length > 0 && <ul className="sx-dlv-rows">{deliveryRows(items).map(({ row: item, key }) => <Row key={`${orderId}-${key}`} item={item} locale={locale} />)}</ul>}
     {files.length > 0 && <ul className="sx-dlv-files" aria-label={labels.files}>{files.map((file) => <li key={file.id}>
       <span className="sx-dlv-ext" aria-hidden="true">{(file.filename.split('.').pop() || '').slice(0, 4).toUpperCase() || 'FILE'}</span>
       <span className="sx-dlv-file"><b><bdi>{file.label}</bdi></b><small dir="ltr">{formatBytes(Number(file.sizeBytes))}</small></span>
