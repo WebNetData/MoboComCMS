@@ -12,7 +12,9 @@ const replacements = PERSIAN_SEARCH_LETTERS.to + '01234567890123456789'
 // separates them as Unicode marks, so the SQL prefilter must use the same boundaries.
 const combiningMarks = Array.from({ length: 0x2000 - 0x300 }, (_, offset) => String.fromCharCode(offset + 0x300))
   .filter(char => /\p{M}/u.test(char)).join('')
-const combiningSpaces = ' '.repeat(combiningMarks.length)
+// Match the Unicode marks and the other separators in one run. A second translate()
+// would scan the entire mark alphabet for every character, even in ASCII text.
+const separators = `(?:[^[:alnum:]]|[${combiningMarks}])+`
 
 export type EditionCandidate = { source: 'publication' | 'catalog' | 'form'; type: string; id: number }
 
@@ -49,7 +51,7 @@ export async function editionCandidates(options: {
     ? Prisma.sql`strpos(' ' || ${text}, ${' ' + term}) > 0`
     : Prisma.sql`(strpos(${text}, ${term}) > 0 OR strpos(replace(normalized.title, ' ', ''), ${term}) > 0)`), ' AND ')
   const normalize = (value: Prisma.Sql) => Prisma.sql`regexp_replace(
-    translate(translate(lower(${value}), ${letters}, ${replacements}), ${combiningMarks}, ${combiningSpaces}), '[^[:alnum:]]+', ' ', 'g'
+    translate(lower(${value}), ${letters}, ${replacements}), ${separators}, ' ', 'g'
   )`
   const publicationRules: Prisma.Sql[] = []
   if (includePages) publicationRules.push(Prisma.sql`edition.kind = 'pages' AND page.status = 'PUBLISHED'`)

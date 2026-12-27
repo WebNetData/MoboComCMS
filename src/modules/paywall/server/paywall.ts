@@ -83,6 +83,15 @@ export async function isPaid(chain: Chain, reader?: Prisma.TransactionClient): P
   return (await (reader ?? db).paidItem.count({ where: { OR: chain.map((link) => ({ ownerType: link.ownerType, ownerId: link.ownerId })), active: true } })) > 0
 }
 
+/** Direct prices for a homogeneous shelf. Inherited link chains still use isPaid. */
+export async function directlyPricedIds(ownerType: OwnerType, ids: number[]) {
+  if (!ids.length || !await paywallEnabled()) return new Set<number>()
+  const rows = await db.paidItem.findMany({
+    where: { ownerType, ownerId: { in: ids }, active: true }, select: { ownerId: true },
+  })
+  return new Set(rows.map(row => row.ownerId))
+}
+
 export type PaywallView = {
   key: string
   open: boolean

@@ -9,7 +9,7 @@ import { telegramConfig } from '@/modules/notifications/server/telegram'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { closedSectionPlugins, maintenanceBases } from '@/modules/site/server/maintenance'
 import { MAINTENANCE_SECTIONS } from '@/modules/site/domain/maintenance'
-import { getBuilderMedia, browseSoftware } from '@/modules/media/server/queries'
+import { getBuilderMedia, softwareShowcase } from '@/modules/media/server/queries'
 import { recentThreads } from '@/modules/forum/server/forum'
 import type { LandingCommunity, LandingStat, ShowcaseItem } from '@/modules/site/domain/homepage'
 import { plainText } from '@/shared/text/plain'
@@ -24,14 +24,14 @@ async function getShowcase(enabled: (id: string) => boolean): Promise<ShowcaseIt
     enabled('music') ? getBuilderMedia('music-albums', SHOWCASE_SIZE) : null,
     enabled('cinema') ? getBuilderMedia('cinema-movies', SHOWCASE_SIZE) : null,
     enabled('games') ? getBuilderMedia('games-new', SHOWCASE_SIZE) : null,
-    enabled('software') ? browseSoftware({ page: 1 }).catch(() => null) : null,
+    enabled('software') ? softwareShowcase(SHOWCASE_SIZE).catch(() => null) : null,
     enabled('forum') ? recentThreads(SHOWCASE_SIZE) : null,
   ])
   const items: ShowcaseItem[] = []
   if (albums?.kind === 'albums') for (const album of albums.items) items.push({ kind: 'music', title: album.title, meta: album.artist?.name || '', cover: album.cover, href: contentPath('album', album.slug, { artist: album.artist?.slug }), vip: album.access === 'MEMBERS' })
   if (movies?.kind === 'titles') for (const title of movies.items) items.push({ kind: 'cinema', title: title.title, meta: [title.year, title.imdbRating ? `IMDb ${title.imdbRating}` : ''].filter(Boolean).join(' · '), cover: title.poster, href: `/cinema/${title.slug}`, vip: title.access === 'MEMBERS', image: title.backdrop, score: title.imdbRating ? Math.round(title.imdbRating * 10) : null })
   if (games?.kind === 'games') for (const game of games.items) items.push({ kind: 'games', title: game.title, meta: game.platforms.slice(0, 3).join(' · '), cover: game.cover, href: `/games/${game.slug}`, vip: game.access === 'MEMBERS', image: game.backdrop, score: game.score })
-  for (const app of software?.items.slice(0, SHOWCASE_SIZE) || []) items.push({ kind: 'software', title: app.title, meta: [app.version && `v${app.version}`, app.platforms.slice(0, 2).join(' · ')].filter(Boolean).join(' · '), cover: app.icon, href: `/software/${app.slug}`, vip: app.access === 'MEMBERS' })
+  for (const app of software || []) items.push({ kind: 'software', title: app.title, meta: [app.version && `v${app.version}`, app.platforms.slice(0, 2).join(' · ')].filter(Boolean).join(' · '), cover: app.icon, href: `/software/${app.slug}`, vip: app.access === 'MEMBERS' })
   for (const thread of threads || []) items.push({ kind: 'forum', title: thread.title, meta: thread.board?.title || '', cover: '', href: `/forum/t/${thread.id}`, vip: false })
   return items
 }
@@ -70,6 +70,29 @@ async function getCommunity(): Promise<LandingCommunity | null> {
   }
 }
 
+const category = { select: { name: true, nameEn: true } } as const
+const locationsQuery = () => db.mapLocation.findMany({
+  where: { active: true },
+  select: { id: true, country: true, countryFa: true, flag: true, lat: true, lng: true, city: true },
+})
+const publishedForms = () => db.siteForm.findMany({ where: { published: true } })
+const landingForms = (forms: Awaited<ReturnType<typeof publishedForms>>) => forms.map(form => publicForm(parseForm(form)))
+const usdRate = (rate: string | undefined) => resolveUsdTomanRateNumber(rate, process.env.FRENZYEX_USD_RATE_TOMAN)
+
+export type BuilderLanding = Pick<LandingData, 'plans' | 'locations' | 'forms' | 'tomanRate'>
+
+/** Builder templates can reference these widgets independently of the default homepage. */
+export async function getBuilderLandingData(widgets: ReadonlySet<string>): Promise<BuilderLanding> {
+  const withPlans = widgets.has('plans')
+  const [plans, settings, locations, forms] = await Promise.all([
+    withPlans ? getPublicPlans() : [],
+    withPlans ? getSettings() : null,
+    widgets.has('network') ? locationsQuery() : [],
+    widgets.has('form') ? publishedForms() : [],
+  ])
+  return { plans: plans.slice(0, 4), locations, forms: landingForms(forms), tomanRate: usdRate(settings?.usdRateToman) }
+}
+
 export async function getLandingData(): Promise<LandingData> {
   const runtime = await getPublicExtensionRuntime().catch(() => ({} as Awaited<ReturnType<typeof getPublicExtensionRuntime>>))
   // A section in maintenance is left off the home page like a module that is off: no block, no link to a notice.
@@ -79,20 +102,21 @@ export async function getLandingData(): Promise<LandingData> {
   const [plans, settings, locations, posts, products, forms, telegram, showcase, stats, community] = await Promise.all([
     getPublicPlans(),
     getSettings(),
-    db.mapLocation.findMany({ where: { active: true } }),
+    locationsQuery(),
     db.post.findMany({
       where: livePostWhere(),
-      include: { category: true },
+      select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category },
       orderBy: { publishedAt: 'desc' },
       take: 5,
     }),
     db.product.findMany({
       where: publicProductWhere,
-      include: { category: true },
+      select: { id: true, slug: true, name: true, nameEn: true, price: true, currency: true, image: true, kind: true,
+        compareAtMinor: true, saleEndsAt: true, category },
       orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }],
       take: 8,
     }),
-    db.siteForm.findMany({ where: { published: true } }),
+    publishedForms(),
     telegramConfig().catch(() => null),
     getShowcase(enabled).catch(() => []),
     getStats(enabled).catch(() => []),
@@ -101,15 +125,7 @@ export async function getLandingData(): Promise<LandingData> {
 
   return {
     plans: plans.slice(0, 4),
-    locations: locations.map((location) => ({
-      id: location.id,
-      country: location.country,
-      countryFa: location.countryFa,
-      flag: location.flag,
-      lat: location.lat,
-      lng: location.lng,
-      city: location.city,
-    })),
+    locations,
     posts: posts.map((post) => ({
       id: post.id,
       slug: post.slug,
@@ -133,8 +149,8 @@ export async function getLandingData(): Promise<LandingData> {
       category: product.category ? { name: product.category.name, nameEn: product.category.nameEn } : null,
       listPrice: product.compareAtMinor > 0n && (!product.saleEndsAt || product.saleEndsAt > new Date()) ? legacyNumber(product.compareAtMinor, normalizeCurrency(product.currency)) : 0,
     })),
-    forms: forms.map((form) => publicForm(parseForm(form))),
-    tomanRate: resolveUsdTomanRateNumber(settings.usdRateToman, process.env.FRENZYEX_USD_RATE_TOMAN),
+    forms: landingForms(forms),
+    tomanRate: usdRate(settings.usdRateToman),
     telegramBot: telegram?.ready ? telegram.username : '',
     showcase,
     disabledPaths,

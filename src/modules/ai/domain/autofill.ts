@@ -36,6 +36,7 @@ export const AUTOFILL_SECTIONS: Record<string, string> = {
 }
 
 // Bounds against abuse only, far above any real form or source (owner 2026-11-12: no word or character limits).
+export const MAX_AUTOFILL_OPTIONS = 400
 const MAX_FIELDS = 150
 const MAX_SOURCE = 120_000
 
@@ -51,7 +52,7 @@ export function cleanSchema(input: unknown): AutofillField[] {
     const type = String(row.type || '') as AutofillFieldType
     if (!/^[a-zA-Z][a-zA-Z0-9_]{0,40}$/.test(key) || seen.has(key) || !types.includes(type)) continue
     seen.add(key)
-    const options = Array.isArray(row.options) ? row.options.slice(0, 400).map((o) => ({ value: String((o as Record<string, unknown>)?.value ?? '').slice(0, 80), label: String((o as Record<string, unknown>)?.label ?? '').slice(0, 120) })).filter((o) => o.value !== '' || o.label !== '') : undefined
+    const options = Array.isArray(row.options) ? row.options.slice(0, MAX_AUTOFILL_OPTIONS).map((o) => ({ value: String((o as Record<string, unknown>)?.value ?? '').slice(0, 80), label: String((o as Record<string, unknown>)?.label ?? '').slice(0, 120) })).filter((o) => o.value !== '' || o.label !== '') : undefined
     const recordKeys = Array.isArray(row.recordKeys) ? row.recordKeys.slice(0, 8).map((r) => ({ key: String((r as Record<string, unknown>)?.key || ''), label: String((r as Record<string, unknown>)?.label || '').slice(0, 60) })).filter((r) => /^[a-zA-Z][a-zA-Z0-9_]{0,30}$/.test(r.key)) : undefined
     if ((type === 'select' || type === 'multiselect') && !options?.length) continue
     if (type === 'records' && !recordKeys?.length) continue

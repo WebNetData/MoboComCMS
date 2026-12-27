@@ -12,6 +12,7 @@
 // --real=N adds nothing: it times the N searches visitors asked most in the last 30 days (from the analytics counts), so
 // a copy restored from a production backup shows that data's real distribution. Both modes take back the analytics
 // counts their own requests added. It refuses any address that is not local.
+//   node scripts/search-measure.cjs --scratch-database --editions --docs=2000 --runs=3
 const { PrismaClient } = require('@prisma/client')
 const { execFileSync } = require('node:child_process')
 
@@ -122,6 +123,7 @@ async function forgetSearches() {
 }
 
 async function cleanup() {
+  if (flag('editions')) return
   await forgetSearches().catch((error) => console.error('could not take back the analytics counts:', error.message))
   if (REAL) return
   if (KEEP) { console.log(`--keep: left posts/documents with prefix ${prefix}`); return }
@@ -154,6 +156,10 @@ async function real() {
 }
 
 async function main() {
+  if (flag('editions')) {
+    if (REAL || CATALOGUE || KEEP || !Number.isSafeInteger(DOCS)) throw Error('Use --editions with a disposable test database and synthetic documents only')
+    return require('./search-measure-editions.cjs')(db, DOCS, RUNS, measured)
+  }
   if (REAL) return real()
   if (CATALOGUE) {
     const kinds = await db.searchDocument.groupBy({ by: ['itemType'] })
@@ -201,7 +207,7 @@ async function main() {
 main().catch((error) => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
     try {
-      if (REPORT) require('node:fs').writeFileSync(REPORT, JSON.stringify({ recordedAt: new Date().toISOString(), mode: REAL ? 'recorded-local-queries' : CATALOGUE ? 'catalogue-derived-queries' : 'synthetic', runs: RUNS, indexedDocuments: await db.searchDocument.count(), measurements: measured, successful: !process.exitCode }, null, 2))
+      if (REPORT) require('node:fs').writeFileSync(REPORT, JSON.stringify({ recordedAt: new Date().toISOString(), mode: flag('editions') ? 'publication-query-plan' : REAL ? 'recorded-local-queries' : CATALOGUE ? 'catalogue-derived-queries' : 'synthetic', runs: RUNS, indexedDocuments: await db.searchDocument.count(), measurements: measured, successful: !process.exitCode }, null, 2))
     } finally { await cleanup() }
   } finally { await db.$disconnect() }
 })

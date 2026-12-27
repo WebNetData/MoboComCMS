@@ -22,7 +22,7 @@ export default function AdminMusicPage({initialTab}:{initialTab:Tab}) {
   const option = (entry: { code: string; name: string; nameEn: string; icon: string; active: boolean }) => ({ value: entry.code, label: `${entry.icon ? `${entry.icon} ` : ''}${fa ? entry.name : entry.nameEn || entry.name}${entry.active ? '' : L(' (غیرفعال)', ' (inactive)')}` })
   const genres = (lists.GENRE || []).map(option), albumTypes = (lists.ALBUM_TYPE || []).map(option), roles = (lists.CREDIT_ROLE || []).map(option)
   const genreField: MediaField = { key: 'genre', label: L('سبک‌ها', 'Genres'), type: 'chips', options: genres, table: true, hint: L('سبک‌ها را در زبانهٔ «فهرست‌ها» مدیریت کنید.', 'Manage genres under Lists.') }
-  const artist: MediaField = { key: 'artistId', label: fa ? 'هنرمند' : 'Artist', type: 'select', required: true, source: { type: 'music-artists', label: (row) => row.name + (row.nameEn ? ` — ${row.nameEn}` : ''), empty: fa ? '— انتخاب هنرمند —' : '— choose artist —' }, table: (row) => row.artist?.name || '—' }
+  const artist: MediaField = { key: 'artistId', label: fa ? 'هنرمند' : 'Artist', type: 'select', required: true, source: { type: 'music-artists', empty: fa ? '— انتخاب هنرمند —' : '— choose artist —' }, table: (row) => row.artist?.name || '—' }
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'tracks', label: fa ? 'آهنگ‌ها' : 'Tracks' },
@@ -39,14 +39,14 @@ export default function AdminMusicPage({initialTab}:{initialTab:Tab}) {
           { key: 'title', label: fa ? 'نام آهنگ' : 'Title', required: true, table: true },
           { key: 'titleEn', label: fa ? 'نام انگلیسی' : 'English title', dir: 'ltr' },
           artist,
-          { key: 'albumId', label: fa ? 'آلبوم (اختیاری)' : 'Album (optional)', type: 'select', source: { type: 'music-albums', label: (row) => `${row.title} — ${row.artist?.name || ''}`, empty: fa ? '— تک‌آهنگ —' : '— single —' }, table: (row) => row.album?.title || (fa ? 'تک‌آهنگ' : 'Single') },
+          { key: 'albumId', label: fa ? 'آلبوم (اختیاری)' : 'Album (optional)', type: 'select', source: { type: 'music-albums', empty: fa ? '— تک‌آهنگ —' : '— single —' }, table: (row) => row.album?.title || (fa ? 'تک‌آهنگ' : 'Single') },
           { key: 'trackNo', label: fa ? 'شماره در آلبوم' : 'Track #', type: 'number' },
           { key: 'duration', label: fa ? 'مدت (ثانیه)' : 'Duration (seconds)', type: 'number' },
           genreField,
           { key: 'terms', label: fa ? 'زبان و گویش' : 'Language / dialect', type: 'terms', taxonomy: 'music-language' },
         ]),
         ...inSection(L('عوامل آهنگ', 'Credits'), [
-          { key: 'credits', label: L('عوامل', 'Credits'), type: 'records', source: { type: 'music-artists', label: (row) => row.name + (row.nameEn ? ` — ${row.nameEn}` : '') }, recordKeys: [{ key: 'role', label: L('نقش', 'Role'), options: roles }, { key: 'artistId', label: L('هنرمند', 'Artist'), options: 'source', wide: true }], hint: L('با همراهی (فیت)، آهنگساز، ترانه‌سرا، تنظیم‌کننده… از میان هنرمندان ثبت‌شده؛ صفحهٔ آهنگ و صفحهٔ هر هنرمند آن را نشان می‌دهد. هنرمند تازه را در زبانهٔ «خواننده‌ها و هنرمندان» بسازید و نقش‌ها را در «فهرست‌ها».', 'Featuring, composer, lyricist, arranger… from the listed artists; shown on the song and each artist page. Add new artists under Artists and roles under Lists.') },
+          { key: 'credits', label: L('عوامل', 'Credits'), type: 'records', source: { type: 'music-artists' }, recordKeys: [{ key: 'role', label: L('نقش', 'Role'), options: roles }, { key: 'artistId', label: L('هنرمند', 'Artist'), options: 'source', wide: true }], hint: L('با همراهی (فیت)، آهنگساز، ترانه‌سرا، تنظیم‌کننده… از میان هنرمندان ثبت‌شده؛ صفحهٔ آهنگ و صفحهٔ هر هنرمند آن را نشان می‌دهد. هنرمند تازه را در زبانهٔ «خواننده‌ها و هنرمندان» بسازید و نقش‌ها را در «فهرست‌ها».', 'Featuring, composer, lyricist, arranger… from the listed artists; shown on the song and each artist page. Add new artists under Artists and roles under Lists.') },
         ]),
         ...inSection(L('فایل‌های صوتی', 'Audio files'), [
           { key: 'audioUrl', label: fa ? 'فایل صوتی ۱۲۸ (لینک)' : 'Audio 128 kbps URL', dir: 'ltr', wide: true, placeholder: 'https://dl.example.com/track-128.mp3', upload: 'music', accept: 'audio/*,.mp3,.m4a,.flac', hint: fa ? 'این لینک هرگز در صفحه نمایش داده نمی‌شود؛ پخش از مسیر امن سایت انجام می‌شود.' : 'Never shown on the page — playback goes through a protected site endpoint.' },
@@ -92,7 +92,7 @@ export default function AdminMusicPage({initialTab}:{initialTab:Tab}) {
           { key: 'sortOrder', label: fa ? 'ترتیب' : 'Order', type: 'number' },
         ]),
         ...inSection(L('آهنگ‌ها', 'Tracks'), [
-          { key: 'trackIds', label: fa ? 'آهنگ‌ها (به ترتیب)' : 'Tracks (in order)', type: 'picklist', source: { type: 'music-tracks', label: (row) => `${row.title} — ${row.artist?.name || ''}` } },
+          { key: 'trackIds', label: fa ? 'آهنگ‌ها (به ترتیب)' : 'Tracks (in order)', type: 'picklist', source: { type: 'music-tracks' } },
         ]),
         ...inSection(L('کاور و توضیحات', 'Cover & description'), [
           { key: 'cover', label: fa ? 'کاور' : 'Cover', type: 'image', frame: 'square', table: true },

@@ -116,15 +116,30 @@ export async function softwareFeed(input: { platform?: string; category?: string
 
 export type SoftwareTree = { platform: string; count: number; categories: { name: string; count: number }[] }[]
 
-/** Sidebar: platform → category tree with counts, most viewed, most downloaded and today's updates. */
-export async function softwareSidebar() {
-  const since = new Date(Date.now() - 24 * 3600_000)
-  const [facets, viewed, downloaded, today, total] = await allOrEmpty([
-    db.softwareTitle.findMany({ where: live(), select: { platforms: true, category: true }, take: 5000 }),
-    db.softwareTitle.findMany({ where: live(), orderBy: [{ views: 'desc' }], take: 8 }),
-    db.softwareTitle.findMany({ where: live(), orderBy: [{ downloads: 'desc' }], take: 8 }),
-    db.softwareTitle.findMany({ where: { ...live(), updatedAt: { gt: since } }, orderBy: [{ updatedAt: 'desc' }], take: 8 }),
-    db.softwareTitle.count({ where: live() }),
+const cardSelect = {
+  id: true, slug: true, title: true, titleEn: true, icon: true, cover: true, version: true,
+  developer: true, license: true, platforms: true, category: true, size: true, access: true,
+  summary: true, downloads: true, views: true, publishedAt: true, updatedAt: true, releasedAt: true,
+} satisfies Prisma.SoftwareTitleSelect
+
+/** Same ordering and visibility as the first browse page, without a total or licence labels. */
+export async function softwareShowcase(limit: number) {
+  const rows = await db.softwareTitle.findMany({
+    where: { ...live(), ...(await audienceClause('software')) },
+    select: { id: true, slug: true, title: true, icon: true, version: true, platforms: true,
+      access: true, size: true, releasedAt: true, updatedAt: true },
+    orderBy: { updatedAt: 'desc' }, take: limit,
+  })
+  const versions = await currentSoftwareVersions(rows.map(row => row.id))
+  return rows.map(row => ({ ...projectSoftwareVersion(row, versions), platforms: splitList(row.platforms, 6) }))
+}
+
+/** The legacy tree is only displayed on listing pages without taxonomy terms. */
+export async function softwareSidebar(mode: 'legacy' | 'taxonomy' | 'detail' = 'legacy') {
+  const [facets, downloaded, total] = await allOrEmpty([
+    mode === 'legacy' ? db.softwareTitle.findMany({ where: live(), select: { platforms: true, category: true }, take: 5000 }) : Promise.resolve([]),
+    db.softwareTitle.findMany({ where: live(), orderBy: [{ downloads: 'desc' }], take: 8, select: cardSelect }),
+    mode === 'detail' ? Promise.resolve(0) : db.softwareTitle.count({ where: live() }),
   ])
   const tree = new Map<string, { count: number; categories: Map<string, number> }>()
   for (const row of facets as { platforms: string; category: string }[]) {
@@ -139,8 +154,8 @@ export async function softwareSidebar() {
   const platforms: SoftwareTree = [...tree.entries()]
     .sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99) || b[1].count - a[1].count)
     .map(([platform, node]) => ({ platform, count: node.count, categories: [...node.categories.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })) }))
-  const [versions, licenses] = await Promise.all([currentSoftwareVersions([...viewed, ...downloaded, ...today].map((row) => row.id)), licenseNames()])
-  return { tree: platforms, viewed: viewed.map((row) => toSoftware(row, versions, licenses)), downloaded: downloaded.map((row) => toSoftware(row, versions, licenses)), today: today.map((row) => toSoftware(row, versions, licenses)), total: Number(total) || 0 }
+  const [versions, licenses] = await Promise.all([currentSoftwareVersions(downloaded.map((row) => row.id)), licenseNames()])
+  return { tree: platforms, downloaded: downloaded.map((row) => toSoftware(row, versions, licenses)), total: Number(total) || 0 }
 }
 
 export async function getSoftwareHome() {

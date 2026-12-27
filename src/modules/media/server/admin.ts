@@ -1,7 +1,10 @@
+import type { Tx, Input, Resource } from './admin-resource'
+import { readMedia } from './admin-read'
+import { restoreMediaTransaction } from './admin-restore'
+import { syncCredits } from '@/modules/cinema/server/people'
 import { NextRequest } from 'next/server'
 import { recordRevision, type RestoreCommit } from '@/modules/content/server/revisions'
-import { mediaRevisionState, restoreMediaRelations } from '@/modules/media/server/revision-state'
-import { syncCredits } from '@/modules/cinema/server/people'
+import { mediaRevisionState } from '@/modules/media/server/revision-state'
 import { resolveTitleFormat } from '@/modules/cinema/server/formats'
 import { MEDIA_RESOURCE_TYPE, contentChanged } from '@/modules/content/server/events'
 import { db } from '@/platform/database/prisma'
@@ -16,7 +19,7 @@ import { auditAdmin, auditAdminStrict } from '@/platform/audit/server'
 import { rateLimitStrict } from '@/platform/http/rate-limit'
 import { readJsonObject } from '@/platform/http/read-json'
 import { originIsThisSite } from '@/platform/http/origin-policy'
-import { ArtistProfileError, artistProfilePatch, artistExpectedUpdate, artistProfileFilter } from '@/modules/music/domain/artist-profile'
+import { ArtistProfileError, artistProfilePatch, artistExpectedUpdate } from '@/modules/music/domain/artist-profile'
 import { moduleGuard } from '@/extensions/server/modules'
 import { validateCover } from '@/shared/content/cover'
 import { cleanRichText } from '@/shared/content/sanitize'
@@ -26,14 +29,10 @@ import { PRICED_LINK_OWNERS, normalizeLinkPrice } from '@/modules/paywall/domain
 import { cleanCodes, cleanReleases, cleanStoreLinks, codesOf } from '@/modules/games/domain/games'
 import { knownCodes, knownLinkAudio, knownNames } from '@/modules/vocabulary/server/vocabulary'
 import { normalizeAccess, parsePerks } from '@/modules/membership/domain/membership'
-import { assignTerms, assignmentsFor, projectedTermFields, recountAfterWrite, removeOwner } from '@/modules/taxonomy/server/taxonomy'
+import { assignTerms, projectedTermFields, recountAfterWrite, removeOwner } from '@/modules/taxonomy/server/taxonomy'
 import { imdbIdentifier } from '@/modules/cinema/domain/metadata'
-import type { Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 import { bulkSameOrigin, readBulkInput } from '@/modules/content/server/bulk'
 import { publicPathFor, queueIndexNow } from '@/modules/seo/server/indexnow'
-import { adminPageParams, adminPageSlice } from '@/modules/content/domain/admin-pagination'
-import { latinDigits } from '@/shared/text/digits'
-import { live, liveTrack } from '@/modules/media/server/queries/core'
 import { scheduleTrackRelease } from '@/modules/music/server/release-notifications'
 import { schedulePeoplePublication } from '@/modules/cinema/server/people-notifications'
 import { scheduleEpisodeAirings, type AiringEpisode } from '@/modules/cinema/server/episode-notifications'
@@ -50,27 +49,6 @@ import { normalizeBilling } from '@/modules/membership/domain/plans'
  *   /api/admin/media-library?type=music-tracks | music-albums | music-artists | music-playlists | cinema-titles | games | software | vip-plans
  * Each resource declares its module, permissions and how a request body becomes row data.
  */
-
-type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0]
-type Input = Record<string, unknown>
-type Resource = {
-  module: string
-  perms: string[]
-  delegate: (tx: Tx | typeof db) => any
-  orderBy: Record<string, 'asc' | 'desc'>[] | Record<string, 'asc' | 'desc'>
-  include?: Record<string, unknown>
-  parse: (body: Input, existing: Record<string, any> | null) => Promise<Input> | Input
-  /** Nested data saved in the same transaction (links, seasons…). */
-  afterSave?: (tx: Tx, id: number, body: Input) => Promise<void>
-  /** Extra fields for the admin form (links, seasons…). */
-  expand?: (rows: any[]) => Promise<any[]>
-  onDelete?: (tx: Tx, id: number) => Promise<void>
-  label: (row: Record<string, any>) => string
-  /** Section taxonomy the items are filed under (`terms` in the form). */
-  taxonomy?: Taxonomy
-  /** Other taxonomies a save of this resource can change the counts of (an album files its songs' language). */
-  alsoCounts?: Taxonomy[]
-}
 
 const text = (value: unknown, max = 300) => String(value ?? '').trim().slice(0, max)
 const int = (value: unknown, min: number, max: number, fallback: number | null = null) => {
@@ -594,57 +572,7 @@ export async function GET(req: NextRequest) {
   if (off) return off
   const caller = await authorize(req, resource, type)
   if (!caller) return err('forbidden', 403)
-  // An author's list, counts and single reads are the items they created; artists are shared names and read by all.
-  const own = caller.authorId && trashable(type) ? { createdById: caller.authorId } : null
-  const one = Number(req.nextUrl.searchParams.get('id'))
-  const offset = Number(req.nextUrl.searchParams.get('skip') || 0)
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000) return err('invalid offset', 400)
-  const paged = req.nextUrl.searchParams.get('paged') === '1' && !(Number.isSafeInteger(one) && one > 0)
-  let pageInfo: ReturnType<typeof adminPageParams> | null = null
-  if (paged) {
-    try { pageInfo = adminPageParams(req.nextUrl.searchParams) } catch (error) { return err(error instanceof Error ? error.message : 'invalid page', 400) }
-  }
-  const searchFields: Record<string, string[]> = {
-    'music-artists': ['name', 'nameEn', 'slug'],
-    'music-albums': ['title', 'titleEn', 'slug'],
-    'music-tracks': ['title', 'titleEn', 'slug'],
-    'music-playlists': ['title', 'titleEn', 'slug'],
-    'cinema-titles': ['title', 'titleEn', 'originalTitle', 'slug'],
-    games: ['title', 'titleEn', 'slug'],
-    software: ['title', 'titleEn', 'slug'],
-    'vip-plans': ['name', 'nameEn', 'slug'],
-  }
-  const artistPage = type === 'music-artists' && pageInfo
-  const rawArtistId = artistPage ? latinDigits(artistPage.query).replace(/^#/, '') : ''
-  const artistId = /^\d+$/.test(rawArtistId) && Number(rawArtistId) > 0 && Number(rawArtistId) <= 2_147_483_647 ? Number(rawArtistId) : null
-  const asked = Number.isSafeInteger(one) && one > 0 ? { id: one }
-    : artistId ? { id: artistId }
-    : pageInfo?.query ? { OR: searchFields[type].map(field => ({ [field]: { contains: artistPage ? pageInfo.query.replace(/[\\%_]/g, '\\$&') : pageInfo.query, mode: 'insensitive' } })) } : undefined
-  let artistFilter:Record<string,unknown> = {}
-  if(type==='music-artists')try{artistFilter=artistProfileFilter(req.nextUrl.searchParams.get('profileFilter')||'')}catch(error){return failure(error)}
-  const works = artistPage ? req.nextUrl.searchParams.get('works') : null
-  const track = { ...liveTrack(), access: 'PUBLIC' }, album = { ...live(), access: 'PUBLIC' }
-  const directWorks = [{ tracks: { some: track } }, { albums: { some: album } }]
-  const workFilter = works === 'direct' ? { OR: directWorks }
-    : works === 'contributor' ? { credits: { some: { track } }, NOT: directWorks } : undefined
-  const where = own ? { ...(asked || {}), ...own }
-    : type === 'music-artists' ? { ...asked, ...artistFilter, ...(workFilter && { AND: [workFilter] }), ...(one > 0 ? {} : { mergedIntoId: null }) }
-      : asked
-  const total = pageInfo ? await resource.delegate(db).count({ where }) as number : 0
-  const slice = pageInfo ? adminPageSlice(total, pageInfo.page, pageInfo.size) : null
-  const orderBy = artistPage && req.nextUrl.searchParams.get('sort') === 'updated' ? [{ updatedAt: 'desc' }, { id: 'desc' }]
-    : Array.isArray(resource.orderBy) || 'id' in resource.orderBy ? resource.orderBy : [resource.orderBy, { id: 'desc' as const }]
-  // Authors may read shared artist names, but not other authors' unpublished work titles.
-  const related = type==='music-artists' && Number.isSafeInteger(one) && one>0 ? {tracks:{where:caller.authorId?{createdById:caller.authorId}:undefined,take:30,orderBy:{id:'desc'},select:{id:true,title:true,slug:true,status:true}},albums:{where:caller.authorId?{createdById:caller.authorId}:undefined,take:30,orderBy:{id:'desc'},select:{id:true,title:true,slug:true,status:true}}} : {}
-  const rows = await resource.delegate(db).findMany({ ...(where ? { where } : {}), orderBy, include: {...resource.include,...related}, skip: slice?.skip ?? offset, ...(slice ? slice.take ? { take: slice.take } : {} : { take: 1000 }) })
-  const expanded = resource.expand ? await resource.expand(rows) : rows
-  const terms = resource.taxonomy ? await assignmentsFor(resource.taxonomy, expanded.map((row: { id: number }) => row.id)) : null
-  const result = type==='music-artists'?expanded.map((row:Record<string,unknown>)=>({...row,profileCanEdit:!row.mergedIntoId&&(!caller.authorId||row.createdById===caller.authorId),profileCanMerge:!row.mergedIntoId&&!caller.authorId})):terms ? expanded.map((row: { id: number }) => ({ ...row, terms: terms.get(row.id) || { ids: [], primary: null } })) : expanded
-  if (!pageInfo || !slice) return ok(result)
-  const overall = await resource.delegate(db).count(type === 'music-artists' ? { where: { mergedIntoId: null } } : own ? { where: own } : undefined) as number
-  const vip = type !== 'music-artists' && type !== 'vip-plans' ? await resource.delegate(db).count({ where: { access: 'MEMBERS', ...(own || {}) } }) as number : null
-  const trashed = trashable(type) ? await resource.delegate(db).count({ where: { status: TRASHED, ...(own || {}) } }) as number : 0
-  return ok({ rows: result, total, overall, vip, trashed, mine: !!caller.authorId, page: slice.page, pages: slice.pages })
+  return readMedia(req, type, resource, caller, trashable(type), failure)
 }
 
 /**
@@ -763,25 +691,7 @@ export const mediaResource = (type: string) => (Object.hasOwn(RESOURCES, type) ?
 export async function restoreMediaItem(type: string, id: number, values: (current: Record<string, unknown>) => Record<string, unknown>, commit?: RestoreCommit) {
   const resource = RESOURCES[type]
   if (!resource) throw new Error(`Unknown resource: ${type}`)
-  const { before, after } = await db.$transaction(async (tx) => {
-    const before = await mediaRevisionState(type, await resource.delegate(tx).findUnique({ where: { id } }), tx)
-    if (!before) throw Object.assign(new Error('not found'), { status: 404 })
-    if (type === 'music-artists' && before.mergedIntoId) throw new ArtistProfileError('پروفایل ادغام شده است؛ تاریخچهٔ پروفایل اصلی را باز کنید', 409)
-    const data = values(before), relations = data.__relations
-    delete data.__relations
-    if (resource.taxonomy && typeof relations === 'string') {
-      const terms = JSON.parse(relations).terms
-      if (terms) Object.assign(data, await projectedTermFields(tx, resource.taxonomy, id, terms))
-    }
-    const claimed = await resource.delegate(tx).updateMany({ where: { id, updatedAt: before.updatedAt }, data: { updatedAt: new Date() } })
-    if (!claimed.count) throw Object.assign(new Error('این مورد هم‌زمان تغییر کرده است'), { status: 409 })
-    const saved = await resource.delegate(tx).update({ where: { id }, data })
-    await restoreMediaRelations(tx, type, id, relations)
-    if (type === 'cinema-titles') await syncCredits(tx, id)
-    const after = (await mediaRevisionState(type, saved, tx))!
-    await commit?.(tx, before, after)
-    return { before, after }
-  }, { isolationLevel: 'Serializable', timeout: 30_000 })
+  const { before, after } = await restoreMediaTransaction(resource, type, id, values, commit)
   if (MEDIA_RESOURCE_TYPE[type]) contentChanged({ type: MEDIA_RESOURCE_TYPE[type], id }, before, after)
   await recountFor(resource, { type, operation: 'revision-restore', id })
   return { before, after }

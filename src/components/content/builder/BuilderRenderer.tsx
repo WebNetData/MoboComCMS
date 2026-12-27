@@ -4,7 +4,7 @@ import './specialist-homes.css'
 import Link from '@/components/AppLink'
 import type { CSSProperties, ReactNode } from 'react'
 import { cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
-import { getLandingData } from '@/modules/site/server/homepage'
+import { getBuilderLandingData, type BuilderLanding } from '@/modules/site/server/homepage'
 import { withCanonicalContentLinks } from '@/modules/site/server/routes'
 import { getPublicNavigationPages, type PublicNavigationPage } from '@/modules/site/server/navigation'
 import type { LandingData, LandingPost, LandingProduct } from '@/modules/site/domain/homepage'
@@ -58,7 +58,7 @@ export type BuilderContext = {
 
 type Ctx = {
   locale: BuilderLocale
-  landing: LandingData | null
+  landing: BuilderLanding | null
   templates: Map<string, BuilderDoc> | null
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
@@ -677,7 +677,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
       getSiteConfig().then((site) => site.brand).catch(() => ''),
     ])
     : [undefined, undefined]
-  const needsData =widgets.some((widget) => DYNAMIC.has(widget.type))
+  const landingWidgets = new Set(widgets.map(widget => widget.type).filter(type => DYNAMIC.has(type)))
   const needsNav = widgets.some((widget) => widget.type === 'nav' || widget.type === 'site-header' || widget.type === 'site-footer')
   const needsTheme = widgets.some((widget) => widget.type === 'site-header')
 
@@ -691,7 +691,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   }
 
   const [landing, navPages, theme, postResults, productResults, modules, mediaResults] = await Promise.all([
-    data || needsData ? data || getLandingData() : null,
+    data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
     needsNav ? getPublicNavigationPages() : null,
     needsTheme ? getServerTheme() : 'dark',
     Promise.all([...postQueries].map(async ([key, q]) => [key, await getBuilderPosts(q)] as const)),

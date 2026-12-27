@@ -329,7 +329,14 @@ OPTIONAL_CHECKS.push('found-subtitles')
 // The signed callback fixture writes through real Billing into its own disposable database.
 OPTIONAL_CHECKS.push('billing-callback-admission', 'billing-browser-callback-admission')
 OPTIONAL_CHECKS.push('newsletter-unsubscribe', 'profile-upload-admission', 'pwa-logo')
+// These two scripts enforce a dedicated, disposable database name themselves.
+OPTIONAL_CHECKS.push('store-customer-journey', 'store-development-pack')
 const REGISTERED = [...CHECKS, ...OPTIONAL_CHECKS]
+if (process.argv.length === 3 && process.argv[2] === '--inventory') {
+  const inventory = require('./pg-check-inventory.cjs')(CHECKS, OPTIONAL_CHECKS)
+  console.log(JSON.stringify(inventory, null, 2))
+  process.exit(inventory.errors.length ? 1 : 0)
+}
 if (!process.env.DATABASE_URL) {
   console.error('DATABASE_URL is not set. Example: node --env-file=.env scripts/run-pg-checks.cjs')
   process.exit(2)

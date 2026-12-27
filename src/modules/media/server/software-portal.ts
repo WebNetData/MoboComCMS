@@ -9,8 +9,11 @@ import { getSoftwareSettings } from '@/modules/software/server/admin'
  * category tiles, the category tree, sidebar lists and the section promo.
  */
 export async function softwarePortalChrome() {
-  const { suggestionIds } = await getSoftwareSettings()
-  const [stats, sidebar, terms, suggestions, menu] = await Promise.all([softwareStats(), softwareSidebar(), termTree('software'), softwareSuggestions(10, suggestionIds), getMegaConfig().catch(() => null)])
+  const termsReady = termTree('software')
+  const [stats, terms, side] = await Promise.all([
+    softwareStats(), termsReady,
+    softwarePortalSidebar(termsReady.then(terms => terms.length ? 'taxonomy' : 'legacy')),
+  ])
   const flat = flatten(terms)
   // Tiles: categories the editor coloured first, else the busiest sub-categories (one per name).
   const coloured = flat.filter((term) => term.color && term.inMenu)
@@ -18,6 +21,15 @@ export async function softwarePortalChrome() {
   const seen = new Set<string>()
   const tiles = pool.filter((term) => (seen.has(term.name) ? false : (seen.add(term.name), true))).slice(0, 5)
     .map((term) => ({ key: String(term.id), name: term.name, path: term.path, count: term.count, color: term.color }))
+  return { stats: { ...stats, categories: flat.length }, tiles, terms, ...side }
+}
+
+export async function softwarePortalSidebar(mode: Promise<'taxonomy' | 'legacy'> | 'detail') {
+  const [sidebar, suggestions, menu] = await Promise.all([
+    Promise.resolve(mode).then(softwareSidebar),
+    getSoftwareSettings().then(({ suggestionIds }) => softwareSuggestions(10, suggestionIds)),
+    getMegaConfig().catch(() => null),
+  ])
   const promo = menu?.sections.software.promo.enabled ? menu.sections.software.promo : null
-  return { stats: { ...stats, categories: flat.length }, tiles, terms, sidebar, suggestions, promo }
+  return { sidebar, suggestions, promo }
 }

@@ -17,10 +17,45 @@ function walk(dir, acc = []) {
   return acc
 }
 
+// Use local binding resolution only when the file can shadow the dictionary.
+// Unknown bindings stay in the audit. Only a section's imported *Copy factory opts out.
+function translationKeys(src) {
+  const pattern = /\bt\.([A-Za-z_][A-Za-z0-9_]*)/g
+  if (!/\b(?:const|let)\s+t\s*=\s*\w+Copy\s*\(/.test(src)) {
+    return [...src.matchAll(pattern)].map(match => match[1])
+  }
+  const ts = require('typescript-api')
+  const name = 'component.tsx'
+  const options = { noResolve: true, noLib: true }
+  const host = ts.createCompilerHost(options)
+  const file = ts.createSourceFile(name, src, ts.ScriptTarget.Latest, true)
+  host.getSourceFile = path => path === name ? file : undefined
+  const checker = ts.createProgram([name], options, host).getTypeChecker()
+  const keys = []
+  function localCopy(node) {
+    const binding = checker.getSymbolAtLocation(node)?.valueDeclaration
+    if (!binding || !ts.isVariableDeclaration(binding) || !ts.isVariableDeclarationList(binding.parent)
+      || !(binding.parent.flags & ts.NodeFlags.Const)) return false
+    const init = binding.initializer
+    if (!init || !ts.isCallExpression(init) || !ts.isIdentifier(init.expression) || !init.expression.text.endsWith('Copy')) return false
+    const decl = checker.getSymbolAtLocation(init.expression)?.declarations?.[0]
+    return decl && ts.isImportSpecifier(decl) && (decl.propertyName ?? decl.name).text.endsWith('Copy')
+  }
+  function visit(node) {
+    if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)
+      && node.expression.text === 't' && !localCopy(node.expression)) keys.push(node.name.text)
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return keys
+}
+
+module.exports = { translationKeys }
+if (require.main !== module) return
+
 const used = new Set()
 for (const file of walk('src')) {
-  const src = fs.readFileSync(file, 'utf8')
-  for (const m of src.matchAll(/\bt\.([A-Za-z_][A-Za-z0-9_]*)/g)) used.add(m[1])
+  for (const key of translationKeys(fs.readFileSync(file, 'utf8'))) used.add(key)
 }
 
 const dict = fs.readFileSync('src/i18n/dictionaries.ts', 'utf8')

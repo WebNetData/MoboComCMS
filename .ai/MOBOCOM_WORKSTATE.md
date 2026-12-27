@@ -1,3 +1,11 @@
+## Platform performance review — 2026-12-27
+
+Source `d02a1ec5` in `.mobocom/perf-platform-1748`, branch `perf/platform-stability-1748` targeting main. See [measurements, controls and rollback](../docs/agent/handoffs/AUDIT_PERFORMANCE_CONTINUATION.md#platform-review-2026-12-27). Owner reviews and merges. No production changes.
+
+The existing `mobocom-app` on port 3000 received the named changes with per-file preimages. The read-only mount remains separate from the retained reviewed source in /app. Preserve this local mode. Local receipts in this worktree are `var/sync.log`, `var/current.json`, `var/platform-after.json`, `var/trees.json`, `var/store-bench.jsonl`, `var/doctor.json`, `var/final.json` and `var/music-proof.json`. All 47 changed runtime file digests matched their sync receipts. The pre-existing Next dev tsconfig include is preserved.
+
+First follow-up on an isolated local PostgreSQL test DB is `node scripts/run-pg-checks.cjs store-search-intent store-customer-journey` with that database's required disposable name and a non-root process. Inspect the 10k max latency separately under controlled mixed-catalog load. For a database-free check, `node scripts/run-pg-checks.cjs --inventory` reports test routing and registration drift without executing scenarios. Keep live provider traffic and release gates separate.
+
 ## Merged automation and delivery validation — 2026-12-27
 
 PR #667 merged as `2d3dcd55`. In `.mobocom/free-only-translations` the local checks for candidate `036517567aae` are complete. All 6,242 build inputs matched. Isolated PostgreSQL migrations, five masking tests, the production build, authenticated Edge checks and scoped React Doctor with no skipped checks passed. The test containers are stopped. The six localhost files matched and readiness returned 200. See `docs/agent/handoffs/LOCALIZATION_SEO_FOLLOWUP.md` for evidence and limits.
