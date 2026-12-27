@@ -1,3 +1,5 @@
+import { placementPermissions } from '../domain/page-destinations'
+import { readThemeIndex } from './theme-index'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
@@ -52,6 +54,13 @@ function scriptFingerprint(doc: BuilderDoc | null): string {
 export async function introducesScripts(pageId: string, doc: BuilderDoc): Promise<boolean> {
   if (!docUsesScripts(doc)) return false
   return scriptFingerprint(doc) !== scriptFingerprint(await getBuilderDoc(pageId))
+}
+
+export async function activePagePermissions(pageId: string, tx?: Prisma.TransactionClient) {
+  if (!pageId.startsWith('tpl-page-')) return []
+  const { list } = await readThemeIndex(tx)
+  const active = list.find(t => t.id === pageId && t.status === 'published')
+  return active ? placementPermissions(active.placement) : []
 }
 
 export function permFor(pageId: string): Permission {
@@ -198,7 +207,7 @@ export function builderHistoryOwner(pageId: string) {
     perms: [permFor(pageId)] as readonly string[],
     module: 'page-builder',
     current: async (id: number) => (id === 1 ? builderSnapshot(await getBuilderDoc(pageId)) ?? {} : null),
-    extraPerms: async (snapshot: Snapshot): Promise<string[]> => (await introducesScripts(pageId, versionDoc(snapshot)) ? [SCRIPT_PERMISSION] : []),
+    extraPerms: async (snapshot: Snapshot): Promise<string[]> => [...await activePagePermissions(pageId), ...(await introducesScripts(pageId, versionDoc(snapshot)) ? [SCRIPT_PERMISSION] : [])],
     restore: async (id: number, snapshot: Snapshot, commit: RestoreCommit) => {
       if (id !== 1) throw new RevisionError('این طرح پیدا نشد', 404)
       const doc = versionDoc(snapshot)

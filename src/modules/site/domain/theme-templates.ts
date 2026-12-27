@@ -1,3 +1,4 @@
+import { PAGE_DESTINATIONS } from './page-destinations'
 /**
  * Theme builder (Elementor Pro "Theme Builder" style).
  *
@@ -144,7 +145,7 @@ export function conditionsScore(rules: ConditionRule[], ctx: RenderContext): num
 
 export const PLACEMENTS = ['none', 'home', 'blog', 'shop', 'section'] as const
 export type PlacementKind = typeof PLACEMENTS[number]
-export type Placement = { kind: PlacementKind; slug: string; postCategoryId: number | null; productCategoryId: number | null }
+export type Placement = { frame?: true; kind: PlacementKind; slug: string; postCategoryId: number | null; productCategoryId: number | null }
 
 /** Short URLs that already belong to the application. */
 export const RESERVED_SLUGS = new Set([
@@ -159,7 +160,7 @@ export const RESERVED_SLUGS = new Set([
  * Built-in module sections whose landing page a published page template may
  * replace (placement “section” with this slug). Their sub-pages stay as they are.
  */
-export const BUILTIN_SECTIONS = new Set(['music', 'cinema', 'games', 'software', 'forum', 'vip'])
+export const BUILTIN_SECTIONS = new Set(PAGE_DESTINATIONS.filter(d => !['home', 'blog', 'shop'].includes(d.id)).map(d => d.id))
 
 export const SECTION_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
 
@@ -202,7 +203,8 @@ export function validatePlacement(input: unknown): Placement {
   const slug = text(p.slug, 40).toLowerCase()
   if (!SECTION_SLUG.test(slug)) throw new Error('آدرس بخش فقط حروف انگلیسی کوچک، عدد و خط تیره (مثل gaming) / Section URL: lowercase letters, digits and dashes')
   if (RESERVED_SLUGS.has(slug) && !BUILTIN_SECTIONS.has(slug)) throw new Error(`آدرس «${slug}» رزرو شده است / “${slug}” is reserved`)
-  return { kind, slug, postCategoryId: intOrNull(p.postCategoryId), productCategoryId: intOrNull(p.productCategoryId) }
+  const frame = p.frame === true && PAGE_DESTINATIONS.some(d => d.frame && d.id === slug)
+  return { kind, slug, ...(frame ? { frame: true as const } : {}), postCategoryId: intOrNull(p.postCategoryId), productCategoryId: intOrNull(p.productCategoryId) }
 }
 
 export function validateConditions(type: ThemeTemplateType, input: unknown): ConditionRule[] {

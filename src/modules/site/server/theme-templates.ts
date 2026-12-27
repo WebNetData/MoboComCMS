@@ -48,14 +48,14 @@ export function defaultConditions(type: ThemeTemplateType) {
   return []
 }
 
-export async function updateThemeTemplate(id: string, patch: Record<string, unknown>, commit?: (tx: Prisma.TransactionClient, meta: ThemeTemplateMeta) => Promise<void>): Promise<ThemeTemplateMeta> {
+export async function updateThemeTemplate(id: string, patch: Record<string, unknown>, commit?: (tx: Prisma.TransactionClient, meta: ThemeTemplateMeta, previous: ThemeTemplateMeta) => Promise<void>): Promise<ThemeTemplateMeta> {
   return mutateThemeIndex(async (list, tx) => {
     const index = list.findIndex(entry => entry.id === id), existing = list[index]
     if (!existing) throw new Error('Template not found')
     if (patch.expectedUpdatedAt !== undefined && patch.expectedUpdatedAt !== existing.updatedAt) throw new ThemeIndexError('قالب هم‌زمان تغییر کرده است؛ فهرست را تازه کنید')
     const meta = validateTemplateMeta({ ...patch, id: existing.id }, existing), conflict = placementConflict(list, meta)
     if (conflict) throw new Error(`این جایگاه در اختیار قالب «${conflict.name}» است؛ ابتدا جایگاه آن را تغییر دهید`)
-    list[index] = meta; await commit?.(tx, meta); return meta
+    list[index] = meta; await commit?.(tx, meta, existing); return meta
   })
 }
 
@@ -75,10 +75,11 @@ export async function duplicateThemeTemplate(id: string, actor: { id: number; em
   }, actor)
 }
 
-export async function deleteThemeTemplate(id: string): Promise<boolean> {
+export async function deleteThemeTemplate(id: string, commit?: (tx: Prisma.TransactionClient, meta: ThemeTemplateMeta) => Promise<void>): Promise<boolean> {
   const removed = await mutateThemeIndex(async (list, tx) => {
     const at = list.findIndex(entry => entry.id === id)
     if (at < 0) return false
+    await commit?.(tx, list[at])
     list.splice(at, 1); await tx.setting.deleteMany({ where: { key: builderKey(id) } }); return true
   })
   if (removed) await clearBuilderDraft(id)

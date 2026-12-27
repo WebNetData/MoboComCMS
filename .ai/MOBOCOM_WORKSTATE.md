@@ -1,3 +1,12 @@
+## Visual studio defaults — 2026-12-28
+
+Owner review on `feat/visual-studio-defaults-1748` from `.mobocom/perf-platform-1748`
+against main `76d5ac28`. Visit `http://localhost:3000/admin/design-studio`.
+Existing app-current parity checked across 6226 files with only the local Next
+tsconfig variation. See [visual studio verification and rollback](../docs/agent/handoffs/VISUAL_SITE_STUDIO.md).
+Next action is owner review. No automatic publication or hosted workflow.
+To reproduce destination checks use `node var/studio-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages visual-studio` with the local disposable schema.
+
 ## Integrated platform follow-ups — 2026-12-28
 
 Owner review on `perf/platform-followups-1748` from `.mobocom/perf-platform-1748`, targeting main `99675da8`. Reviewed source `d9757f99581441a775bb61321afc4881b67b8837`. No pending source delta. See the [follow-up report](../docs/agent/audits/2026-12-28-platform-followups.md) for reproduction, trade-offs and rollback. Use the existing mobocom-app port 3000 only. Owner merges and deploys.

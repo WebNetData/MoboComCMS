@@ -1,5 +1,17 @@
 # Visual site studio
 
+## Destination defaults and styling — 2026-12-28
+
+Extend the existing theme index, homepage selector and visual editor. A manager can
+start blank, copy a design or use a preset, preview the saved draft and explicitly
+publish one default per landing. Restore the native view without deleting documents.
+Use the same revision, permissions, module guards and transactional audit for each
+switch. Existing placements and routes stay intact. The community, directory and
+prompt tools support opt-in frames with one native content slot on unfiltered URLs only. Keep
+the native tools and their access checks. Search existing blocks and templates,
+and apply editable style recipes through the same validated document and history.
+This does not install WordPress code or execute uploaded scripts.
+
 Owner request2026-11-07: a fullscreen Elementor-class visual designer for pages,
 themes, header/footer, individual/global content and products, member dashboard,
 modern configurable effects and optional AI assistance. Extend the existing

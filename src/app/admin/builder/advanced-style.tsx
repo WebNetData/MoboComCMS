@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
+import LookRecipes from './LookRecipes'
 import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, STICKY, SURFACES, TEXT_EFFECTS, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
 
 // The "Advanced" part of the inspector, for a block or a section: spacing per side (with phone values),
@@ -75,7 +76,9 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   </label>
   const set = Object.keys(adv).length
 
-  return <details className="bld-style bld-adv">
+  return <>
+    <LookRecipes value={value} onChange={(next) => onChange(next, true)} L={L} />
+    <details className="bld-style bld-adv">
     <summary>{L('Advanced', 'پیشرفته')}{set > 0 && <em className="bld-adv-dot" title={L(`${set} set`, `${set.toLocaleString('fa-IR')} تنظیم`)} />}</summary>
 
     <div className="bld-adv-device" role="group" aria-label={L('Values for', 'مقدارها برای')}>
@@ -163,5 +166,6 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
     <CustomCssField key={adv.customCss || ''} value={adv.customCss || ''} L={L} onCommit={(css) => patch({ customCss: css }, true)} />
 
     {set > 0 && <button type="button" className="btn btn-ghost btn-sm bld-adv-reset" onClick={() => onChange(undefined, true)}>{L('Reset advanced style', 'بازنشانی استایل پیشرفته')}</button>}
-  </details>
+    </details>
+  </>
 }

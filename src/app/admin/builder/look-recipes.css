@@ -1,0 +1,88 @@
+.bld-looks {
+  --look-accent: var(--accent, var(--primary));
+  --look-surface: var(--panel2, var(--card));
+}
+.bld-looks > summary { min-block-size: 32px; }
+.bld-look-body {
+  display: grid;
+  gap: .75rem;
+  padding-block-start: .625rem;
+}
+.bld-look-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.65;
+}
+.bld-look-set {
+  min-inline-size: 0;
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.bld-look-set > legend { padding: 0; margin-block-end: .375rem; font-size: .8125rem; font-weight: 650; }
+.bld-look-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .375rem;
+}
+.bld-look-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: .375rem;
+  gap: .25rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .5rem;
+  color: var(--text);
+  background: var(--look-surface);
+  text-align: start;
+  cursor: pointer;
+}
+.bld-look-choice:is(:hover, [aria-pressed='true']) { border-color: var(--look-accent); }
+.bld-look-choice[aria-pressed='true'] { box-shadow: inset 0 0 0 1px var(--look-accent); }
+.bld-look-choice:focus-visible { outline: 2px solid var(--look-accent); outline-offset: 2px; }
+.bld-look-choice strong { font-size: .75rem; overflow-wrap: anywhere; }
+.bld-look-choice small { color: var(--muted); font-size: .6875rem; line-height: 1.55; }
+.bld-look-clear { justify-self: start; min-block-size: 32px; }
+.bld-look-clear[aria-disabled='true'] { opacity: .6; cursor: default; }
+.bld-look-sample {
+  display: grid;
+  place-items: center;
+  block-size: 2rem;
+  border-radius: .3125rem;
+  overflow: hidden;
+  color: var(--look-accent);
+  background: color-mix(in srgb, currentColor 12%, var(--look-surface));
+}
+.bld-look-sample i {
+  inline-size: 45%;
+  block-size: 45%;
+  border: 1px solid currentColor;
+  border-radius: .1875rem;
+}
+.bld-look-choice[data-look='glass'] .bld-look-sample i {
+  background: color-mix(in srgb, var(--card) 55%, transparent);
+  box-shadow: 0 .1875rem .5rem color-mix(in srgb, currentColor 27%, transparent);
+}
+.bld-look-choice[data-look='aurora'] .bld-look-sample {
+  background: radial-gradient(ellipse at 70% 0%, color-mix(in srgb, currentColor 60%, transparent), transparent 68%),
+    radial-gradient(ellipse at 24% 100%, color-mix(in srgb, currentColor 38%, transparent), var(--card) 70%);
+}
+.bld-look-choice[data-look='grid'] .bld-look-sample {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, currentColor 30%, transparent) 1px, transparent 1px);
+  background-size: .5rem .5rem;
+}
+.bld-look-choice[data-look='dots'] .bld-look-sample {
+  background-image: radial-gradient(circle, color-mix(in srgb, currentColor 55%, transparent) 1px, transparent 1.5px);
+  background-size: .4375rem .4375rem;
+}
+.bld-look-choice[data-look='reveal'] .bld-look-sample i { border-style: dashed; box-shadow: 0 -.3125rem 0 -.125rem currentColor; }
+.bld-look-choice[data-look='lift'] .bld-look-sample i { translate: 0 -.1875rem; box-shadow: 0 .3125rem .25rem color-mix(in srgb, currentColor 45%, transparent); }
+.bld-look-choice[data-look='depth'] .bld-look-sample i { box-shadow: .375rem .1875rem 0 -.0625rem color-mix(in srgb, currentColor 43%, var(--card)); }
+.bld-look-choice[data-look='tilt'] .bld-look-sample i { transform: perspective(4rem) rotateY(-32deg) rotateZ(-8deg); }
