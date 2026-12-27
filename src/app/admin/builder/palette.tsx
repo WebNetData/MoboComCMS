@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType, POST_SLOT_TYPES, PRODUCT_SLOT_TYPES } from '@/modules/site/domain/builder'
 import type { Sel } from './state'
 import type { DragState } from './canvas'
+import LayerNavigator from './LayerNavigator'
 import { BuilderDiscovery } from './builder-discovery'
 import { discoveryTerms, matchesDiscovery } from './discovery-search'
 
@@ -16,6 +17,7 @@ const GROUPS: { titleEn: string; titleFa: string; types: WidgetType[] }[] = [
   { titleEn: 'Structure', titleFa: 'ساختار', types: ['divider', 'spacer', 'stats', 'list', 'faq'] },
   { titleEn: 'Showcase', titleFa: 'نمایشی', types: ['icon-box', 'tabs', 'testimonials', 'counters', 'progress', 'pricing', 'countdown'] },
   { titleEn: 'Advanced', titleFa: 'پیشرفته', types: ['accordion', 'flip-box', 'animated-headline', 'before-after', 'timeline', 'team', 'logos', 'marquee', 'steps', 'comparison', 'video-box', 'alert', 'rating', 'component'] },
+  { titleEn: 'Interactive design', titleFa: 'طراحی تعاملی', types: ['hotspots', 'filter-gallery', 'content-switch', 'panel', 'toc', 'share-tools', 'reading-progress', 'back-top'] },
   { titleEn: 'Media & social', titleFa: 'رسانه و شبکه‌ها', types: ['slides', 'gallery', 'carousel', 'social'] },
   { titleEn: 'Sections', titleFa: 'بخش‌های آماده', types: ['hero', 'cta', 'plans', 'posts', 'products', 'media', 'hosting', 'vip-cta', 'network', 'form'] },
   { titleEn: 'Code & templates', titleFa: 'کد و قالب', types: ['html', 'template'] },
@@ -47,18 +49,7 @@ type Props = {
   onDropSection: (toSectionId: string) => void
 }
 
-/** A few words of what a block shows, for the structure panel. */
-function snippet(widget: BuilderDoc['sections'][number]['columns'][number]['widgets'][number]) {
-  const props = widget.props || {}
-  let raw = props.title || props.text || props.label || ''
-  if (!raw && props.html) raw = props.html
-  if (!raw && props.items) { try { const first = JSON.parse(props.items)[0]; raw = first?.title || first?.label || first?.q || '' } catch { raw = '' } }
-  const text = String(raw).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-  return text.length > 26 ? `${text.slice(0, 26)}…` : text
-}
-
 export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, onAddSection, onAddWidget, onDropWidget, onDropSection }: Props) {
-  const [folded, setFolded] = useState<Record<string, boolean>>({})
   const [query, setQuery] = useState('')
   const terms = discoveryTerms(query)
   const groups = groupsFor(pageId).map(group => ({
@@ -99,55 +90,6 @@ export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, 
       </div>
     </div>)}
 
-    <h2>{L('Structure', 'ساختار صفحه')}</h2>
-    <div className="bld-tree">
-      {doc.sections.map((section, sectionIndex) => {
-        const sectionSel = sel?.kind === 'section' && sel.sectionId === section.id
-        return <div className="bld-tree-section" key={section.id}>
-          <div
-            className={`bld-tree-row ${sectionSel ? 'is-selected' : ''}`}
-            draggable
-            onDragStart={() => setDrag({ kind: 'section', sectionId: section.id })}
-            onDragEnd={() => setDrag(null)}
-            onDragOver={(event) => { if (drag) event.preventDefault() }}
-            onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'section' || drag?.kind === 'palette-section') onDropSection(section.id) }}
-          >
-            <button type="button" className="bld-tree-fold" aria-expanded={!folded[section.id]} aria-label={folded[section.id] ? L('Show what is inside', 'نمایش محتوا') : L('Fold', 'جمع کردن')} onClick={() => setFolded((now) => ({ ...now, [section.id]: !now[section.id] }))}>{folded[section.id] ? '▸' : '▾'}</button>
-            <button type="button" onClick={() => onSelect({ kind: 'section', sectionId: section.id })}>
-              <small>{sectionIndex + 1}</small>
-              <span>{section.anchor ? `#${section.anchor}` : L('Section', 'بخش')} · {section.columns.length}{L(' col', ' ستون')}{section.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
-            </button>
-          </div>
-          {!folded[section.id] && section.columns.map((column, columnIndex) => <div className="bld-tree-col" key={column.id}>
-            <div className={`bld-tree-row is-col ${sel?.kind === 'column' && sel.columnId === column.id ? 'is-selected' : ''}`}>
-              <button type="button" onClick={() => onSelect({ kind: 'column', sectionId: section.id, columnId: column.id })}>
-                <small>{sectionIndex + 1}.{columnIndex + 1}</small>
-                <span>{L('Column', 'ستون')} {column.width}%</span>
-              </button>
-            </div>
-            {column.widgets.map((widget, widgetIndex) => <div
-              className={`bld-tree-row is-widget ${sel?.kind === 'widget' && sel.widgetId === widget.id ? 'is-selected' : ''}`}
-              key={widget.id}
-              draggable
-              onDragStart={() => setDrag({ kind: 'widget', ref: { sectionId: section.id, columnId: column.id, widgetId: widget.id } })}
-              onDragEnd={() => setDrag(null)}
-              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
-              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: widgetIndex }) }}
-            >
-              <button type="button" onClick={() => onSelect({ kind: 'widget', sectionId: section.id, columnId: column.id, widgetId: widget.id })}>
-                <small>·</small>
-                <span>{L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)}{snippet(widget) && <i className="bld-tree-snip">{snippet(widget)}</i>}{widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
-              </button>
-            </div>)}
-            {!column.widgets.length && <div
-              className="bld-tree-row is-empty"
-              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
-              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: 0 }) }}
-            ><span>{L('empty — drop a block here', 'خالی — بلوک را اینجا رها کنید')}</span></div>}
-          </div>)}
-        </div>
-      })}
-      {!doc.sections.length && <p className="muted text-sm">{L('No sections yet — add one above.', 'هنوز بخشی نیست — از بالا اضافه کنید.')}</p>}
-    </div>
+    <LayerNavigator {...{ doc, sel, L, drag, setDrag, onSelect, onDropWidget, onDropSection }} />
   </aside>
 }

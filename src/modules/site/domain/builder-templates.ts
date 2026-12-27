@@ -1,3 +1,4 @@
+import { INTERACTIVE_SECTIONS, INTERACTIVE_PAGES } from './builder-interactive-templates'
 import type { BuilderDoc, BuilderSection } from './builder'
 import { center, col, doc, items, sec, w } from './builder-template-kit'
 import { SPECIALIST_HOMES } from './specialist-homes'
@@ -177,6 +178,7 @@ export const BUNDLED_TEMPLATES: BundledTemplate[] = [
     ]),
   },
   ...LANDING_SECTION_TEMPLATES,
+  ...INTERACTIVE_SECTIONS,
 ]
 
 /** Built-in single-post layouts — chosen per post, each hosts the article body slot. */
@@ -676,6 +678,7 @@ export const PAGE_TEMPLATES: BundledTemplate[] = [
     ]),
   },
   ...LANDING_PAGE_TEMPLATES,
+  ...INTERACTIVE_PAGES,
 ]
 
 /** Starting points for templates that frame an owner page: the real content first, then something it lacks. */

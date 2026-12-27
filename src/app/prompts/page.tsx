@@ -1,3 +1,4 @@
+import { nativeFilterKeys } from '@/modules/site/domain/builder-grid'
 import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import { getServerLocale } from '@/i18n/server'
 import type { Metadata } from 'next'
@@ -37,8 +38,8 @@ export default async function PromptsPage({ searchParams }: { searchParams: Prom
   const generationId = typeof query.generation === 'string' && /^\d+$/.test(query.generation) ? query.generation : ''
   const featured = directory.templates.slice(0,6), category = (code: string) => policy.categories.find(c => c.code === code)?.name || code
   return <main className={s.page} data-testid="prompt-master">
-    <SectionFrame slug="prompts" enabled={!Object.keys(query).length}>
-    {!Object.keys(query).length && <JsonLd data={{
+    <SectionFrame slug="prompts" enabled={!nativeFilterKeys(query).length}>
+    {!nativeFilterKeys(query).length && <JsonLd data={{
       '@context': 'https://schema.org', '@type': 'WebPage',
       name: fa ? policy.title : 'Prompt Master', url: new URL(toPublicPath('/prompts'), await siteBase()).href,
     }} />}

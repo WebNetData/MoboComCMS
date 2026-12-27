@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { db } from '@/platform/database/prisma'
 import { Prisma } from '@prisma/client'
 import { listUserTemplates } from '@/modules/site/server/builder'
@@ -6,8 +7,9 @@ import type { AuthedUser } from '@/modules/identity/server/access'
 import { sectionsOf, SITE_SECTIONS } from '@/modules/identity/domain/sections'
 import { ALL_PERMISSIONS } from '@/modules/identity/rbac'
 import { siteGroupCatalog, siteGroupsOf } from '@/modules/account/server/site-groups'
-import { POPUP_AUDIENCES, isDue, isLive, matchesAudience, normalizePopup, parseIds, type PopupViewer, type ServedPopup } from '@/modules/popups/domain/popups'
+import { POPUP_AUDIENCES, fitsPage, isDue, isLive, matchesAudience, normalizePopup, parseIds, PopupError, type PopupViewer, type ServedPopup } from '@/modules/popups/domain/popups'
 import { popupPresentation } from '@/modules/popups/domain/campaigns'
+import { DEFAULT_POPUP_TRIGGER, readPopupTrigger, storedPopupTrigger, type PopupTrigger } from '@/modules/popups/domain/triggers'
 
 type Row = Awaited<ReturnType<typeof db.sitePopup.findMany>>[number]
 
@@ -35,34 +37,60 @@ async function viewerOf(user: AuthedUser | null, rows: Row[]): Promise<PopupView
   return { signedIn: Boolean(user), staff, sections: sectionsOf(permissions), groupIds: user && keys.length ? await siteGroupsOf(user.id, keys) : [] }
 }
 
-const serve = (row: Row): ServedPopup => ({
+const face = (row: Row, trigger: PopupTrigger): ServedPopup => ({
   id: row.id, revision: row.revision, title: row.title, body: row.body, kind: row.kind, design: row.design, effect: row.effect, position: row.position, image: row.image,
   actionLabel: row.actionLabel, actionUrl: row.actionUrl, closeLabel: row.closeLabel, mustConfirm: row.mustConfirm,
   presentation: popupPresentation(row.presentation),
   repeatHours: row.repeatHours, maxViews: row.maxViews, delaySeconds: row.delaySeconds, pages: row.pages, audience: row.audience as ServedPopup['audience'],
+  ...(trigger.kind === 'page' ? {} : { trigger }),
 })
 
+// Counts also change updatedAt. Compare only the actual face and its timing, independently of frequency revisions.
+function serve(row: Row, trigger: PopupTrigger): ServedPopup {
+  const view = face(row, trigger)
+  return { ...view, displayVersion: createHash('sha256').update(JSON.stringify(view)).digest('hex') }
+}
+
 /** The popups this viewer may see now. For a member the count is here; a guest's is kept by their browser. */
-export async function popupsFor(user: AuthedUser | null, now = new Date()) {
+export async function popupsFor(user: AuthedUser | null, now = new Date(), includeTriggers = true, page?: { path: string; fine: boolean }) {
   const live = await livePopups(now)
   if (!live.length) return []
   const viewer = await viewerOf(user, live)
-  const rows = live.filter((row) => matchesAudience(ruleOf(row), viewer))
-  if (!user || !rows.length) return rows.slice(0, 5).map(serve)
-  const seen = await db.sitePopupSeen.findMany({ where: { userId: user.id, popupId: { in: rows.map((row) => row.id) } } })
+  const rows = live.flatMap(row => {
+    const trigger = storedPopupTrigger(row.presentation)
+    if (page && (!fitsPage(row, page.path) || (trigger?.kind === 'exit' && !page.fine))) return []
+    return trigger && (includeTriggers || trigger.kind === 'page') && matchesAudience(ruleOf(row), viewer) ? [{ row, trigger }] : []
+  })
+  function select(candidates: typeof rows) {
+    // Preserve opportunity for automatic messages even when many click-only promotions are configured.
+    const perKind = new Map<string, number>()
+    return candidates.filter(({ trigger }, index) => {
+      if (!page) return index < 5
+      const count = perKind.get(trigger.kind) || 0
+      perKind.set(trigger.kind, count + 1)
+      return count < 5
+    }).map(({ row, trigger }) => serve(row, trigger))
+  }
+  if (!user || !rows.length) return select(rows)
+  const seen = await db.sitePopupSeen.findMany({ where: { userId: user.id, popupId: { in: rows.map(({ row }) => row.id) } } })
   const counts = new Map(seen.map((row) => [row.popupId, { views: row.views, lastAt: row.lastAt.getTime() }]))
-  return rows.filter((row) => isDue(row, counts.get(row.id), now.getTime())).slice(0, 5).map(serve)
+  return select(rows.filter(({ row }) => isDue(row, counts.get(row.id), now.getTime())))
 }
 
 /**
  * Counts one showing. For a member the claim is on the row, so two tabs opening together count once and the
  * total can never pass its limit. A guest only adds to the popup's own counter.
  */
-export async function recordSeen(id: number, user: AuthedUser | null, now = new Date()) {
-  const rows = await livePopups(now)
-  const row = rows.find((item) => item.id === id)
-  if (!row || !matchesAudience(ruleOf(row), await viewerOf(user, [row]))) return false
-  if (!user) { await db.sitePopup.updateMany({ where: { id }, data: { guestViews: { increment: 1 } } }); return true }
+export async function recordSeen(id: number, user: AuthedUser | null, now = new Date(), expected?: { revision: number; path: string; trigger: PopupTrigger; displayVersion: string }) {
+  const row = expected ? await db.sitePopup.findUnique({ where: { id } }) : (await livePopups(now)).find((item) => item.id === id)
+  if (!row || !isLive(row, now)) return false
+  if (expected && (row.revision !== expected.revision || serve(row, expected.trigger).displayVersion !== expected.displayVersion || !fitsPage(row, expected.path)
+    || JSON.stringify(storedPopupTrigger(row.presentation)) !== JSON.stringify(expected.trigger))) return false
+  if (!matchesAudience(ruleOf(row), await viewerOf(user, [row]))) return false
+  if (!user) {
+    const counted = await db.sitePopup.updateMany({ where: { id, revision: row.revision, status: 'ACTIVE' }, data: { guestViews: { increment: 1 } } })
+    return counted.count === 1
+  }
   const seen = await db.sitePopupSeen.findUnique({ where: { popupId_userId: { popupId: id, userId: user.id } } })
   if (!seen) return db.sitePopupSeen.create({ data: { popupId: id, userId: user.id, views: 1, lastAt: now } }).then(() => true, () => false)
   if (!isDue(row, { views: seen.views, lastAt: seen.lastAt.getTime() }, now.getTime())) return false
@@ -120,7 +148,8 @@ export async function adminPopups(filters?: URLSearchParams, now = new Date()) {
     templates: templates.map((template) => ({ id: template.id, name: template.name })),
     ...(filters ? { page: report.page, pages: report.pages, total: report.total } : {}),
     popups: report.rows.map((row) => ({
-      ...row, presentation: popupPresentation(row.presentation), groupIds: parseIds<string>(row.groupIds), sections: parseIds<string>(row.sections),
+      ...row, presentation: popupPresentation(row.presentation), trigger: storedPopupTrigger(row.presentation) ?? DEFAULT_POPUP_TRIGGER,
+      groupIds: parseIds<string>(row.groupIds), sections: parseIds<string>(row.sections),
       memberViews: sum.get(row.id)?._sum.views ?? 0, people: sum.get(row.id)?._count._all ?? 0,
       ...(filters ? { timing: row.status !== 'ACTIVE' ? row.status : isLive(row, now) ? 'LIVE' : row.endsAt && row.endsAt <= now ? 'ENDED' : 'SCHEDULED' } : {}),
     })),
@@ -129,7 +158,10 @@ export async function adminPopups(filters?: URLSearchParams, now = new Date()) {
 
 export async function savePopup(raw: Record<string, unknown>, actorId: number) {
   const data = normalizePopup(raw, SITE_SECTIONS.map((section) => section.id))
-  const fields = { ...data, presentation: JSON.stringify(data.presentation), groupIds: JSON.stringify(data.groupIds), sections: JSON.stringify(data.sections) }
+  const trigger = readPopupTrigger(raw.trigger)
+  if (!trigger) throw new PopupError('زمان نمایش پاپ‌آپ، درصد پیمایش یا پیوند بازکننده معتبر نیست')
+  const presentation = trigger.kind === 'page' ? data.presentation : { ...data.presentation, trigger }
+  const fields = { ...data, presentation: JSON.stringify(presentation), groupIds: JSON.stringify(data.groupIds), sections: JSON.stringify(data.sections) }
   const id = Number(raw.id) || 0
   const saved = id ? await db.sitePopup.update({ where: { id }, data: fields }) : await db.sitePopup.create({ data: { ...fields, createdBy: actorId } })
   forgetLivePopups()

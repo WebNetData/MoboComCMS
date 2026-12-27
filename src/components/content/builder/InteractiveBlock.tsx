@@ -1,0 +1,49 @@
+import type { ReactNode } from 'react'
+import type { JsonItem } from '@/modules/site/domain/builder'
+import { ImagePoints, PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDesign'
+import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
+
+function percentage(text: string) {
+  const value = Number((text || '').replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)))
+  return text?.trim() && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50
+}
+
+export function renderInteractiveBlock({ type, props, fa, preview, images, safeHref, safeSrc, embedded }: {
+  type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'
+  props: JsonItem
+  fa: boolean
+  preview: boolean
+  images: JsonItem[]
+  safeHref: (value: string) => string
+  safeSrc: (value: string) => string
+  embedded: (id: string) => ReactNode
+}) {
+  const pick = (row: JsonItem, key: string) => (fa ? row[key] || row[key + 'En'] : row[key + 'En'] || row[key])?.trim() || ''
+  const label = pick(props, 'label')
+  switch (type) {
+    case 'hotspots': {
+      const src = safeSrc(props.src)
+      const points = images.map((row, i) => ({
+        title: pick(row, 'title') || (fa ? 'نقطهٔ ' : 'Point ') + (i + 1), text: pick(row, 'text'),
+        href: safeHref(row.href), x: percentage(row.x), y: percentage(row.y),
+      }))
+      return src ? <ImagePoints src={src} alt={props.alt} points={points} fa={fa} /> : null
+    }
+    case 'filter-gallery': {
+      const photos = images.map(row => ({ src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)
+      return photos.length ? <PhotoCollection photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa} /> : null
+    }
+    case 'content-switch': {
+      const first = embedded(props.templateId), second = embedded(props.otherId)
+      return first && second ? <TemplateSwitch labels={[label || (fa ? 'اول' : 'First'), pick(props, 'other') || (fa ? 'دوم' : 'Second')]} first={first} second={second} /> : null
+    }
+    case 'panel': {
+      const content = embedded(props.templateId)
+      return content ? <TemplatePanel label={label || (fa ? 'نمایش جزئیات' : 'Show details')} fa={fa} position={props.position} size={props.size}>{content}</TemplatePanel> : null
+    }
+    case 'toc': return <PageContents title={pick(props, 'title') || (fa ? 'در این صفحه' : 'On this page')} depth={Number(props.depth)} fa={fa} />
+    case 'reading-progress': return <ReadingProgress edge={props.edge} fa={fa} />
+    case 'share-tools': return <ReaderButton label={label || (fa ? 'اشتراک‌گذاری' : 'Share')} share fa={fa} preview={preview} />
+    case 'back-top': return <ReaderButton label={label || (fa ? 'بازگشت به بالا' : 'Back to top')} share={false} fa={fa} preview={preview} />
+  }
+}

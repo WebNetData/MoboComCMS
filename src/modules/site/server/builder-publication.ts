@@ -1,5 +1,5 @@
 import type { BuilderDoc } from '@/modules/site/domain/builder'
-import { builderWidgetModule } from '@/modules/site/domain/builder-content'
+import { builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 
 const attribute = (value: string) => value.slice(0, 2048).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
@@ -24,21 +24,21 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       const owner = builderWidgetModule(widget)
       if (owner && modules[owner] === false) continue
       const props = widget.props
-      if (widget.type === 'template' && depth < 3) {
-        const nested = templates.get(props.templateId)
+      if (depth < 3) for (const id of linkedTemplates(widget)) {
+        const nested = templates.get(id)
         if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'html' || widget.type === 'text') add(props.html || '')
       link(props.href || props.link)
       link(props.secondaryHref)
-      if (widget.type === 'image' || widget.type === 'hero') image(props.src, props.alt)
-      if (['gallery', 'carousel', 'list', 'pricing'].includes(widget.type) && props.items) {
+      if (widget.type === 'image' || widget.type === 'hero' || widget.type === 'hotspots') image(props.src, props.alt)
+      if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing'].includes(widget.type) && props.items) {
         try {
           const items: unknown = JSON.parse(props.items)
           if (Array.isArray(items)) for (const item of items.slice(0, 100)) {
             if (!item || typeof item !== 'object') continue
             if (widget.type !== 'gallery') link(item.href)
-            if (widget.type === 'gallery' || widget.type === 'carousel') image(item.src, item.alt)
+            if (widget.type === 'gallery' || widget.type === 'filter-gallery' || widget.type === 'carousel') image(item.src, item.alt)
           }
         } catch { /* Invalid optional item lists do not render. */ }
       }

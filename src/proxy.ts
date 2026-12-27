@@ -1,3 +1,4 @@
+import { GRID_HEADER, gridHeader } from '@/modules/site/domain/builder-grid'
 import { NextRequest, NextResponse } from 'next/server'
 import { resolvePublicRoute, loadSectionHosts, loadRouteAliases, routableSections, sectionHostsOrigin } from '@/modules/site/server/routes'
 import { sectionHostRoute } from '@/modules/site/domain/section-hosts'
@@ -85,6 +86,10 @@ export async function proxy(req: NextRequest) {
   headers.delete(RECOVERY_LOGIN_HEADER)
   headers.delete(STUDIO_PREVIEW_HEADER)
   headers.delete(STUDIO_THEME_HEADER)
+  headers.delete(GRID_HEADER)
+  const gridView = Array.from(req.nextUrl.searchParams.keys()).some(key => key.startsWith('mbg_'))
+  const grids = gridView && req.method === 'GET' ? gridHeader(req.nextUrl.searchParams) : ''
+  if (grids) headers.set(GRID_HEADER, grids)
   const studioPreview = isStudioPreviewRequest(req.method, req.nextUrl.searchParams, req.headers, req.headers.get('host') || req.nextUrl.host)
   if (studioPreview) headers.set(STUDIO_PREVIEW_HEADER, '1')
   const recoveryLogin = isRecoveryLogin(req.method, req.nextUrl.pathname, req.nextUrl.searchParams)
@@ -285,7 +290,7 @@ export async function proxy(req: NextRequest) {
     }
   }
   // Guests get public pages from the page cache (see Optimization in the admin); everything else goes on.
-  if (!englishView && !localizedRequest(req.nextUrl.pathname) && !studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
+  if (!gridView && !englishView && !localizedRequest(req.nextUrl.pathname) && !studioPreview && !hostRoute && !redirected && req.method === 'GET' && !NOT_ALIASED.test(req.nextUrl.pathname)) {
     const cached = await pageCacheHandle({
       request: req, canonicalPath, publicPath: req.nextUrl.pathname,
       // The raw address: Next strips `?_rsc=` (client-side navigation) from nextUrl, and those requests must never be cached.
@@ -310,7 +315,7 @@ export async function proxy(req: NextRequest) {
   response ||= NextResponse.next({ request: { headers } })
   response.headers.set('x-request-id', requestId)
   applySecurityHeaders(req, response, nonce)
-  if (studioPreview) {
+  if (studioPreview || gridView) {
     response.headers.set('cache-control', 'private, no-store')
     response.headers.set('x-robots-tag', 'noindex, nofollow')
   }

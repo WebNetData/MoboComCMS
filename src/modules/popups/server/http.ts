@@ -6,13 +6,16 @@ import { moduleGuard } from '@/extensions/server/modules'
 import { requireUser } from '@/modules/identity/server/access'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
 import { PopupError } from '@/modules/popups/domain/popups'
+import { readPopupTrigger } from '@/modules/popups/domain/triggers'
 import { adminPopups, deletePopup, popupsFor, recordClick, recordSeen, restartPopup, savePopup, setPopupStatus } from '@/modules/popups/server/popups'
 
 /** GET /api/popups — what this viewer may see now. Never stored: the answer depends on who asks. */
 export async function GET_popups(req: NextRequest) {
   const off = await moduleGuard('popups')
   if (off) return off
-  const response = ok({ popups: await popupsFor(await requireUser(req)) })
+  const params = req.nextUrl.searchParams, path = params.get('path')
+  const page = path?.startsWith('/') && path.length <= 2000 ? { path, fine: params.get('fine') === '1' } : undefined
+  const response = ok({ popups: await popupsFor(await requireUser(req), new Date(), params.get('triggers') === '1', page) })
   response.headers.set('cache-control', 'private, no-store')
   return response
 }
@@ -26,7 +29,13 @@ export async function POST_popup(req: NextRequest, { params }: { params: Promise
   if (!Number.isSafeInteger(id) || id <= 0) return err('not found', 404)
   const user = await requireUser(req)
   if (body?.action === 'click') { await recordClick(id, user); return ok({ ok: true }) }
-  if (body?.action === 'seen') return ok({ counted: await recordSeen(id, user) })
+  if (body?.action === 'seen') {
+    if (body.revision === undefined) return ok({ counted: await recordSeen(id, user) })
+    const trigger = readPopupTrigger(body.trigger)
+    if (!trigger || typeof body.displayVersion !== 'string' || !/^[a-f0-9]{64}$/.test(body.displayVersion) || !Number.isSafeInteger(body.revision) || body.revision < 1
+      || typeof body.path !== 'string' || body.path.length > 2000 || !/^\/(?![/\\])/.test(body.path)) return err('invalid display')
+    return ok({ counted: await recordSeen(id, user, new Date(), { revision: body.revision, path: body.path, trigger, displayVersion: body.displayVersion }) })
+  }
   return err('unknown action')
 }
 

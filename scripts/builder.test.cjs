@@ -440,7 +440,10 @@ test('effects: surfaces, heading effects, loops and the new hovers and entrances
   for (const name of ['br-aurora', 'br-beam', 'br-shimmer']) assert.match(sheet, new RegExp('@keyframes ' + name + ' '))
   const { PAGE_TEMPLATES, BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates.ts')
   const landing = PAGE_TEMPLATES.filter((template) => !['page-foreign-payment', 'page-service', 'page-campaign'].includes(template.id))
-  assert.equal(landing.length, 6)
+  const interactive = ['explore-catalog', 'explore-journal']
+  assert.equal(landing.filter(template => !interactive.includes(template.id)).length, 6)
+  assert.deepEqual(landing.filter(template => interactive.includes(template.id)).map(template => template.id).sort(), interactive)
+  assert.equal(landing.length, 8)
   const advOf = (template) => template.doc.sections.flatMap((section) => [section.adv, ...section.columns.flatMap((column) => column.widgets.map((widget) => widget.adv))]).filter(Boolean)
   for (const template of landing) assert.ok(advOf(template).some((adv) => adv.surface) && advOf(template).some((adv) => adv.motion), template.id + ' uses the effects')
   assert.equal(BUNDLED_TEMPLATES.filter((template) => template.id.startsWith('fx-')).length, 6)

@@ -23,7 +23,76 @@ const api=load('src/modules/site/server/http/admin/page-builder/route.ts'),theme
 const request=(path,method='GET',body,origin=true)=>new NextRequest('http://site.invalid'+path,{method,headers:{host:'site.invalid',cookie:'owned-fixture=1',...(origin?{origin:'http://site.invalid'}:{}),'content-type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{})})
 async function call(handler,method,path,body,origin=true){const response=await handler(request(path,method,body,origin));return{status:response.status,body:await response.json()}}
 function doc(text){const d=domain.emptyDoc(),s=domain.createSection(1),w=domain.createWidget('heading');w.props.text=text;s.columns[0].widgets.push(w);d.sections.push(s);return d}
+async function liveGrid() {
+  const cat = await db.postCategory.create({ data:{ name:stamp,slug:stamp } })
+  let group
+  try {
+    group = await db.productCategory.create({ data:{ name:stamp,slug:stamp } })
+    for (const [index, title] of ['B','A','Hidden','Draft','Ordinary'].entries()) {
+      const common = { slug:stamp+'-'+index, featured:index!==4, audienceGroups:index===2?'["scoped"]':'' }
+      await db.post.create({ data:{ ...common, title, views: 10+index, categoryId:cat.id, status:index===3?'DRAFT':'PUBLISHED', publishedAt:new Date(Date.now()-10000), content:stamp } })
+      await db.product.create({ data:{ ...common, name:title, categoryId:group.id, approval:'APPROVED', active:index!==3, price:1, priceMinor:100n, currency:'USD' } })
+    }
+    let storeEnabled = 'true'
+    const grid = require('./connected-source-loader.cjs')({
+      '@/platform/database/prisma':{db}, '@/modules/settings/server':{getSettings:async()=>({storeEnabled})},
+    })('src/modules/site/server/builder-data.ts')
+    const query = {category:stamp,limit:12,featured:true,sort:'title'}
+    const posts = await grid.getBuilderPosts(query)
+    assert.deepEqual(posts.map(row=>row.title), ['A','B'])
+    assert.deepEqual((await grid.getBuilderPosts({...query,sort:'popular',skip:1})).map(row=>row.title),['B'])
+    assert.deepEqual((await grid.getBuilderPosts({...query,exclude:posts[0].id})).map(row=>row.title),['B'])
+    assert.deepEqual((await grid.getBuilderProducts(query)).map(row=>row.name),['A','B'])
+    assert.deepEqual((await grid.getBuilderProducts({...query,sort:'newest',skip:1})).map(row=>row.name),['B'])
+    const rows = Array.from({length:15}, (_,i) => ({slug:stamp+'-page-'+i,featured:true}))
+    const label = i => 'Zed ' + String(i).padStart(2,'0')
+    await db.post.createMany({data:rows.map((entry,i)=>({...entry,title:label(i),categoryId:cat.id,status:'PUBLISHED',publishedAt:new Date(Date.now()-10000),content:stamp}))})
+    await db.product.createMany({data:rows.map((entry,i)=>({...entry,name:label(i),categoryId:group.id,approval:'APPROVED',active:true,price:1,priceMinor:100n,currency:'USD'}))})
+    for (const [load, field, categoryId] of [[grid.getPostPage,'title',cat.id],[grid.getProductPage,'name',group.id]]) {
+      const first = {page:1,term:'',group:0,facets:true}
+      const top = await load(query, first)
+      assert.equal(top.rows.length,12)
+      assert.equal(top.more,true)
+      assert.deepEqual(top.groups.map(item=>item.id),[categoryId])
+      const end = await load(query,{...first,page:2,group:categoryId})
+      assert.deepEqual(end.rows.map(row=>row[field]),[10,11,12,13,14].map(label))
+      assert.equal(end.more,false)
+      const found = await load(query,{...first,term:'zed 14'})
+      assert.deepEqual(found.rows.map(row=>row[field]),[label(14)])
+      const after = await load({...query,skip:1,exclude:top.rows[0].id},{...first,page:2})
+      assert.deepEqual(after.rows.map(row=>row[field]),[12,13,14].map(label))
+      for(const term of ['Hidden','Draft','Ordinary','%','_']) {
+        const result = await load(query,{...first,term})
+        assert.equal(result.failed,undefined)
+        assert.deepEqual(result.rows,[])
+      }
+      assert.deepEqual((await load(query,{...first,group:2147483647})).rows,[])
+    }
+    const literal = '100%_off'
+    await db.post.update({where:{slug:rows[0].slug},data:{title:literal}})
+    await db.product.update({where:{slug:rows[0].slug},data:{name:literal}})
+    for (const [load, field] of [[grid.getPostPage,'title'],[grid.getProductPage,'name']]) {
+      for (const term of ['%','_']) {
+        const exact = await load(query,{page:1,term,group:0,facets:false})
+        assert.deepEqual(exact.rows.map(row=>row[field]), [literal])
+      }
+    }
+    storeEnabled='false'
+    assert.deepEqual((await grid.getProductPage(query,{page:2,term:'',group:0,facets:true})).rows,[])
+    assert.notEqual(grid.postQueryKey(query),grid.postQueryKey({...query,skip:1}))
+    assert.notEqual(grid.productQueryKey(query),grid.productQueryKey({...query,featured:false}))
+  } finally {
+    await db.post.deleteMany({where:{categoryId:cat.id}})
+    await db.postCategory.delete({where:{id:cat.id}})
+    if(group) {
+      await db.product.deleteMany({where:{categoryId:group.id}})
+      await db.productCategory.delete({where:{id:group.id}})
+    }
+  }
+}
+
 async function main(){
+  await liveGrid()
   const owner=await db.user.create({data:{email:stamp+'@invalid.test',name:'Owned designer',role:'ADMIN',passwordHash:'unused'}});ids.push(owner.id);viewer=owner
   const role=await db.role.create({data:{name:stamp,nameFa:'pages only',permissions:'dashboard.view,cms.pages'}})
   const editor=await db.user.create({data:{email:stamp+'-editor@invalid.test',role:'ADMIN',roleId:role.id,passwordHash:'unused'}});ids.push(editor.id)

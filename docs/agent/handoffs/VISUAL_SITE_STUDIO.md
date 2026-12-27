@@ -1,5 +1,94 @@
 # Visual site studio — 2026-11-07
 
+## Reusable listing cards and server paging — 2026-12-28
+
+The existing live journal and shop blocks accept a saved single section or a
+bundled text or image card. Add a visible dynamic title and up to nine more
+noninteractive elements across at most three columns. The owner supplies the
+destination and public data. A second design can feature the first result or
+repeat across pages. Columns, spacing and alternate widths are independent of
+the source query. Failed covers collapse without a broken-image placeholder.
+
+Server mode carries bounded per-grid page, public title search and category
+selection on the same route. Source, policy, skip, ordering, page size and
+template selection remain in the document and owning server modules. The proxy
+replaces untrusted grid headers and excludes variants from shared page caching.
+Native filters still choose native archive behavior. Original local grids remain
+the default. See the [matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+for layout limits, search bounds and incomplete capabilities.
+
+The 48 scoped builder tests passed. PostgreSQL visual-studio covered 17 matching
+rows per source plus restricted, inactive, draft and nonfeatured items, stable
+page boundaries, offsets, exclusions, case-insensitive and literal wildcard
+search, unavailable categories and a disabled store. The builder-history and site-identity-homepages suites also passed. TypeScript and architecture
+checks passed. React Doctor reviewed 12 changed TSX files with zero errors and
+15 warnings, including component complexity and form handling.
+
+In authenticated Chromium on mobocom-app:3000 a temporary draft was edited
+and saved with both card designs. The preview showed independent journal grids,
+independent shop paging, three product cards, the fallback when a template is missing, filtered empty
+results, reset and category selection. The first-item highlight did not repeat
+on page two. The request URL won over a conflicting incoming grid header and
+the preview response was no-store. Scoped axe checks found no WCAG A/AA
+violations or horizontal overflow at 1440, 820 and 390 pixels. The fixture
+was removed. An earlier development run logged a hydration warning that did
+not recur in the final check. No public defaults changed.
+
+To roll back, restore the previous designs or clear card selections and choose
+Local before reverting. No migration. Published custom placements, draft
+concurrency across editors and all external add-on families still need evidence.
+
+## Interactive design and editor tools — 2026-12-28
+
+The [capability matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+tracks the broader professional builder objective. This batch extends the same
+document, templates, kit, data owners and popup campaigns.
+
+- Open the editor's tools for layer search, selected-layer actions and five
+  named browser-session styles. Alt+Shift with F, C, V or D finds layers,
+  copies or pastes advanced style, or duplicates the selection.
+- Interactive design adds image points, a filterable photo collection with a
+  keyboard lightbox, switches between linked templates, modal/side/bottom
+  panels, heading navigation, reading progress, sharing and back-to-top.
+  Two full-page and three section starters use the new controls.
+- Conditions use device-local time converted to UTC, locale and explicit module
+  state. They run before collecting feed queries. Protected native slots survive
+  unavailable parents and keep unrelated siblings filtered. Publication lint
+  conservatively checks all scheduled content. Display rules are presentation.
+- Blog and store grids preserve public selection. Enable sorting, skip, featured
+  selection, pagination and category/search controls per block. In-browser
+  filtering and paging apply to the bounded list, up to 12 items.
+- Configure a popup under /admin/popups. Scroll accepts 5–95%, pointer exit
+  requires a fine pointer, and a click target is an exact local hash such as
+  #mc-popup-offer. Set that value as a button link. The existing JSON field
+  stores the trigger. Old clients receive only page-load messages. The current
+  client confirms the campaign face, revision, path and eligibility before
+  display. Ordinary edits do not reset guest frequency.
+
+Checks on the existing mobocom-app port 3000 and isolated PostgreSQL passed.
+The 46 focused builder tests cover styles, document round-trips, clipboard,
+visibility, linked content and templates. PostgreSQL suites visual-studio,
+builder-history, site-identity-homepages and site-popups cover public selection,
+stale edits, member frequency claims, roles, restore and direct popup writes.
+TypeScript, architecture and whitespace checks passed. React Doctor examined
+16 TSX files with zero errors and 38 warnings including complexity, effects,
+labels and keys. No production release or migration.
+
+Authenticated Chromium used temporary staff and a draft. It tested popup trigger
+settings without publishing, layer navigation, duplication and persistence.
+An authenticated document save populated the widget fixture. Preview exercised
+gallery filtering, lightbox Escape, hotspot selection, panel focus restoration,
+template switching, language exclusion, live search and pagination.
+Responsive heights were checked at 390, 767, 768, 820, 1024, 1025 and 1440.
+Scoped axe on the interaction controls and defaults panel passed at 390 and 1440.
+On the home route the popup list and claim responses were intercepted so no real
+campaign counts changed. Click, exit, scroll and automatic fallback after a
+denied stale candidate displayed and dismissed correctly.
+
+Rollback by pausing event-driven popups and restoring earlier designs using
+these widgets before reverting the code. Older editors cannot safely resave
+new widget types. No claims of add-on parity or comparative benchmarks.
+
 ## Destination defaults and quick styles — 2026-12-28
 
 Open `/admin/design-studio` → `/admin/homepage` (optional `?destination=music`).

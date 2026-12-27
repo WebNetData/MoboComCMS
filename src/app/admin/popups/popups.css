@@ -3,6 +3,10 @@
 .pm-form { display: grid; gap: 16px; min-width: 0; }
 .pm-form .sa-card { display: grid; gap: 12px; }
 .pm-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.pm-trigger { border: 0; border-block-start: 1px solid var(--border); min-inline-size: 0; margin: 0 0 12px; padding: 8px 0 0; }
+.pm-trigger legend { color: var(--text); font-size: 13px; font-weight: 600; padding-inline-end: 8px; }
+.pm-trigger .pm-row { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.pm-trigger :is(.input, .select) { min-inline-size: 0; max-inline-size: 100%; }
 .pm-choice { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pm-choice legend { padding: 0; margin-block-end: 8px; font-size: 13px; font-weight: 600; color: var(--text); }
 .pm-choice > div { display: flex; flex-wrap: wrap; gap: 8px; }

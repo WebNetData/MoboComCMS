@@ -251,7 +251,8 @@ export function sanitizeBuilderDoc(doc: BuilderDoc): BuilderDoc {
               props.js = ''
             }
           }
-          if (widget.type === 'template') {
+          if (widget.type === 'template' || widget.type === 'panel' || widget.type === 'content-switch') {
+            if (widget.type === 'content-switch') props.otherId = props.otherId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)
             props.templateId = props.templateId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 80)
           }
           return { ...widget, props }

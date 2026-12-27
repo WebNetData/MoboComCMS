@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS, DYNAMIC_LABELS } from '@/modules/site/domain/builder-surfaces'
 import { BOX_ICONS, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import AiCodePanel from './AiCodePanel'
+import DisplayRules from './DisplayRules'
 import ComponentFields from './ComponentFields'
 
 type Field = {
@@ -25,6 +27,41 @@ type Field = {
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
 const feedLimits = [...limitOptions, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '9', en: '9 items', fa: '۹ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }]
 
+const gridSizes = (values: string[]) => [{ value: '', en: 'Auto', fa: 'خودکار' },
+  ...values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))]
+
+const gridFields: Field[] = [
+  { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
+  { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
+  { key: 'cardId', en: 'Card template', fa: 'قالب کارت', kind: 'template', hint: [
+    'Save a one-section template with a visible Dynamic entry value set to Title. Use up to three columns and ten blocks. Cards support headings, dividers, spacers, and entry values other than URL and Author.',
+    'قالبی یک‌بخشی با بلوک «دادهٔ پویای همین محتوا» روی «عنوان» ذخیره کنید و عنوان را در همه دستگاه‌ها نمایش دهید. تا سه ستون و ده بلوک مجاز است. تیتر، جداکننده، فاصله و داده‌های پویا به‌جز نشانی و نویسنده قابل استفاده‌اند.',
+  ] },
+  { key: 'alternateCardId', en: 'Alternate template', fa: 'قالب کارت شاخص', kind: 'template' },
+  { key: 'alternateEvery', en: 'Feature', fa: 'تکرار کارت شاخص', kind: 'select', options: [
+    { value: 'first', en: 'First result only', fa: 'فقط اولین نتیجه' },
+    ...['2','3','4','5','6'].map(value => ({ value, fa: 'از ابتدا، هر ' + Number(value).toLocaleString('fa-IR') + ' کارت', en: 'Every ' + value + ' cards, starting with the first' })),
+  ] },
+  { key: 'alternateWidth', en: 'Feature width', fa: 'عرض کارت شاخص', kind: 'select', options: [
+    { value: 'normal', en: 'One column', fa: 'یک ستون' }, { value: 'wide', en: 'Span two (set desktop columns first)', fa: 'دو ستون (با تعیین ستون‌های دسکتاپ)' },
+    { value: 'full', en: 'Full row', fa: 'یک ردیف کامل' },
+  ] },
+  { key: 'columnsD', en: 'Desktop columns', fa: 'ستون در دسکتاپ', kind: 'select', options: gridSizes(['1','2','3','4','5','6']) },
+  { key: 'columnsT', en: 'Tablet columns', fa: 'ستون در تبلت', kind: 'select', options: gridSizes(['1','2','3','4']) },
+  { key: 'columnsM', en: 'Phone columns', fa: 'ستون در موبایل', kind: 'select', options: gridSizes(['1','2']) },
+  { key: 'cardGap', en: 'Gap (px)', fa: 'فاصلهٔ کارت‌ها (پیکسل)', kind: 'select', options: gridSizes(['0','8','12','16','24','32']) },
+  { key: 'paging', en: 'Pagination', fa: 'روش صفحه‌بندی', kind: 'select', options: [
+    { value: 'local', en: 'Local', fa: 'محلی' },
+    { value: 'server', en: 'Server', fa: 'سمت سرور' },
+  ], hint: [
+    'Local paging uses the items loaded by this block. Server paging covers all matching records.',
+    'صفحه‌بندی محلی فقط موارد بارگیری‌شدهٔ همین بلوک را ورق می‌زند. حالت سمت سرور همهٔ موارد مطابق تنظیمات فهرست را در بر می‌گیرد.',
+  ] },
+  { key: 'pageSize', en: 'Cards per page', fa: 'تعداد در هر صفحه', kind: 'select', options: [{ value: '0', en: 'No paging', fa: 'بدون صفحه‌بندی' }, ...limitOptions] },
+  { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
+    { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
+  ] },
+]
 const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   'dynamic-value': [{ key: 'field', en: 'Current entry value', fa: 'دادهٔ همین محتوا', kind: 'select', options: DYNAMIC_FIELDS.map(value => ({value,en:value,fa:DYNAMIC_LABELS[value]})) }, {key:'as',en:'Text element',fa:'عنصر متن',kind:'select',options:['h1','h2','h3','p'].map(value=>({value,en:value,fa:value}))},{key:'fallback',en:'Fallback text',fa:'متن جایگزین در نبود داده',kind:'text'}],
   'dashboard-part': [{ key: 'part', en: 'Dashboard part', fa: 'بخش پیشخوان', kind: 'select', options: DASHBOARD_PARTS.map(value => ({value,en:value,fa:DASHBOARD_LABELS[value]})) }],
@@ -45,6 +82,39 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'items', en: 'Testimonials', fa: 'نظرها', kind: 'items' },
   ],
   counters: [{ key: 'items', en: 'Counters', fa: 'شمارنده‌ها', kind: 'items' }],
+  hotspots: [
+    { key: 'src', en: 'Main image', fa: 'تصویر اصلی', kind: 'image' },
+    { key: 'alt', en: 'Alternative text', fa: 'متن جایگزین', kind: 'text' },
+    { key: 'items', en: 'Points', fa: 'نقاط', kind: 'items' },
+  ],
+  'filter-gallery': [
+    { key: 'columns', en: 'Columns', fa: 'ستون‌ها', kind: 'select', options: ['2', '3', '4', '5'].map(value => ({ value, en: value, fa: value })) },
+    { key: 'shape', en: 'Frame', fa: 'قاب', kind: 'select', options: [{ value: 'landscape', en: 'Landscape', fa: 'افقی' }, { value: 'square', en: 'Square', fa: 'مربع' }, { value: 'portrait', en: 'Portrait', fa: 'عمودی' }] },
+    { key: 'items', en: 'Photos', fa: 'تصاویر', kind: 'items' },
+  ],
+  'content-switch': [
+    { key: 'templateId', en: 'First template', fa: 'قالب اول', kind: 'template' },
+    { key: 'label', en: 'First label', fa: 'نام اول', kind: 'text' },
+    { key: 'labelEn', en: 'First label (EN)', fa: 'نام اول (EN)', kind: 'text', ltr: true },
+    { key: 'otherId', en: 'Second template', fa: 'قالب دوم', kind: 'template' },
+    { key: 'other', en: 'Second label', fa: 'نام دوم', kind: 'text' },
+    { key: 'otherEn', en: 'Second label (EN)', fa: 'نام دوم (EN)', kind: 'text', ltr: true },
+  ],
+  panel: [
+    { key: 'templateId', en: 'Panel template', fa: 'قالب داخل پنل', kind: 'template' },
+    { key: 'label', en: 'Open button', fa: 'متن دکمه', kind: 'text' },
+    { key: 'labelEn', en: 'Open button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true },
+    { key: 'position', en: 'Position', fa: 'محل نمایش', kind: 'select', options: [{ value: 'center', en: 'Dialog', fa: 'وسط صفحه' }, { value: 'start', en: 'Start', fa: 'ابتدای سطر' }, { value: 'end', en: 'End', fa: 'انتهای سطر' }, { value: 'bottom', en: 'Bottom sheet', fa: 'پایین صفحه' }] },
+    { key: 'size', en: 'Width', fa: 'عرض', kind: 'select', options: [{ value: 'compact', en: 'Compact', fa: 'کوچک' }, { value: 'medium', en: 'Medium', fa: 'متوسط' }, { value: 'wide', en: 'Wide', fa: 'عریض' }] },
+  ],
+  toc: [
+    { key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' },
+    { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
+    { key: 'depth', en: 'Through level', fa: 'تا سطح تیتر', kind: 'select', options: ['2', '3', '4'].map(value => ({ value, en: 'H' + value, fa: 'H' + value })) },
+  ],
+  'reading-progress': [{ key: 'edge', en: 'Position', fa: 'جایگاه', kind: 'select', options: [{ value: 'top', en: 'Top', fa: 'بالا' }, { value: 'bottom', en: 'Bottom', fa: 'پایین' }, { value: 'inline', en: 'In place', fa: 'در محل بلوک' }] }],
+  'share-tools': [{ key: 'label', en: 'Button', fa: 'متن دکمه', kind: 'text' }, { key: 'labelEn', en: 'Button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true }],
+  'back-top': [{ key: 'label', en: 'Button', fa: 'متن دکمه', kind: 'text' }, { key: 'labelEn', en: 'Button (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true }],
   gallery: [
     { key: 'columns', en: 'Columns', fa: 'ستون‌ها', kind: 'select', options: ['2', '3', '4', '5'].map((value) => ({ value, en: value, fa: value })) },
     { key: 'items', en: 'Pictures', fa: 'تصویرها', kind: 'items' },
@@ -228,12 +298,16 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'latest', en: 'Latest', fa: 'تازه‌ترین' }, { value: 'oldest', en: 'Oldest', fa: 'قدیمی‌ترین' }, { value: 'popular', en: 'Most viewed', fa: 'پربازدیدترین' }, { value: 'title', en: 'Title', fa: 'عنوان' }] },
+    ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'category', en: 'Category', fa: 'دسته‌بندی', kind: 'post-category', hint: ['“This section / post” follows the section or article the block is shown on.', '«همین بخش / همین پست» مطابق بخش یا مقاله‌ای که بلوک در آن نمایش داده می‌شود عمل می‌کند.'] },
     { key: 'limit', en: 'Max posts', fa: 'حداکثر مطلب', kind: 'select', options: feedLimits },
   ],
   products: [
+    { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'default', en: 'Store order', fa: 'ترتیب فروشگاه' }, { value: 'newest', en: 'Newest', fa: 'جدیدترین' }, { value: 'title', en: 'Name', fa: 'نام محصول' }] },
+    ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'category', en: 'Category', fa: 'دسته‌بندی', kind: 'product-category' },
@@ -300,6 +374,23 @@ const ITEM_KEYS: Record<string, Field[]> = {
     { key: 'suffix', en: 'Suffix (+, %, k)', fa: 'پسوند (+، ٪، k)', kind: 'text' },
     { key: 'label', en: 'Label (FA)', fa: 'برچسب (فا)', kind: 'text' },
     { key: 'labelEn', en: 'Label (EN)', fa: 'برچسب (EN)', kind: 'text', ltr: true },
+  ],
+  hotspots: [
+    { key: 'x', en: 'From left (%)', fa: 'درصد از چپ', kind: 'text', ltr: true },
+    { key: 'y', en: 'From top (%)', fa: 'درصد از بالا', kind: 'text', ltr: true },
+    { key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' },
+    { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
+    { key: 'text', en: 'Details', fa: 'توضیح', kind: 'area' },
+    { key: 'textEn', en: 'Details (EN)', fa: 'توضیح (EN)', kind: 'area', ltr: true },
+    { key: 'href', en: 'Link', fa: 'پیوند', kind: 'text', ltr: true },
+  ],
+  'filter-gallery': [
+    { key: 'src', en: 'Picture address', fa: 'نشانی تصویر', kind: 'text', ltr: true },
+    { key: 'alt', en: 'Alternative text', fa: 'متن جایگزین', kind: 'text' },
+    { key: 'title', en: 'Caption', fa: 'زیرنویس', kind: 'text' },
+    { key: 'titleEn', en: 'Caption (EN)', fa: 'زیرنویس (EN)', kind: 'text', ltr: true },
+    { key: 'group', en: 'Filter', fa: 'گروه فیلتر', kind: 'text' },
+    { key: 'groupEn', en: 'Filter (EN)', fa: 'گروه فیلتر (EN)', kind: 'text', ltr: true },
   ],
   gallery: [
     { key: 'src', en: 'Picture address', fa: 'نشانی تصویر', kind: 'text', ltr: true },
@@ -399,7 +490,7 @@ function Row({ label, children, ltr }: { label: string; children: React.ReactNod
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
 }
 
-function ItemsField({ value, onChange, widgetType, L }: { value: string; onChange: (next: string) => void; widgetType: WidgetType; L: L }) {
+function ItemsField({ value, onBusy, onChange, widgetType, L }: { onBusy: (busy: boolean) => void; value: string; onChange: (next: string) => void; widgetType: WidgetType; L: L }) {
   let items: Record<string, string>[] = []
   let broken = false
   try {
@@ -428,14 +519,16 @@ function ItemsField({ value, onChange, widgetType, L }: { value: string; onChang
           <button type="button" aria-label={L('Delete', 'حذف')} onClick={() => emit(items.filter((_, i) => i !== index))}>×</button>
         </div>
       </div>
-      {keys.map((key) => key.kind === 'area'
+      {keys.map((key) => key.key === 'src' && widgetType === 'filter-gallery'
+        ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={item.title || 'gallery'} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
+        : key.kind === 'area'
         ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>
         : <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>)}
     </div>)}
   </div>
 }
 
-type TemplateOption = { id: string; label: string }
+type TemplateOption = { id: string; label: string; doc?: BuilderDoc }
 type CategoryRow = { id: number; name: string; nameEn: string; slug: string }
 
 let catalogCache: Promise<{ post: CategoryRow[]; product: CategoryRow[] }> | null = null
@@ -459,28 +552,51 @@ function CategoryPicker({ source, value, L, onChange }: { source: 'post' | 'prod
   </select>
 }
 
-function TemplatePicker({ pageId, value, L, onChange }: { pageId: string; value: string; L: L; onChange: (next: string) => void }) {
+// Two card selectors share one in-flight request. Do not retain private templates after it settles.
+type TemplateListing = {
+  bundled?: { id: string; fa: string; en: string; doc?: BuilderDoc }[]
+  mine?: { id: string; name: string; nameEn?: string; kind?: string; doc?: BuilderDoc }[]
+}
+const listings = new Map<string, Promise<TemplateListing | null>>()
+function templateListing(pageId: string) {
+  const request = listings.get(pageId) || fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
+    .then((response): Promise<TemplateListing> | null => response.ok ? response.json() : null)
+    .finally(() => listings.delete(pageId))
+  listings.set(pageId, request)
+  return request
+}
+
+function TemplatePicker({ pageId, value, L, onChange, cardsOnly = false, alternate = false }: { pageId: string; value: string; L: L; onChange: (next: string) => void; cardsOnly?: boolean; alternate?: boolean }) {
   const [options, setOptions] = useState<{ bundled: TemplateOption[]; mine: TemplateOption[] } | null>(null)
   useEffect(() => {
     let cancelled = false
-    void fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
+    void templateListing(pageId)
       .then((data) => {
         if (cancelled || !data) return
         setOptions({
-          bundled: (data.bundled || []).map((entry: { id: string; fa: string; en: string }) => ({ id: entry.id, label: L(entry.en, entry.fa) })),
-          mine: (data.mine || []).filter((entry: { kind?: string }) => entry.kind !== 'post').map((entry: { id: string; name: string; nameEn?: string }) => ({ id: entry.id, label: L(entry.nameEn || entry.name, entry.name) })),
+          bundled: (data.bundled || []).map((entry: { id: string; fa: string; en: string; doc?: BuilderDoc }) => ({
+            id: entry.id, label: L(entry.en, entry.fa), doc: entry.doc,
+          })),
+          mine: (data.mine || []).filter((entry: { kind?: string }) => entry.kind !== 'post').map((entry: { id: string; name: string; nameEn?: string; doc?: BuilderDoc }) => ({
+            id: entry.id, label: L(entry.nameEn || entry.name, entry.name), doc: entry.doc,
+          })),
         })
       })
       .catch(() => undefined)
     return () => { cancelled = true }
   }, [pageId, L])
-  const known = !value || !options || [...options.bundled, ...options.mine].some((entry) => entry.id === value)
-  return <select aria-label={L('Pattern', 'انتخاب الگو')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
-    <option value="">{options ? L('— choose a template —', '— انتخاب قالب —') : L('Loading…', 'در حال بارگذاری…')}</option>
-    {!known && <option value={value}>{value} ({L('missing', 'حذف‌شده')})</option>}
-    {options && options.mine.length > 0 && <optgroup label={L('My templates', 'قالب‌های من')}>{options.mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
-    {options && <optgroup label={L('Built-in', 'آماده')}>{options.bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
+  const allowed = (entry: TemplateOption) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc))
+  const mine = options?.mine.filter(allowed) ?? []
+  const bundled = options?.bundled.filter(allowed) ?? []
+  const known = !value || [...bundled, ...mine].some(entry => entry.id === value)
+  const initialLabel = alternate ? L('Off', 'غیرفعال') : cardsOnly ? L('Default card', 'کارت پیش‌فرض') : L('— choose a template —', '— انتخاب قالب —')
+  const suggested = options && cardsOnly && !mine.length && !bundled.length
+  return <select aria-label={alternate ? L('Alternate template', 'قالب کارت شاخص') : cardsOnly ? L('Card template', 'قالب کارت') : L('Pattern', 'انتخاب الگو')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="">{options ? initialLabel : L('Loading…', 'در حال بارگذاری…')}</option>
+    {!known && <option value={value}>{value}{options && (cardsOnly ? L(' (unavailable for cards)', ' (برای کارت در دسترس نیست)') : L(' (missing)', ' (حذف‌شده)'))}</option>}
+    {suggested && <option disabled>{L('No compatible card templates yet', 'هنوز قالب کارت سازگاری وجود ندارد')}</option>}
+    {!!mine.length && <optgroup label={L('My templates', 'قالب‌های من')}>{mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
+    {!!bundled.length && <optgroup label={L('Built-in', 'آماده')}>{bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
   </select>
 }
 
@@ -489,7 +605,10 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
-    const value = widget.props[field.key] ?? ''
+    const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
+    if (isServerList && field.key === 'pageSize') return null
+    if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
+    const value = widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
@@ -500,20 +619,22 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       {hint}
     </label>
     if (field.kind === 'template') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
-      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)} />
+      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)} cardsOnly={field.key === 'cardId' || field.key === 'alternateCardId'} alternate={field.key === 'alternateCardId'} />
       {hint}
     </label>
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField key={field.key} value={value} widgetType={widget.type} L={L} onChange={(next) => onProp(field.key, next)} />
+    if (field.kind === 'items') return <ItemsField key={field.key} onBusy={onBusy} value={value} widgetType={widget.type} L={L} onChange={(next) => onProp(field.key, next)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
-    if (field.kind === 'select') return <Row key={field.key} label={L(field.en, field.fa)} ltr>
+    if (field.kind === 'select') return <Row key={field.key}
+      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr>
       <select className="select" value={value} onChange={(event) => onProp(field.key, event.target.value)}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>
+      {hint}
     </Row>
     if (field.kind === 'area' || field.kind === 'rich') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className={`textarea ${field.kind === 'rich' ? 'bld-code mono' : ''}`} dir={field.ltr ? 'ltr' : undefined} rows={field.rows || 3} value={value} onChange={(event) => onProp(field.key, event.target.value)} />
@@ -623,7 +744,8 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
             </div>
           </div>
         </div>
-        <AdvancedStyleFields key={section.id} section value={section.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
+        <DisplayRules key={'display-' + section.id} value={section.display} L={L} onChange={display => onChange(patchSection(doc, section.id, { display }), sel, true)} />
+      <AdvancedStyleFields key={section.id} section value={section.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
       </div>
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" aria-label={L('Move up', 'انتقال به بالا')} disabled={doc.sections[0]?.id === section.id} onClick={() => onChange(nudgeSection(doc, section.id, -1), sel)}>↑</button>
@@ -660,6 +782,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
           {column.layout && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchColumn(doc, section.id, column.id, { layout: undefined }), sel, true)}>{L('Back to the default layout', 'بازگشت به چیدمان پیش‌فرض')}</button>}
         </>
       })()}
+      <DisplayRules key={'display-' + column.id} value={column.display} L={L} onChange={display => onChange(patchColumn(doc, section.id, column.id, { display }), sel, true)} />
       <AdvancedStyleFields key={column.id} section value={column.adv} L={L} onChange={(adv, history) => onChange(patchColumn(doc, section.id, column.id, { adv }), sel, !!history)} />
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" disabled={section.columns.length <= 1} onClick={() => onChange(removeColumn(doc, section.id, column.id), { kind: 'section', sectionId: section.id })}>{L('Delete column', 'حذف ستون')}</button>
@@ -724,6 +847,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
           </div>
         </label>
       </details>
+      <DisplayRules key={'display-' + widget.id} value={widget.display} L={L} onChange={display => onChange(patchWidget(doc, ref, { display }), sel, true)} />
       <AdvancedStyleFields key={widget.id} value={widget.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, ref, adv), sel, !!history)} />
     </div>
     <div className="bld-actions">

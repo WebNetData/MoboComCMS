@@ -1,0 +1,175 @@
+'use client'
+
+import { useMemo, useRef, useState } from 'react'
+import { WIDGET_LABELS, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
+import type { Sel } from './state'
+import type { DragState } from './canvas'
+import { BuilderDiscovery } from './builder-discovery'
+import { discoveryTerms, matchesDiscovery } from './discovery-search'
+import './builder-layer-navigator.css'
+
+type Props = {
+  doc: BuilderDoc
+  sel: Sel | null
+  L: (en: string, fa: string) => string
+  drag: DragState
+  setDrag: (drag: DragState) => void
+  onSelect: (sel: Sel) => void
+  onDropWidget: (to: { sectionId: string; columnId: string; index?: number }) => void
+  onDropSection: (toSectionId: string) => void
+}
+
+const contentKeys = ['title', 'titleEn', 'text', 'textEn', 'label', 'labelEn', 'heading', 'description',
+  'alt', 'question', 'answer', 'q', 'a', 'name'] as const
+const plainText = (value: string) => value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+
+function widgetText(widget: BuilderWidget) {
+  const props = widget.props
+  const direct = [...contentKeys.map(key => props[key]), props.html]
+  if (!props.items) return direct.filter(Boolean).map(plainText).filter(Boolean)
+  let items: unknown
+  try { items = JSON.parse(props.items) } catch { /* Older documents may contain malformed item data. */ }
+  const rows = Array.isArray(items) ? items.flatMap((item: unknown) =>
+    item && typeof item === 'object'
+      ? contentKeys.map(key => (item as Record<string, unknown>)[key]).filter((value): value is string => typeof value === 'string')
+      : typeof item === 'string' ? [item] : []) : []
+  return [...direct, ...rows].filter(Boolean).map(plainText).filter(Boolean)
+}
+
+function excerpt(text: string, limit: number) {
+  return text.length > limit ? `${text.slice(0, limit)}…` : text
+}
+
+function layerKey(sel: Sel) {
+  return JSON.stringify(sel.kind === 'section' ? [sel.sectionId]
+    : sel.kind === 'column' ? [sel.sectionId, sel.columnId] : [sel.sectionId, sel.columnId, sel.widgetId])
+}
+
+type Layer = { target: Sel; en: string; fa: string; path: string; anchor?: string; texts: string[] }
+
+function collectLayers(sections: BuilderDoc['sections']) {
+  const layers: Layer[] = []
+  sections.forEach((section, si) => {
+    const sectionId = section.id
+    const path = String(si + 1)
+    const anchor = section.anchor
+    layers.push({ target: { kind: 'section', sectionId }, en: 'Section', fa: 'بخش', path, anchor, texts: [] })
+    section.columns.forEach((column, ci) => {
+      const columnId = column.id
+      const columnPath = `${path}.${ci + 1}`
+      layers.push({ target: { kind: 'column', sectionId, columnId }, en: 'Column', fa: 'ستون', path: columnPath, anchor, texts: [] })
+      column.widgets.forEach((widget, wi) => layers.push({
+        target: { kind: 'widget', sectionId, columnId, widgetId: widget.id },
+        ...WIDGET_LABELS[widget.type], path: `${columnPath}.${wi + 1}`, anchor, texts: widgetText(widget),
+      }))
+    })
+  })
+  return layers
+}
+
+function LayerMatches({ matches, sel, L, onReach }: {
+  matches: { layer: Layer; context: string | undefined }[]
+  sel: Sel | null
+  L: Props['L']
+  onReach: (target: Sel) => void
+}) {
+  return <ul className="bld-layer-results" aria-label={L('Matching layers', 'لایه‌های پیدا‌شده')}>
+    {matches.map(({ layer, context }) => <li key={layerKey(layer.target)}>
+      <button type="button" className="btn btn-ghost btn-sm bld-layer-result"
+        aria-current={sel && layerKey(sel) === layerKey(layer.target) ? true : undefined}
+        onClick={() => onReach(layer.target)}>
+        <span>{L(layer.en, layer.fa)}{context && <> · <bdi>{excerpt(context, 70)}</bdi></>}</span>
+        <small>{L('Path', 'مسیر')} <bdi dir="ltr">{layer.path}</bdi>{layer.anchor && <> · <bdi>#{layer.anchor}</bdi></>}</small>
+      </button>
+    </li>)}
+  </ul>
+}
+
+
+export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, onDropWidget, onDropSection }: Props) {
+  const [folded, setFolded] = useState<Record<string, boolean>>({})
+  const [query, setQuery] = useState('')
+  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  const layerIndex = useMemo(() => new Map(collectLayers(doc.sections).map(layer => [layerKey(layer.target), layer])), [doc.sections])
+  const terms = discoveryTerms(query)
+  const matches = terms.length ? [...layerIndex.values()]
+    .filter(layer => matchesDiscovery(terms, layer.en, layer.fa, layer.anchor, layer.path, ...layer.texts))
+    .map(layer => ({ layer, context: layer.texts.find(text => matchesDiscovery(terms, text)) ?? layer.texts[0] })) : []
+
+  function remember(key: string) {
+    return (button: HTMLButtonElement | null) => {
+      if (button) buttons.current.set(key, button)
+      else buttons.current.delete(key)
+    }
+  }
+
+  function reach(target: Sel) {
+    if (target.kind !== 'section' && folded[target.sectionId]) {
+      setFolded(now => ({ ...now, [target.sectionId]: false }))
+    }
+    onSelect(target)
+    requestAnimationFrame(() => buttons.current.get(layerKey(target))?.focus())
+  }
+  return <>
+    <h2>{L('Structure', 'ساختار صفحه')}</h2>
+    <div data-layer-search="">
+      <BuilderDiscovery label={L('Find a layer', 'یافتن لایه')} query={query} onQuery={setQuery}
+        count={terms.length ? matches.length : layerIndex.size} L={L} />
+    </div>
+    {matches.length > 0 && <LayerMatches matches={matches} sel={sel} L={L} onReach={reach} />}
+    <div className="bld-tree">
+      {doc.sections.map((section, sectionIndex) => {
+        const sectionSel = sel?.kind === 'section' && sel.sectionId === section.id
+        return <div className="bld-tree-section" key={section.id}>
+          <div
+            className={`bld-tree-row ${sectionSel ? 'is-selected' : ''}`}
+            draggable
+            onDragStart={() => setDrag({ kind: 'section', sectionId: section.id })}
+            onDragEnd={() => setDrag(null)}
+            onDragOver={(event) => { if (drag) event.preventDefault() }}
+            onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'section' || drag?.kind === 'palette-section') onDropSection(section.id) }}
+          >
+            <button type="button" className="bld-tree-fold" aria-expanded={!folded[section.id]} aria-label={folded[section.id] ? L('Show what is inside', 'نمایش محتوا') : L('Fold', 'جمع کردن')} onClick={() => setFolded((now) => ({ ...now, [section.id]: !now[section.id] }))}>{folded[section.id] ? '▸' : '▾'}</button>
+            <button type="button" ref={remember(layerKey({ kind: 'section', sectionId: section.id }))}
+              onClick={() => onSelect({ kind: 'section', sectionId: section.id })}>
+              <small>{sectionIndex + 1}</small>
+              <span>{section.anchor ? `#${section.anchor}` : L('Section', 'بخش')} · {section.columns.length}{L(' col', ' ستون')}{section.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
+            </button>
+          </div>
+          {!folded[section.id] && section.columns.map((column, columnIndex) => <div className="bld-tree-col" key={column.id}>
+            <div className={`bld-tree-row is-col ${sel?.kind === 'column' && sel.columnId === column.id ? 'is-selected' : ''}`}>
+              <button type="button" ref={remember(layerKey({ kind: 'column', sectionId: section.id, columnId: column.id }))}
+                onClick={() => onSelect({ kind: 'column', sectionId: section.id, columnId: column.id })}>
+                <small>{sectionIndex + 1}.{columnIndex + 1}</small>
+                <span>{L('Column', 'ستون')} {column.width}%</span>
+              </button>
+            </div>
+            {column.widgets.map((widget, widgetIndex) => {
+              const target = { kind: 'widget' as const, sectionId: section.id, columnId: column.id, widgetId: widget.id }
+              const snippet = layerIndex.get(layerKey(target))?.texts[0]
+              return <div
+              className={`bld-tree-row is-widget ${sel?.kind === 'widget' && sel.widgetId === widget.id ? 'is-selected' : ''}`}
+              key={widget.id}
+              draggable
+              onDragStart={() => setDrag({ kind: 'widget', ref: { sectionId: section.id, columnId: column.id, widgetId: widget.id } })}
+              onDragEnd={() => setDrag(null)}
+              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
+              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: widgetIndex }) }}
+            >
+              <button type="button" ref={remember(layerKey(target))} onClick={() => onSelect(target)}>
+                <small>·</small>
+                <span>{L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}{widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
+              </button>
+            </div>})}
+            {!column.widgets.length && <div
+              className="bld-tree-row is-empty"
+              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
+              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: 0 }) }}
+            ><span>{L('empty — drop a block here', 'خالی — بلوک را اینجا رها کنید')}</span></div>}
+          </div>)}
+        </div>
+      })}
+      {!doc.sections.length && <p className="muted text-sm">{L('No sections yet — add one above.', 'هنوز بخشی نیست — از بالا اضافه کنید.')}</p>}
+    </div>
+  </>
+}

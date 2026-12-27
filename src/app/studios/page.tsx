@@ -1,3 +1,4 @@
+import { nativeFilterKeys } from '@/modules/site/domain/builder-grid'
 import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
@@ -27,7 +28,7 @@ export default async function StudiosPage({ searchParams }: Props) {
     return `/studios${query.size ? `?${query}` : ''}`
   }
   return <MediaShell section={software ? 'software' : 'games'}>
-    <SectionFrame slug="studios" enabled={!Object.keys(params).length}>
+    <SectionFrame slug="studios" enabled={!nativeFilterKeys(params).length}>
     {!params.q && result.page === 1 && <CollectionPageMarkup path="/studios" name="سازندگان و ناشران" />}
     <div className="container org-page">
       <nav className="org-crumbs" aria-label="مسیر صفحه"><Link href={software ? '/software' : '/games'}>{software ? 'نرم‌افزار' : 'بازی'}</Link><span>›</span><span aria-current="page">سازندگان و ناشران</span></nav>
