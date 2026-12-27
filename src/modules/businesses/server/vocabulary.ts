@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { knownNames } from '@/modules/vocabulary/server/vocabulary'
+import { knownNames } from '@/modules/vocabulary/server/known-names'
 
 /** Counts how many businesses and waiting suggestions use each category. */
 export async function businessUsage(client: Pick<Prisma.TransactionClient, 'businessProfile' | 'businessRequest'>) {

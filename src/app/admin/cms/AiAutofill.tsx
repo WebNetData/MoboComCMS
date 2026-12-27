@@ -14,7 +14,7 @@ const isEmpty = (value: unknown) => value === undefined || value === null || val
  * own fields. Values only land in the form — nothing is saved until the editor
  * reviews them and confirms publishing.
  */
-export default function AiAutofill({ section, fields, form, onApply }: { section: string; fields: AutofillField[]; form: Values; onApply: (values: Values, filled: string[]) => void }) {
+export default function AiAutofill({ section, fields, form, onApply, prepareFields }: { prepareFields?: () => Promise<AutofillField[]>; section: string; fields: AutofillField[]; form: Values; onApply: (values: Values, filled: string[]) => void }) {
   const enabled = useModuleEnabled('ai-assistant')
   const [open, setOpen] = useState(false)
   const [source, setSource] = useState('')
@@ -26,8 +26,14 @@ export default function AiAutofill({ section, fields, form, onApply }: { section
 
   async function run() {
     setBusy(true); setMessage(null)
-    const current = Object.fromEntries(fields.map((field) => [field.key, form[field.key]]))
-    const response = await fetch('/api/admin/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'content.autofill', section, fields, source, current }) }).catch(() => null)
+    const prepared = prepareFields ? await prepareFields().catch(() => null) : fields
+    if (!prepared) {
+      setBusy(false)
+      setMessage({ error: true, text: 'گزینه‌های فرم بارگیری نشدند. دوباره تلاش کنید.' })
+      return
+    }
+    const current = Object.fromEntries(prepared.map((field) => [field.key, form[field.key]]))
+    const response = await fetch('/api/admin/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'content.autofill', section, fields: prepared, source, current }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
     setBusy(false)
     if (!response?.ok) { setMessage({ error: true, text: data?.error || 'انجام نشد؛ دوباره تلاش کنید' }); return }

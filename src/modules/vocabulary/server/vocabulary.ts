@@ -1,4 +1,5 @@
 import { promptUsage } from '@/modules/prompts/server/vocabulary'
+import { vocabularyOrder as ORDER } from './known-names'
 import type { Prisma } from '@prisma/client'
 import { cache } from 'react'
 import { db } from '@/platform/database/prisma'
@@ -17,7 +18,6 @@ import { parseFacts } from '@/modules/celebrities/domain/fields'
 type Tx = Prisma.TransactionClient
 type Audit = (tx: Tx, id: number, action: 'created' | 'updated' | 'deleted', metadata: Record<string, unknown>) => Promise<unknown>
 export type SectionLists = Record<string, VocabularyEntry[]>
-const ORDER: Prisma.VocabularyOrderByWithRelationInput[] = [{ sortOrder: 'asc' }, { id: 'asc' }]
 const SELECT = { id: true, section: true, list: true, code: true, name: true, nameEn: true, icon: true, family: true, sortOrder: true, active: true } as const
 
 /** How many items use an entry, asked per entry after one read: each section counts its own items. */
@@ -106,17 +106,7 @@ export async function knownLinkAudio<T extends { audio: string }>(tx: Pick<Tx, '
   return links.map((link) => (link.audio && !codes.has(link.audio) ? { ...link, audio: '' } : link))
 }
 
-/**
- * Names an item is saved with, for name lists that also take what imports bring in English: a wanted name matches an
- * entry by its code or its English name (case-insensitive), and is saved as the code ("Drama" → "درام"). Otherwise as
- * knownCodes: inactive entries only where the item already had them, unknown names dropped, in the list's order.
- */
-export async function knownNames(tx: Pick<Tx, 'vocabulary'>, section: VocabularySection, list: string, wanted: string[], had: string[]) {
-  const key = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase()
-  const want = new Set(wanted.map(key)), kept = new Set(had)
-  const rows = await tx.vocabulary.findMany({ where: { section, list }, orderBy: ORDER, select: { code: true, nameEn: true, active: true } })
-  return [...new Set(rows.filter((row) => (want.has(key(row.code)) || (row.nameEn && want.has(key(row.nameEn)))) && (row.active || kept.has(row.code))).map((row) => row.code))]
-}
+export { knownNames } from './known-names'
 
 /**
  * The codes an item is saved with: those its list knows, keeping ones the item already had even when they are now

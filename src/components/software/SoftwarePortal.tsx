@@ -168,7 +168,7 @@ export type Promo = { title: string; text: string; href: string; image: string; 
 
 /** Sidebar: promo banner, editor suggestions, category tree and most downloaded. */
 export async function SoftwareSidebar({ data, fa, active, terms, activeTerm, suggestions = [], promo = null }: {
-  data: { tree: SoftwareTree; viewed: SoftwareCard[]; downloaded: SoftwareCard[]; today: SoftwareCard[]; total: number }
+  data: { tree: SoftwareTree; downloaded: SoftwareCard[]; total: number }
   fa: boolean
   active?: { platform?: string; category?: string }
   terms?: TermNode[]

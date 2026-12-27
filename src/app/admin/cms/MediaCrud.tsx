@@ -32,6 +32,9 @@ import ItemAudiencePanel from '@/components/admin/ItemAudiencePanel'
 import CategoryChecklist from '@/components/admin/CategoryChecklist'
 import CanonicalAliasPanel from './CanonicalAliasPanel'
 import { mediaPublicationIssues } from '@/modules/media/domain/publication'
+import type { MediaOption, MediaOptionPage, MediaOptionSource } from '@/modules/media/domain/admin-options'
+import MediaOptionPicker from './MediaOptionPicker'
+import { fetchMediaOptions, hydrateMediaOptions } from './media-options'
 
 // Loaded only when a form with a formatted field is opened.
 const RichEditor = dynamic(() => import('@/components/editor/ContentEditor'), { ssr: false, loading: () => <div className="cms-editor-loading" aria-busy="true">…</div> })
@@ -64,7 +67,7 @@ export type MediaField = {
   taxonomy?: string
   options?: Opt[]
   /** Options loaded from another media resource (e.g. artists for albums). */
-  source?: { type: string; label: (row: any) => string; empty?: string }
+  source?: { type: MediaOptionSource; empty?: string }
   /** A record's own fields; one with `options` is chosen from them (an app store from the owner's list), or from the
    * field's `source` with `'source'` (a song credit's artist). */
   recordKeys?: { key: string; label: string; dir?: 'ltr' | 'rtl'; wide?: boolean; options?: Opt[] | 'source' }[]
@@ -125,6 +128,43 @@ function formLayout(fields: MediaField[], form: Record<string, any> | null) {
   return { shownFields, sections: [...groups].map(([title, grouped]) => ({ title, fields: grouped })) }
 }
 
+type OptionTargets = Map<MediaOptionSource, Set<string>>
+
+function optionTargets(fields: MediaField[], values: Record<string, unknown>): OptionTargets {
+  const targets: OptionTargets = new Map()
+  for (const field of fields) {
+    if (!field.source) continue
+    const ids = targets.get(field.source.type) || new Set<string>()
+    const value = values[field.key]
+    let candidates: unknown[]
+    if (field.type === 'records') {
+      const entries = Array.isArray(value) ? value : []
+      const sourceKeys = field.recordKeys?.filter(key => key.options === 'source') || []
+      candidates = entries.flatMap(row => sourceKeys.map(key => row?.[key.key]))
+    } else {
+      candidates = Array.isArray(value) ? value : [value]
+    }
+    for (const candidate of candidates) {
+      const id = String(candidate ?? '')
+      if (/^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2_147_483_647) ids.add(id)
+    }
+    targets.set(field.source.type, ids)
+  }
+  return targets
+}
+
+type SourceChoices = {
+  initial?: MediaOptionPage
+  selected: MediaOption[]
+  remember: (option: MediaOption) => void
+}
+
+function preservedOption(options: Opt[], value: string): MediaOption | undefined {
+  if (!value) return undefined
+  const choice = options.find(option => option.value === value)
+  return { value, label: choice?.label || `#${value}`, foreignName: choice?.foreignName || '' }
+}
+
 export default function MediaCrud({ type, title, subtitle, fields: allFields, publicPath, titleKey = 'title', paywall }: Props) {
   const vipOn = useModuleEnabled('membership')
   const fields = useMemo(() => (vipOn ? allFields : allFields.filter((field) => !VIP_FIELD_KEYS.includes(field.key))), [allFields, vipOn])
@@ -151,14 +191,26 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   const [mine, setMine] = useState(false)
   const [trashed, setTrashed] = useState(0)
   const loadId = useRef(0)
-  const [sources, setSources] = useState<Record<string, Opt[]>>({})
+  const [targets, setTargets] = useState<OptionTargets | null>(null)
+  const [firstPages, setFirstPages] = useState<Partial<Record<MediaOptionSource, MediaOptionPage>>>({})
+  const [sources, setSources] = useState<Partial<Record<MediaOptionSource, MediaOption[]>>>({})
+  const [hydrationFailed, setHydrationFailed] = useState(false)
+  const [optionRetry, setOptionRetry] = useState(0)
   const [aiKeys, setAiKeys] = useState<Set<string>>(new Set())
   const [review, setReview] = useState(false)
   const [originalStatus, setOriginalStatus] = useState('')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [bulkProgress, setBulkProgress] = useState(0)
-  const sourceChoice=(resource:string,id:unknown)=>(sources[resource]||[]).find(o=>o.value===String(id))
-  const sourceLabel=(resource:string,id:unknown)=>sourceChoice(resource,id)?.label||''
+  const rememberOptions = useCallback((resource: MediaOptionSource, options: MediaOption[]) => {
+    if (!options.length) return
+    setSources(current => {
+      const merged = new Map((current[resource] || []).map(option => [option.value, option]))
+      for (const option of options) merged.set(option.value, option)
+      return { ...current, [resource]: [...merged.values()] }
+    })
+  }, [])
+  const sourceChoice=(resource:MediaOptionSource,id:unknown)=>(sources[resource]||[]).find(o=>o.value===String(id))
+  const sourceLabel=(resource:MediaOptionSource,id:unknown)=>sourceChoice(resource,id)?.label||''
   const assetOrganization:AssetOrganization|undefined=form?{artistId:Number(form.artistId)||undefined,artistEn:sourceChoice('music-artists',form.artistId)?.foreignName,titleEn:form.titleEn,section:type==='cinema-titles'?form.kind==='SERIES'?'series':'film':type.startsWith('music-')?'music':type,title:form.originalTitle||form.titleEn||form.title||form.name,category:String(form.category||form.genres||'').split(/[,،]/)[0],artist:type==='music-artists'?form.nameEn||form.name:sourceLabel('music-artists',form.artistId),album:type==='music-albums'?form.titleEn||form.title:sourceLabel('music-albums',form.albumId),artistImage:type==='music-artists'}:undefined
 
   const load = useCallback(async () => {
@@ -188,16 +240,24 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
     return () => clearTimeout(timer)
   }, [query])
 
-  const sourceTypes = useMemo(() => [...new Set(fields.flatMap((f) => (f.source ? [f.source.type] : [])))], [fields])
+  const formOpen = form !== null
   useEffect(() => {
-    if (!form) return
-    sourceTypes.forEach(async (sourceType) => {
-      const res = await fetch(`${API}?type=${sourceType}&paged=1&limit=all`)
-      const data = res.ok ? await res.json().catch(() => []) : []
-      const field = fields.find((f) => f.source?.type === sourceType)!
-      setSources((current) => ({ ...current, [sourceType]: (Array.isArray(data?.rows) ? data.rows : []).map((row: any) => ({ value: String(row.id), label: field.source!.label(row), foreignName: row.nameEn || row.titleEn || '' })) }))
-    })
-  }, [form === null, sourceTypes]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!formOpen || !targets?.size) return
+    const abort = new AbortController()
+    for (const [source, ids] of targets) {
+      void fetchMediaOptions(source, { q: '', page: 1 }, abort.signal).then(result => {
+        if (abort.signal.aborted) return
+        setFirstPages(current => ({ ...current, [source]: result }))
+        rememberOptions(source, result.rows)
+      }).catch(() => undefined)
+      if (ids.size) {
+        void hydrateMediaOptions(source, [...ids], abort.signal).then(rows => {
+          if (!abort.signal.aborted) rememberOptions(source, rows)
+        }).catch(() => { if (!abort.signal.aborted) setHydrationFailed(true) })
+      }
+    }
+    return () => abort.abort()
+  }, [formOpen, targets, optionRetry, rememberOptions])
 
   // Opened from a public page ("edit this film"): ?edit=<id> loads that one row and opens its form.
   const linked = useRef(false)
@@ -215,6 +275,10 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
   function open(row?: any) {
     const next: Record<string, any> = {}
     for (const field of fields) next[field.key] = row ? toFormValue(field, row[field.key]) : emptyValue(field)
+    setTargets(optionTargets(fields, next))
+    setFirstPages({})
+    setSources({})
+    setHydrationFailed(false)
     setForm(next)
     setEditId(row?.id ?? null)
     setOriginalStatus(row?.status || '')
@@ -290,6 +354,21 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
       default: return []
     }
   }).filter((field) => field.type !== 'records' || (field.recordKeys?.length ?? 0) > 0), [fields, sources]) // eslint-disable-line react-hooks/exhaustive-deps
+  async function prepareAiFields(): Promise<AutofillField[]> {
+    // Defer the full permitted AI enum until the explicit request. Manual search always stays paged.
+    const options = await Promise.all(fields.flatMap(field => {
+      if (!field.source || (field.type !== 'select' && field.type !== 'picklist')) return []
+      const resource = field.source.type
+      return [fetchMediaOptions(resource, { autofill: true }).then(({ rows }) => {
+        rememberOptions(resource, rows)
+        return { key: field.key, label: field.label, hint: field.hint, dir: field.dir,
+          type: field.type === 'select' ? 'select' as const : 'multiselect' as const,
+          options: rows.map(({ value, label }) => ({ value, label })) }
+      })]
+    }))
+    return [...aiFields.filter(field => !options.some(entry => entry.key === field.key)), ...options.filter(entry => entry.options.length)]
+  }
+
   const applyAi = (values: Record<string, unknown>, filled: string[]) => {
     setForm((current) => {
       if (!current) return current
@@ -382,15 +461,23 @@ export default function MediaCrud({ type, title, subtitle, fields: allFields, pu
       </div>
 
       {form && (
-        <form onSubmit={save} className="card mb-6 mx-form">
+        <form key={editId ?? 'new'} onSubmit={save} className="card mb-6 mx-form">
         <div className="mx-form-head"><strong>{editId ? (fa ? `ویرایش #${editId}` : `Edit #${editId}`) : (fa ? 'مورد جدید' : 'New entry')}</strong>{editId && <a className="mx-form-history" href={`/admin/history?type=${encodeURIComponent(type)}&id=${editId}`} target="_blank" rel="noreferrer">{fa ? 'تاریخچهٔ نسخه‌ها' : 'Version history'}</a>}</div>
+        {hydrationFailed && <div className="flex items-center gap-2 flex-wrap">
+          <p role="status" className="muted text-sm">{fa ? 'نام برخی انتخاب‌های قبلی بارگیری نشد.' : 'Some saved choice labels could not be loaded.'}</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHydrationFailed(false); setOptionRetry(retry => retry + 1) }}>{fa ? 'تلاش دوباره' : 'Retry'}</button>
+        </div>}
         {editId && !mine && ['cinema-titles', 'games', 'software'].includes(type) && <CanonicalAliasPanel kind={type === 'cinema-titles' ? 'cinema' : type === 'games' ? 'game' : 'software'} sourceId={editId} />}
-          <AiAutofill section={type} fields={aiFields} form={form} onApply={applyAi} />
+          <AiAutofill section={type} fields={aiFields} prepareFields={targets?.size ? prepareAiFields : undefined} form={form} onApply={applyAi} />
           {type === 'cinema-titles' && !mine && <CinemaMetadataLookup key={editId ?? 'new'} value={form.imdbId} kind={form.kind} onApply={(values, replace) => { setForm(current => current ? applyCinemaMetadata(current,values,replace,!editId) : current);setAiKeys(current=>new Set([...current,...Object.keys(values)])) }} />}
           {sections.map((section) => {
-            const body = section.fields.map((field) => <FieldBox key={field.key} field={field} value={form[field.key]} ai={aiKeys.has(field.key)} organization={assetOrganization}
-              options={field.source ? [{ value: '', label: field.source.empty || '—' }, ...(sources[field.source.type] || [])] : field.options} fa={fa} onBusy={setBusy} titleHint={form.title || form.name || ''}
-              onChange={(value, projected) => { if (projected) setForm((current) => (current ? { ...current, ...projected, [field.key]: value } : current)); else set(field.key, value) }} />)
+            const body = section.fields.map((field) => {
+              const resource = field.source?.type
+              const choices = resource ? { initial: firstPages[resource], selected: sources[resource] || [], remember: (option: MediaOption) => rememberOptions(resource, [option]) } : undefined
+              return <FieldBox key={field.key} field={field} value={form[field.key]} ai={aiKeys.has(field.key)} organization={assetOrganization}
+                choices={choices} fa={fa} onBusy={setBusy} titleHint={form.title || form.name || ''}
+                onChange={(value, projected) => { if (projected) setForm((current) => (current ? { ...current, ...projected, [field.key]: value } : current)); else set(field.key, value) }} />
+            })
             return section.title
               ? <fieldset key={section.title} className="mx-section"><legend className="mx-section-title">{section.title}</legend><div className="mx-grid">{body}</div></fieldset>
               : <div key="fields" className="mx-grid">{body}</div>
@@ -464,15 +551,16 @@ function cell(field: MediaField, value: unknown, fa: boolean): ReactNode {
 const WIDE_TYPES = new Set(['textarea', 'image', 'links', 'records', 'seasons', 'requirements', 'picklist', 'terms', 'people', 'chips'])
 
 /** One field of the form: its label (with the AI-suggestion mark), its input and its hint. */
-function FieldBox({ field, value, ai, organization, options, fa, onBusy, titleHint, onChange }: { field: MediaField; value: any; ai: boolean; organization?: AssetOrganization; options?: Opt[]; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string; onChange: (value: unknown, projected?: Record<string, string>) => void }) {
+function FieldBox({ field, value, ai, organization, choices, fa, onBusy, titleHint, onChange }: { field: MediaField; value: any; ai: boolean; organization?: AssetOrganization; choices?: SourceChoices; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string; onChange: (value: unknown, projected?: Record<string, string>) => void }) {
   return <div id={`mx-field-${field.key}`} className={`mx-field${field.wide || WIDE_TYPES.has(field.type || '') ? ' is-wide' : ''}${ai ? ' is-ai' : ''}`}>
     {field.type !== 'checkbox' && <span className="label">{field.label}{field.required ? ' *' : ''}{ai && <span className="ai-badge">پیشنهاد AI</span>}</span>}
-    <OrganizationScope value={organization ? { ...organization, quality: field.key === 'audioHqUrl' ? '320' : field.key === 'audioUrl' ? '128' : undefined, video: field.key === 'trailerUrl' } : undefined}><FieldInput field={field} value={value} onChange={onChange} options={options} fa={fa} onBusy={onBusy} titleHint={titleHint} /></OrganizationScope>
+    <OrganizationScope value={organization ? { ...organization, quality: field.key === 'audioHqUrl' ? '320' : field.key === 'audioUrl' ? '128' : undefined, video: field.key === 'trailerUrl' } : undefined}><FieldInput field={field} value={value} onChange={onChange} choices={choices} fa={fa} onBusy={onBusy} titleHint={titleHint} /></OrganizationScope>
     {field.hint && <small className="muted mx-hint">{field.hint}</small>}
   </div>
 }
 
-function FieldInput({ field, value, onChange, options, fa, onBusy, titleHint }: { field: MediaField; value: any; onChange: (value: unknown, projected?: Record<string, string>) => void; options?: Opt[]; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string }) {
+function FieldInput({ field, value, onChange, choices, fa, onBusy, titleHint }: { field: MediaField; value: any; onChange: (value: unknown, projected?: Record<string, string>) => void; choices?: SourceChoices; fa: boolean; onBusy: (busy: boolean) => void; titleHint: string }) {
+  const options = field.options
   switch (field.type) {
     case 'checkbox':
       return <label className="flex items-center gap-2 text-sm mx-check"><input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />{field.label}</label>
@@ -481,6 +569,9 @@ function FieldInput({ field, value, onChange, options, fa, onBusy, titleHint }: 
     case 'textarea':
       return <textarea className="textarea" aria-label={field.label} rows={5} dir={field.dir} value={value || ''} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} required={field.required} />
     case 'select':
+      if (field.source && choices) return <MediaOptionPicker source={field.source.type} initial={choices.initial}
+        label={field.label} placeholder={field.source.empty} fa={fa} selected={preservedOption(choices.selected, String(value ?? ''))}
+        onPick={option => { choices.remember(option); onChange(option.value) }} onClear={field.required ? undefined : () => onChange('')} />
       return <select className="select" aria-label={field.label} value={String(value ?? '')} onChange={(e) => onChange(e.target.value)}>{(options || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
     case 'image':
       return <div className="mx-image"><CoverField value={value || ''} title={titleHint} onChange={onChange} onBusy={onBusy} mode={field.frame ?? (field.key === 'poster' ? 'poster' : 'media')} role={imageRole(field.key === 'image' ? 'cover' : field.key)} /></div>
@@ -489,7 +580,7 @@ function FieldInput({ field, value, onChange, options, fa, onBusy, titleHint }: 
     case 'links':
       return <LinksEditor value={Array.isArray(value) ? value : []} onChange={onChange} fa={fa} section={field.upload || 'general'} priced={field.upload === 'cinema' || field.upload === 'software' || field.upload === 'games'} />
     case 'records':
-      return <RecordsEditor value={Array.isArray(value) ? value : []} keys={field.recordKeys || [{ key: 'text', label: field.label }]} onChange={onChange} fa={fa} sourceOptions={(options || []).filter((o) => o.value !== '')} />
+      return <RecordsEditor value={Array.isArray(value) ? value : []} keys={field.recordKeys || [{ key: 'text', label: field.label }]} onChange={onChange} fa={fa} source={field.source?.type} choices={choices} />
     case 'seasons':
       return <SeasonsEditor value={Array.isArray(value) ? value : []} onChange={onChange} fa={fa} />
     case 'requirements':
@@ -499,7 +590,7 @@ function FieldInput({ field, value, onChange, options, fa, onBusy, titleHint }: 
     case 'people':
       return <PeoplePicker mode={field.people || 'line'} value={value} onChange={(next) => onChange(next)} label={field.label} fa={fa} />
     case 'picklist':
-      return <PickList value={Array.isArray(value) ? value.map(String) : []} options={options || []} onChange={onChange} fa={fa} />
+      return <PickList value={Array.isArray(value) ? value.map(String) : []} options={options || []} onChange={onChange} fa={fa} source={field.source?.type} choices={choices} />
     case 'studio':
       return <StudioPicker value={String(value ?? '')} onChange={(next) => onChange(next)} label={field.label} fa={fa} />
     case 'chips':
@@ -629,16 +720,37 @@ export function LinksEditor({ value, onChange, fa, compact, section = 'general',
   )
 }
 
-function RecordsEditor({ value, keys, onChange, fa, sourceOptions = [] }: { value: Record<string, string>[]; keys: NonNullable<MediaField['recordKeys']>; onChange: (value: Record<string, string>[]) => void; fa: boolean; sourceOptions?: Opt[] }) {
-  const choices = (k: NonNullable<MediaField['recordKeys']>[number]) => (k.options === 'source' ? sourceOptions : k.options)
+function RecordsEditor({ value, keys, onChange, fa, source, choices }: { value: Record<string, string>[]; keys: NonNullable<MediaField['recordKeys']>; onChange: (value: Record<string, string>[]) => void; fa: boolean; source?: MediaOptionSource; choices?: SourceChoices }) {
+  const [orderVersion, setOrderVersion] = useState(0)
+  const update = (index: number, key: string, next: string) => onChange(value.map((row, i) => i === index ? { ...row, [key]: next } : row))
+  const reorder = (next: Record<string, string>[]) => {
+    setOrderVersion(version => version + 1)
+    onChange(next)
+  }
   return (
     <div className="mx-records">
       {value.map((row, index) => (
         <div key={index} className="mx-record-row">
-          {keys.map((k) => <div key={k.key} className={k.wide?'is-wide':undefined}>{choices(k) ? <select className="select" aria-label={k.label} value={row[k.key] || ''} onChange={(e) => onChange(value.map((r, i) => (i === index ? { ...r, [k.key]: e.target.value } : r)))}><option value="">{k.label}…</option>{choices(k)!.some((o) => o.value === row[k.key]) || !row[k.key] ? null : <option value={row[k.key]}>{row[k.key]}</option>}{choices(k)!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select> : <input className="input" aria-label={k.label} dir={k.dir} placeholder={k.label} value={row[k.key] || ''} onChange={(e) => onChange(value.map((r, i) => (i === index ? { ...r, [k.key]: e.target.value } : r)))} />}{k.key==='image'&&<CopyToServer url={row[k.key]||''} onCopied={url=>onChange(value.map((r,i)=>i===index?{...r,[k.key]:url}:r))}/>}</div>)}
+          {keys.map(k => {
+            const current = row[k.key] || ''
+            const options = Array.isArray(k.options) ? k.options : undefined
+            const change = (next: string) => update(index, k.key, next)
+            return <div key={k.key} className={k.wide ? 'is-wide' : undefined}>
+              {k.options === 'source' && source && choices ? <MediaOptionPicker key={orderVersion} source={source} initial={choices.initial}
+                label={`${k.label} ${(index + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}`} fa={fa} selected={preservedOption(choices.selected, current)}
+                onPick={option => { choices.remember(option); change(option.value) }} onClear={() => change('')} />
+                : options ? <select className="select" aria-label={k.label} value={current} onChange={event => change(event.target.value)}>
+                  <option value="">{k.label}…</option>
+                  {current && !options.some(option => option.value === current) && <option value={current}>{current}</option>}
+                  {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                  : <input className="input" aria-label={k.label} dir={k.dir} placeholder={k.label} value={current} onChange={event => change(event.target.value)} />}
+              {k.key === 'image' && <CopyToServer url={current} onCopied={change} />}
+            </div>
+          })}
           <div className="mx-row-tools">
-            <button aria-label="جابه‌جایی به بالا" type="button" className="badge badge-gray" onClick={() => onChange(move(value, index, -1))}>↑</button>
-            <button aria-label="حذف" type="button" className="badge badge-red" onClick={() => onChange(value.filter((_, i) => i !== index))}>✕</button>
+            <button aria-label="جابه‌جایی به بالا" type="button" className="badge badge-gray" onClick={() => reorder(move(value, index, -1))}>↑</button>
+            <button aria-label="حذف" type="button" className="badge badge-red" onClick={() => reorder(value.filter((_, i) => i !== index))}>✕</button>
           </div>
         </div>
       ))}
@@ -755,24 +867,29 @@ function ChipPicker({ value, options, onChange, label, fa }: { value: unknown; o
   </div>
 }
 
-function PickList({ value, options, onChange, fa }: { value: string[]; options: Opt[]; onChange: (value: string[]) => void; fa: boolean }) {
+function PickList({ value, options, onChange, fa, source, choices }: { value: string[]; options: Opt[]; onChange: (value: string[]) => void; fa: boolean; source?: MediaOptionSource; choices?: SourceChoices }) {
   const [q, setQ] = useState('')
-  const chosen = value.map((id) => options.find((o) => o.value === id) || { value: id, label: `#${id}` })
+  const chosen = value.map((id) => preservedOption(choices?.selected || options, id) || { value: id, label: `#${id}` })
   const pool = options.filter((o) => o.value && !value.includes(o.value) && o.label.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())).slice(0, 40)
   return (
     <div className="mx-pick">
       <ol className="mx-pick-list">
         {chosen.map((o, index) => (
-          <li key={o.value}><span>{index + 1}. {o.label}</span><span className="mx-row-tools">
-            <button aria-label="جابه‌جایی به بالا" type="button" className="badge badge-gray" onClick={() => onChange(move(value, index, -1))}>↑</button>
-            <button aria-label="جابه‌جایی به پایین" type="button" className="badge badge-gray" onClick={() => onChange(move(value, index, 1))}>↓</button>
-            <button aria-label="حذف" type="button" className="badge badge-red" onClick={() => onChange(value.filter((v) => v !== o.value))}>✕</button>
+          <li key={`${o.value}-${index}`}><span>{index + 1}. <bdi>{o.label}</bdi></span><span className="mx-row-tools">
+            <button aria-label={fa ? 'جابه‌جایی به بالا' : 'Move up'} type="button" className="badge badge-gray" disabled={index === 0} onClick={() => onChange(move(value, index, -1))}>↑</button>
+            <button aria-label={fa ? 'جابه‌جایی به پایین' : 'Move down'} type="button" className="badge badge-gray" disabled={index === value.length - 1} onClick={() => onChange(move(value, index, 1))}>↓</button>
+            <button aria-label={fa ? 'حذف' : 'Remove'} type="button" className="badge badge-red" onClick={() => onChange(value.filter((_, i) => i !== index))}>✕</button>
           </span></li>
         ))}
         {!chosen.length && <li className="muted">{fa ? 'هنوز آهنگی انتخاب نشده' : 'No tracks yet'}</li>}
       </ol>
-      <input className="input" type="search" placeholder={fa ? 'جست‌وجوی آهنگ برای افزودن…' : 'Search tracks to add…'} value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="mx-pick-pool">{pool.map((o) => <button key={o.value} type="button" className="badge badge-purple" onClick={() => onChange([...value, o.value])}>+ {o.label}</button>)}</div>
+      {source && choices ? <MediaOptionPicker source={source} initial={choices.initial} fa={fa} taken={value}
+        label={fa ? 'آهنگ' : 'tracks'} placeholder={fa ? 'جست‌وجوی آهنگ برای افزودن…' : 'Search tracks to add…'}
+        onPick={option => { choices.remember(option); onChange([...value, option.value]) }} />
+        : <>
+          <input className="input" type="search" aria-label={fa ? 'جست‌وجوی آهنگ' : 'Search tracks'} placeholder={fa ? 'جست‌وجوی آهنگ برای افزودن…' : 'Search tracks to add…'} value={q} onChange={event => setQ(event.target.value)} />
+          <div className="mx-pick-pool">{pool.map(option => <button key={option.value} type="button" className="badge badge-purple" onClick={() => onChange([...value, option.value])}>+ {option.label}</button>)}</div>
+        </>}
     </div>
   )
 }

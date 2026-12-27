@@ -328,7 +328,7 @@ async function Listing({ query }: { query: ShopQuery }) {
           : <div className="sx-empty"><StoreIcon name="filter" size={40} /><b>کالایی با این مشخصات پیدا نشد</b><small>فیلترها را کمتر کنید یا عبارت دیگری جست‌وجو کنید.</small><Link href="/products" className="sx-btn">مشاهدهٔ همهٔ کالاها</Link></div>}
         {result.pages > 1 && <nav className="sx-pager" aria-label="صفحه‌بندی">
           {result.page > 1 && <Link href={`/products${shopQueryString(query, { page: result.page - 1 })}`} rel="prev">قبلی</Link>}
-          {Array.from({ length: result.pages }, (_, i) => i + 1).filter((n) => n === 1 || n === result.pages || Math.abs(n - result.page) <= 2).map((n, i, list) => <span key={n} className="sx-pager-item">
+          {[1, result.page - 2, result.page - 1, result.page, result.page + 1, result.page + 2, result.pages].filter((n, i, all) => n > 0 && n <= result.pages && all.indexOf(n) === i).map((n, i, list) => <span key={n} className="sx-pager-item">
             {i > 0 && n - list[i - 1] > 1 && <span className="sx-pager-gap">…</span>}
             <Link href={`/products${shopQueryString(query, { page: n })}`} className={n === result.page ? 'is-active' : ''} aria-current={n === result.page ? 'page' : undefined}>{fa(n)}</Link>
           </span>)}

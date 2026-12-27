@@ -32,6 +32,22 @@ async function main(){try{
  let stored=await db.musicArtist.findUniqueOrThrow({where:{id}});assert.equal(stored.createdById,author.id);assert.doesNotMatch(stored.bio,/<script/);const slug=stored.slug
  const album=await db.musicAlbum.create({data:{slug:stamp+'-album',title:stamp+' album',artistId:id,status:'PUBLISHED',createdById:author.id}})
  await db.musicTrack.createMany({data:[{slug:stamp+'-own',title:stamp+' own',artistId:id,albumId:album.id,status:'PUBLISHED',createdById:author.id},{slug:stamp+'-private',title:stamp+' other draft',artistId:id,status:'DRAFT',createdById:other.id}]})
+ const options = (type, params) => api.GET(new NextRequest('http://localhost:3000/api/admin/media-library?' + new URLSearchParams({ type, ...params })))
+ const otherTrack = await db.musicTrack.findUniqueOrThrow({ where: { slug: stamp + '-private' } })
+ const selected = { options: 'selected', ids: String(otherTrack.id) }
+ viewer = journal
+ assert.equal((await options('music-tracks', selected)).status, 403)
+ viewer = author
+ assert.deepEqual((await (await options('music-tracks', selected)).json()).rows, [])
+ assert.deepEqual((await (await options('music-tracks', { options: 'search', q: stamp })).json()).rows.map(row => row.label), [stamp + ' own — ' + (await db.musicArtist.findUniqueOrThrow({ where: { id } })).name])
+ assert.equal((await options('music-artists', { options: 'selected', ids: Array(21).fill(id).join(',') })).status, 400)
+ viewer = manager
+ assert.equal((await (await options('music-tracks', selected)).json()).rows[0].value, String(otherTrack.id))
+ enabled = false
+ assert.equal((await options('music-artists', { options: 'search' })).status, 404)
+ enabled = true
+ viewer = author
+ assert.equal((await (await options('music-tracks', { options: 'autofill' })).json()).rows.some(row => row.value === String(otherTrack.id)), false)
  const detail=async()=>{const r=await api.GET(req('GET',undefined,'&id='+id));assert.equal(r.status,200);return(await r.json())[0]}
  let profile=await detail();assert.equal(profile.profileCanEdit,true);assert.equal(profile._count.tracks,2);assert.equal(profile.tracks.length,1,'author cannot read another author draft title')
  viewer=other;profile=await detail();assert.equal(profile.profileCanEdit,false);assert.equal(profile.tracks.length,1);assert.equal((await api.PATCH(req('PATCH',{id,name:'forbidden',expectedUpdatedAt:profile.updatedAt}))).status,404)
@@ -60,6 +76,26 @@ async function main(){try{
  let bulk=await api.BULK(req('POST',{ids:[id],action:'delete'}));assert.equal(bulk.status,200);assert.equal((await bulk.json()).changed,0);assert.ok(await db.musicArtist.findUnique({where:{id}}))
  viewer=manager;const disposable=await db.musicArtist.create({data:{slug:stamp+'-disposable',name:stamp+' disposable',createdById:manager.id}})
  bulk=await api.BULK(req('POST',{ids:[disposable.id],action:'delete'}));assert.equal(bulk.status,200);assert.equal((await bulk.json()).changed,1);assert.equal(await db.musicArtist.findUnique({where:{id:disposable.id}}),null)
+ const prefix = stamp + '-picker-'
+ for (let offset = 0; offset < 10000; offset += 1000) {
+   await db.musicArtist.createMany({ data: Array.from({ length: 1000 }, (_, i) => ({
+     name: prefix + (offset + i), slug: prefix + (offset + i), createdById: manager.id,
+   })) })
+ }
+ const lookup = async params => (await options('music-artists', { options: 'search', q: prefix, ...params })).json()
+ const first = await lookup({})
+ assert.equal(first.rows.length, 20)
+ assert.equal(first.hasMore, true)
+ const second = await lookup({ page: '2' })
+ assert.equal(new Set([...first.rows, ...second.rows].map(row => row.value)).size, 40)
+ const last = await lookup({ page: '500' })
+ assert.equal(last.hasMore, false)
+ assert.equal(last.rows.length, 20)
+ assert.deepEqual((await lookup({ options: 'selected', ids: last.rows[19].value })).rows, [last.rows[19]])
+ const ai = await lookup({ options: 'autofill' })
+ assert.equal(ai.rows.length, 400)
+ assert.deepEqual(ai.rows[20], second.rows[0])
+ console.log('10k artist picker: page, selected ID and deferred AI choices passed.')
  console.log('Music artist PostgreSQL: existing owner create/edit/revisions/audit, simultaneous CAS409, audit rollback, stable slug/aliases/FKs/blank picture, legacy partial update, manager/own-author/shared read/foreign draft privacy, filters/5 page sizes/module/Origin/limit denials passed.')
 }finally{
  const artists=await db.musicArtist.findMany({where:{slug:{startsWith:stamp}},select:{id:true}})

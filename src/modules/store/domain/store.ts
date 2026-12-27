@@ -187,7 +187,7 @@ export function parseShopQuery(params: Params): ShopQuery {
       return key && values.length ? [[key, [...new Set(values)].slice(0, 20)]] : []
     }).slice(0, 12)),
     sort: SHOP_SORTS.some((option) => option.key === sort) ? (sort as ShopSort) : 'newest',
-    page: Math.max(1, Math.min(500, Math.floor(Number(toLatin(first(params.page)))) || 1)),
+    page: Math.max(1, Math.min(2_147_483_647, Math.floor(Number(toLatin(first(params.page)))) || 1)),
   }
 }
 

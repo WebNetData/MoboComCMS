@@ -74,11 +74,11 @@ function RequestSummary({ row, expired, locale }: { locale: ServiceLocale; row: 
 }
 
 function requestLabels(locale: ServiceLocale) {
-  const t = expertServiceCopy(locale)
+  const copy = expertServiceCopy(locale)
   return {
-    kinds: locale === 'fa' ? ESCALATION_KINDS : { REVIEW: t.manager, CHANGE_EXPERT: t.change },
+    kinds: locale === 'fa' ? ESCALATION_KINDS : { REVIEW: copy.manager, CHANGE_EXPERT: copy.change },
     reasons: locale === 'fa' ? ESCALATION_REASONS : {
-      WAITING_TOO_LONG: t.waiting, COMMUNICATION: t.communication, SPECIALIST_CHANGE: t.other, REVIEW_NEEDED: t.progress,
+      WAITING_TOO_LONG: copy.waiting, COMMUNICATION: copy.communication, SPECIALIST_CHANGE: copy.other, REVIEW_NEEDED: copy.progress,
     },
   }
 }

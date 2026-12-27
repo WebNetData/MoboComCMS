@@ -3,6 +3,7 @@
 import AutomaticTranslationDrafts from '@/components/admin/AutomaticTranslationDrafts'
 import type { TranslationLocale } from '@/i18n/publication-languages'
 
+import '../theme-builder.css'
 import '../admin-tidy.css'
 import '../admin-areas.css'
 import '../admin-invoice-desk.css'

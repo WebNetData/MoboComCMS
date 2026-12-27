@@ -19,7 +19,11 @@ export const CATEGORY_SOURCES = [
 ] as const
 
 const withAncestors = (ids: number[], parents: { id: number; parentId: number | null }[]) => {
-  const parentOf = new Map(parents.map((row) => [row.id, row.parentId])), seen = new Set<number>()
+  return ancestorIds(ids, new Map(parents.map(row => [row.id, row.parentId])))
+}
+
+function ancestorIds(ids: number[], parentOf: ReadonlyMap<number, number | null>) {
+  const seen = new Set<number>()
   for (const start of ids) for (let at: number | null | undefined = start, hops = 0; at && !seen.has(at) && hops < 12; at = parentOf.get(at), hops++) seen.add(at)
   return [...seen]
 }
@@ -48,6 +52,31 @@ async function rulesOf(chain: readonly RuleTarget[], reader: Prisma.TransactionC
   const wanted: { ownerType: string; ownerId: number }[] = []
   for (const target of chain) for (const source of CATEGORY_SOURCES) if (source.item === target.ownerType && kinds.has(source.id)) for (const id of await filedUnder(target, source, reader)) wanted.push({ ownerType: source.id, ownerId: id })
   return wanted.length ? [...own, ...await reader.membershipRule.findMany({ where: { OR: wanted }, select: { minRank: true, dripDays: true } })] : own
+}
+
+/** Same direct and inherited rules as hasRule, in bounded reads for a shelf of posts. */
+export async function postsWithRules(ids: number[]) {
+  const restricted = new Set<number>()
+  if (!ids.length || !await isModuleEnabled('membership')) return restricted
+  const rules = await db.membershipRule.findMany({
+    where: { OR: [{ ownerType: 'post', ownerId: { in: ids } }, { ownerType: 'cat:post' }] },
+    select: { ownerType: true, ownerId: true },
+  })
+  const categories = new Set<number>()
+  for (const rule of rules) (rule.ownerType === 'post' ? restricted : categories).add(rule.ownerId)
+  if (!categories.size) return restricted
+  const [posts, parents] = await Promise.all([
+    db.post.findMany({ where: { id: { in: ids } }, select: {
+      id: true, categoryId: true, categories: { select: { categoryId: true } },
+    } }),
+    db.postCategory.findMany({ select: { id: true, parentId: true } }),
+  ])
+  const parentOf = new Map(parents.map(row => [row.id, row.parentId]))
+  for (const post of posts) {
+    const filed = [...(post.categoryId ? [post.categoryId] : []), ...post.categories.map(row => row.categoryId)]
+    if (ancestorIds(filed, parentOf).some(id => categories.has(id))) restricted.add(post.id)
+  }
+  return restricted
 }
 
 /** Whether any rule holds for these items, for a page that reads the viewer only when it must. */

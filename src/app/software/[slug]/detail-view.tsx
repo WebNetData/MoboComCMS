@@ -8,7 +8,7 @@ import Link from '@/components/AppLink'
 import { notFound, redirect } from 'next/navigation'
 import { isModuleEnabled, requireModule } from '@/extensions/server/modules'
 import { getSoftware } from '@/modules/media/server/queries'
-import { softwarePortalChrome } from '@/modules/media/server/software-portal'
+import { softwarePortalSidebar } from '@/modules/media/server/software-portal'
 import { primaryTerms } from '@/modules/taxonomy/server/taxonomy'
 import { getViewer } from '@/modules/membership/server/membership'
 import { licenseLabel } from '@/modules/media/domain/media'
@@ -63,7 +63,7 @@ export default async function SoftwarePage({ params, preview }: Props) {
   const [{ slug }, viewer] = await Promise.all([contentRouteParams(params), getViewer()])
   const canonical = await resolveCanonicalAliasSlug('software', slug)
   if (canonical) redirect(canonical)
-  const [data, chrome] = await Promise.all([getSoftware(slug), softwarePortalChrome()])
+  const [data, chrome] = await Promise.all([getSoftware(slug), softwarePortalSidebar('detail')])
   if (!data) notFound()
   const s = data.software
   const name = softwareName(s, true)
@@ -146,7 +146,7 @@ export default async function SoftwarePage({ params, preview }: Props) {
           </div>
         </div>
       </header>
-      <SoftwareLayout sidebar={<SoftwareSidebar data={{ ...chrome.sidebar, tree: [] }} fa suggestions={chrome.suggestions} promo={chrome.promo} />}>
+      <SoftwareLayout sidebar={<SoftwareSidebar data={chrome.sidebar} fa suggestions={chrome.suggestions} promo={chrome.promo} />}>
         <article className="sp-card sp-detail-card">
           <div className="sp-detail-top">
             <figure className="sp-artwork">{artwork ? <img src={artwork} alt={`تصویر محیط ${name}`} /> : <span aria-hidden="true">{name.slice(0, 1)}</span>}</figure>
