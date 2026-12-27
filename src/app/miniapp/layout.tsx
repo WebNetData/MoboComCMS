@@ -1,3 +1,6 @@
+import '@/app/ticket-center.css'
+import '@/app/dashboard-tidy.css'
+import '@/app/auth.css'
 import type { Metadata } from 'next'
 import MiniAppShell from './MiniAppShell'
 import './miniapp.css'

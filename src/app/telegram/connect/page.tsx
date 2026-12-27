@@ -1,3 +1,4 @@
+import '@/app/auth.css'
 import SiteHeader from '@/components/SiteHeader'
 import AuthFrame from '@/app/login/AuthFrame'
 import { getServerTheme } from '@/i18n/server'

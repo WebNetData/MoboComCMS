@@ -2,10 +2,7 @@
 import type { ExtensionUiSlot } from '@/platform/extensions/contracts'
 import type { PluginProps } from './types'
 import { clientPlugins } from '@/extensions/generated/client-registry'
-import { extensionCatalog } from '@/extensions/generated/catalog'
 import { useExtensions, usePackageSlots } from '@/extensions/client/ExtensionProvider'
-
-export const pluginCatalog = extensionCatalog.filter((manifest) => manifest.kind === 'plugin')
 
 export function PluginOutlet({ slot, site, locale }: Omit<PluginProps, 'settings'> & { slot: ExtensionUiSlot }) {
   const runtime = useExtensions()

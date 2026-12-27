@@ -1,4 +1,6 @@
 'use client'
+import '@/app/formbuilder.css'
+import '@/app/forms-pro.css'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import DeviceLockInput from '@/components/forms/DeviceLockInput'
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'

@@ -1,3 +1,5 @@
+import '@/app/store-admin.css'
+import '@/app/server-panel.css'
 import type { ReactNode } from 'react'
 import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'

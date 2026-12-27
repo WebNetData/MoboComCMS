@@ -1,4 +1,11 @@
 'use client'
+import '@/app/store-marketing.css'
+import '@/app/store-pro.css'
+import '@/app/store-shop.css'
+import '@/app/store-admin.css'
+import '@/app/server-panel.css'
+import '@/app/dashboard-shell.css'
+import '@/app/marketplace.css'
 
 import { useCallback, useEffect, useState } from 'react'
 import { useSession, signOut } from 'next-auth/react'

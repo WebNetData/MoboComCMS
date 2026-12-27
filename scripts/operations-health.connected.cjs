@@ -26,6 +26,28 @@ const request=()=>new NextRequest('http://localhost/api/admin/performance')
 const dashboardRequest=()=>new NextRequest('http://localhost/api/admin/performance?view=dashboard')
 async function put(key,value){await db.setting.upsert({where:{key},create:{key,value:JSON.stringify(value)},update:{value:JSON.stringify(value)}})}
 
+async function checkVitals() {
+  const page = '/' + stamp
+  let writes = 0
+  const observed = db.$extends({ query: { perfSample: {
+    async createMany({ args, query }) { writes++; return query(args) },
+  } } })
+  const monitor = sourceLoader({ ...fixtureModules, '@/platform/database/prisma': { db: observed } })('src/modules/operations/server/http/monitoring.ts')
+  const post = data => monitor.POST_vitals(new NextRequest('http://localhost/api/metrics/vitals', {
+    method: 'POST', headers: { origin: 'http://localhost', 'content-type': 'application/json', 'user-agent': 'Mobile' },
+    body: JSON.stringify(data),
+  }))
+  const row = { name: 'LCP', page: page + '/25?q=private', value: 825 }
+  try {
+    assert.equal((await post([null, { ...row, value: -1 }, { ...row, name: 'unknown' }, ...Array(9).fill(row)])).status, 204)
+    assert.equal((await post([{ ...row, page: 'ب'.repeat(2500) }])).status, 204)
+    assert.equal(writes, 1)
+    const samples = await db.perfSample.findMany({ where: { page: { startsWith: page } } })
+    assert.equal(samples.length, 7)
+    assert.ok(samples.every(r => r.page === page + '/:id' && r.device === 'mobile' && r.value === 825))
+  } finally { await db.perfSample.deleteMany({ where: { page: { startsWith: page } } }) }
+}
+
 async function checkBrowserAppearance() {
   const url = 'http://localhost/api/metrics/appearance'
   const headers = { origin: 'http://localhost', 'content-type': 'application/json' }
@@ -389,6 +411,7 @@ async function main(){
  assert.equal(inherited.appearance.length,themeSectionTargets.length)
  assert.ok(inherited.appearance.every(row=>row.state==='inherited'))
  assert(healthActions({database:false,cacheDegraded:true,failedJobs:0,stalledJobs:0,backup:body.backup}).some(x=>x.id==='database'))
+ await checkVitals()
  await checkBrowserAppearance()
  await checkStorage()
  await checkCommercial()

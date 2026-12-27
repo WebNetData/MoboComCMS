@@ -383,7 +383,10 @@ test('the article page, its editor and the builder share one style choice', () =
   assert.match(read('src/modules/site/server/theme-templates.ts'), /meta\.type === 'single-post' && meta\.generation !== 1/)
   assert.doesNotMatch(presentation, /settings.byFormat/)
   assert.match(read('src/modules/site/server/http/builder/post-template.ts'), /isStyleId\(templateId\)\s*\n?\s*\? !!resolvePostStyle/)
-  assert.match(read('src/app/layout.tsx'), /import '\.\/journal-post-styles\.css'/)
+  for (const section of ['blog', 'en', 'admin']) {
+    assert.match(read(`src/app/${section}/layout.tsx`), /import '@\/app\/journal-post-styles\.css'/)
+  }
+  assert.doesNotMatch(read('src/app/layout.tsx'), /journal-post-styles\.css/)
   assert.match(read('src/app/admin/posts/page.tsx'), /<PostStylePanel /)
   assert.match(read('src/app/admin/journal/shared.tsx'), /\/admin\/journal\/styles/)
 })

@@ -1,3 +1,6 @@
+import '@/app/dashboard-tidy.css'
+import '@/app/store-admin.css'
+import '@/app/server-panel.css'
 import type { Metadata } from 'next'
 import { requireModule } from '@/extensions/server/modules'
 import { withSectionSeo } from '@/modules/site/server/section-seo'

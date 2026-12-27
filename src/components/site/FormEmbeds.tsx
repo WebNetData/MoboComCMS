@@ -4,15 +4,15 @@ import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname } from '@/platform/routing/navigation'
-import PublicForm from '@/components/site/PublicForm'
+import { PublicForm } from '@/components/site/OptionalSections'
 import { isTranslationLocale, type TranslationLocale } from '@/i18n/publication-languages'
 import { directionOfLanguage, languageTag } from '@/i18n/language-direction'
 import type { FormDefinition, FormState } from '@/modules/forms/domain/forms'
 import { editorialMedia, type EditorialMedia } from '@/shared/media/editorial'
-import EditorialPlayer from '@/components/media/EditorialPlayer'
+import type EditorialPlayer from '@/components/media/EditorialPlayer'
 
 type LoadedForm = { form: FormDefinition; state: FormState; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale }
-type Mount = Partial<LoadedForm> & { id: number; node: Element; slug: string; missing?: boolean; media?: EditorialMedia }
+type Mount = Partial<LoadedForm> & { id: number; node: Element; slug: string; missing?: boolean; media?: EditorialMedia; Player?: typeof EditorialPlayer }
 let nextId = 0
 /** The list without placeholders that left the page; the same list when none did (no needless render). */
 const connected = (list: Mount[]) => (list.every((mount) => mount.node.isConnected) ? list : list.filter((mount) => mount.node.isConnected))
@@ -51,9 +51,14 @@ export default function FormEmbeds() {
             // them in document order before enhancement clears the native fallback.
             let after = node
             for (const nested of slot.querySelectorAll('figure[data-mc-media]')) { after.after(nested); after = nested }
-            slot.querySelectorAll('video,audio').forEach(element => (element as HTMLMediaElement).pause())
-            slot.replaceChildren()
-            fresh.push({ id: ++nextId, node: slot, slug: '', media })
+            // Keep the native fallback usable if the optional player chunk cannot load.
+            void import('@/components/media/EditorialPlayer').then(({ default: Player }) => {
+              if (!slot.isConnected || !node.contains(slot)) return
+              slot.querySelectorAll('video,audio').forEach(element => (element as HTMLMediaElement).pause())
+              slot.replaceChildren()
+              const mount = { id: ++nextId, node: slot, slug: '', media, Player }
+              setMounts(list => [...connected(list), mount])
+            }).catch(() => { /* The native player remains in the document. */ })
           }
         } else fresh.push({ id: ++nextId, node, slug: node.getAttribute('data-mc-form') || '' })
       }
@@ -77,5 +82,5 @@ export default function FormEmbeds() {
     observer.observe(document.body, { childList: true, subtree: true })
     return () => { observer.disconnect(); window.clearTimeout(timer) }
   }, [pathname, formsOn])
-  return <>{mounts.filter((mount) => (mount.media || formsOn && mount.form) && mount.node.isConnected).map((mount) => createPortal(mount.media ? <EditorialPlayer media={mount.media} /> : <PublicForm form={mount.form!} state={mount.state} translatedCopy={mount.translatedCopy} translationLocale={mount.translationLocale} />, mount.node, `content-${mount.id}`))}</>
+  return <>{mounts.filter((mount) => (mount.media || formsOn && mount.form) && mount.node.isConnected).map((mount) => createPortal(mount.media && mount.Player ? <mount.Player media={mount.media} /> : <PublicForm form={mount.form!} state={mount.state} translatedCopy={mount.translatedCopy} translationLocale={mount.translationLocale} />, mount.node, `content-${mount.id}`))}</>
 }

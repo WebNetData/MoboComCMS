@@ -1,12 +1,12 @@
 const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),{PrismaClient}=require('@prisma/client')
 assert.match(new URL(process.env.DATABASE_URL).pathname,/mobocom_pay_test_/);assert.notEqual(process.getuid?.(),0)
 let statements = 0
-const db=new PrismaClient({ log: [{ emit: 'event', level: 'query' }] }),stamp='search-intent-'+randomUUID(),products=[];let brand,largeCategory,otherBrand
+const db=new PrismaClient({ log: [{ emit: 'event', level: 'query' }] }),stamp='search-intent-'+randomUUID(),products=[];let brand,largeCategory,otherBrand,reviewer
 db.$on('query', () => { statements++ })
 const load=require('./connected-source-loader.cjs')({
  '@/platform/database/prisma':{db},react:{...require('react'),cache:fn=>fn},
  // Fix the viewer to public fixtures; the real catalog SQL still enforces this public clause.
- '@/modules/account/server/item-audience':{audienceClause:async()=>({audienceGroups:'',...(largeCategory ? {categoryId:largeCategory.id} : {id:{in:products}})})},
+ '@/modules/account/server/item-audience':{audienceClause:async()=>({audienceGroups:'',...(!largeCategory ? {id:{in:products}} : {})})},
  '@/modules/settings/server':{readJsonSetting:async()=>null,createSectionSettingsHistory:()=>({})},
 })
 const {shopListing}=load('src/modules/store/server/catalog.ts'),{parseShopQuery,shopQueryString}=load('src/modules/store/domain/store.ts'),{interpretStoreSearch,applyStoreSearchIntent}=load('src/modules/store/domain/search-intent.ts')
@@ -24,6 +24,7 @@ async function largeListing() {
   for (const target of [1_999, 2_000, 2_001, 10_000]) {
     await db.product.createMany({ data: Array.from({ length: target - count }, (_, index) => ({
       ...base, slug: search + '-' + (count + index), brandId: otherBrand.id,
+      priceMinor: [1000n, 1500n, 2500n, 3000n][(count + index) % 4],
     })) })
     count = target
     if (target === 10_000) break
@@ -35,12 +36,15 @@ async function largeListing() {
   const started = performance.now()
   const cheapest = await filter({ sort: 'cheap', available: '1' })
   console.log('10k listing:', statements, 'SQL statements,', Math.round(performance.now() - started), 'ms')
-  assert.ok(statements < 35, 'simple listing should not issue a query per 500 products')
+  assert.ok(statements <= 14, 'simple listing should read totals, page and quartiles without separate scans from the application')
   assert.equal(cheapest.category.node.total, 10_000)
   assert.equal(cheapest.total, 10_000)
   assert.equal(cheapest.products[0].id, oldest.id, 'cheapest eligible product predates the former 2,000-row cap')
   assert.equal(cheapest.toggles.available, 10_000)
   assert.deepEqual(cheapest.priceBounds, { min: 500, max: 3000 })
+  assert.deepEqual(cheapest.priceSteps, [
+    { min: 0, max: 1000 }, { min: 1000, max: 1500 }, { min: 1500, max: 2500 }, { min: 2500, max: 0 },
+  ], 'exact quartile ranks remain stable for repeated prices')
   assert.equal(cheapest.capped, false)
   const page2 = await filter({ sort: 'cheap', available: '1', page: '2' })
   assert.equal(page2.products.length, 24)
@@ -63,9 +67,21 @@ async function largeListing() {
   const last = await shopListing(parseShopQuery({ category: search, sort: 'expensive', page: '1000' }), 10)
   assert.equal(last.page, 1000)
   assert.equal(last.products.at(-1).id, oldest.id)
-  // Force the general evaluator. The same offer must win after trimming intermediate batches.
+  const sold = await db.product.update({ where: { slug: search + '-1' }, data: { stock: 0, priceMinor: 10n } })
+  const soldLast = await shopListing(parseShopQuery({ category: search, sort: 'cheap', page: '1000' }), 10)
+  assert.equal(soldLast.products.at(-1).id, sold.id, 'a sold-out bargain follows all available options')
+  const availableOnly = await filter({ sort: 'cheap', available: '1' })
+  assert.equal(availableOnly.total, 9_999)
+  assert.equal(availableOnly.priceBounds.min, 10)
+  assert.equal(availableOnly.priceRange.min, 500)
+  await db.product.update({ where: { id: sold.id }, data: { stock: 3, priceMinor: 1500n } })
+  // Free-form specifications must not change offers or invent a facet.
   await db.product.update({ where: { id: oldest.id }, data: { specifications: '{"test":"a"}' } })
+  statements = 0
+  const mixedStarted = performance.now()
   const complex = await filter({ sort: 'cheap', available: '1' })
+  console.log('10k listing with specifications:', statements, 'SQL statements,', Math.round(performance.now() - mixedStarted), 'ms')
+  assert.ok(statements <= 35, 'the general PostgreSQL path returns offer inputs, variants and ratings in one statement per batch')
   assert.equal(complex.total, cheapest.total)
   assert.deepEqual(complex.products.map(row => row.id), cheapest.products.map(row => row.id))
   assert.deepEqual(complex.priceSteps, cheapest.priceSteps)
@@ -77,11 +93,58 @@ async function largeListing() {
       { sku: search + '-active', name: 'active', stock: 1, priceMinor: 750n },
     ] },
   } })
+  statements = 0
+  const variantStart = performance.now()
+  const acrossBrands = await filter({ available: '1', sort: 'cheap' })
+  console.log('10k mixed offers:', statements, 'SQL statements,', Math.round(performance.now() - variantStart), 'ms')
+  assert.equal(acrossBrands.total, 10_000)
+  assert.equal(acrossBrands.products[0].price, 750)
+  assert.equal(acrossBrands.priceBounds.min, 750)
   const variants = await filter({ brand: brand.slug, available: '1', sort: 'cheap' })
   assert.equal(variants.products[0].price, 750)
   assert.equal(variants.products[0].discount, 0)
   assert.equal(variants.toggles.discounted, 0)
   assert.equal(variants.products[0].saleEndsAt, null)
+  reviewer = await db.user.create({ data: { name: search, email: search + '@example.test', passwordHash: 'unusable-fixture' } })
+  await db.productReview.create({ data: {
+    userId: reviewer.id, productId: oldest.id, rating: 5, title: 'Fixture review', body: 'Approved', status: 'APPROVED',
+  } })
+  const rated = await filter({ q: search, brand: brand.slug, rating: '4', available: '1' })
+  assert.deepEqual(rated.products.map(row => [row.id, row.price, row.rating]), [[oldest.id, 750, 5]])
+  assert.equal(rated.toggles.rating4, 1)
+  await db.product.update({ where: { id: sold.id }, data: { currency: 'USD', priceMinor: 1500n } })
+  const mixed = await filter({ q: search, sort: 'cheap' })
+  assert.equal(mixed.priceCurrency, null)
+  assert.deepEqual(mixed.priceSteps, [])
+  assert.equal(mixed.priceRange, null)
+  await db.$executeRaw`
+    WITH ranked AS (
+      SELECT id, row_number() OVER (ORDER BY id) AS position
+      FROM "Product" WHERE "categoryId" = ${largeCategory.id} AND "audienceGroups" = ''
+    )
+    UPDATE "Product" product SET "priceMinor" = ranked.position * 10000, currency = 'IRT'
+    FROM ranked WHERE product.id = ranked.id
+  `
+  const distinct = await filter({ q: search, sort: 'cheap', available: '1' })
+  assert.equal(distinct.total, 10_000)
+  assert.deepEqual(distinct.priceRange, { min: 750, max: 100_000_000 })
+  assert.deepEqual(distinct.priceSteps, [
+    { min: 0, max: 25_000_000 }, { min: 25_000_000, max: 50_000_000 },
+    { min: 50_000_000, max: 75_000_000 }, { min: 75_000_000, max: 0 },
+  ], 'the general path preserves exact quartiles with 10,000 distinct prices')
+  // Include a free download in the range but only paid offers in the quartiles.
+  await db.product.updateMany({ where: { slug: { in: [1, 2, 3, 4, 5].map(i => search + '-' + i) } }, data: { brandId: brand.id } })
+  await db.product.update({ where: { id: sold.id }, data: { kind: 'VIRTUAL', digitalMode: 'FILES', price: 0, priceMinor: 0n } })
+  for (const count of [6, 7]) {
+    if (count === 7) await db.product.update({ where: { slug: search + '-6' }, data: { brandId: brand.id } })
+    const fast = await filter({ brand: brand.slug })
+    const general = await filter({ q: search, brand: brand.slug })
+    assert.equal(fast.total, count)
+    assert.equal(fast.priceRange.min, 0)
+    assert.equal(fast.priceSteps.length > 0, count === 7)
+    assert.deepEqual(fast.priceSteps, general.priceSteps)
+    assert.deepEqual(fast.toggles, general.toggles)
+  }
 }
 
 ;(async()=>{
@@ -117,5 +180,6 @@ async function largeListing() {
    await db.productCategory.delete({ where: { id: largeCategory.id } })
   }
   await db.productBrand.deleteMany({ where: { id: { in: [brand?.id, otherBrand?.id].filter(Boolean) } } })
+  if (reviewer) await db.user.delete({ where: { id: reviewer.id } })
  } finally { await db.$disconnect() }
 })

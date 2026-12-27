@@ -1,3 +1,5 @@
+import '@/app/shipping.css'
+import '@/app/store-pro.css'
 import type { Metadata } from 'next'
 import { requireModule } from '@/extensions/server/modules'
 import SharedCart from '@/components/store/SharedCart'

@@ -1,3 +1,4 @@
+import '@/app/auth.css'
 import type { Metadata } from 'next'
 import SiteHeader from '@/components/SiteHeader'
 import AuthFrame from '../login/AuthFrame'

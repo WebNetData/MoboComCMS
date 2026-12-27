@@ -5,7 +5,6 @@ import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import CoverField from './CoverField'
 import FileUpload, { CopyToServer } from '@/components/admin/FileUpload'
-import AiAutofill from './AiAutofill'
 import { useAiPageRecord } from '@/components/admin/ai/PageContext'
 import PaidAccessPanel from '@/components/admin/PaidAccessPanel'
 import { usePublicationFocus } from './use-publication-focus'
@@ -25,16 +24,19 @@ import { applyCinemaMetadata } from '@/modules/cinema/domain/metadata'
 import { OrganizationScope, useAssetOrganization } from '@/components/media/OrganizationScope'
 import { imageRole, type AssetOrganization } from '@/modules/downloads/domain/organization'
 import JalaliDateInput from '@/components/date/JalaliDateInput'
-import PeoplePicker from './PeoplePicker'
-import StudioPicker from './StudioPicker'
 import { optionsOf, useSectionLists } from './useSectionLists'
 import ItemAudiencePanel from '@/components/admin/ItemAudiencePanel'
 import CategoryChecklist from '@/components/admin/CategoryChecklist'
-import CanonicalAliasPanel from './CanonicalAliasPanel'
 import { mediaPublicationIssues } from '@/modules/media/domain/publication'
 import type { MediaOption, MediaOptionPage, MediaOptionSource } from '@/modules/media/domain/admin-options'
 import MediaOptionPicker from './MediaOptionPicker'
 import { fetchMediaOptions, hydrateMediaOptions } from './media-options'
+
+const AiAutofill = dynamic(() => import('./AiAutofill'))
+const PeoplePicker = dynamic(() => import('./PeoplePicker'))
+const StudioPicker = dynamic(() => import('./StudioPicker'))
+const CanonicalAliasPanel = dynamic(() => import('./CanonicalAliasPanel'))
+
 
 // Loaded only when a form with a formatted field is opened.
 const RichEditor = dynamic(() => import('@/components/editor/ContentEditor'), { ssr: false, loading: () => <div className="cms-editor-loading" aria-busy="true">…</div> })

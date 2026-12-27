@@ -1,3 +1,4 @@
+import '@/app/community.css'
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { isModuleEnabled } from '@/extensions/server/modules'

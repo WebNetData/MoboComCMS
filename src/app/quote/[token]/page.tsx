@@ -1,3 +1,5 @@
+import '@/app/shipping.css'
+import '@/app/store-pro.css'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'

@@ -1,7 +1,10 @@
 'use client'
+import dynamic from 'next/dynamic'
 
-import PromoSlot from './PromoSlot'
 import type { PluginClientModule } from '../types'
+
+const PromoSlot = dynamic(() => import('./PromoSlot'))
+
 
 // The default places for the built-in placements. Themes and pages may also drop
 // <PromoSlot placement="…" /> anywhere (article pages do, for content-top/bottom).

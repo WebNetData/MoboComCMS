@@ -1,6 +1,6 @@
 import Link from '@/components/AppLink'
 import NavigationIcon from '@/components/site/NavigationIcon'
-import PublicForm from '@/components/site/PublicForm'
+import { PublicForm } from '@/components/site/OptionalSections'
 import type { AttachedPageForm } from '@/modules/site/server/page-form'
 import { Channels, Location, companyData } from './CompanyParts'
 import shared from './company.module.css'

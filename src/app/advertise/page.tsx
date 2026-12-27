@@ -1,3 +1,7 @@
+import '@/app/store-marketing.css'
+import '@/app/store-admin.css'
+import '@/app/server-panel.css'
+import '@/app/dashboard-shell.css'
 import { notFound } from 'next/navigation'
 import { moduleGuard } from '@/extensions/server/modules'
 import { AdvertisePage } from '@/components/promo/AdvertiserPortal'

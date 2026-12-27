@@ -1,10 +1,10 @@
 import type { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
-import { readJsonObject } from '@/platform/http/read-json'
+import { readBoundedBody, readJsonObject } from '@/platform/http/read-json'
 import { clientIp, rateLimitHit } from '@/platform/http/rate-limit'
 import { auditAdmin } from '@/platform/audit/server'
 import { adminGuard } from '@/modules/identity/server/admin-guard'
-import { monitoringOverview, purgeCdn, recordVital } from '@/modules/operations/server/monitoring'
+import { monitoringOverview, purgeCdn, recordVitals } from '@/modules/operations/server/monitoring'
 import { dashboardOperationsHealth } from '@/modules/operations/server/dashboard-health'
 import { recordBrowserAppearanceFailure } from '@/modules/packages/server/theme-runtime'
 import { isJobKind } from '@/modules/operations/server/queue'
@@ -60,12 +60,11 @@ export async function POST_appearance(req: NextRequest) {
 /** POST /api/metrics/vitals — sampled Web Vitals from visitors' browsers (sendBeacon). */
 export async function POST_vitals(req: NextRequest) {
   if (!rateLimitHit(`vitals:${clientIp(req.headers)}`, 30, 60_000).ok) return new Response(null, { status: 204 })
-  const text = await req.text().catch(() => '')
-  if (text.length > 4000) return new Response(null, { status: 204 })
-  let rows: unknown = []
-  try { rows = JSON.parse(text) } catch { return new Response(null, { status: 204 }) }
-  const list = Array.isArray(rows) ? rows.slice(0, 10) : [rows]
-  const ua = req.headers.get('user-agent') || ''
-  for (const row of list) if (row && typeof row === 'object') await recordVital(row as Record<string, unknown>, ua)
+  let rows: unknown
+  try {
+    const body = await readBoundedBody(req, 4000)
+    rows = JSON.parse(body.toString('utf8'))
+  } catch { return new Response(null, { status: 204 }) }
+  await recordVitals(Array.isArray(rows) ? rows : [rows], req.headers.get('user-agent') || '')
   return new Response(null, { status: 204 })
 }

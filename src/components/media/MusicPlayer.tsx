@@ -1,14 +1,17 @@
 'use client'
+import dynamic from 'next/dynamic'
 import { contentPath } from '@/platform/routing/aliases'
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import type { PlayerTrack } from './player-types'
-import TrackActions from './TrackActions'
 import { readPlaybackSession, sourceUrl, trackSource, writePlaybackSession } from './playback-session'
 import { sized, srcSet } from '@/shared/media/image'
 import { useLowData } from '@/components/site/LowDataProvider'
+
+const TrackActions = dynamic(() => import('./TrackActions'))
+
 
 const PLAYER_ICONS: Record<string, React.ReactNode> = {
   play: <path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none" />,

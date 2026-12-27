@@ -1,4 +1,6 @@
 'use client'
+import '@/app/community.css'
+import '@/app/dashboard-shell.css'
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { signOut } from 'next-auth/react'

@@ -7,6 +7,8 @@ export async function register() {
     if (process.env.SETUP_MODE === '1') return
     const { validateProductionEnvironment } = await import('@/platform/config/env')
     validateProductionEnvironment()
+    const { startHttpTiming } = await import('@/platform/observability/http-timing')
+    startHttpTiming()
 
     const startBackgroundWork = async () => {
       const { startMissingDocumentObserver } = await import('@/modules/analytics/server/missing-documents')

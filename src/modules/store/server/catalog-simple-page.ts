@@ -1,75 +1,148 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import type { ShopQuery } from '@/modules/store/domain/store'
+import { catalogProductScope, type CatalogSqlScope } from '@/modules/store/server/catalog-search'
 
-type Where = Prisma.ProductWhereInput
-const order: Record<ShopQuery['sort'], Prisma.ProductOrderByWithRelationInput> = {
-  cheap: { priceMinor: 'asc' }, expensive: { priceMinor: 'desc' }, discount: { priceMinor: 'asc' },
-  newest: { createdAt: 'desc' }, bestselling: { soldCount: 'desc' }, views: { views: 'desc' },
+import { LISTING_SELECT, type ListingRow } from '@/modules/store/server/catalog-listing-batches'
+
+const order: Record<ShopQuery['sort'], Prisma.Sql> = {
+  cheap: Prisma.sql`"priceMinor" ASC`,
+  expensive: Prisma.sql`"priceMinor" DESC`,
+  discount: Prisma.sql`discount DESC, "priceMinor" ASC`,
+  newest: Prisma.sql`"createdAt" DESC`,
+  bestselling: Prisma.sql`"soldCount" DESC`,
+  views: Prisma.sql`views DESC`,
 }
 
-// Only use direct SQL pagination when the stored amount and stock are the public offer.
-// Any variant, rating, specification, legacy price or special sale rule uses the full evaluator.
-const complex: Where = { OR: [
-  { variants: { some: {} } }, { reviews: { some: { status: 'APPROVED' } } },
-  { specifications: { not: '{}' } }, { purchaseInfo: { not: '{}' } }, { onlineSalePauses: { not: '[]' } },
-  { compareAtMinor: { not: 0n } }, { priceMinor: { lte: 0n } }, { priceMinor: { gt: BigInt(Number.MAX_SAFE_INTEGER) } },
-  { currency: { not: 'IRT' } },
-] }
+type Result = {
+  total: number
+  page: number
+  pages: number
+  visibleIds: number[]
+  quartiles: bigint[]
+  boundMin: bigint | null
+  boundMax: bigint | null
+  rangeMin: bigint | null
+  rangeMax: bigint | null
+  priceCount: number
+  available: number
+  discounted: number
+  rating3: number
+  rating4: number
+  instant: number
+  brands: { id: number; count: number }[]
+}
 
-export async function simplePage(query: ShopQuery, scope: Where, brand: Where, size: number, paused: boolean) {
-  if (!process.env.DATABASE_URL?.startsWith('postgres') || query.q || query.rating || query.discounted || query.instant || Object.keys(query.specs).length || paused) return null
-  const base = { AND: [scope, brand] }
-  const inStock: Where = { stock: { not: 0 } }
-  const price: Where = { priceMinor: {
-    ...(query.min ? { gte: BigInt(Math.ceil(query.min)) } : {}),
-    ...(query.max ? { lte: BigInt(Math.floor(query.max)) } : {}),
-  } }
-  // Eligibility, totals and ordered IDs must refer to the same snapshot.
+type Offer = { price: number; inStock: boolean; discount: number; currency: string }
+type Override = { id: number; price: number; available: boolean; discount: number }
+
+const needsOffer = Prisma.sql`product."purchaseInfo" <> '{}' OR product."onlineSalePauses" <> '[]'
+  OR product."compareAtMinor" <> 0 OR product."priceMinor" <= 0
+  OR EXISTS (SELECT 1 FROM "ProductVariant" v WHERE v."productId" = product.id)`
+
+/** Keep the common case to one statement. For sparse exceptions only, evaluate the actual
+ * offers and the surrounding page in the same snapshot. Dense catalogs use bounded batches. */
+export async function simplePage(query: ShopQuery, scope: CatalogSqlScope, size: number, paused: boolean, evaluate: (row: ListingRow) => Offer) {
+  if (query.q || query.rating || query.discounted || query.instant || Object.keys(query.specs).length || paused) return null
+  const filter = query.brands.length ? Prisma.sql`"brandId" IN (
+    SELECT id FROM "ProductBrand" WHERE slug = ANY(${query.brands}::text[])
+  )` : Prisma.sql`TRUE`
+  const direct = await snapshot(db, query, scope, size, filter, [])
+  if (direct) return direct
   return db.$transaction(async tx => {
-    const exceptional = await tx.product.findFirst({ where: { AND: [base, complex] }, select: { id: true } })
-    if (exceptional) return null
-    const bounds = await tx.product.aggregate({ where: base, _min: { priceMinor: true }, _max: { priceMinor: true }, _count: true })
-    if (bounds._count < 500) return null
-    const available = await tx.product.count({ where: { AND: [base, price, inStock] } })
-    const priced = query.available ? { AND: [base, inStock] } : base
-    const range = query.available
-      ? await tx.product.aggregate({ where: priced, _min: { priceMinor: true }, _max: { priceMinor: true }, _count: true })
-      : bounds
-    const total = query.available ? available : query.min || query.max
-      ? await tx.product.count({ where: { AND: [base, price] } }) : bounds._count
-    const instant = await tx.product.count({ where: {
-      AND: [base, price], kind: 'VIRTUAL', digitalMode: 'CODES', stock: { gt: 0 },
-    } })
-    const brandRows = await tx.product.groupBy({
-      by: ['brandId'], where: { AND: [scope, { brandId: { not: null } }] }, _count: { _all: true },
-    })
-    const pages = Math.max(1, Math.ceil(total / size))
-    const page = Math.min(query.page, pages)
-    const start = (page - 1) * size
-    const ids = (stock: Where, skip: number, take: number) => tx.product.findMany({
-      where: { AND: [base, price, stock] }, orderBy: [order[query.sort], { id: 'desc' }], skip, take, select: { id: true },
-    })
-    const rows = start < available ? await ids(inStock, start, size) : []
-    if (!query.available && rows.length < size && total > available) {
-      rows.push(...await ids({ stock: 0 }, Math.max(0, start - available), size - rows.length))
+    const ids = await tx.$queryRaw<{ id: number }[]>`
+      SELECT product.id FROM "Product" product
+      WHERE ${catalogProductScope(scope)} AND ${filter} AND (${needsOffer}) LIMIT 129`
+    if (!ids.length || ids.length > 128) return null
+    const rows = await tx.product.findMany({ where: { id: { in: ids.map(row => row.id) } }, select: LISTING_SELECT })
+    const overrides: Override[] = []
+    for (const row of rows) {
+      const offer = evaluate(row)
+      if (offer.currency !== 'IRT' || !Number.isSafeInteger(offer.price)) return null
+      overrides.push({ id: row.id, price: offer.price, available: offer.inStock, discount: offer.discount })
     }
-    const quartiles: number[] = []
-    if (range._count >= 6) {
-      for (const fraction of [0.25, 0.5, 0.75]) {
-        const row = await tx.product.findFirstOrThrow({
-          where: priced, orderBy: { priceMinor: 'asc' }, skip: Math.floor(fraction * (range._count - 1)), select: { priceMinor: true },
-        })
-        quartiles.push(Number(row.priceMinor))
-      }
-    }
-    return {
-      total, page, pages, visibleIds: rows.map(row => row.id), quartiles,
-      priceBounds: { min: Number(bounds._min.priceMinor), max: Number(bounds._max.priceMinor) },
-      priceRange: range._count > 1 ? { min: Number(range._min.priceMinor), max: Number(range._max.priceMinor) } : null,
-      priceCurrency: range._count ? 'IRT' : null,
-      brandCounts: new Map(brandRows.map(row => [row.brandId!, row._count._all])),
-      toggles: { available, instant, discounted: 0, rating3: 0, rating4: 0 },
-    }
+    return snapshot(tx, query, scope, size, filter, overrides)
   }, { isolationLevel: 'RepeatableRead' })
+}
+
+async function snapshot(tx: Prisma.TransactionClient, query: ShopQuery, scope: CatalogSqlScope, size: number, filter: Prisma.Sql, overrides: Override[]) {
+  const price = Prisma.sql`TRUE
+    ${query.min ? Prisma.sql`AND "priceMinor" >= ${BigInt(Math.ceil(query.min))}` : Prisma.empty}
+    ${query.max ? Prisma.sql`AND "priceMinor" <= ${BigInt(Math.floor(query.max))}` : Prisma.empty}`
+  const include = query.available ? Prisma.sql`available` : Prisma.sql`TRUE`
+
+  const [result] = await tx.$queryRaw<Result[]>`
+    WITH scope AS MATERIALIZED (
+      SELECT product.id, product."brandId", COALESCE(o.price, product."priceMinor") AS "priceMinor",
+        product.stock, product.currency, COALESCE(o.available, product.stock <> 0) AS available,
+        COALESCE(o.discount, 0) AS discount, o.id IS NULL AND (${needsOffer}) AS unresolved,
+        product."createdAt", product."soldCount", product.views, product.kind, product."digitalMode",
+        product.specifications, product."categoryId"
+      FROM "Product" AS product
+      LEFT JOIN jsonb_to_recordset(${JSON.stringify(overrides)}::jsonb)
+        AS o(id int, price bigint, available boolean, discount int) ON o.id = product.id
+      WHERE ${catalogProductScope(scope)}
+    ), chosen AS MATERIALIZED (
+      SELECT * FROM scope WHERE ${filter}
+    ), stats AS (
+      SELECT COUNT(*) FILTER (WHERE ${include} AND ${price})::int AS total,
+        COUNT(*) FILTER (WHERE available AND ${price})::int AS available,
+        COUNT(*) FILTER (WHERE discount > 0 AND ${include} AND ${price})::int AS discounted,
+        COUNT(*) FILTER (WHERE stock > 0 AND kind = 'VIRTUAL' AND "digitalMode" = 'CODES' AND ${include} AND ${price})::int AS instant,
+        MIN("priceMinor") AS "boundMin", MAX("priceMinor") AS "boundMax",
+        MIN("priceMinor") FILTER (WHERE ${include}) AS "rangeMin", MAX("priceMinor") FILTER (WHERE ${include}) AS "rangeMax",
+        COUNT(*) FILTER (WHERE ${include} AND "priceMinor" > 0)::int AS "positiveCount",
+        COUNT(*) FILTER (WHERE ${include})::int AS "priceCount"
+      FROM chosen
+    ), pages AS (
+      SELECT *, GREATEST(1, (total + ${size} - 1) / ${size})::int AS pages FROM stats
+    ), pagination AS (
+      SELECT *, LEAST(${query.page}, pages)::int AS page FROM pages
+    ), eligible AS (
+      SELECT NOT EXISTS (
+        SELECT 1 FROM chosen WHERE currency <> 'IRT'
+          OR unresolved OR "priceMinor" > ${BigInt(Number.MAX_SAFE_INTEGER)}
+          OR ((specifications <> '{}' OR EXISTS (
+            SELECT 1 FROM "ProductVariant" v WHERE v."productId" = chosen.id AND v.active AND v.attributes <> '{}'
+          )) AND EXISTS (
+            SELECT 1 FROM chosen c JOIN "ProductCategory" cat ON cat.id = c."categoryId"
+            WHERE cat."attributeGroupId" IS NOT NULL OR cat."parentId" IS NOT NULL
+          ))
+      ) AS simple
+    ), scores AS (
+      SELECT round(avg(r.rating), 1) AS score
+      FROM chosen JOIN "ProductReview" r ON r."productId" = chosen.id
+      WHERE r.status = 'APPROVED' AND ${include} AND ${price} GROUP BY chosen.id
+    )
+    SELECT pagination.*,
+      (SELECT COUNT(*)::int FROM scores WHERE score >= 3) AS "rating3",
+      (SELECT COUNT(*)::int FROM scores WHERE score >= 4) AS "rating4",
+      ARRAY(SELECT id FROM chosen WHERE ${include} AND ${price}
+        ORDER BY available DESC, ${order[query.sort]}, id DESC
+        OFFSET (SELECT (page - 1) * ${size} FROM pagination) LIMIT ${size}) AS "visibleIds",
+      ARRAY(SELECT "priceMinor" FROM (
+        SELECT "priceMinor", row_number() OVER (ORDER BY "priceMinor") AS position
+        FROM chosen WHERE ${include} AND "priceMinor" > 0 AND pagination."positiveCount" >= 6
+      ) ranked
+      WHERE position = ANY(ARRAY[
+        1 + (pagination."positiveCount" - 1) / 4,
+        1 + (pagination."positiveCount" - 1) / 2,
+        1 + (pagination."positiveCount" - 1) * 3 / 4
+      ])) AS quartiles,
+      COALESCE((SELECT json_agg(brand) FROM (
+        SELECT "brandId" AS id, COUNT(*)::int AS count
+        FROM scope WHERE "brandId" IS NOT NULL GROUP BY "brandId"
+      ) brand), '[]'::json) AS brands
+    FROM eligible CROSS JOIN pagination WHERE eligible.simple
+  `
+  if (!result) return null
+  return {
+    total: result.total, page: result.page, pages: result.pages, visibleIds: result.visibleIds,
+    quartiles: result.quartiles.map(Number),
+    priceBounds: { min: Number(result.boundMin), max: Number(result.boundMax) },
+    priceRange: result.priceCount > 1 ? { min: Number(result.rangeMin), max: Number(result.rangeMax) } : null,
+    priceCurrency: result.priceCount ? 'IRT' : null,
+    brandCounts: new Map(result.brands.map(({ id, count }) => [id, count])),
+    toggles: { available: result.available, instant: result.instant, discounted: result.discounted, rating3: result.rating3, rating4: result.rating4 },
+  }
 }
