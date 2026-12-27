@@ -41,7 +41,7 @@ export default function RequestTiming({ report }: { report: TimingReport }) {
     <header className="sa-card-head"><h2 id="http-timing-title">زمان پاسخ صفحه‌ها و API</h2><small className="sa-sub">نسخهٔ {report.version}</small></header>
     <p className="sa-hint">صدک ۹۵ زمان پاسخ سرور، بر پایهٔ حداکثر ۱۲۸ درخواست اخیر هر گروه در این پردازش. برای مقایسه، حجم و نوع درخواست‌ها را هم در نظر بگیرید.</p>
     {!report.groups.length ? <p className="sa-hint">هنوز درخواستی ثبت نشده است.</p> : <>
-      <div className="sa-table-wrap" role="region" aria-labelledby="http-timing-title" tabIndex={0}>
+      <div className="sa-table-wrap" role="region" aria-label="جدول زمان پاسخ به تفکیک گروه مسیر" tabIndex={0}>
         <table className="data sa-table">
           <thead><tr><th>گروه مسیر</th><th>نمونه</th><th>صدک ۹۵ (میلی‌ثانیه)</th><th>خطای سرور</th>{comparison && <th>تغییر (میلی‌ثانیه)</th>}</tr></thead>
           <tbody>{report.groups.slice(0, 12).map(row => {
