@@ -1,3 +1,9 @@
+## Integrated platform follow-ups — 2026-12-28
+
+Owner review on `perf/platform-followups-1748` from `.mobocom/perf-platform-1748`, targeting main `99675da8`. Reviewed source `d9757f99581441a775bb61321afc4881b67b8837`. No pending source delta. See the [follow-up report](../docs/agent/audits/2026-12-28-platform-followups.md) for reproduction, trade-offs and rollback. Use the existing mobocom-app port 3000 only. Owner merges and deploys.
+
+The isolated full build passed for `0efef420` (local `var/scale-follow.json`, container `/tmp/scale-follow-TioP19EM/receipt.json`). The later monitoring date fix passed its regression, scoped TypeScript, React Doctor and the authenticated timing comparison. The app matches all 6,217 tracked runtime inputs except the known automatic development tsconfig change. The final inventory is `var/follow-accepted-graph.json`. Browser receipts include `var/follow-monitor-proof.json` and `var/follow-music-proof.json`. For local recovery run `node var/follow-runtime.cjs parity` here before reapplying any overlay. The reversible checkout index is in the parent directory.
+
 ## Scale and performance — 2026-12-27
 
 Owner review on `perf/platform-scale-1748` from `.mobocom/perf-platform-1748`, targeting `main`. Base `93e9ba229422a20d06041946183b493db6978a7e` after PR #669. Reviewed and built source `1f36e97dcddaa10fcd06920c9069c75bbc2b6d9e`. No pending code delta. Review the [performance report](../docs/agent/audits/2026-12-27-platform-scale.md) for reproduction, limitations and rollback. Use `gh pr view perf/platform-scale-1748 --json url,headRefOid,baseRefName,mergeable` to check the review branch. Independent fallback is `git diff --stat 93e9ba22 HEAD`. The owner merges and deploys.

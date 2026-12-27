@@ -1,3 +1,7 @@
+## Platform follow-ups after PR #670 — 2026-12-28
+
+Source `d9757f99` on `perf/platform-followups-1748`. The [follow-up report](../audits/2026-12-28-platform-followups.md) records the dense Store benchmark, local development comparison, route assets, React review, file graph, Knip classification, browser evidence and checkout archive. The full build of `0efef420` precedes the small monitoring date fallback verified with the installed compiler API, regression and authenticated browser. Reproduce the dense comparison with `node --expose-gc scripts/store-search-intent.connected.cjs --measure-dense` in a disposable migrated PostgreSQL fixture. Keep normal local testing on the existing mobocom-app port 3000. No release or hosted workflow was run.
+
 ## Store, route loading and monitoring after PR #669 — 2026-12-27
 
 Source `1f36e97d` on `perf/platform-scale-1748`, based on `93e9ba22`. See the [scale review](../audits/2026-12-27-platform-scale.md) for before/after results, scope limits and rollback. Reproduce the Store comparison on isolated PostgreSQL with `node --expose-gc scripts/store-search-intent.connected.cjs --measure-listings`. Run `node scripts/measure-route-assets.cjs` after a trusted Production build. Keep each revision's JSON separate.
