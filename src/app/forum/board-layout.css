@@ -1,0 +1,2 @@
+/* Preserve the public board's compact spacing after the responsive forum rules. */
+.fb-layout { gap: 14px; }

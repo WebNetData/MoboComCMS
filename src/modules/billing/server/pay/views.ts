@@ -12,7 +12,7 @@ import { PayError, type PayMerchantView, type PayPaymentView, type PaySettlement
 import { formatAtoms, merchantFeeTerms, defaults } from '@/modules/billing/domain/pay-policy'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { sectionSettingsRevision } from '@/modules/settings/server'
-import { payAudit, payContext, payTransaction, type PayActor } from './context'
+import { merchantRead, payAudit, payContext, payTransaction, type PayActor } from './context'
 import { bankFeedReady, paySettings } from './settings'
 import { publicPayment } from './payments'
 import { requirePerm } from '@/modules/identity/server/access'
@@ -64,12 +64,7 @@ export const settlementView = (row: PaySettlement): PaySettlementView => ({
 })
 
 export { checkoutView } from './checkout-view'
-export async function merchantRead(actor: PayActor, tx: Prisma.TransactionClient) {
-  await payContext(actor, tx)
-  const merchant = await tx.payMerchant.findUnique({ where: { userId: actor.id } })
-  if (!merchant || merchant.status !== 'ACTIVE') throw new PayError('این پنل فقط برای پذیرندگان فعال است', 403, 'PAY_MERCHANT_INACTIVE')
-  return merchant
-}
+export { merchantRead } from './context'
 export async function payOverview(actor: PayActor) {
   return payTransaction(async (tx) => {
     const merchant = await merchantRead(actor, tx),

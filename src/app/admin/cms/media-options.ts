@@ -22,3 +22,19 @@ export async function hydrateMediaOptions(type: MediaOptionSource, ids: string[]
   }
   return rows
 }
+
+export async function loadLinkedMedia(type: string, id: number, signal: AbortSignal) {
+  const response = await fetch(`/api/admin/media-library?type=${encodeURIComponent(type)}&id=${id}`, { signal })
+  if (!response.ok) return null
+  const data = await response.json()
+  return (Array.isArray(data) ? data : data?.rows || []).find((item: any) => item.id === id)
+}
+
+export type TermOption = { id: number; name: string; slug?: string; facet?: string; depth: number; parentId: number | null; count: number }
+
+export async function loadTermOptions(taxonomy: string, signal: AbortSignal) {
+  const response = await fetch(`/api/admin/taxonomy?tax=${encodeURIComponent(taxonomy)}&options=1`, { cache: 'no-store', signal })
+  if (!response.ok) throw new Error('Taxonomy options failed to load')
+  const { options } = await response.json() as { options: TermOption[] }
+  return options
+}

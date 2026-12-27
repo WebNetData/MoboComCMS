@@ -14,7 +14,7 @@ async function product(name,patch={}){const row=await db.product.create({data:{n
 
 // Opt in only on the dedicated scratch fixture. Do not turn host latency into a correctness gate.
 async function measureListing(mode, filter, expectedPrice) {
-  if (!process.argv.includes('--measure-listings')) return
+  if (!process.argv.includes('--measure-listings') && !(mode === 'dense-variants' && process.argv.includes('--measure-dense'))) return
   assert.ok(global.gc, 'Use node --expose-gc for the heap measurement')
   const samples = []
   for (let run = 0; run < 22; run++) {
@@ -169,6 +169,44 @@ async function largeListing() {
     assert.equal(fast.priceSteps.length > 0, count === 7)
     assert.deepEqual(fast.priceSteps, general.priceSteps)
     assert.deepEqual(fast.toggles, general.toggles)
+  }
+
+  // Include more than the sparse exception limit on ordinary runs. Opt in to the full 40k variants.
+  const dense = process.argv.includes('--measure-dense')
+  const ids = await db.product.findMany({ where: { categoryId: largeCategory.id, audienceGroups: '' },
+    select: { id: true }, orderBy: { id: 'asc' }, take: dense ? 10_000 : 150 })
+  const scope = { productId: { in: ids.map(p => p.id) } }
+  await db.productVariant.deleteMany({ where: scope })
+  await db.product.updateMany({ where: { id: scope.productId }, data: {
+    stock: 5, priceMinor: 3000n, specifications: '{}', compareAtMinor: 0n, saleEndsAt: null,
+  } })
+  for (let i = 0; i < ids.length; i += 500) {
+    await db.productVariant.createMany({ data: ids.slice(i, i + 500).flatMap(({ id }) =>
+      [10n, 100n, 1700n, id === oldest.id ? 650n : 900n].map((priceMinor, n) => ({
+        productId: id, name: String(n), sku: search + '-' + id + '-' + n, priceMinor,
+        active: n !== 0, stock: n === 1 ? 0 : n === 3 ? -1 : 4,
+      }))) })
+  }
+  // An empty scratch database otherwise estimates one variant and may scan all rows per product.
+  if (dense) await db.$executeRaw`ANALYZE "Product", "ProductVariant", "ProductReview"`
+  await measureListing('dense-variants', filter, 650)
+  statements = 0
+  const densePage = await filter({ sort: 'cheap', available: '1' })
+  console.log('Dense listing', ids.length, 'variant products', statements, 'SQL statements')
+  assert.equal(densePage.products[0].id, oldest.id)
+  assert.equal(densePage.products[0].price, 650)
+  assert.equal(densePage.total, 10_000)
+  if (dense) assert.deepEqual(densePage.priceRange, { min: 650, max: 900 })
+  await db.product.update({ where: { id: oldest.id }, data: { stock: 0 } })
+  await db.productVariant.updateMany({ where: { productId: ids[1].id }, data: { active: false } })
+  await db.productVariant.updateMany({ where: { productId: ids[2].id }, data: { stock: 0 } })
+  await db.productVariant.updateMany({ where: { productId: ids[3].id, priceMinor: 900n }, data: { compareAtMinor: 1100n } })
+  for (const available of ['1', '']) {
+    const input = { sort: 'cheap', available }
+    const fast = await filter(input)
+    const general = await filter({ ...input, q: search })
+    for (const key of ['total', 'priceRange', 'priceBounds', 'priceSteps', 'toggles']) assert.deepEqual(fast[key], general[key], key)
+    assert.deepEqual(fast.products.map(p => p.id), general.products.map(p => p.id))
   }
 }
 

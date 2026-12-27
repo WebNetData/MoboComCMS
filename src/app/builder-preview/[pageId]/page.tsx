@@ -60,8 +60,7 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 `
 
 export default async function BuilderPreviewRoute({ params }: { params: Promise<{ pageId: string }> }) {
-  const { pageId } = await params
-  const session = await getServerSession(authOptions)
+  const [{ pageId }, session] = await Promise.all([params, getServerSession(authOptions)])
   const userId = Number((session?.user as { id?: string | number } | undefined)?.id)
   const allowed = validPreviewPageId(pageId) && await canPreviewBuilder(pageId, userId)
 
@@ -69,47 +68,7 @@ export default async function BuilderPreviewRoute({ params }: { params: Promise<
   if (!allowed) {
     body = <div className="bp-note">پیش‌نمایش در دسترس نیست — با حساب مدیر مجاز وارد شوید.<br />Preview unavailable — sign in with an authorized admin account.</div>
   } else {
-    const [doc, target] = await Promise.all([resolvePreviewDoc(pageId), resolvePreviewTarget(pageId)])
-    const preview: BuilderPreview = { pageId, doc }
-    switch (target.kind) {
-      case 'template': {
-        const { meta, sample } = target
-        const withTemplate: BuilderPreview = { pageId, doc, template: { id: meta.id, type: meta.type, doc } }
-        const none = (fa: string, en: string) => <div className="bp-note">{fa}<br />{en}</div>
-        if (meta.type === 'surface') {
-          const props = { params: Promise.resolve({slug: sample || ''}), preview: withTemplate }
-          body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
-            : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
-            : !sample ? none('برای پیش‌نمایش، ابتدا یک محتوای منتشرشده در این بخش بسازید.', 'Publish an entry in this section first.')
-            : meta.surface === 'movie' || meta.surface === 'series' ? <TitlePage {...props} />
-            : meta.surface === 'track' ? <TrackPage {...props} />
-            : meta.surface === 'album' ? <AlbumPage {...props} />
-            : meta.surface === 'game' ? <GamePage {...props} /> : <SoftwarePage {...props} />
-        }
-        else if (meta.type === 'page') body = <ThemePageView meta={meta} doc={doc} preview={preview} />
-        else if (meta.type === 'header' || meta.type === 'footer') body = <HomeView preview={withTemplate} />
-        else if (meta.type === 'single-post') body = sample ? <PostPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب پست، ابتدا یک مطلب بسازید.', 'Create a post to preview this layout.')
-        else body = sample ? <ProductPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب محصول، ابتدا یک محصول بسازید.', 'Create a product to preview this layout.')
-        break
-      }
-      case 'home':
-        body = <HomeView preview={preview} />
-        break
-      case 'blog':
-        body = <BlogPage searchParams={Promise.resolve({})} preview={preview} />
-        break
-      case 'post':
-        body = <PostPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
-        break
-      case 'product':
-        body = <ProductPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
-        break
-      case 'page':
-        body = <CustomPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
-        break
-      default:
-        body = <div className="bp-note">این صفحه پیدا نشد — ابتدا محتوا را ذخیره کنید.<br />Page not found — save the entry first.</div>
-    }
+    body = await renderPreview(pageId)
   }
 
   return (
@@ -119,4 +78,54 @@ export default async function BuilderPreviewRoute({ params }: { params: Promise<
       {allowed && <BuilderPreviewClient pageId={pageId} empty={{ fa: 'اینجا رها کنید تا اولین بخش ساخته شود', en: 'Drop here to create the first section' }} />}
     </>
   )
+}
+
+async function renderPreview(pageId: string) {
+  let body
+  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId), resolvePreviewTarget(pageId)])
+  const preview: BuilderPreview = { pageId, doc }
+  switch (target.kind) {
+    case 'template': return renderTemplate(pageId, doc, target)
+    case 'home':
+      body = <HomeView preview={preview} />
+      break
+    case 'blog':
+      body = <BlogPage searchParams={Promise.resolve({})} preview={preview} />
+      break
+    case 'post':
+      body = <PostPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
+      break
+    case 'product':
+      body = <ProductPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
+      break
+    case 'page':
+      body = <CustomPage params={Promise.resolve({ slug: target.slug })} preview={preview} />
+      break
+    default:
+      body = <div className="bp-note">این صفحه پیدا نشد — ابتدا محتوا را ذخیره کنید.<br />Page not found — save the entry first.</div>
+  }
+  return body
+}
+
+async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target: Extract<Awaited<ReturnType<typeof resolvePreviewTarget>>, {kind: 'template'}>) {
+  const preview: BuilderPreview = { pageId, doc }
+  let body
+  const { meta, sample } = target
+  const withTemplate: BuilderPreview = { pageId, doc, template: { id: meta.id, type: meta.type, doc } }
+  const none = (fa: string, en: string) => <div className="bp-note">{fa}<br />{en}</div>
+  if (meta.type === 'surface') {
+    const props = { params: Promise.resolve({slug: sample || ''}), preview: withTemplate }
+    body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
+      : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
+      : !sample ? none('برای پیش‌نمایش، ابتدا یک محتوای منتشرشده در این بخش بسازید.', 'Publish an entry in this section first.')
+      : meta.surface === 'movie' || meta.surface === 'series' ? <TitlePage {...props} />
+      : meta.surface === 'track' ? <TrackPage {...props} />
+      : meta.surface === 'album' ? <AlbumPage {...props} />
+      : meta.surface === 'game' ? <GamePage {...props} /> : <SoftwarePage {...props} />
+  }
+  else if (meta.type === 'page') body = <ThemePageView meta={meta} doc={doc} preview={preview} />
+  else if (meta.type === 'header' || meta.type === 'footer') body = <HomeView preview={withTemplate} />
+  else if (meta.type === 'single-post') body = sample ? <PostPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب پست، ابتدا یک مطلب بسازید.', 'Create a post to preview this layout.')
+  else body = sample ? <ProductPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب محصول، ابتدا یک محصول بسازید.', 'Create a product to preview this layout.')
+  return body
 }

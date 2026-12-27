@@ -1,0 +1,6 @@
+/* Public forum and back-office forms use the same control classes. */
+.fx-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--sa-line); border-radius: 8px; font-size: 13px; cursor: pointer; }
+.fx-chip input { margin: 0; }
+.fx-chip.is-on { border-color: var(--sa-accent); background: var(--sa-accent-soft); }
+.fx-chip span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
+.fx-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }

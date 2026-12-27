@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Metadata, Viewport } from 'next'
 import { readableInk, textShade } from '@/shared/color/contrast'
 import { LowDataProvider } from '@/components/site/LowDataProvider'
@@ -161,6 +162,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   if (requestHeaders.get(RECOVERY_LOGIN_HEADER) === '1') {
     return <html lang="fa" dir="rtl" data-theme="dark" data-core-recovery="" translate="no"><body><LocaleProvider locale="fa">{children}</LocaleProvider></body></html>
   }
+  const page = await layoutData(requestHeaders)
+  const { locale, theme, scope, direction, lowDataEnabled, documentLanguage, extensions,
+    studioPreview, studioTheme, packages, site,
+    jsonLd, forwarderPolicy, entries, routeAliases, routing, sectionNames, target, storedLanguage, languageLinks,
+    editionsConfig, musicOn, siteCode } = page
+  return (
+    <html lang={documentLanguage} {...documentAttributes(page)} suppressHydrationWarning>
+      <head>{documentHead(page, requestHeaders)}</head>
+      <body>
+        <MaintenanceNotices page={page} />
+        <script
+          type="application/ld+json"
+          // structured data for search engines (Organization + WebSite)
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
+        />
+        <PreviewBridge />
+        {!studioPreview && <WebVitals />}
+        {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
+        <AutomaticLinks initialPolicy={forwarderPolicy} />
+      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks} codes={studioPreview ? [] : editionsConfig.codes}>
+        <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
+          <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
+            {studioTheme ? <div inert style={{ display: 'contents' }}>{children}</div> : musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
+            {!studioPreview && <><SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</>}
+          </ExtensionProvider></SiteProvider></Providers></LowDataProvider>
+        </TranslationDocument></LocaleProvider></SectionNamesProvider></RouteAliasProvider>
+      </body>
+    </html>
+  )
+}
+
+async function layoutData(requestHeaders: Awaited<ReturnType<typeof headers>>) {
   const [locale, theme] = await Promise.all([getServerLocale(), getServerTheme()])
   // The nonce of this response (set by the middleware); the one inline script written here carries it.
   const sent = requestHeaders.get('x-nonce')
@@ -225,35 +258,38 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     } : {}),
   } as CSSProperties
   if (design.extends === 'orbital') Object.assign(tokens, { '--orbital-blue': design.colors.accent, '--hp-radius': `${design.radius}px`, ...(theme === 'dark' ? { '--orbital-bg': design.colors.background, '--orbital-surface': design.colors.surface, '--orbital-text': design.colors.text, '--orbital-muted': design.colors.muted, '--orbital-border': design.colors.border } : {}) })
+  return { documentLanguage, scope, direction, translated, locale, theme, designId, extensions, lowDataEnabled,
+    studioPreview, studioTheme, tokens, fonts, locales, nonce, packages, site, siteClosed, previewSection,
+    jsonLd, forwarderPolicy, entries, routeAliases, routing, sectionNames, target, storedLanguage, languageLinks,
+    editionsConfig, musicOn, siteCode }
+}
 
-  return (
-    <html lang={documentLanguage} data-scroll-behavior="smooth" translate={scope === 'public' ? undefined : 'no'} dir={direction} data-source-language={translated ? locale : undefined} data-translated={translated || undefined} data-theme={theme} data-design={designId} data-vip={pathDisabled('/vip', extensions) ? 'off' : undefined} data-low-data={lowDataEnabled ? 'on' : undefined} data-studio-preview={studioPreview ? 'on' : undefined} data-studio-theme={studioTheme?.id} style={tokens} suppressHydrationWarning>
-      <head>
+type LayoutData = Awaited<ReturnType<typeof layoutData>>
+
+function documentHead(page: LayoutData, requestHeaders: Awaited<ReturnType<typeof headers>>) {
+  const { locale, fonts, studioTheme, locales, nonce, packages, site } = page
+  return <>
         {locale === 'fa' && fonts.body === defaultSiteFonts('fa').body && <link rel="preload" as="font" href="/fonts/1abbc144918f74fd-s.p.woff2" type="font/woff2" crossOrigin="anonymous" />}
         {!studioTheme && locales.length > 1 && !requestHeaders.has(PUBLICATION_LOCALE_HEADER) && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: deviceLocaleBootstrap }} />}
         {packages?.css ? <style data-packages dangerouslySetInnerHTML={{ __html: packages.css }} /> : null}
         {site.customCss?.trim() ? <style data-site-custom dangerouslySetInnerHTML={{ __html: safeCustomCss(site.customCss) }} /> : null}
-      </head>
-      <body>
-        {siteClosed ? <div className="mnt-preview" role="status">سایت در حالت تعمیر است و فقط شما و افراد مجاز آن را می‌بینید. <a href="/admin/maintenance">مدیریت</a></div> : null}
-        {previewSection ? <div className="mnt-preview" role="status">بخش «{previewSection.label}» در حالت تعمیر است؛ بازدیدکنندگان اعلان به‌روزرسانی را می‌بینند و فقط شما و مدیران این بخش آن را می‌بینید.<a href="/admin/maintenance">تنظیم</a></div> : null}
-        <script
-          type="application/ld+json"
-          // structured data for search engines (Organization + WebSite)
-          dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
-        />
-        <PreviewBridge />
-        {!studioPreview && <WebVitals />}
-        {!studioPreview && packages?.css && <AppearanceRuntimeProbe scope="package-layer" />}
-        <AutomaticLinks initialPolicy={forwarderPolicy} />
-      <RouteAliasProvider entries={entries} map={routeAliases} permalinks={routing.permalinks}><SectionNamesProvider names={sectionNames}><LocaleProvider locale={locale} direction={direction}><TranslationDocument scope={scope} target={target} edition={storedLanguage || ''} links={languageLinks} codes={studioPreview ? [] : editionsConfig.codes}>
-        <LocaleSetter locale={locale} theme={theme} documentLanguage={documentLanguage} />
-          <LowDataProvider initialEnabled={lowDataEnabled}><Providers><SiteProvider config={site}><ExtensionProvider runtime={extensions} packageSlots={packages?.slots}>
-            {studioTheme ? <div inert style={{ display: 'contents' }}>{children}</div> : musicOn ? <MusicPlayerProvider>{children}</MusicPlayerProvider> : children}
-            {!studioPreview && <><SiteUtilityControls /><PwaClient /><CompareTray /><FormEmbeds /><SitePopups />{siteCode.length > 0 && <SiteCode snippets={siteCode} />}</>}
-          </ExtensionProvider></SiteProvider></Providers></LowDataProvider>
-        </TranslationDocument></LocaleProvider></SectionNamesProvider></RouteAliasProvider>
-      </body>
-    </html>
-  )
+  </>
+}
+
+function MaintenanceNotices({ page: { siteClosed, previewSection } }: { page: LayoutData }) {
+  return <>
+        {siteClosed ? <div className="mnt-preview" role="status">سایت در حالت تعمیر است و فقط شما و افراد مجاز آن را می‌بینید. <Link href="/admin/maintenance" prefetch={false}>مدیریت</Link></div> : null}
+        {previewSection ? <div className="mnt-preview" role="status">بخش «{previewSection.label}» در حالت تعمیر است؛ بازدیدکنندگان اعلان به‌روزرسانی را می‌بینند و فقط شما و مدیران این بخش آن را می‌بینید.<Link href="/admin/maintenance" prefetch={false}>تنظیم</Link></div> : null}
+  </>
+}
+
+function documentAttributes(page: LayoutData) {
+  const { scope, direction, translated, locale, theme, designId, extensions, lowDataEnabled, studioPreview, studioTheme, tokens } = page
+  return {
+    'data-scroll-behavior': 'smooth', translate: scope === 'public' ? undefined : 'no' as const,
+    dir: direction, 'data-source-language': translated ? locale : undefined, 'data-translated': translated || undefined,
+    'data-theme': theme, 'data-design': designId, 'data-vip': pathDisabled('/vip', extensions) ? 'off' : undefined,
+    'data-low-data': lowDataEnabled ? 'on' : undefined, 'data-studio-preview': studioPreview ? 'on' : undefined,
+    'data-studio-theme': studioTheme?.id, style: tokens,
+  }
 }

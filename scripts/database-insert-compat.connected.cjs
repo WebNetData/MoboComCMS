@@ -13,7 +13,7 @@ const mocks={
  '@/extensions/server/modules':{isModuleEnabled:async()=>true},
  '@/modules/settings/server':{readJsonSetting:async()=>({digest:{enabled:true,hour:9}})},
  '@/modules/notifications/server/inbox':{createInboxEvent:async()=>{}},
- '@/modules/store/server/orders':{transitionOrder:async()=>{}},
+ '@/modules/store/server/order-transition':{transitionOrder:async()=>{}},
 };
 const load=require('./connected-source-loader.cjs')(mocks);
 async function main(){

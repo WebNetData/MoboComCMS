@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { auditAdminStrict, type AdminAuditInput } from '@/platform/audit/server'
-import { updateJsonSetting } from '@/modules/settings/server'
+import { updateJsonSetting } from './json-mutation'
 import { recordRevision, RevisionError, type RestoreCommit } from '@/modules/content/server/revisions'
 import type { Snapshot } from '@/modules/content/domain/revisions'
 

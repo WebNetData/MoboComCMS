@@ -91,6 +91,7 @@ test('old Music settings clients preserve the current discovery flag and explici
   const mocks = {
     '@/platform/database/prisma': { db: {} },
     '@/modules/settings/server': settings,
+    './json-mutation': { updateJsonSetting: settings.updateJsonSetting },
     '@/platform/audit/server': {},
     '@/modules/content/server/revisions': { RevisionError: class extends Error {} },
   }

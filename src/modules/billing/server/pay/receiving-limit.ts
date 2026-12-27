@@ -2,9 +2,8 @@ import type { PayMerchant, Prisma } from '@prisma/client'
 import { PayError } from '@/modules/billing/domain/pay'
 import { rial } from '@/modules/billing/domain/pay-policy'
 import type { PayReceivingUsage } from '@/modules/billing/domain/pay-receiving-limit'
-import { payAudit, payContext, payTransaction, type PayActor } from './context'
+import { merchantRead, payAudit, payContext, payTransaction, type PayActor } from './context'
 import { assertMerchantAdministration, merchantAdminNote } from './merchant-admin/access'
-import { merchantRead } from './views'
 import { payUtcTimestamp } from './utc-timestamp'
 
 type ReceivingMerchant = Pick<PayMerchant, 'id' | 'dailyReceivingLimitMinor'>

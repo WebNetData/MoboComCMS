@@ -1,5 +1,5 @@
 import { normalizeMegaConfig } from '@/modules/navigation/domain/megamenu'
-import { getMegaConfig, saveMegaConfig } from '@/modules/navigation/server/megamenu'
+import { getMegaConfig, saveMegaConfig } from './menu-config'
 import { RevisionError, type RestoreCommit } from '@/modules/content/server/revisions'
 import type { Snapshot } from '@/modules/content/domain/revisions'
 import { configurationSnapshot, configurationValue } from '@/modules/settings/server/configuration-history'

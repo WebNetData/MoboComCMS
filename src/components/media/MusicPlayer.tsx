@@ -8,6 +8,7 @@ import { useI18n } from '@/i18n/LocaleProvider'
 import type { PlayerTrack } from './player-types'
 import { readPlaybackSession, sourceUrl, trackSource, writePlaybackSession } from './playback-session'
 import { sized, srcSet } from '@/shared/media/image'
+import { keyedItems } from '@/shared/keyed-items'
 import { useLowData } from '@/components/site/LowDataProvider'
 
 const TrackActions = dynamic(() => import('./TrackActions'))
@@ -78,7 +79,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
   const reportedTrackId = useRef<number | null>(null)
   const playingProgress = useRef<PlayingProgress | null>(null)
   const progressSyncAt = useRef(0)
-  const progressRequest = useRef<Promise<void>>(Promise.resolve())
+  const progressRequest = useRef<Promise<void> | null>(null)
   const loadRequestId = useRef(0)
   const requestedResume = useRef<number | null>(null)
   const resumeAt = useRef(0)
@@ -192,7 +193,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     const position = completed ? duration : el.currentTime
     if (!Number.isFinite(position) || position < 0) return
     progressSyncAt.current = Date.now()
-    progressRequest.current = progressRequest.current.catch(() => undefined).then(async () => {
+    progressRequest.current = (progressRequest.current?.catch(() => undefined) ?? Promise.resolve()).then(async () => {
       if (session.stale) return
       const body = JSON.stringify({ trackId, position, duration, completed, revision: session.revision, memberId: session.memberId })
       const response = await fetch('/api/music/history', {
@@ -213,36 +214,7 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
     void progressRequest.current.catch(() => undefined)
   }, [fa])
 
-  /** The audio element only says "error"; ask the server why so the visitor (and the admin) see the real cause. */
-  const explainFailure = useCallback(async (track: PlayerTrack) => {
-    const generic = fa ? 'پخش این آهنگ ممکن نشد.' : 'This track could not be played.'
-    setNotice(generic)
-    try {
-      // Not followed: a direct link to another host cannot be fetched from the page (CSP); it is the browser's own load that failed.
-      const res = await fetch(`/api/media/track/${track.id}`, { headers: { Range: 'bytes=0-1', accept: '*/*' }, cache: 'no-store', redirect: 'manual' })
-      if (res.type === 'opaqueredirect') { setNotice(fa ? 'مرورگر نتوانست فایل را از سرور فایل بگیرد (لینک مستقیم). احتمالاً آن سرور دسترسی را رد می‌کند یا فایل معتبر نیست.' : 'The browser could not load the file from its server (direct link).'); return }
-      const reason = lockReason(res.status)
-      if (reason) { setLock({ reason, track }); setNotice(''); return }
-      if (res.status === 503 && (await res.clone().json().catch(() => null))?.error === 'MAINTENANCE') setNotice(fa ? 'بخش موزیک در حال به‌روزرسانی است؛ کمی بعد دوباره امتحان کنید.' : 'Music is being updated. Please try again soon.')
-      else if (res.status === 404 || res.status === 410) setNotice(fa ? 'فایل این آهنگ روی سرور پیدا نشد یا حذف شده است.' : 'The audio file was not found on its server.')
-      else if (res.status >= 500) setNotice(fa ? 'سرور فایل صوتی در حال حاضر در دسترس نیست؛ کمی بعد دوباره تلاش کنید.' : 'The audio server is unreachable right now — try again shortly.')
-      else if (res.ok) {
-        const type = res.headers.get('content-type') || ''
-        setNotice(/^audio\/|octet-stream/.test(type) ? generic : fa ? `فایل صوتی معتبر نیست (نوع: ${type.split(';')[0] || 'نامشخص'}). لینک آهنگ را در پنل بررسی کنید.` : `The file is not audio (${type || 'unknown type'}).`)
-      }
-      await res.body?.cancel().catch(() => undefined)
-    } catch { /* keep the generic message */ }
-  }, [fa])
-
-  /** Downloads go through a freshly signed link (download protection) or the VIP/login gate. */
-  const download = useCallback(async (track: PlayerTrack) => {
-    const res = await fetch(`/api/media/track/${track.id}?dl=1&issue=1`, { headers: { accept: 'application/json' } }).catch(() => null)
-    const reason = res ? lockReason(res.status) : null
-    if (reason) { setLock({ reason, track }); return }
-    const data = res?.ok ? await res.json().catch(() => null) : null
-    if (typeof data?.href === 'string' && data.href.startsWith('/api/media/track/')) window.location.assign(data.href)
-    else setNotice(fa ? 'دانلود انجام نشد؛ دوباره امتحان کنید.' : 'Download failed — please try again.')
-  }, [fa])
+  const { download, explainFailure } = useTrackRequests(fa, setLock, setNotice)
 
   useEffect(() => {
     if (current?.id === restoredTrackId.current) return
@@ -294,20 +266,18 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
   const next = useCallback(() => {
     if (!queue.length) return
     if (shuffle && queue.length > 1) {
-      let pick = index
-      while (pick === index) pick = Math.floor(Math.random() * queue.length)
-      setIndex(pick)
+      const offset = 1 + Math.floor(Math.random() * (queue.length - 1))
+      setIndex(currentIndex => (currentIndex + offset) % queue.length)
       return
     }
-    if (index + 1 < queue.length) setIndex(index + 1)
-    else if (repeat === 'all') setIndex(0)
-    else setPlaying(false)
+    if (index + 1 >= queue.length && repeat !== 'all') { setPlaying(false); return }
+    setIndex(currentIndex => currentIndex + 1 < queue.length ? currentIndex + 1 : repeat === 'all' ? 0 : currentIndex)
   }, [queue.length, index, repeat, shuffle])
 
   const prev = useCallback(() => {
     const el = audio.current
     if (el && el.currentTime > 4) { el.currentTime = 0; return }
-    if (index > 0) setIndex(index - 1)
+    if (index > 0) setIndex(currentIndex => Math.max(0, currentIndex - 1))
     else if (el) el.currentTime = 0
   }, [index])
 
@@ -328,107 +298,291 @@ export default function MusicPlayerProvider({ children }: { children: ReactNode 
   return (
     <PlayerContext.Provider value={value}>
       {children}
-      <audio
-        ref={audio}
-        preload="none"
-        onPlay={() => setPlaying(true)}
-        onPause={() => { setPlaying(false); if (!audio.current?.ended && reportedTrackId.current === Number(audio.current?.dataset.trackId)) syncProgress() }}
-        onTimeUpdate={(e) => { setTime(e.currentTarget.currentTime); if (!e.currentTarget.paused && Date.now() - progressSyncAt.current >= 15_000) syncProgress() }}
-        onDurationChange={(e) => setLength(e.currentTarget.duration)}
-        onLoadedMetadata={e => {
-          const el = e.currentTarget
-          if (Number(el.dataset.loadId) !== loadRequestId.current || resumeAt.current <= 0 || !Number.isFinite(el.duration)) return
-          const target = Math.min(resumeAt.current, Math.max(0, el.duration - 1))
-          pendingSeek.current = target > 0 ? target : null
-          el.currentTime = target
-          resumeAt.current = 0
-        }}
-        onSeeked={e => {
-          const el = e.currentTarget
-          if (Number(el.dataset.loadId) !== loadRequestId.current || pendingSeek.current === null || Math.abs(el.currentTime - pendingSeek.current) > 1) return
-          pendingSeek.current = null
-          if (!el.paused) syncProgress()
-        }}
-        onWaiting={() => setLoading(true)}
-        onPlaying={() => {
-          setLoading(false)
-          const loadId = Number(audio.current?.dataset.loadId)
-          if (loadId !== loadRequestId.current) return
-          const trackId = Number(audio.current?.dataset.trackId)
-          if (Number.isSafeInteger(trackId) && trackId > 0 && reportedTrackId.current !== trackId) {
-            reportedTrackId.current = trackId
-            void fetch('/api/music/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trackId }), keepalive: true })
-              .then((response) => { if (response.ok && loadRequestId.current === loadId) syncProgress() })
-              .catch(() => undefined)
-          }
-        }}
-        onEnded={() => { syncProgress(true); if (repeat === 'one' && audio.current) { reportedTrackId.current = null; audio.current.currentTime = 0; audio.current.play().catch(() => undefined) } else next() }}
-        onError={() => { setLoading(false); setPlaying(false); if (current) void explainFailure(current) }}
+      <PlaybackElement audio={audio} current={current} fa={fa} duration={length} loadRequestId={loadRequestId} reportedTrackId={reportedTrackId}
+        resumeAt={resumeAt} pendingSeek={pendingSeek} progressSyncAt={progressSyncAt} syncProgress={syncProgress}
+        setPlaying={setPlaying} setTime={setTime} setLength={setLength} setLoading={setLoading}
+        repeat={repeat} next={next} explainFailure={explainFailure}
       />
-      {current && (
-        <div className="mu-player" role="region" aria-label={fa ? 'پخش‌کننده موزیک' : 'Music player'} data-playing={playing || undefined}>
-          {current.cover && <div className="mu-player-glow" aria-hidden="true" style={{ backgroundImage: `url("${encodeURI(current.cover)}")` }} />}
-          <div className="mu-player-progress" aria-hidden="true"><span style={{ width: `${length ? (time / length) * 100 : 0}%` }} /></div>
-          <div className="mu-player-inner">
-            <Link href={contentPath('track', current.slug, { artist: current.artistSlug })} className="mu-player-meta">
-              {current.cover ? <img src={sized(current.cover, 160)} srcSet={srcSet(current.cover, 160)} alt="" className={playing ? 'is-spinning' : ''} /> : <span className="mu-player-noart"><PlayerIcon name="note" /></span>}
-              <span><b>{current.title}</b><small>{current.artist}</small></span>
-            </Link>
-            <div className="mu-player-center">
-              <div className="mu-player-buttons">
-                <button type="button" className={`mu-ic${shuffle ? ' is-on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label={fa ? 'پخش تصادفی' : 'Shuffle'} title={fa ? 'پخش تصادفی' : 'Shuffle'}><PlayerIcon name="shuffle" size={18} /></button>
-                <button type="button" className="mu-ic" onClick={prev} aria-label={fa ? 'قبلی' : 'Previous'}><PlayerIcon name="prev" /></button>
-                <button type="button" className="mu-play-main" onClick={toggle} aria-label={playing ? (fa ? 'توقف' : 'Pause') : (fa ? 'پخش' : 'Play')}>{loading ? <span className="mu-spinner" /> : <PlayerIcon name={playing ? 'pause' : 'play'} size={22} />}</button>
-                <button type="button" className="mu-ic" onClick={next} aria-label={fa ? 'بعدی' : 'Next'}><PlayerIcon name="next" /></button>
-                <button type="button" className={`mu-ic mu-mobile-queue-button${showQueue ? ' is-on' : ''}`} onClick={() => setShowQueue(!showQueue)} aria-label={fa ? 'صف پخش' : 'Queue'} aria-expanded={showQueue}><PlayerIcon name="queue" /></button>
-                <button type="button" className={`mu-ic${repeat !== 'off' ? ' is-on' : ''}`} onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')} aria-label={fa ? 'تکرار' : 'Repeat'} title={fa ? 'تکرار' : 'Repeat'}><PlayerIcon name={repeat === 'one' ? 'repeatOne' : 'repeat'} size={18} /></button>
-              </div>
-              <div className="mu-player-seek" dir="ltr">
-                <span>{fmt(time)}</span>
-                <input type="range" min={0} max={length || current.duration || 0} step={1} value={Math.min(time, length || time)} onChange={(e) => {
-                  if (audio.current) {
-                    pendingSeek.current = null
-                    audio.current.currentTime = Number(e.target.value)
-                  }
-                }} aria-label={fa ? 'موقعیت پخش' : 'Seek'} />
-                <span>{fmt(length || current.duration)}</span>
-              </div>
-            </div>
-            <div className="mu-player-side">
-              <TrackActions trackId={current.id} title={current.title} />
-              {current.hasHq && <button type="button" className={`mu-hq${hq && !lowData ? ' is-on' : ''}`} aria-pressed={hq && !lowData} disabled={lowData && !hq} onClick={() => { const on = lowData ? false : !hq; setHq(on); writePref('mu.hq', on ? '1' : '0'); load(current, on) }} title={lowData ? (fa ? 'کیفیت بالای قبلی را می‌توانید خاموش کنید' : 'Turn off the previously selected high quality') : fa ? 'کیفیت ۳۲۰' : '320 kbps'}>320</button>}
-              <button type="button" className="mu-ic" onClick={() => void download(current)} aria-label={fa ? 'دانلود' : 'Download'} title={fa ? 'دانلود' : 'Download'}><PlayerIcon name="download" /></button>
-              <button type="button" className={`mu-ic${showQueue ? ' is-on' : ''}`} onClick={() => setShowQueue(!showQueue)} aria-label={fa ? 'صف پخش' : 'Queue'} title={fa ? 'صف پخش' : 'Queue'} aria-expanded={showQueue}><PlayerIcon name="queue" /></button>
-              <input className="mu-volume" dir="ltr" type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => { const v = Number(e.target.value); setVolume(v); writePref('mu.volume', String(v)) }} aria-label={fa ? 'صدا' : 'Volume'} />
-              <button type="button" className="mu-ic mu-close" onClick={() => { if (!audio.current?.ended) syncProgress(); loadRequestId.current++; audio.current?.pause(); audio.current?.removeAttribute('src'); audio.current?.removeAttribute('data-track-id'); setQueue([]); setTime(0); setLock(null) }} aria-label={fa ? 'بستن' : 'Close'}><PlayerIcon name="close" size={18} /></button>
-            </div>
-          </div>
-          {notice && <div className="mu-player-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label={fa ? 'بستن پیام' : 'Dismiss'}><PlayerIcon name="close" size={16} /></button></div>}
-          {lock && (
-            <div className="mu-player-lock" role="alert">
-              <span className="vip-crown">♛</span>
-              <div><b>{lock.reason === 'login' ? (fa ? 'برای پخش وارد شوید' : 'Sign in to listen') : lock.reason === 'buy' ? (fa ? 'این آهنگ فروشی است' : 'This track is for sale') : (fa ? 'این آهنگ مخصوص اعضای VIP است' : 'This track is for VIP members')}</b><small>{lock.track.title} — {lock.track.artist}</small></div>
-              <Link className="btn btn-primary btn-sm" href={lock.reason === 'login' ? `/login?next=${encodeURIComponent(`/music/track/${lock.track.slug}`)}` : lock.reason === 'buy' ? `/music/track/${lock.track.slug}#buy` : '/vip'}>{lock.reason === 'login' ? (fa ? 'ورود' : 'Sign in') : lock.reason === 'buy' ? (fa ? 'خرید' : 'Buy') : (fa ? 'عضویت VIP' : 'Go VIP')}</Link>
-            </div>
-          )}
-          {showQueue && (
-            <div className="mu-queue">
-              <header>
-                <div><b>{fa ? 'صف پخش' : 'Up next'}</b><small>{fa ? `${(index + 1).toLocaleString('fa-IR')} از ${queue.length.toLocaleString('fa-IR')} آهنگ` : `${index + 1} of ${queue.length}`}</small></div>
-                <button type="button" className="mu-ic" onClick={() => setShowQueue(false)} aria-label={fa ? 'بستن صف پخش' : 'Close queue'}><PlayerIcon name="close" size={16} /></button>
-              </header>
-              <ol>{queue.map((track, i) => (
-                <li key={`${track.id}-${i}`} className={i === index ? 'is-current' : i < index ? 'is-played' : ''}>
-                  <button type="button" onClick={() => play(queue, i)} aria-current={i === index ? 'true' : undefined}>
-                    <i className="mu-queue-no">{i === index && playing ? <span className="mu-eq" aria-hidden="true"><b /><b /><b /></span> : (i + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}</i>
-                    {track.cover ? <img src={sized(track.cover, 160, lowData)} alt="" loading="lazy" srcSet={lowData ? undefined : srcSet(track.cover, 160)} /> : <span className="mu-player-noart"><PlayerIcon name="note" size={16} /></span>}<span><b>{track.title}</b><small>{track.artist}</small></span>{track.access === 'MEMBERS' && <em className="vip-dot">VIP</em>}
-                  </button>
-                </li>
-              ))}</ol>
-            </div>
-          )}
-        </div>
-      )}
+      {current && <MusicPlayerBar
+        current={current} queue={queue} index={index} playing={playing} time={time} length={length}
+        loading={loading} fa={fa} lowData={lowData} volume={volume} hq={hq} repeat={repeat}
+        shuffle={shuffle} showQueue={showQueue} lock={lock} notice={notice}
+        play={play} next={next} prev={prev} toggle={toggle} setShowQueue={setShowQueue} setRepeat={setRepeat} setShuffle={setShuffle}
+        seek={position => { if (audio.current) { pendingSeek.current = null; audio.current.currentTime = position } }}
+        changeVolume={value => { setVolume(value); writePref('mu.volume', String(value)) }}
+        changeQuality={() => { const on = !lowData && !hq; setHq(on); writePref('mu.hq', on ? '1' : '0'); void load(current, on) }}
+        close={() => {
+          if (!audio.current?.ended) syncProgress()
+          loadRequestId.current++
+          audio.current?.pause()
+          audio.current?.removeAttribute('src')
+          audio.current?.removeAttribute('data-track-id')
+          setQueue([])
+          setTime(0)
+          setLock(null)
+        }}
+        download={() => void download(current)} dismissNotice={() => setNotice('')}
+      />}
     </PlayerContext.Provider>
+  )
+}
+
+function useTrackRequests(fa: boolean, setLock: (value: Lock) => void, setNotice: (value: string) => void) {
+  /** The audio element only says "error"; ask the server why so the visitor (and the admin) see the real cause. */
+  const explainFailure = useCallback(async (track: PlayerTrack) => {
+    const generic = fa ? 'پخش این آهنگ ممکن نشد.' : 'This track could not be played.'
+    setNotice(generic)
+    try {
+      // Not followed: a direct link to another host cannot be fetched from the page (CSP); it is the browser's own load that failed.
+      const res = await fetch(`/api/media/track/${track.id}`, { headers: { Range: 'bytes=0-1', accept: '*/*' }, cache: 'no-store', redirect: 'manual' })
+      if (res.type === 'opaqueredirect') { setNotice(fa ? 'مرورگر نتوانست فایل را از سرور فایل بگیرد (لینک مستقیم). احتمالاً آن سرور دسترسی را رد می‌کند یا فایل معتبر نیست.' : 'The browser could not load the file from its server (direct link).'); return }
+      const reason = lockReason(res.status)
+      if (reason) { setLock({ reason, track }); setNotice(''); return }
+      if (res.status === 503 && (await res.clone().json().catch(() => null))?.error === 'MAINTENANCE') setNotice(fa ? 'بخش موزیک در حال به‌روزرسانی است؛ کمی بعد دوباره امتحان کنید.' : 'Music is being updated. Please try again soon.')
+      else if (res.status === 404 || res.status === 410) setNotice(fa ? 'فایل این آهنگ روی سرور پیدا نشد یا حذف شده است.' : 'The audio file was not found on its server.')
+      else if (res.status >= 500) setNotice(fa ? 'سرور فایل صوتی در حال حاضر در دسترس نیست؛ کمی بعد دوباره تلاش کنید.' : 'The audio server is unreachable right now — try again shortly.')
+      else if (res.ok) {
+        const type = res.headers.get('content-type') || ''
+        setNotice(/^audio\/|octet-stream/.test(type) ? generic : fa ? `فایل صوتی معتبر نیست (نوع: ${type.split(';')[0] || 'نامشخص'}). لینک آهنگ را در پنل بررسی کنید.` : `The file is not audio (${type || 'unknown type'}).`)
+      }
+      await res.body?.cancel().catch(() => undefined)
+    } catch { /* keep the generic message */ }
+  }, [fa, setLock, setNotice])
+
+  /** Downloads go through a freshly signed link (download protection) or the VIP/login gate. */
+  const download = useCallback(async (track: PlayerTrack) => {
+    const res = await fetch(`/api/media/track/${track.id}?dl=1&issue=1`, { headers: { accept: 'application/json' } }).catch(() => null)
+    const reason = res ? lockReason(res.status) : null
+    if (reason) { setLock({ reason, track }); return }
+    const data = res?.ok ? await res.json().catch(() => null) : null
+    if (typeof data?.href === 'string' && data.href.startsWith('/api/media/track/')) window.location.assign(data.href)
+    else setNotice(fa ? 'دانلود انجام نشد؛ دوباره امتحان کنید.' : 'Download failed — please try again.')
+  }, [fa, setLock, setNotice])
+  return { download, explainFailure }
+}
+
+type BarProps = Pick<PlayerState, 'queue' | 'playing' | 'play' | 'toggle' | 'next' | 'prev'> & {
+  current: PlayerTrack
+  index: number
+  time: number
+  length: number
+  fa: boolean
+  lowData: boolean
+  volume: number
+  hq: boolean
+  repeat: 'off' | 'all' | 'one'
+  shuffle: boolean
+  showQueue: boolean
+  lock: Lock
+  notice: string
+  loading: boolean
+  setShowQueue: (value: boolean) => void
+  setRepeat: (value: 'off' | 'all' | 'one') => void
+  setShuffle: (value: boolean) => void
+  seek: (position: number) => void
+  changeVolume: (volume: number) => void
+  changeQuality: () => void
+  close: () => void
+  download: () => void
+  dismissNotice: () => void
+}
+
+function MusicPlayerBar({
+  current, queue, index, playing, time, length, fa, lowData, volume, hq, repeat, shuffle,
+  showQueue, lock, notice, loading, play, next, prev, toggle, setShowQueue, setRepeat, setShuffle,
+  seek, changeVolume, changeQuality, close, download, dismissNotice,
+}: BarProps) {
+  return (
+    <div className="mu-player" role="region" aria-label={fa ? 'پخش‌کننده موزیک' : 'Music player'} data-playing={playing || undefined}>
+      {current.cover && <div className="mu-player-glow" aria-hidden="true" style={{ backgroundImage: `url("${encodeURI(current.cover)}")` }} />}
+      <div className="mu-player-progress" aria-hidden="true"><span style={{ width: `${length ? (time / length) * 100 : 0}%` }} /></div>
+      <div className="mu-player-inner">
+        <Link href={contentPath('track', current.slug, { artist: current.artistSlug })} className="mu-player-meta" aria-label={`${current.title} — ${current.artist} · ${fa ? 'مشخصات و متن آهنگ در صورت وجود' : 'Track details and lyrics when available'}`}>
+          {current.cover ? <img src={sized(current.cover, 160)} srcSet={srcSet(current.cover, 160)} alt="" className={playing ? 'is-spinning' : ''} /> : <span className="mu-player-noart"><PlayerIcon name="note" /></span>}
+          <span><b>{current.title}</b><small>{current.artist}</small></span>
+        </Link>
+        <PlaybackControls current={current} fa={fa} shuffle={shuffle} setShuffle={setShuffle} prev={prev} toggle={toggle} playing={playing} loading={loading} next={next} showQueue={showQueue} setShowQueue={setShowQueue} repeat={repeat} setRepeat={setRepeat} time={time} length={length} seek={seek} />
+        <PlaybackActions current={current} fa={fa} lowData={lowData} volume={volume} hq={hq} showQueue={showQueue} setShowQueue={setShowQueue} changeVolume={changeVolume} changeQuality={changeQuality} close={close} download={download} />
+      </div>
+      {notice && <div className="mu-player-notice" role="status">{notice}<button type="button" onClick={dismissNotice} aria-label={fa ? 'بستن پیام' : 'Dismiss'}><PlayerIcon name="close" size={16} /></button></div>}
+      {lock && <PlaybackLock lock={lock} fa={fa}/>}
+      {showQueue && <PlaybackQueue queue={queue} index={index} fa={fa} lowData={lowData} playing={playing} play={play} setShowQueue={setShowQueue} />}
+    </div>
+  )
+}
+
+const CONTROL_TEXT = {
+  fa: {
+    shuffle: 'پخش تصادفی', previous: 'قبلی', play: 'پخش', pause: 'توقف', next: 'بعدی', queue: 'صف پخش', repeat: 'تکرار', seek: 'موقعیت پخش', download: 'دانلود', volume: 'صدا', close: 'بستن', quality: 'کیفیت ۳۲۰', turnOffQuality: 'کیفیت بالای قبلی را می‌توانید خاموش کنید'
+  },
+  en: {
+    shuffle: 'Shuffle', previous: 'Previous', play: 'Play', pause: 'Pause', next: 'Next', queue: 'Queue', repeat: 'Repeat', seek: 'Seek', download: 'Download', volume: 'Volume', close: 'Close', quality: '320 kbps', turnOffQuality: 'Turn off the previously selected high quality'
+  },
+}
+
+function PlaybackControls({
+  current, fa, shuffle, setShuffle, prev, toggle, playing, loading, next, showQueue, setShowQueue, repeat, setRepeat, time, length, seek,
+}: Pick<BarProps, 'current' | 'fa' | 'shuffle' | 'setShuffle' | 'prev' | 'toggle' | 'playing' | 'loading' | 'next' | 'showQueue' | 'setShowQueue' | 'repeat' | 'setRepeat' | 'time' | 'length' | 'seek'>) {
+  const text = CONTROL_TEXT[fa ? 'fa' : 'en']
+  return (
+    <div className="mu-player-center">
+      <div className="mu-player-buttons">
+        <button type="button" className={`mu-ic${shuffle ? ' is-on' : ''}`} onClick={() => setShuffle(!shuffle)} aria-label={text.shuffle} title={text.shuffle}><PlayerIcon name="shuffle" size={18} /></button>
+        <button type="button" className="mu-ic" onClick={prev} aria-label={text.previous}><PlayerIcon name="prev" /></button>
+        <button type="button" className="mu-play-main" onClick={toggle} aria-label={playing ? text.pause : text.play}>{loading ? <span className="mu-spinner" /> : <PlayerIcon name={playing ? 'pause' : 'play'} size={22} />}</button>
+        <button type="button" className="mu-ic" onClick={next} aria-label={text.next}><PlayerIcon name="next" /></button>
+        <button type="button" className={`mu-ic mu-mobile-queue-button${showQueue ? ' is-on' : ''}`} onClick={() => setShowQueue(!showQueue)} aria-label={text.queue} aria-expanded={showQueue}><PlayerIcon name="queue" /></button>
+        <button type="button" className={`mu-ic${repeat !== 'off' ? ' is-on' : ''}`} onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')} aria-label={text.repeat} title={text.repeat}><PlayerIcon name={repeat === 'one' ? 'repeatOne' : 'repeat'} size={18} /></button>
+      </div>
+      <div className="mu-player-seek" dir="ltr">
+        <span>{fmt(time)}</span>
+        <input type="range" min={0} max={length || current.duration || 0} step={1} value={Math.min(time, length || time)} onChange={e => seek(Number(e.target.value))} aria-label={text.seek} />
+        <span>{fmt(length || current.duration)}</span>
+      </div>
+    </div>
+  )
+}
+
+function PlaybackActions({
+  current, fa, lowData, volume, hq, showQueue, setShowQueue, changeVolume, changeQuality, close, download,
+}: Pick<BarProps, 'current' | 'fa' | 'lowData' | 'volume' | 'hq' | 'showQueue' | 'setShowQueue' | 'changeVolume' | 'changeQuality' | 'close' | 'download'>) {
+  const text = CONTROL_TEXT[fa ? 'fa' : 'en']
+  return (
+    <div className="mu-player-side">
+      <TrackActions trackId={current.id} title={current.title} />
+      {current.hasHq && <button type="button" className={`mu-hq${hq && !lowData ? ' is-on' : ''}`} aria-pressed={hq && !lowData} disabled={lowData && !hq} onClick={changeQuality} title={lowData ? text.turnOffQuality : text.quality}>320</button>}
+      <button type="button" className="mu-ic" onClick={download} aria-label={text.download} title={text.download}><PlayerIcon name="download" /></button>
+      <button type="button" className={`mu-ic${showQueue ? ' is-on' : ''}`} onClick={() => setShowQueue(!showQueue)} aria-label={text.queue} title={text.queue} aria-expanded={showQueue}><PlayerIcon name="queue" /></button>
+      <input className="mu-volume" dir="ltr" type="range" min={0} max={1} step={0.05} value={volume} onChange={e => changeVolume(Number(e.target.value))} aria-label={text.volume} />
+      <button type="button" className="mu-ic mu-close" onClick={close} aria-label={text.close}><PlayerIcon name="close" size={18} /></button>
+    </div>
+  )
+}
+
+function PlaybackLock({ lock, fa }: { lock: NonNullable<Lock>; fa: boolean }) {
+  const copy = {
+    login: fa ? ['برای پخش وارد شوید', 'ورود'] : ['Sign in to listen', 'Sign in'],
+    buy: fa ? ['این آهنگ فروشی است', 'خرید'] : ['This track is for sale', 'Buy'],
+    vip: fa ? ['این آهنگ مخصوص اعضای VIP است', 'عضویت VIP'] : ['This track is for VIP members', 'Go VIP'],
+  }
+  const trackPath = `/music/track/${lock.track.slug}`
+  const paths = { login: `/login?next=${encodeURIComponent(trackPath)}`, buy: `${trackPath}#buy`, vip: '/vip' }
+  const text = copy[lock.reason]
+  const href = paths[lock.reason]
+  return (
+    <div className="mu-player-lock" role="alert">
+      <span className="vip-crown">♛</span>
+      <div><b>{text[0]}</b><small>{lock.track.title} — {lock.track.artist}</small></div>
+      <Link className="btn btn-primary btn-sm" href={href}>{text[1]}</Link>
+    </div>
+  )
+}
+
+function PlaybackQueue({ queue, index, fa, lowData, playing, play, setShowQueue }: Pick<BarProps, 'queue' | 'index' | 'fa' | 'lowData' | 'playing' | 'play' | 'setShowQueue'>) {
+  const entries = useMemo(() => keyedItems(queue, track => track.id), [queue])
+  return (
+    <div className="mu-queue">
+      <header>
+        <div><b>{fa ? 'صف پخش' : 'Up next'}</b><small>{fa ? `${(index + 1).toLocaleString('fa-IR')} از ${queue.length.toLocaleString('fa-IR')} آهنگ` : `${index + 1} of ${queue.length}`}</small></div>
+        <button type="button" className="mu-ic" onClick={() => setShowQueue(false)} aria-label={fa ? 'بستن صف پخش' : 'Close queue'}><PlayerIcon name="close" size={16} /></button>
+      </header>
+      <ol>{entries.map(({ value: track, key }, i) => (
+        <li key={key} className={i === index ? 'is-current' : i < index ? 'is-played' : ''}>
+          <button type="button" onClick={() => play(queue, i)} aria-current={i === index ? 'true' : undefined}>
+            <i className="mu-queue-no">{i === index && playing ? <span className="mu-eq" aria-hidden="true"><b /><b /><b /></span> : (i + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}</i>
+            {track.cover ? <img src={sized(track.cover, 160, lowData)} alt="" loading="lazy" srcSet={lowData ? undefined : srcSet(track.cover, 160)} /> : <span className="mu-player-noart"><PlayerIcon name="note" size={16} /></span>}<span><b>{track.title}</b><small>{track.artist}</small></span>{track.access === 'MEMBERS' && <em className="vip-dot">VIP</em>}
+          </button>
+        </li>
+      ))}</ol>
+    </div>
+  )
+}
+
+function attachCaptionTrack(element: HTMLTrackElement, vtt: string) {
+  const url = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
+  element.src = url
+  return () => {
+    URL.revokeObjectURL(url)
+    element.removeAttribute('src')
+  }
+}
+
+function PlaybackElement({
+  fa, audio, current, duration, loadRequestId, reportedTrackId, resumeAt, pendingSeek, progressSyncAt, syncProgress,
+  setPlaying, setTime, setLength, setLoading, repeat, next, explainFailure,
+}: {
+  fa: boolean
+  duration: number
+  audio: React.RefObject<HTMLAudioElement | null>
+  current: PlayerTrack | null
+  loadRequestId: React.RefObject<number>
+  reportedTrackId: React.RefObject<number | null>
+  resumeAt: React.RefObject<number>
+  pendingSeek: React.RefObject<number | null>
+  progressSyncAt: React.RefObject<number>
+  syncProgress: (completed?: boolean) => void
+  setPlaying: (value: boolean) => void
+  setTime: (value: number) => void
+  setLength: (value: number) => void
+  setLoading: (value: boolean) => void
+  repeat: BarProps['repeat']
+  next: () => void
+  explainFailure: (track: PlayerTrack) => Promise<void>
+}) {
+  // Identify the music for text-track consumers. Lyrics remain on the access-checked track page.
+  const captions = useRef<HTMLTrackElement>(null)
+  useEffect(() => {
+    const element = captions.current
+    if (!element || !current) return
+    const end = Number.isFinite(duration) && duration > 0 ? duration : current.duration
+    if (!Number.isFinite(end) || end <= 0) return
+    const two = (n: number) => String(n).padStart(2, '0')
+    const stamp = `${two(Math.floor(end / 3600))}:${two(Math.floor(end / 60) % 60)}:${two(Math.floor(end) % 60)}.${String(Math.floor(end * 1000) % 1000).padStart(3, '0')}`
+    const text = `${fa ? 'موسیقی' : 'Music'}: ${current.title} — ${current.artist}`
+      .replace(/[\r\n\0]+/g, ' ').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    const vtt = `WEBVTT\n\n00:00:00.000 --> ${stamp}\n${text}\n`
+    if (element.track.mode === 'disabled') element.track.mode = 'hidden'
+    return attachCaptionTrack(element, vtt)
+  }, [current, duration, fa])
+  return (
+    <audio
+      ref={audio}
+      preload="none"
+      onPlay={() => setPlaying(true)}
+      onPause={() => { setPlaying(false); if (!audio.current?.ended && reportedTrackId.current === Number(audio.current?.dataset.trackId)) syncProgress() }}
+      onTimeUpdate={(e) => { setTime(e.currentTarget.currentTime); if (!e.currentTarget.paused && Date.now() - progressSyncAt.current >= 15_000) syncProgress() }}
+      onDurationChange={(e) => setLength(e.currentTarget.duration)}
+      onLoadedMetadata={e => {
+        const el = e.currentTarget
+        if (Number(el.dataset.loadId) !== loadRequestId.current || resumeAt.current <= 0 || !Number.isFinite(el.duration)) return
+        const target = Math.min(resumeAt.current, Math.max(0, el.duration - 1))
+        pendingSeek.current = target > 0 ? target : null
+        el.currentTime = target
+        resumeAt.current = 0
+      }}
+      onSeeked={e => {
+        const el = e.currentTarget
+        if (Number(el.dataset.loadId) !== loadRequestId.current || pendingSeek.current === null || Math.abs(el.currentTime - pendingSeek.current) > 1) return
+        pendingSeek.current = null
+        if (!el.paused) syncProgress()
+      }}
+      onWaiting={() => setLoading(true)}
+      onPlaying={() => {
+        setLoading(false)
+        const loadId = Number(audio.current?.dataset.loadId)
+        if (loadId !== loadRequestId.current) return
+        const trackId = Number(audio.current?.dataset.trackId)
+        if (Number.isSafeInteger(trackId) && trackId > 0 && reportedTrackId.current !== trackId) {
+          reportedTrackId.current = trackId
+          void fetch('/api/music/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trackId }), keepalive: true })
+            .then((response) => { if (response.ok && loadRequestId.current === loadId) syncProgress() })
+            .catch(() => undefined)
+        }
+      }}
+      onEnded={() => { syncProgress(true); if (repeat === 'one' && audio.current) { reportedTrackId.current = null; audio.current.currentTime = 0; audio.current.play().catch(() => undefined) } else next() }}
+      onError={() => { setLoading(false); setPlaying(false); if (current) void explainFailure(current) }}
+    >
+      <track ref={captions} kind="captions" srcLang={fa ? 'fa' : 'en'} label={fa ? 'نام آهنگ و هنرمند' : 'Track and artist'} />
+    </audio>
   )
 }

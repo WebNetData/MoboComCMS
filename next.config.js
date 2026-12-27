@@ -33,5 +33,27 @@ const nextConfig = {
 // Development and production output must not overwrite each other during preview.
 module.exports = (phase) => ({
   ...nextConfig,
+  // A local preview traverses many unrelated sections. Keep hot routes, but let
+  // Webpack retire inactive entries and use Node's module cache for server-only SDKs.
+  ...(phase === 'phase-development-server' ? {
+    onDemandEntries: { maxInactiveAge: 65_000, pagesBufferLength: 3 },
+    // Next already caches development modules in memory with generation-based
+    // eviction. Persisting the server graph as well builds multi-GB packs while
+    // routes are being compiled. Keep the smaller compressed browser cache.
+    ...(!process.env.TURBOPACK ? {
+      webpack(config, { isServer }) {
+        if (config.cache?.type === 'filesystem') {
+          if (isServer) config.cache = false
+          else config.cache.allowCollectingMemory = true
+        }
+        config.parallelism = Math.min(config.parallelism ?? 100, 24)
+        return config
+      },
+    } : {}),
+    serverExternalPackages: [
+      ...nextConfig.serverExternalPackages,
+      '@anthropic-ai/sdk', 'imapflow', 'mailparser', 'nodemailer', 'web-push', 'sanitize-html', 'qrcode', 'hls.js', 'bcryptjs',
+    ],
+  } : {}),
   distDir: phase === 'phase-development-server' ? '.next-dev' : '.next',
 })

@@ -1,3 +1,5 @@
+@import './shared-form-controls.css';
+
 /* ============================================================
    Store admin (sa-): dashboard, orders, products, product editor,
    inventory, brands, customers and storefront settings.
@@ -496,16 +498,11 @@ tr.is-off { opacity: .6; }
 .fx-provider:focus-within { outline: 2px solid var(--sa-accent); outline-offset: 2px; }
 .fx-currencies { display: flex; flex-wrap: wrap; gap: 6px; border: 0; padding: 0; margin: 0; }
 .fx-currencies legend { font-size: 13px; color: var(--sa-muted); margin-bottom: 6px; }
-.fx-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--sa-line); border-radius: 8px; font-size: 13px; cursor: pointer; }
-.fx-chip input { margin: 0; }
-.fx-chip.is-on { border-color: var(--sa-accent); background: var(--sa-accent-soft); }
-.fx-chip span { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; }
 .fx-map { display: grid; gap: 6px; }
 .fx-map-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 8px; }
 .fx-map-row span { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .fx-test { padding: 10px 12px; border-radius: 10px; background: var(--sa-subtle); font-size: 13px; }
 .fx-test ul { margin: 6px 0 0; padding-inline-start: 18px; display: grid; gap: 2px; }
-.fx-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .fx-log { list-style: none; margin: 0; padding: 0; display: grid; }
 .fx-log li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--sa-line); font-size: 13px; }
 .fx-log li:last-child { border-bottom: 0; }

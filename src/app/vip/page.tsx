@@ -49,34 +49,13 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
   const currencies = [...new Set(plans.map((plan) => plan.currency))]
   const gatewayLists = await Promise.all(currencies.map((currency) => checkoutGatewayOptions(currency).catch(() => [])))
   const gateways = Object.fromEntries(currencies.map((currency, i) => [currency, gatewayLists[i]]))
-  const left = daysLeft(viewer.endsAt)
-  const benefits = [
-    cinema && { icon: '🎬', title: fa ? 'فیلم و سریال ویژه' : 'Exclusive films & series', text: fa ? 'دسترسی به عنوان‌ها و قسمت‌های مخصوص اعضا با همه کیفیت‌ها' : 'Members-only titles and episodes in every quality', href: '/cinema' },
-    music && { icon: '🎧', title: fa ? 'موزیک با کیفیت ۳۲۰' : '320 kbps music', text: fa ? 'پخش و دانلود با بالاترین کیفیت و آهنگ‌های اختصاصی' : 'Stream and download in top quality, plus exclusive tracks', href: '/music' },
-    games && { icon: '🎮', title: fa ? 'بازی‌های ویژه' : 'VIP games', text: fa ? 'لینک مستقیم بازی‌هایی که فقط برای اعضا منتشر می‌شوند' : 'Direct links to games released for members', href: '/games' },
-    store && { icon: '🏷', title: fa ? 'قیمت ویژه اعضا' : 'Member prices', text: fa ? 'محصولات و پلن‌ها با قیمت کمتر و کدهای تخفیف اختصاصی' : 'Lower prices and exclusive discount codes', href: '/products' },
-    journal && { icon: '📰', title: fa ? 'مطالب ویژه مجله' : 'Premium articles', text: fa ? 'خواندن کامل مقاله‌ها و آموزش‌های مخصوص اعضا' : 'Read members-only articles and guides in full', href: '/blog' },
-    { icon: '⚡', title: fa ? 'فعال‌سازی فوری' : 'Instant activation', text: fa ? 'پرداخت با کیف پول یا درگاه؛ روزهای جدید روی اشتراک فعلی اضافه می‌شود' : 'Pay with wallet or gateway; new days stack on top', href: '' },
-  ].filter(Boolean) as { icon: string; title: string; text: string; href: string }[]
+  const benefits = membershipBenefits(fa, { music, cinema, games, store, journal })
   const faq = vipLandingFaq(locale)
 
   return (
     <MediaShell section="vip">
       {markup}
-      <section className="vip-hero">
-        <div className="vip-hero-glow" aria-hidden="true" />
-        <div className="container vip-hero-inner">
-          <span className="vip-hero-crown" aria-hidden="true">♛</span>
-          <span className="md-eyebrow">{fa ? 'اشتراک ویژه' : 'Membership'}</span>
-          <h1>{fa ? 'همه چیز، بدون محدودیت' : 'Everything. No limits.'}</h1>
-          <p>{fa ? 'یک اشتراک برای فیلم، سریال، موزیک، بازی، مطالب ویژه و قیمت‌های مخصوص اعضا.' : 'One membership for films, series, music, games, premium articles and member-only prices.'}</p>
-          {viewer.member ? (
-            <div className="vip-status is-active"><b>♛ {fa ? 'شما عضو ویژه هستید' : 'You are a VIP member'}</b><span>{fa ? `${left.toLocaleString('fa-IR')} روز باقی‌مانده · تا ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('fa-IR') : ''}` : `${left} days left · until ${viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString('en-US') : ''}`}</span><Link href={membershipAccountPath(locale)}>{fa ? 'مدیریت اشتراک' : 'Manage membership'}</Link></div>
-          ) : viewer.userId ? null : (
-            <div className="vip-status"><span>{fa ? 'قبلاً عضو شده‌اید؟' : 'Already a member?'}</span><Link href={authEntryHref('/login', pricingPath)}>{fa ? 'وارد شوید' : 'Sign in'}</Link></div>
-          )}
-        </div>
-      </section>
+      <MembershipHero viewer={viewer} locale={locale} pricingPath={pricingPath} />
       <div className="container md-body">
         <section className="vip-section" id="plans">
           <header className="vip-section-head"><h2>{viewer.member ? (fa ? 'تمدید اشتراک' : 'Extend your membership') : (fa ? 'پلن خود را انتخاب کنید' : 'Choose your plan')}</h2></header>
@@ -97,5 +76,48 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
         </section>
       </div>
     </MediaShell>
+  )
+}
+
+function MembershipHero({ viewer, locale, pricingPath }: { viewer: Awaited<ReturnType<typeof getViewer>>; locale: Awaited<ReturnType<typeof getServerLocale>>; pricingPath: string }) {
+  const fa = locale === 'fa'
+
+  return (
+      <section className="vip-hero">
+        <div className="vip-hero-glow" aria-hidden="true" />
+        <div className="container vip-hero-inner">
+          <span className="vip-hero-crown" aria-hidden="true">♛</span>
+          <span className="md-eyebrow">{fa ? 'اشتراک ویژه' : 'Membership'}</span>
+          <h1>{fa ? 'همه چیز، بدون محدودیت' : 'Everything. No limits.'}</h1>
+          <p>{fa ? 'یک اشتراک برای فیلم، سریال، موزیک، بازی، مطالب ویژه و قیمت‌های مخصوص اعضا.' : 'One membership for films, series, music, games, premium articles and member-only prices.'}</p>
+          <MembershipStatus viewer={viewer} locale={locale} pricingPath={pricingPath} />
+        </div>
+      </section>
+  )
+}
+
+function membershipBenefits(fa: boolean, { music, cinema, games, store, journal }: Record<'music' | 'cinema' | 'games' | 'store' | 'journal', boolean>) {
+  return [
+    cinema && { icon: '🎬', title: fa ? 'فیلم و سریال ویژه' : 'Exclusive films & series', text: fa ? 'دسترسی به عنوان‌ها و قسمت‌های مخصوص اعضا با همه کیفیت‌ها' : 'Members-only titles and episodes in every quality', href: '/cinema' },
+    music && { icon: '🎧', title: fa ? 'موزیک با کیفیت ۳۲۰' : '320 kbps music', text: fa ? 'پخش و دانلود با بالاترین کیفیت و آهنگ‌های اختصاصی' : 'Stream and download in top quality, plus exclusive tracks', href: '/music' },
+    games && { icon: '🎮', title: fa ? 'بازی‌های ویژه' : 'VIP games', text: fa ? 'لینک مستقیم بازی‌هایی که فقط برای اعضا منتشر می‌شوند' : 'Direct links to games released for members', href: '/games' },
+    store && { icon: '🏷', title: fa ? 'قیمت ویژه اعضا' : 'Member prices', text: fa ? 'محصولات و پلن‌ها با قیمت کمتر و کدهای تخفیف اختصاصی' : 'Lower prices and exclusive discount codes', href: '/products' },
+    journal && { icon: '📰', title: fa ? 'مطالب ویژه مجله' : 'Premium articles', text: fa ? 'خواندن کامل مقاله‌ها و آموزش‌های مخصوص اعضا' : 'Read members-only articles and guides in full', href: '/blog' },
+    { icon: '⚡', title: fa ? 'فعال‌سازی فوری' : 'Instant activation', text: fa ? 'پرداخت با کیف پول یا درگاه؛ روزهای جدید روی اشتراک فعلی اضافه می‌شود' : 'Pay with wallet or gateway; new days stack on top', href: '' },
+  ].filter(Boolean) as { icon: string; title: string; text: string; href: string }[]
+}
+
+function MembershipStatus({ viewer, locale, pricingPath }: { viewer: Awaited<ReturnType<typeof getViewer>>; locale: Awaited<ReturnType<typeof getServerLocale>>; pricingPath: string }) {
+  const fa = locale === 'fa'
+  if (!viewer.member) {
+    if (viewer.userId) return null
+    return (
+      <div className="vip-status"><span>{fa ? 'قبلاً عضو شده‌اید؟' : 'Already a member?'}</span><Link href={authEntryHref('/login', pricingPath)}>{fa ? 'وارد شوید' : 'Sign in'}</Link></div>
+    )
+  }
+  const left = daysLeft(viewer.endsAt)
+  const until = viewer.endsAt ? new Date(viewer.endsAt).toLocaleDateString(fa ? 'fa-IR' : 'en-US') : ''
+  return (
+    <div className="vip-status is-active"><b>♛ {fa ? 'شما عضو ویژه هستید' : 'You are a VIP member'}</b><span>{fa ? `${left.toLocaleString('fa-IR')} روز باقی‌مانده · تا ${until}` : `${left} days left · until ${until}`}</span><Link href={membershipAccountPath(locale)}>{fa ? 'مدیریت اشتراک' : 'Manage membership'}</Link></div>
   )
 }

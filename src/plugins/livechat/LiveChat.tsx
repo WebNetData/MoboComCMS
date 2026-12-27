@@ -1,66 +1,112 @@
 'use client'
 
+import Link from '@/platform/routing/Link'
+import { keyedItems } from '@/shared/keyed-items'
 import { useHumanCheck } from '@/extensions/sdk/human-check'
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from 'react'
 import type { PluginProps } from '../types'
 import { usePathname } from '@/platform/routing/navigation'
 import { useTranslationDocument } from '@/i18n/TranslationDocument'
 import { chatShownOn, chatTextParts } from '@/extensions/sdk/livechat'
 
 type Message = { id: number; sender: 'VISITOR' | 'BOT' | 'AGENT' | 'SYSTEM'; body: string; at: string }
+function streamRecord(event: Event): Record<string, unknown> | null {
+  try {
+    const data: unknown = JSON.parse((event as MessageEvent).data)
+    return data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null
+  } catch {
+    return null
+  }
+}
+
+function isMessage(data: Record<string, unknown> | null): data is Message {
+  return !!data && Number.isSafeInteger(data.id) && typeof data.body === 'string' && typeof data.at === 'string'
+    && (data.sender === 'VISITOR' || data.sender === 'BOT' || data.sender === 'AGENT' || data.sender === 'SYSTEM')
+}
+
+async function pollChat(since: number, signal: AbortSignal) {
+  const response = await fetch(`/api/chat?since=${since}`, { cache: 'no-store', signal }).catch(() => null)
+  if (!response?.ok) return null
+  return await response.json().catch(() => null) as { status: string | null; messages: Message[] } | null
+}
+
+const noPollResult = () => null
+
+/** The poller owns the request and its timer for the lifetime of the subscriber. */
+function createChatPoller(enabled: boolean, delay: number, since: () => number) {
+  let latest: Awaited<ReturnType<typeof pollChat>> = null
+  function subscribe(notify: () => void) {
+    if (!enabled) return () => undefined
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    async function refresh() {
+      const data = await pollChat(since(), controller.signal)
+      if (controller.signal.aborted) return
+      timer = setTimeout(refresh, delay)
+      if (data) {
+        latest = data
+        notify()
+      }
+    }
+    timer = setTimeout(refresh, delay)
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }
+  return { subscribe, getSnapshot: () => latest }
+}
+
 type State = { places?: string[]; botName: string; welcome: string; online: boolean; offlineMessage: string; askContact: boolean; assistantEnabled?: boolean; continuous?: boolean; ticketUrl?: string; conversation: { status: string; rated: boolean; hasContact: boolean } | null; messages: Message[] }
 
 const STATUS: Record<string, string> = { BOT: 'پاسخ‌گویی با دستیار هوشمند', WAITING: 'در انتظار اپراتور', OPEN: 'اپراتور در گفت‌وگوست', CLOSED: 'گفت‌وگو بسته شد' }
-const time = (value: string) => new Date(value).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+const time = (value: string) => new Date(value).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone })
 
 /** Links to this site in chat text become clickable; everything else stays plain text. */
 function Text({ body }: { body: string }) {
-  return <>{chatTextParts(body).map((part, index) => part.href ? <a key={index} href={part.href}>{part.text}</a> : <span key={index}>{part.text}</span>)}</>
+  return <>{keyedItems(chatTextParts(body)).map(({ value: part, key }) => part.href ? <Link key={key} href={part.href}>{part.text}</Link> : <span key={key}>{part.text}</span>)}</>
 }
 
-export default function LiveChat({ locale }: PluginProps) {
-  const fa = locale === 'fa'
-  const human = useHumanCheck('message')
-  const pathname = usePathname()
-  const { scope, target } = useTranslationDocument()
-  const translatedGuest = scope === 'public' && Boolean(target)
+function ChatHeader({ current, state, close }: { current: string; state: State; close: () => void }) {
+  return <header className="lc-head">
+        <span className="lc-avatar" aria-hidden="true">{current === 'OPEN' ? '👤' : '✦'}</span>
+        <div><b>{current === 'OPEN' || current === 'WAITING' ? 'پشتیبانی آنلاین' : state.botName}</b><small><i className={`lc-dot${state.online ? ' is-on' : ''}`} />{STATUS[current] || (state.online ? 'آنلاین — معمولاً در چند ثانیه پاسخ می‌دهیم' : 'اپراتورها آفلاین؛ دستیار پاسخ می‌دهد')}</small></div>
+        <button type="button" className="lc-close" onClick={close} aria-label="بستن گفت‌وگو"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+      </header>
+}
+
+function ChatMessages({ messages, botName }: { messages: Message[]; botName: string }) {
+  return <>{messages.map((message) => message.sender === 'SYSTEM'
+          ? <p key={message.id} className="lc-system">{message.body}</p>
+          : <div key={message.id} className={`lc-msg ${message.sender === 'VISITOR' ? 'is-me' : message.sender === 'AGENT' ? 'is-agent' : 'is-bot'}`}>
+            {message.sender !== 'VISITOR' && <small className="lc-who">{message.sender === 'AGENT' ? 'اپراتور' : botName}</small>}
+            <p><Text body={message.body} /></p><time>{time(message.at)}</time>
+          </div>)}</>
+}
+
+type ChatSession = {
+  pathname: string
+  translatedGuest: boolean
+}
+
+function useChatSession({ pathname, translatedGuest }: ChatSession) {
   const [open, setOpen] = useState(false)
-  const [mobile, setMobile] = useState(false)
-  const panelId = useId()
-  const panel = useRef<HTMLElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const close = useCallback(() => {
-    setOpen(false)
-    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }))
-  }, [])
+  const closeChat = useCallback(() => setOpen(false), [])
+  const human = useHumanCheck('message')
   const [state, setState] = useState<State | null>(null)
   const visible = !!state && chatShownOn(state.places || [], pathname)
-  useEffect(() => {
-    if (!open || !visible) return
-    const media = window.matchMedia('(max-width: 560px)')
-    const resize = () => setMobile(media.matches)
-    resize()
-    media.addEventListener('change', resize)
-    panel.current?.querySelector<HTMLButtonElement>('.lc-close')?.focus({ preventScroll: true })
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented) return
-      if (event.key === 'Escape') { event.preventDefault(); close(); return }
-      if (event.key !== 'Tab' || !media.matches) return
-      const controls = Array.from(panel.current?.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), [tabindex="0"]') || []).filter(element => element.getClientRects().length)
-      const first = controls[0], last = controls[controls.length - 1]
-      if (first && (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
-        event.preventDefault(); (event.shiftKey ? last : first).focus()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => { media.removeEventListener('change', resize); document.removeEventListener('keydown', onKeyDown) }
-  }, [open, visible, close])
   const [messages, setMessages] = useState<Message[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  const sendPending = useRef(false)
+  const contactPending = useRef(false)
   const [error, setError] = useState('')
   const [unread, setUnread] = useState(0)
+  const openChat = useCallback(() => {
+    setOpen(true)
+    setUnread(0)
+  }, [])
   const [contact, setContact] = useState({ name: '', contact: '' })
   const [contactSaved, setContactSaved] = useState(false)
   const [rated, setRated] = useState(false)
@@ -92,13 +138,15 @@ export default function LiveChat({ locale }: PluginProps) {
     if (replies && !openRef.current) setUnread((count) => count + replies)
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal: AbortSignal) => {
     const response = await fetch('/api/chat', {
       cache: 'no-store',
       credentials: translatedGuest ? 'omit' : 'same-origin',
+      signal,
     }).catch(() => null)
     if (!response?.ok) return
-    const data: State = await response.json()
+    const data: State | null = await response.json().catch(() => null)
+    if (signal.aborted || !data || !Array.isArray(data.messages)) return
     setState(data)
     setMessages(data.messages)
     setStatus(data.conversation?.status || null)
@@ -108,9 +156,11 @@ export default function LiveChat({ locale }: PluginProps) {
   }, [translatedGuest])
 
   useEffect(() => {
-    void load()
-    if (new URLSearchParams(window.location.search).get('chat') === '1') setOpen(true)
-  }, [load, pathname])
+    const controller = new AbortController()
+    void load(controller.signal)
+    if (new URLSearchParams(window.location.search).get('chat') === '1') openChat()
+    return () => controller.abort()
+  }, [load, pathname, openChat])
 
   // Live updates over server-sent events once a conversation exists; the browser reconnects by itself.
   const hasConversation = status !== null
@@ -119,8 +169,16 @@ export default function LiveChat({ locale }: PluginProps) {
     let failures = 0
     const source = new EventSource(`/api/chat/stream?since=${lastId.current}`)
     source.addEventListener('ready', () => { failures = 0; setLive(true) })
-    source.addEventListener('message', (event) => { merge([JSON.parse((event as MessageEvent).data)]); setAgentTyping(false) })
-    source.addEventListener('status', (event) => setStatus(JSON.parse((event as MessageEvent).data).status))
+    source.addEventListener('message', (event) => {
+      const message = streamRecord(event)
+      if (!isMessage(message)) return
+      merge([message])
+      setAgentTyping(false)
+    })
+    source.addEventListener('status', (event) => {
+      const data = streamRecord(event)
+      if (typeof data?.status === 'string') setStatus(data.status)
+    })
     source.addEventListener('typing', receiveTyping)
     source.onerror = () => {
       setLive(false)
@@ -131,17 +189,15 @@ export default function LiveChat({ locale }: PluginProps) {
   }, [visible, hasConversation, merge, receiveTyping])
 
   // Fallback polling (no EventSource, or the stream keeps failing): every 3 s while open, 25 s for the badge.
+  const pollEnabled = visible && hasConversation && !live
+  const pollDelay = open ? 3000 : 25_000
+  const poller = useMemo(() => createChatPoller(pollEnabled, pollDelay, () => lastId.current), [pollEnabled, pollDelay])
+  const pollResult = useSyncExternalStore(poller.subscribe, poller.getSnapshot, noPollResult)
   useEffect(() => {
-    if (!visible || !status || live) return
-    const timer = setInterval(async () => {
-      const response = await fetch(`/api/chat?since=${lastId.current}`, { cache: 'no-store' }).catch(() => null)
-      if (!response?.ok) return
-      const data: { status: string | null; messages: Message[] } = await response.json()
-      if (data.status) setStatus(data.status)
-      merge(data.messages)
-    }, open ? 3000 : 25_000)
-    return () => clearInterval(timer)
-  }, [visible, status, open, live, merge])
+    if (!pollResult) return
+    if (pollResult.status) setStatus(pollResult.status)
+    if (Array.isArray(pollResult.messages)) merge(pollResult.messages)
+  }, [pollResult, merge])
 
   /** Lets the operator see "typing…" (at most every 3 s, only when a person is on the other side). */
   function onType(value: string) {
@@ -151,17 +207,19 @@ export default function LiveChat({ locale }: PluginProps) {
     void fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'typing' }) }).catch(() => null)
   }
 
-  useEffect(() => { if (open) { setUnread(0); list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }) } }, [open, messages.length, sending])
+  useEffect(() => { if (open) list.current?.scrollTo({ top: list.current.scrollHeight, behavior: 'smooth' }) }, [open, messages.length, sending])
 
   async function send(event?: FormEvent) {
     event?.preventDefault()
     const body = text.trim()
-    if (!body || sending || ((!status || status === 'CLOSED') && !human.ready)) return
+    if (!body || sendPending.current || ((!status || status === 'CLOSED') && !human.ready)) return
+    sendPending.current = true
     setSending(true); setError(''); setText('')
     const optimistic: Message = { id: -Date.now(), sender: 'VISITOR', body, at: new Date().toISOString() }
     setMessages((current) => [...current, optimistic])
     const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body, pageUrl: window.location.pathname, humanCheck: human.token }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
+    sendPending.current = false
     setSending(false); human.reset()
     if (!response?.ok) { setError(data?.error || 'ارسال نشد؛ دوباره تلاش کنید'); setMessages((current) => current.filter((m) => m.id !== optimistic.id)); setText(body); return }
     setMessages((current) => current.filter((m) => m.id !== optimistic.id))
@@ -170,9 +228,12 @@ export default function LiveChat({ locale }: PluginProps) {
   }
 
   async function operator() {
+    if (sendPending.current) return
+    sendPending.current = true
     setSending(true)
     const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'operator', humanCheck: human.token }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
+    sendPending.current = false
     setSending(false)
     if (response?.ok) { merge(data.messages || []); setStatus('WAITING') }
     else setError(data?.error || 'درخواست همکار ثبت نشد؛ دوباره تلاش کنید یا تیکت بسازید')
@@ -180,8 +241,11 @@ export default function LiveChat({ locale }: PluginProps) {
 
   async function saveContact(event: FormEvent) {
     event.preventDefault()
+    if (contactPending.current) return
+    contactPending.current = true
     const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'contact', ...contact }) }).catch(() => null)
     const data = await response?.json().catch(() => null)
+    contactPending.current = false
     if (response?.ok) setContactSaved(true); else setError(data?.error || 'ثبت نشد')
   }
 
@@ -191,55 +255,143 @@ export default function LiveChat({ locale }: PluginProps) {
   }
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send() } }
-  if (!state || !visible) return null
-  const current = status || 'NEW'
-  const showContact = !contactSaved && state.askContact && (current === 'WAITING' || current === 'OPEN')
+  return { open, closeChat, state, visible, list, messages, status, text, sending, error, unread, contact, setContact, contactSaved, rated, agentTyping, openChat, onType, onKey, send, operator, saveContact, rate, human }
+}
 
-  return <div className="lc-root notranslate" dir="rtl" translate="no">
-    {open && <section ref={panel} id={panelId} className="lc-panel" role="dialog" aria-modal={mobile || undefined} aria-label="گفت‌وگوی آنلاین">
-      <header className="lc-head">
-        <span className="lc-avatar" aria-hidden="true">{current === 'OPEN' ? '👤' : '✦'}</span>
-        <div><b>{current === 'OPEN' || current === 'WAITING' ? 'پشتیبانی آنلاین' : state.botName}</b><small><i className={`lc-dot${state.online ? ' is-on' : ''}`} />{STATUS[current] || (state.online ? 'آنلاین — معمولاً در چند ثانیه پاسخ می‌دهیم' : 'اپراتورها آفلاین؛ دستیار پاسخ می‌دهد')}</small></div>
-        <button type="button" className="lc-close" onClick={close} aria-label="بستن گفت‌وگو"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-      </header>
-      <div className="lc-list" ref={list} aria-live="polite">
-        <div className="lc-msg is-bot"><p>{state.welcome}</p></div>
-        {messages.map((message) => message.sender === 'SYSTEM'
-          ? <p key={message.id} className="lc-system">{message.body}</p>
-          : <div key={message.id} className={`lc-msg ${message.sender === 'VISITOR' ? 'is-me' : message.sender === 'AGENT' ? 'is-agent' : 'is-bot'}`}>
-            {message.sender !== 'VISITOR' && <small className="lc-who">{message.sender === 'AGENT' ? 'اپراتور' : state.botName}</small>}
-            <p><Text body={message.body} /></p><time>{time(message.at)}</time>
-          </div>)}
-        {(sending || agentTyping) && <div className="lc-msg is-bot lc-typing" aria-label={agentTyping ? 'اپراتور در حال نوشتن است' : 'در حال نوشتن'}><span /><span /><span /></div>}
-        {showContact && <form className="lc-contact" onSubmit={saveContact}>
+const getChatViewport = () => window.matchMedia('(max-width: 560px)')
+const isMobileViewport = () => getChatViewport().matches
+const desktopViewport = () => false
+
+function subscribeToViewport(notify: () => void) {
+  const media = getChatViewport()
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+
+function useChatDialog(open: boolean, visible: boolean, panel: { current: HTMLDialogElement | null }, close: () => void) {
+  const mobile = useSyncExternalStore(subscribeToViewport, isMobileViewport, desktopViewport)
+  useEffect(() => {
+    const dialog = panel.current
+    if (!open || !visible || !dialog) return
+    if (mobile) dialog.showModal()
+    else dialog.show()
+    dialog.querySelector<HTMLButtonElement>('.lc-close')?.focus({ preventScroll: true })
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape') return
+      event.preventDefault()
+      close()
+    }
+    if (!mobile) document.addEventListener('keydown', onKeyDown)
+    return () => {
+      if (!mobile) document.removeEventListener('keydown', onKeyDown)
+      dialog.close()
+    }
+  }, [open, visible, panel, close, mobile])
+  return mobile
+}
+
+type Contact = { name: string; contact: string }
+
+function ChatContact({ contact, setContact, saveContact }: {
+  contact: Contact
+  setContact: (value: Contact) => void
+  saveContact: (event: FormEvent) => void
+}) {
+  return <form className="lc-contact" onSubmit={saveContact}>
           <b>برای اینکه پاسخ را از دست ندهید</b>
           <input className="input" value={contact.name} onChange={(e) => setContact({ ...contact, name: e.target.value })} placeholder="نام شما" aria-label="نام" />
           <input className="input" dir="ltr" value={contact.contact} onChange={(e) => setContact({ ...contact, contact: e.target.value })} placeholder="موبایل یا ایمیل" aria-label="موبایل یا ایمیل" required />
           <button type="submit" className="btn btn-primary btn-sm">ثبت</button>
-        </form>}
-        {current === 'CLOSED' && !rated && <div className="lc-rate"><b>از این گفت‌وگو راضی بودید؟</b><div className="rv-tiles is-sm">{[1, 2, 3, 4, 5].map((star) => <button key={star} type="button" className={`tone-${star}`} onClick={() => void rate(star)} aria-label={`${star.toLocaleString('fa-IR')} از ۵`}><b aria-hidden="true">{star.toLocaleString('fa-IR')}</b></button>)}</div></div>}
-        {current === 'CLOSED' && rated && <p className="lc-system">سپاس از بازخورد شما 🌷</p>}
-      </div>
-      {error && <p className="lc-error" role="alert">{error}</p>}
+        </form>
+}
+
+function ChatControls({ session, state, current }: {
+  session: ReturnType<typeof useChatSession>
+  state: State
+  current: string
+}) {
+  const { status, error, operator, sending, human, send, text, onType, onKey } = session
+  const newConversation = !status || status === 'CLOSED'
+  return <>{error && <p className="lc-error" role="alert">{error}</p>}
       {current === 'BOT' && <button type="button" className="lc-human" onClick={() => void operator()} disabled={sending}>👤 گفت‌وگو با اپراتور</button>}
-      <a className="lc-human" href="/dashboard/tickets">ثبت تیکت و پیگیری پاسخ همکار</a>
+      <Link className="lc-human" href="/dashboard/tickets">ثبت تیکت و پیگیری پاسخ همکار</Link>
       {state.assistantEnabled && state.continuous && current === 'WAITING' && <p className="lc-system">تا پاسخ همکار می‌توانید از دستیار هم سؤال کنید.</p>}
-      {(!status || status === 'CLOSED') && human.widget}
+      {newConversation && human.widget}
       <form className="lc-input" onSubmit={send}>
         <textarea value={text} onChange={(e) => onType(e.target.value)} onKeyDown={onKey} rows={1} maxLength={2000} placeholder={current === 'CLOSED' ? 'برای شروع گفت‌وگوی تازه بنویسید…' : 'پیام خود را بنویسید…'} aria-label="پیام" />
-        <button type="submit" disabled={sending || ((!status || status === 'CLOSED') && !human.ready) || !text.trim()} aria-label="ارسال"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9z" transform="rotate(180 12 12)" /></svg></button>
-      </form>
-    </section>}
-    <button ref={trigger} type="button" className={`lc-bubble${open ? ' is-open' : ''}`} onClick={() => {
+        <button type="submit" disabled={sending || (newConversation && !human.ready) || !text.trim()} aria-label="ارسال"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l.1 6.5L15 12l-11.5 1.9z" transform="rotate(180 12 12)" /></svg></button>
+      </form></>
+}
+
+function ChatTrigger({ trigger, open, panelId, locale, translatedGuest, close, openChat, unread }: {
+  trigger: { current: HTMLButtonElement | null }
+  open: boolean
+  panelId: string
+  locale: PluginProps['locale']
+  translatedGuest: boolean
+  close: () => void
+  openChat: () => void
+  unread: number
+}) {
+  const fa = locale === 'fa'
+  return <button ref={trigger} type="button" className={`lc-bubble${open ? ' is-open' : ''}`} onClick={() => {
       if (open) close()
       else if (translatedGuest) {
         const url = new URL(window.location.href)
         url.searchParams.set('chat', '1')
         window.location.assign(url.href)
-      } else setOpen(true)
+      } else openChat()
     }} aria-expanded={open} aria-controls={panelId} aria-label={fa ? (open ? 'بستن گفت‌وگو' : 'گفت‌وگوی آنلاین') : (open ? 'Close chat' : 'Live chat')}>
       {open ? <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg> : <><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M5 18.5 3.5 21l.8-4A8 8 0 1 1 7 19.2" /><path d="M8 10h8M8 14h5" /></svg><span>{fa ? 'پشتیبانی آنلاین' : 'Live support'}</span></>}
       {unread > 0 && !open && <i className="lc-badge">{unread.toLocaleString(locale)}</i>}
     </button>
+}
+
+function ChatTranscript({ session, state, current }: {
+  session: ReturnType<typeof useChatSession>
+  state: State
+  current: string
+}) {
+  const { list, messages, sending, agentTyping, contactSaved, contact, setContact, saveContact, rated, rate } = session
+  const showContact = !contactSaved && state.askContact && (current === 'WAITING' || current === 'OPEN')
+  return <div className="lc-list" ref={list} aria-live="polite">
+        <div className="lc-msg is-bot"><p>{state.welcome}</p></div>
+        <ChatMessages messages={messages} botName={state.botName} />
+        {(sending || agentTyping) && <div className="lc-msg is-bot lc-typing" aria-label={agentTyping ? 'اپراتور در حال نوشتن است' : 'در حال نوشتن'}><span /><span /><span /></div>}
+        {showContact && <ChatContact contact={contact} setContact={setContact} saveContact={saveContact} />}
+        {current === 'CLOSED' && !rated && <div className="lc-rate"><b>از این گفت‌وگو راضی بودید؟</b><div className="rv-tiles is-sm">{[1, 2, 3, 4, 5].map((star) => <button key={star} type="button" className={`tone-${star}`} onClick={() => void rate(star)} aria-label={`${star.toLocaleString('fa-IR')} از ۵`}><b aria-hidden="true">{star.toLocaleString('fa-IR')}</b></button>)}</div></div>}
+        {current === 'CLOSED' && rated && <p className="lc-system">سپاس از بازخورد شما 🌷</p>}
+      </div>
+}
+
+export default function LiveChat({ locale }: PluginProps) {
+  const pathname = usePathname()
+  const { scope, target } = useTranslationDocument()
+  const translatedGuest = scope === 'public' && Boolean(target)
+  const panelId = useId()
+  const panel = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const session = useChatSession({ pathname, translatedGuest })
+  const {
+    open, closeChat, state, visible, status, unread, openChat,
+  } = session
+  const close = useCallback(() => {
+    closeChat()
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }))
+  }, [closeChat])
+  const mobile = useChatDialog(open, visible, panel, close)
+  if (!state || !visible) return null
+  const current = status || 'NEW'
+
+  return <div className="lc-root notranslate" dir="rtl" translate="no">
+    {open && <dialog ref={panel} id={panelId} className="lc-panel" aria-modal={mobile || undefined} aria-label="گفت‌وگوی آنلاین"
+      style={{ position: mobile ? 'fixed' : 'relative', margin: 0, padding: 0, maxWidth: 'none', maxHeight: 'none' }}
+      onCancel={event => { event.preventDefault(); close() }}>
+      <ChatHeader current={current} state={state} close={close} />
+      <ChatTranscript session={session} state={state} current={current} />
+      <ChatControls session={session} state={state} current={current} />
+    </dialog>}
+    <ChatTrigger trigger={trigger} open={open} panelId={panelId} locale={locale}
+      translatedGuest={translatedGuest} close={close} openChat={openChat} unread={unread} />
   </div>
 }

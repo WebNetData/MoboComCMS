@@ -1,24 +1,20 @@
 import { db } from '@/platform/database/prisma'
 import { clearEditorialSchedule } from './collections/editorial-schedule'
-export { scheduleEditorialCollection, publishDueEditorialCollections } from './collections/editorial-schedule'
-import { itemCard, itemCards } from '@/modules/content/server/registry'
-import { parseItemKey, type ItemRef } from '@/modules/content/domain/items'
+import { CollectionError, EDITORIAL_BYLINE, getCollection, MAX_ITEMS } from './collections/read'
+import { itemCard } from '@/modules/content/server/registry'
+import { parseItemKey } from '@/modules/content/domain/items'
 import type { Prisma } from '@prisma/client'
 import { randomBytes } from 'node:crypto'
 import { latinDigits } from '@/shared/text/digits'
 
+export { CollectionError, EDITORIAL_BYLINE, getCollection } from './collections/read'
+export { scheduleEditorialCollection, publishDueEditorialCollections } from './collections/editorial-schedule'
+
 const PAGE_SIZE = 24
-const MAX_ITEMS = 500
 const VISIBILITY = ['PRIVATE', 'UNLISTED', 'PUBLIC'] as const
 const publicCollectionsWhere = { visibility: { in: ['PUBLIC', 'EDITORIAL'] } } satisfies Prisma.UserCollectionWhereInput
-/** A collection written by staff is signed by the site, not by the staff member who typed it. */
-export const EDITORIAL_BYLINE = 'تحریریه'
 const signed = <T extends { staffAuthored: boolean; owner: { name: string | null } }>(row: T): T => (row.staffAuthored ? { ...row, owner: { ...row.owner, name: EDITORIAL_BYLINE } } : row)
 type Visibility = typeof VISIBILITY[number]
-
-export class CollectionError extends Error {
-  constructor(message: string, public status = 400) { super(message) }
-}
 
 export function collectionId(raw: unknown) {
   const id = Number(raw)
@@ -91,19 +87,6 @@ export async function featureCollection(id: number, on: boolean) {
   const result = await db.userCollection.updateMany({ where: { id, staffAuthored: false, visibility: on ? 'PUBLIC' : 'EDITORIAL' }, data: { visibility: on ? 'EDITORIAL' : 'PUBLIC' } })
   if (!result.count) throw new CollectionError('Collection unavailable', 404)
   return { editorial: on }
-}
-
-export async function getCollection(id: number, viewerId: number | null, shareToken?: string, staff = false) {
-  const row = await db.userCollection.findUnique({
-    where: { id },
-    include: { owner: { select: { name: true } }, collaborators: { include: { user: { select: { name: true, email: true } } } }, items: { orderBy: { position: 'asc' }, take: MAX_ITEMS, select: { id: true, itemType: true, itemId: true, position: true } }, _count: { select: { followers: true, reactions: true } } },
-  })
-  // Staff see the drafts of the collections written for the site; a member's private list stays the member's.
-  const member = row && (row.staffAuthored ? staff : row.ownerId === viewerId || row.collaborators.some((entry) => entry.userId === viewerId))
-  if (!row || (row.visibility === 'PRIVATE' && !member) || (row.visibility === 'UNLISTED' && !member && (!shareToken || shareToken !== row.shareToken))) throw new CollectionError('Collection unavailable', 404)
-  const refs = row.items.map((item) => parseItemKey(`${item.itemType}:${item.itemId}`)).filter((ref): ref is ItemRef => !!ref)
-  const cards = await itemCards(refs)
-  return { id: row.id, staffAuthored: row.staffAuthored, ownerId: row.ownerId, ownerName: row.staffAuthored ? EDITORIAL_BYLINE : row.owner.name, title: row.title, description: row.description, cover: row.cover, shareToken: row.visibility === 'UNLISTED' ? row.shareToken : null, visibility: row.visibility, updatedAt: row.updatedAt, ...(staff && row.staffAuthored ? { publishAt: row.publishAt, scheduleError: row.scheduleError } : {}), followerCount: row._count.followers, reactionCount: row._count.reactions, canEdit: !!member, isOwner: viewerId === row.ownerId, members: viewerId === row.ownerId ? row.collaborators.map((entry) => ({ userId: entry.userId, name: entry.user.name, email: entry.user.email })) : [], items: row.items.flatMap((item) => { const card = cards.get(`${item.itemType}:${item.itemId}`); return card ? [{ id: item.id, position: item.position, card }] : [] }) }
 }
 
 export async function createCollection(userId: number, input: { title?: unknown; description?: unknown; cover?: unknown; visibility?: unknown }) {

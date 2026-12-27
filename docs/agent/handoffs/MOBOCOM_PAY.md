@@ -1,3 +1,9 @@
+## Platform follow-ups after PR #670 — 2026-12-28
+
+The active-merchant lookup now lives in the existing transaction context. The same actor, ACTIVE check, error and transaction client apply. The obsolete unreferenced MerchantFees component was removed after tracing merchant-detail to MerchantProfile, FeeFields and the terms action. The terms endpoint and monetary state transitions are unchanged. Standard Store listing reads summarize variants in SQL. Checkout still resolves offers independently. Public form quotes retain the server price and discard stale requests.
+
+Independent review covered the transaction boundaries and Store fallback. Non-root isolated PostgreSQL checks passed for mobocom-pay, pay-receiving-readiness, digital-codes, store-line-delivery, store-expert-delivery and store-order-services. Delivery used writable temporary storage. The dense fixture and the [scoped evidence](../audits/2026-12-28-platform-followups.md) concern local synthetic data. No provider, production payment or settlement was exercised. Roll back the source as a unit, with no financial data rewrite.
+
 ## Platform performance review after PR #669 — 2026-12-27
 
 Store listing projection and route assets affect the path into checkout. Pricing exceptions still use the same public offer evaluator. No financial model, charge, authorization rule, gateway, balance or callback changed. The checkout, invoice and merchant support routes import their existing styles through local layouts.

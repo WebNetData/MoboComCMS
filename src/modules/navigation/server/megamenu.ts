@@ -1,7 +1,6 @@
 import { db } from '@/platform/database/prisma'
 import type { Prisma } from '@prisma/client'
 import { createHash } from 'node:crypto'
-import { readJsonSetting, updateJsonSetting } from '@/modules/settings/server'
 import { localizeMenu } from '@/modules/site/config/menus'
 import { getPublicExtensionRuntime } from '@/extensions/server/state'
 import { siteLinkDisabled } from '@/modules/site/config/visibility'
@@ -12,16 +11,19 @@ import { englishBar } from '@/modules/navigation/domain/english-bar'
 import { menuNodes } from '@/modules/navigation/domain/presentation'
 import { categoryDraftLinks, localizedCategoryBar } from '@/modules/navigation/domain/category-translation'
 import { additionalSectionSources } from './section-sources'
+import { getMegaConfig, megaConfigRevision, sectionBarCache } from './menu-config'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 import { listTerms } from '@/modules/taxonomy/server/taxonomy'
 import { descendants, termPath, type Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 import {
-  MEGA_SECTIONS, SECTION_LABEL, SECTION_ROOT, defaultMegaConfig, facetCounts, normalizeMegaConfig, subtreeColumns,
+  MEGA_SECTIONS, SECTION_LABEL, SECTION_ROOT, facetCounts, subtreeColumns,
   type MegaFeature, type MegaLink, type MegaMenuConfig, type MegaSection, type SectionBar, type SectionBarItem, type SectionMenuConfig,
-  arrangeItems, MegaMenuError,
+  arrangeItems,
 } from '@/modules/navigation/domain/megamenu'
+
+export { MEGA_MENU_SETTINGS_KEY, getMegaConfig, invalidateSectionBars, megaConfigRevision, saveMegaConfig } from './menu-config'
 
 /**
  * Each broad section has its own menu bar (under the site header, inside the
@@ -29,7 +31,6 @@ import {
  * entry opens a mega panel of that category's sub-categories and featured items.
  */
 
-export const MEGA_MENU_SETTINGS_KEY = 'site.megamenu.v1'
 const CACHE_MS = 60_000
 
 const live = () => ({ status: 'PUBLISHED', publishedAt: { lte: new Date() }, audienceGroups: '' })
@@ -178,30 +179,6 @@ const SEARCH: Partial<Record<MegaSection, { action: string; placeholder: string;
   shop: { action: '/products', placeholder: 'جست‌وجو در فروشگاه…', param: 'category' },
 }
 
-export async function getMegaConfig(fresh = false): Promise<MegaMenuConfig> {
-  const stored = await readJsonSetting(MEGA_MENU_SETTINGS_KEY, fresh ? db : undefined).catch(() => undefined)
-  return stored ? normalizeMegaConfig(stored, defaultMegaConfig()) : defaultMegaConfig()
-}
-
-const cache = new Map<string, { at: number; revision: string; bar: SectionBar | null }>()
-/** Drop cached bars (after menu settings or category changes). */
-export function invalidateSectionBars() { cache.clear() }
-
-export const megaConfigRevision = (config: MegaMenuConfig) => createHash('sha256').update(JSON.stringify(config)).digest('hex')
-export async function saveMegaConfig(input: unknown, options: { revision?: string; beforeCommit?: (tx: Prisma.TransactionClient, config: MegaMenuConfig, previous: MegaMenuConfig) => Promise<void> } = {}): Promise<MegaMenuConfig> {
-  const next = await updateJsonSetting(MEGA_MENU_SETTINGS_KEY, async (stored, tx) => {
-    const current = normalizeMegaConfig(stored)
-    if (options.revision !== undefined && options.revision !== megaConfigRevision(current)) throw new MegaMenuError('تنظیمات توسط مدیر دیگری تغییر کرده؛ صفحه را تازه‌سازی کنید', 409)
-    const next = normalizeMegaConfig(input, current)
-    Object.keys(stored).forEach(key => delete stored[key])
-    Object.assign(stored, next)
-    await options.beforeCommit?.(tx, next, current)
-    return next
-  })
-  invalidateSectionBars()
-  return next
-}
-
 /** Builds one section's bar with the given settings (also used by the admin preview). */
 export function megaCustomItemKey(id: string) {
   return `custom-${id.length > 73 ? createHash('sha256').update(id).digest('hex') : id}`
@@ -259,12 +236,12 @@ export async function getSectionBar(section: MegaSection, locale = 'fa', menuLoc
   // Availability can change independently of menu edits (including mirrored storefront flags).
   const revision = createHash('sha256').update(JSON.stringify([megaConfigRevision(config), Object.entries(runtime).map(([id, state]) => [id, state.enabled]), storeOn, apiOn])).digest('hex')
   const key = [section, locale, menuLocale].join('/')
-  const hit = cache.get(key)
+  const hit = sectionBarCache.get(key)
   if (hit && hit.revision === revision && Date.now() - hit.at < CACHE_MS) return hit.bar
   const on = config.enabled && config.sections[section].enabled && await isModuleEnabled('mega-menu') && await ENABLED[section]().catch(() => false)
   const built = on ? await buildSectionBar(section, config.sections[section], locale, menuLocale) : null
   const bar = built && localizedCategoryBar(locale === 'en' ? englishBar(built) : built, config.sections[section].nodeOverrides, menuLocale)
-  cache.set(key, { at: Date.now(), revision, bar })
+  sectionBarCache.set(key, { at: Date.now(), revision, bar })
   return bar
 }
 

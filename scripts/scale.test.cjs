@@ -144,6 +144,13 @@ test('HTTP timings use fixed groups and retain only the last 128 requests', () =
   assert.deepEqual(httpTimingSnapshot().find(r => r.group === '/api/products'), { group: '/api/products', count: 128, p95: 124, failures: 1 })
 })
 
+test('monitoring keeps the job table available when one scheduler expiry is malformed', () => {
+  const { clock } = load('src/app/admin/monitoring/clock')
+  const expiry = '2026-12-27T18:00:00.000Z'
+  const valid = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(expiry))
+  assert.deepEqual([expiry, 'invalid', '', null, expiry].map(value => clock(value)), [valid, 'زمان نامعتبر', 'زمان نامعتبر', 'زمان نامعتبر', valid])
+})
+
 test('web vitals: percentiles and Google thresholds', () => {
   const loadMonitoring = require('./connected-source-loader.cjs')({
     '@/platform/database/prisma': { db: {} }, 'node:os': require('node:os'), 'node:fs/promises': require('node:fs/promises'),
