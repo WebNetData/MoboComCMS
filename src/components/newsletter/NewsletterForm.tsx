@@ -1,5 +1,6 @@
 'use client'
 
+import '@/app/newsletter.css'
 import { useHumanCheck } from '@/components/HumanCheck'
 import { useState, type FormEvent } from 'react'
 
