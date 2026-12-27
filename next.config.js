@@ -37,9 +37,18 @@ module.exports = (phase) => ({
   // Webpack retire inactive entries and use Node's module cache for server-only SDKs.
   ...(phase === 'phase-development-server' ? {
     onDemandEntries: { maxInactiveAge: 65_000, pagesBufferLength: 3 },
+    // Bound parallel module work and release oversized backing buffers on
+    // cache reads. Keep Next's compressed filesystem cache and source maps.
+    ...(!process.env.TURBOPACK ? {
+      webpack(config) {
+        if (config.cache?.type === 'filesystem') config.cache.allowCollectingMemory = true
+        config.parallelism = Math.min(config.parallelism ?? 100, 24)
+        return config
+      },
+    } : {}),
     serverExternalPackages: [
       ...nextConfig.serverExternalPackages,
-      '@anthropic-ai/sdk', 'imapflow', 'mailparser', 'nodemailer', 'web-push', 'sanitize-html', 'qrcode',
+      '@anthropic-ai/sdk', 'imapflow', 'mailparser', 'nodemailer', 'web-push', 'sanitize-html', 'qrcode', 'hls.js', 'bcryptjs',
     ],
   } : {}),
   distDir: phase === 'phase-development-server' ? '.next-dev' : '.next',
