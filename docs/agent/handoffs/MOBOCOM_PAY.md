@@ -1,3 +1,9 @@
+## Platform performance review after PR #669 — 2026-12-27
+
+Store listing projection and route assets affect the path into checkout. Pricing exceptions still use the same public offer evaluator. No financial model, charge, authorization rule, gateway, balance or callback changed. The checkout, invoice and merchant support routes import their existing styles through local layouts.
+
+The quality lead independently reviewed the SQL scope and queue/cache boundary. A free offer could affect the new quartile calculation. The fix excludes zero prices only from quartiles. The connected comparison now checks one free item with five and six paid items and cross-checks the ordinary evaluator. `store-search-intent.connected.cjs`, `product-extra-categories.connected.cjs`, `store-customer-journey`, `store-checkout-review`, `pay-shared-checkout` and `invoice-logo` passed against scratch PostgreSQL. These checks used synthetic data. No live gateway or real transaction was exercised. See the [scale evidence](../audits/2026-12-27-platform-scale.md) for the UI verification boundary. Roll back the PR together. No schema reversal is required.
+
 ## Store listing review — 2026-12-27
 
 [Platform review](AUDIT_PERFORMANCE_CONTINUATION.md#platform-review-2026-12-27) covers public display queries in `d02a1ec5`.

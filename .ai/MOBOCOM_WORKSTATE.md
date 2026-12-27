@@ -1,3 +1,13 @@
+## Scale and performance — 2026-12-27
+
+Owner review on `perf/platform-scale-1748` from `.mobocom/perf-platform-1748`, targeting `main`. Base `93e9ba229422a20d06041946183b493db6978a7e` after PR #669. Reviewed and built source `1f36e97dcddaa10fcd06920c9069c75bbc2b6d9e`. No pending code delta. Review the [performance report](../docs/agent/audits/2026-12-27-platform-scale.md) for reproduction, limitations and rollback. Use `gh pr view perf/platform-scale-1748 --json url,headRefOid,baseRefName,mergeable` to check the review branch. Independent fallback is `git diff --stat 93e9ba22 HEAD`. The owner merges and deploys.
+
+### Local evidence
+
+The existing `mobocom-local / mobocom-app` preview on port 3000 matches the checkout across 6,208 tracked paths except for the development tsconfig adjustment already present. No second application server was started. Isolated PostgreSQL checks and the public, authenticated Monitoring and Music browser passes are recorded in the report. The initial comparison exposed tile precedence, feed width and footer height changes, all corrected. The remaining development-only observations are in the report.
+
+The baseline and the integrated code passed the Production pipeline. Final receipt in the directory referenced by `var/scale-candidate.json` recorded 596 seconds and a successful build. The trace check counted 1,085 manifests and 630,183 entries. `var/route-base.json` and `var/route-candidate.json` contain the measurements from `scripts/measure-route-assets.cjs`. `var/scale-final-graph.json` and `var/scale-doctor-final.json` refer to the same code revision.
+
 ## Platform performance review — 2026-12-27
 
 Source `d02a1ec5` in `.mobocom/perf-platform-1748`, branch `perf/platform-stability-1748` targeting main. See [measurements, controls and rollback](../docs/agent/handoffs/AUDIT_PERFORMANCE_CONTINUATION.md#platform-review-2026-12-27). Owner reviews and merges. No production changes.
