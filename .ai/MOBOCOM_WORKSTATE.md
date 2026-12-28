@@ -1,17 +1,26 @@
 ## Visual studio continuation — 2026-12-28
 
 Work in .mobocom/perf-platform-1748, feat/studio-single-samples-1748 based on 37c4832d.
-Active 93d39cc0bb7b6a23ea3c6a6b5449139e9663507ca9c01fc2c416a4b6b94dc3ca. No pending candidate.
-Next expose default post and product layouts in the existing design destination
-picker. Verify PR state first. Run `git grep -n -E "isSurfaceDefault|matchesDestinationType|defaultState|resolveEntryLayout|ownerFrame" -- src/app/admin/homepage src/modules/site`.
-Respect manual layouts, current article generation, scoped permissions, closed
-sections, exact rules and conflicting general rules (all, posts or products).
-Expected var/studio-single-defaults-browser.json and connected homepage checks.
-Do not replace public defaults in the retained site for browser evidence.
+Active 10291e466e2d6ccb84b9c27cdd2db0285a79ec4b1cd28bd395d2f64f3d3bb585. No pending candidate.
+Next extend the existing global design kit with reusable named styles that
+can be linked and detached in the inspector. Preserve local overrides, bounded
+validation, no arbitrary code, role checks and existing documents without links.
+Check #684 first. Run `git grep -n -E "BuilderKit|builderKit|Global kit|kitStyle|kitVars" -- src/app/admin/builder src/modules/site src/components/content/builder`.
+Expected var/studio-linked-styles-browser.json. Use temporary isolated fixtures
+and keep the retained site's global kit and public assignments unchanged.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Article and product defaults — 2026-12-28
+
+See var/studio-single-defaults-browser.json and VISUAL_SITE_STUDIO.md.
+Three cases and PostgreSQL site-identity-homepages passed, including
+switching, precedence and reversal. Chromium verified role-filtered choices,
+draft creation and publication cancellation, axe and overflow. No public
+assignments changed. TypeScript, architecture, security and diff passed.
+Doctor had two warnings and no errors. Only generated tsconfig.json differed.
 
 ## Article and product samples — 2026-12-28
 

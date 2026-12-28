@@ -127,6 +127,56 @@ try{
   assert.equal(response.status,status,await response.clone().text())
   return response.json()
  }
+ const {POST_TEMPLATES,PRODUCT_TEMPLATES}=load('src/modules/site/domain/builder-templates.ts')
+ for(const [entity,permission,presets] of [['post','cms.posts',POST_TEMPLATES],['product','cms.products',PRODUCT_TEMPLATES]]){
+  const type='single-'+entity,destination='frame-'+type
+  const draft=async (index,conditions)=>{
+   const template=await templates.createThemeTemplate({type,name:stamp+' '+type+' '+index,doc:presets[index].doc,conditions},actor)
+   createdKeys.add(builder.builderKey(template.id))
+   return template.id
+  }
+  const main=await draft(0),alternate=await draft(1,[{mode:'include',target:'all'}])
+  const specific=await draft(0,[{mode:'include',target:entity+'-id:71'}])
+  await templates.updateThemeTemplate(specific,{status:'published'})
+  const hidden=await home.homepageSettings(req)
+  assert(!hidden.templates.some(t=>t.id===main))
+  assert(!hidden.destinations.some(d=>d.id===destination))
+  await setFrame(type,main,403)
+  perms.add(permission)
+  if(entity==='product'){
+   await db.setting.upsert({where:{key:'storeEnabled'},create:{key:'storeEnabled',value:'false'},update:{value:'false'}})
+   assert(!(await home.homepageSettings(req)).destinations.find(d=>d.id===destination).enabled)
+   await setFrame(type,main,409)
+   await db.setting.update({where:{key:'storeEnabled'},data:{value:'true'}})
+  }
+  await setFrame(type,specific,409)
+  const active=await setFrame(type,main)
+  const state=active.destinations.find(d=>d.id===destination)
+  assert.equal(state.selectedId,main)
+  assert.equal(state.exceptions,1)
+  const resolve=id=>templates.resolveEntryLayout(entity,id,{route:entity,[entity+'Id']:id})
+  assert.deepEqual(await resolve(71),await builder.getBuilderDoc(specific))
+  assert.deepEqual(await resolve(72),await builder.getBuilderDoc(main))
+  const manualId=91000000+user.id
+  const manualKey=entity+'.template.'+manualId
+  assert.equal(await db.setting.findUnique({where:{key:manualKey}}),null)
+  createdKeys.add(manualKey)
+  await builder.setEntityTemplateId(entity,manualId,main)
+  await setFrame(type,alternate)
+  assert.equal((await choose(destination,main,active.revision)).status,409)
+  assert.deepEqual(await resolve(72),await builder.getBuilderDoc(alternate))
+  assert.deepEqual(await resolve(manualId),await builder.getBuilderDoc(main))
+  await setFrame(type,null)
+  assert.equal(await resolve(72),null)
+  assert.deepEqual(await resolve(manualId),await builder.getBuilderDoc(main))
+  assert.deepEqual(await resolve(71),await builder.getBuilderDoc(specific))
+  await templates.updateThemeTemplate(main,{status:'published',conditions:[{mode:'include',target:entity+'s'},{mode:'exclude',target:entity+'-id:11'}]})
+  assert((await home.homepageSettings(req)).destinations.find(d=>d.id===destination).conflict)
+  await setFrame(type,alternate,409)
+  await setFrame(type,null,409)
+  await templates.updateThemeTemplate(main,{status:'draft'})
+  perms.delete(permission)
+ }
  const archive=await frameDraft('archive'),search=await frameDraft('search'),missing=await frameDraft('not-found')
  const category=await frameDraft('archive')
  await templates.updateThemeTemplate(category,{status:'published',conditions:[{mode:'include',target:'post-category:17'}]})

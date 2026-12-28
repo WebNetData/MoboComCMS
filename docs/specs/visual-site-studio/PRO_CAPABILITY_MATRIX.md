@@ -47,7 +47,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 28 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
@@ -64,8 +64,13 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
    every member page. The dashboard controls the overview inside that frame.
-   The six content choices cover movie, series, track, album, game and software
-   details independently of their section landing pages.
+   The eight detail choices cover an article, a product, a movie, a series,
+   a track, an album, a game and software independently of section landings.
+   Pick **مقالهٔ مجله** or **صفحهٔ محصول** to start with the classic layout.
+   Article defaults require Magazine management. Product defaults require
+   product management and a live storefront to publish. The picker omits
+   retired post designs. Individual layouts and exact conditions retain
+   precedence. A mixed or competing catch-all must be resolved in Theme Builder.
    In **محتوای نمونه** choose an eligible public entry. Exact includes come
    first in rule order, followed by up to 16 recent choices when the template
    includes all entries. Exclusions win. A closed section or stale choice

@@ -9,7 +9,7 @@ export type PageDestination = {
   permission?: string
   frame?: boolean
   surface?: BuilderSurface
-  ownerFrame?: 'archive' | 'search' | 'not-found'
+  ownerFrame?: 'archive' | 'search' | 'not-found' | 'single-post' | 'single-product'
 }
 
 export const PAGE_DESTINATIONS: PageDestination[] = [
@@ -34,6 +34,8 @@ export const PAGE_DESTINATIONS: PageDestination[] = [
 const parents = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' } as const
 export const DESIGN_DESTINATIONS: PageDestination[] = [
   ...PAGE_DESTINATIONS,
+  { id: 'frame-single-post', ownerFrame: 'single-post', name: 'مقالهٔ مجله', href: '/blog', modules: ['journal'], permission: 'cms.posts' },
+  { id: 'frame-single-product', ownerFrame: 'single-product', name: 'صفحهٔ محصول', href: '/products', modules: ['store'], permission: 'cms.products' },
   { id: 'frame-archive', ownerFrame: 'archive', name: 'آرشیو مجله و فروشگاه', href: '/blog?page=1', modules: ['journal', 'store'] },
   { id: 'frame-search', ownerFrame: 'search', name: 'جست‌وجو', href: '/search', modules: ['search'] },
   { id: 'frame-not-found', ownerFrame: 'not-found', name: 'صفحهٔ ۴۰۴', href: '', modules: [] },
@@ -46,7 +48,7 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
 ]
 
 export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
-  if (target.ownerFrame) return template.type === target.ownerFrame
+  if (target.ownerFrame) return template.type === target.ownerFrame && (template.type !== 'single-post' || template.generation === 1)
   return target.surface
     ? template.type === 'surface' && template.surface === target.surface
     : template.type === 'page'
@@ -58,8 +60,25 @@ export function isSurfaceDefault(template: ThemeTemplateMeta) {
     && template.conditions[0].mode === 'include' && template.conditions[0].target === 'all'
 }
 
+/** Ranked article and product templates may coexist. The simple picker can
+ * replace just one unconditional default, never a mixed rule. */
+export function hasGeneralInclude(template: ThemeTemplateMeta) {
+  return template.conditions.some(rule => rule.mode === 'include' && (
+    rule.target === 'all' || (template.type === 'single-post' && rule.target === 'posts') ||
+    (template.type === 'single-product' && rule.target === 'products')
+  ))
+}
+
+export function isDestinationDefault(template: ThemeTemplateMeta) {
+  if (template.type === 'single-post' || template.type === 'single-product') {
+    return (template.type !== 'single-post' || template.generation === 1) &&
+      template.conditions.length === 1 && hasGeneralInclude(template)
+  }
+  return isSurfaceDefault(template)
+}
+
 export function atDestination(template: ThemeTemplateMeta, target: PageDestination) {
-  if (target.surface || target.ownerFrame) return matchesDestinationType(template, target) && isSurfaceDefault(template)
+  if (target.surface || target.ownerFrame) return matchesDestinationType(template, target) && isDestinationDefault(template)
   const { kind, slug } = template.placement
   return template.type === 'page' && (kind === 'section' ? slug === target.id : kind === target.id)
 }
