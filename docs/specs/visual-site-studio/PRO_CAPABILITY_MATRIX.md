@@ -35,7 +35,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. | Cross-page transfer, global component instances with controlled overrides, complete keyboard reordering and conflict recovery. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private draft versions and explicit conflict recovery protect concurrent editors. | Cross-page transfer, global component instances with controlled overrides, complete keyboard reordering, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, sticky and motion parity across all device sizes. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
@@ -45,6 +45,23 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Personal drafts and recovery
+
+1. Edit a design as two authorized administrators. The live preview and page
+   checklist follow each editor's own draft. Save the first editor's changes.
+   The other editor's private changes must still be available after reload.
+2. On conflict, compare the section lists and indicators for layout and code.
+   Keep the local draft to continue editing against the reviewed revision,
+   or open the saved design. Undo restores local work during this session.
+   Neither choice publishes anything. A further concurrent change requires
+   another review when saving.
+3. Existing drafts with no author remain available for review by editors who
+   can also manage settings. New drafts belong to the authenticated user.
+   Tabs under one account share a draft. A stale write or cleanup cannot
+   replace a newer draft. A conflicting window pauses synchronization and
+   previews only the saved design. Independent tab previews, offline
+   recovery, comments, and merging individual fields remain open.
 
 ## Nested layouts and batch edits
 

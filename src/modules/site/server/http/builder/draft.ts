@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import {
-  BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, introducesScripts, permFor, sanitizeBuilderDoc, saveBuilderDraft,
+  BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, currentBuilderRevision, introducesScripts, permFor, sanitizeBuilderDoc, saveBuilderDraft,
 } from '@/modules/site/server/builder'
 import { parseBuilderDoc } from '@/modules/site/domain/builder'
 
@@ -20,22 +20,28 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null)
   const pageId = readPageId(body?.pageId)
   if (!pageId) return err('Invalid page ID')
-  if (!await requirePerm(req, permFor(pageId))) return err('forbidden', 403)
+  const admin = await requirePerm(req, permFor(pageId))
+  if (!admin) return err('forbidden', 403)
   if (JSON.stringify(body?.doc ?? null).length > MAX_BODY) return err('Builder document too large', 413)
   let doc
   try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc)) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   if (await introducesScripts(pageId, doc) && !await requirePerm(req, SCRIPT_PERMISSION)) {
     return err('Advanced code (JavaScript) requires the site settings permission', 403)
   }
-  await saveBuilderDraft(pageId, doc)
-  return ok({ saved: true, pageId })
+  const base = body.baseRevision ?? await currentBuilderRevision(pageId)
+  if (typeof base !== 'string' || !/^[a-f0-9]{64}$/.test(base)) return err('Invalid draft revision')
+  const version = await saveBuilderDraft(pageId, doc, admin.id, base, body.draftVersion ?? '')
+  if (!version) return err('پیش‌نویس در پنجرهٔ دیگری تغییر کرده است', 409)
+  return ok({ saved: true, pageId, version })
 }
 
 export async function DELETE(req: NextRequest) {
   const off = await moduleGuard('page-builder'); if (off) return off
   const pageId = readPageId(req.nextUrl.searchParams.get('pageId'))
   if (!pageId) return err('Invalid page ID')
-  if (!await requirePerm(req, permFor(pageId))) return err('forbidden', 403)
-  await clearBuilderDraft(pageId)
+  const admin = await requirePerm(req, permFor(pageId))
+  if (!admin) return err('forbidden', 403)
+  const version = req.nextUrl.searchParams.get('draftVersion') ?? ''
+  if (!await clearBuilderDraft(pageId, undefined, admin.id, undefined, version)) return err('پیش‌نویس در پنجرهٔ دیگری تغییر کرده است', 409)
   return ok({ cleared: true, pageId })
 }

@@ -1,3 +1,4 @@
+import { allBuilderDrafts } from '@/modules/site/server/builder'
 import { createJournalPost } from '@/modules/journal/server/create'
 import { pagePublicationChecklist } from '@/modules/site/server/page-publication-checklist'
 import { readPagePublicationFilter } from '@/modules/site/domain/page-publication'
@@ -128,7 +129,7 @@ export async function GET(req: NextRequest) {
   if (type === 'pages' && req.nextUrl.searchParams.get('publicationChecklist') === '1') {
     const filter = readPagePublicationFilter(req.nextUrl.searchParams)
     if (!filter) return err('فیلتر بررسی پیش‌نویس معتبر نیست', 422)
-    return Response.json(await pagePublicationChecklist(new Date(), filter), { headers: { 'cache-control': 'private, no-store' } })
+    return Response.json(await pagePublicationChecklist(new Date(), filter, caller.admin.id), { headers: { 'cache-control': 'private, no-store' } })
   }
   // An author's list, counts and single reads are their own articles; someone else's is not there for them.
   const own = type === 'posts' && caller.authorId ? { authorId: caller.authorId } : null
@@ -476,6 +477,17 @@ export async function PATCH(req: NextRequest) {
   }
 }
 
+function deletePageWithDesign(id: number) {
+  return db.$transaction(async tx => {
+    const deleted = await tx.page.delete({ where: { id } })
+    await tx.setting.deleteMany({ where: { OR: [
+      { key: { in: [`page.layout.${id}`, `page.builder.${id}`] } },
+      ...allBuilderDrafts(String(id)),
+    ] } })
+    return deleted
+  })
+}
+
 export async function DELETE(req: NextRequest) {
   const type = req.nextUrl.searchParams.get('type') || ''
   const unavailable = await journalCmsUnavailable(type)
@@ -509,11 +521,10 @@ export async function DELETE(req: NextRequest) {
       const deleted = await tx.post.delete({ where: { id } })
       if (deleted.status === TRASHED) await completeTrashCase(tx, 'post', id, admin.id, 'deleted')
       return deleted
-    }) : await model.delete({ where: { id } })
+    }) : type === 'pages' ? await deletePageWithDesign(id) : await model.delete({ where: { id } })
     // A manager deleting an article that waited in the trash is the answer to its author's request.
     if (type === 'posts' && gone.status === TRASHED) await tellTrashDecision({ askedById: gone.trashedById, askedAt: gone.trashedAt, decidedById: admin.id, decision: 'deleted', kind: 'post', id, title: gone.title, href: '/admin/posts' })
     if (type === 'posts' || type === 'products') contentChanged({ type: type === 'posts' ? 'post' : 'product', id }, null, null)
-    if (type === 'pages') await db.setting.deleteMany({ where: { key: { in: [`page.layout.${id}`, `page.builder.${id}`] } } })
     return ok({ deleted: true })
   } catch {
     if (type === 'productcats') {
@@ -608,10 +619,7 @@ export async function BULK(req: NextRequest) {
           contentChanged({ type: 'post', id }, row, null)
           if (row.status === TRASHED) await tellTrashDecision({ askedById: row.trashedById, askedAt: row.trashedAt, decidedById: admin.id, decision: 'deleted', kind: 'post', id, title: row.title, href: '/admin/posts' })
         } else {
-          await db.$transaction(async (tx) => {
-            await tx.page.delete({ where: { id } })
-            await tx.setting.deleteMany({ where: { key: { in: [`page.layout.${id}`, `page.builder.${id}`] } } })
-          })
+          await deletePageWithDesign(id)
         }
         succeeded.push(id)
       } catch {

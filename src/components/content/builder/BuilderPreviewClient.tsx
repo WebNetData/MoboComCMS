@@ -299,9 +299,15 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     doc.addEventListener('keydown', onKey, true)
     window.addEventListener('message', onMessage)
     markDraggable()
-    post({ type: 'ready' })
+    // The bridge can mount before streamed preview content has finished loading.
+    let readyFrame = 0
+    const announce = () => { readyFrame = requestAnimationFrame(() => post({ type: 'ready' })) }
+    if (doc.readyState === 'complete') announce()
+    else window.addEventListener('load', announce, { once: true })
 
     return () => {
+      window.removeEventListener('load', announce)
+      cancelAnimationFrame(readyFrame)
       observer.disconnect()
       clearTimeout(scrollTimer)
       window.removeEventListener('scroll', onScroll)

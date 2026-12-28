@@ -1,5 +1,56 @@
 # Visual site studio — 2026-11-07
 
+## Personal drafts and version recovery — 2026-12-28
+
+The editor, preview and publication checklist follow the authenticated
+administrator's own design. Drafts carry the revision they started from.
+A conflicting save or stale personal draft on reopen prompts a comparison of
+sections, layout and code changes without printing executable content. Keep
+the draft for review or open the saved design and undo that choice during the
+session. Neither action publishes. Saving again still claims the reviewed
+revision and checks current permissions.
+
+Autosaves and cleanup compare the observed personal version. If a second
+window changes the draft, a stale window pauses preview synchronization and
+shows only the saved design. Pre-update draft clients without a token cannot
+overwrite a versioned draft. Unattributed drafts remain in place and require
+settings permission in addition to page access for recovery. A dismissal
+applies only to the reviewer. Page and template removal include the exact
+draft namespace. Package ownership scanning still sees referenced components.
+
+### Evidence
+
+PostgreSQL visual-studio, builder-history, page-lifecycle and package-command
+passed, including a deliberately empty design, cross-editor isolation, stale
+writes and deletes, single and bulk page cleanup with a neighboring key,
+component ownership and audit rollback. Full TypeScript in mobocom-app and
+architecture checks passed. The host's older Prisma client gave three unrelated
+catalog diagnostics in CMS. The matching client in the container passed.
+
+Authenticated Chromium on port 3000 used two temporary administrators and
+one unplaced template. It checked independent drafts, two conflicting saves,
+recovery on reload, opening the colleague's saved design, undo, retaining
+local work, and requiring explicit save. The comparison panel had no scoped
+axe WCAG A/AA violations or horizontal overflow at 1440 and 390 px.
+The authenticated browser also held back the initial server response until
+after a private edit. The fresh grid appeared in the iframe. A separate
+same-account write survived the stale window's autosave and manual save,
+and that window showed only the committed design. No uncaught page errors.
+The intercepted response generated development HMR WebSocket warnings.
+A second run delayed a frame script instead of intercepting the HTML. All
+checks passed again with no browser warnings or page errors. Both fixtures
+were removed. No public defaults changed. React Doctor scanned
+11 TSX files across both commits with zero errors and 19 warnings about
+complexity, effects, fetch handling and labels.
+
+### Limits and rollback
+
+There is no automatic field merge, offline persistence or parallel preview
+per tab. A user with a conflicting tab can review the other draft once local
+changes are safe. No migration. Before reverting, resolve or retain personal
+drafts. Older releases read only the original shared keys and cannot see
+personal versions. Keep the new rows intact for a forward upgrade.
+
 ## Nested responsive layouts and multi-select editing — 2026-12-28
 
 A column or group can now use a responsive grid. Set widths separately on

@@ -15,7 +15,7 @@ import { publicationPreviewImage } from '@/modules/site/domain/page-publication'
 
 const LIMIT = 30
 
-export async function pagePublicationChecklist(now = new Date(), filter = { query: '', page: 1 }) {
+export async function pagePublicationChecklist(now = new Date(), filter = { query: '', page: 1 }, editorId?: number) {
   const search = { contains: containsLiteral(filter.query), mode: 'insensitive' as const }
   const drafts = await db.page.findMany({ where: { status: 'DRAFT', ...(filter.query ? { OR: [{ title: search }, { slug: search }] } : {}) },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }], skip: (filter.page - 1) * LIMIT,
@@ -29,7 +29,8 @@ export async function pagePublicationChecklist(now = new Date(), filter = { quer
     let layout = validatePageLayout({})
     try { layout = validatePageLayout(JSON.parse(byKey.get(`page.layout.${page.id}`) ?? '{}')) } catch { /* use the public fallback */ }
     const path = `/p/${page.slug}`
-    const draft = modules['page-builder'] ? await getBuilderDraft(String(page.id)) : null
+    const candidate = modules['page-builder'] ? await getBuilderDraft(String(page.id), editorId) : null
+    const draft = editorId !== undefined && candidate?.legacy ? null : candidate
     const design = draft?.present ? draft.doc : await resolveBuilderDoc(undefined, String(page.id))
     const description = await pageDescription(page, 'fa', layout.companyPanel)
     const meta = await pageMeta({ title: page.title, description, path, locale: 'fa', image: layout.cover || undefined })

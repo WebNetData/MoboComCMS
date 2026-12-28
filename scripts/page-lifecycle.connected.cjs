@@ -1,6 +1,7 @@
 // Real PostgreSQL, actual Page/CMS/editor/history owners. Only namespaced fixtures are removed.
 const assert = require('node:assert/strict'), { PrismaClient } = require('@prisma/client'), { NextRequest } = require('next/server')
 const db = new PrismaClient(), stamp = `page-life-${Date.now().toString(36)}`, started = new Date(), switches = {}
+const deletionIds = [], draftKeys = []
 let viewer
 const load = require('./connected-source-loader.cjs')({
   '@/platform/database/prisma': { db },
@@ -85,11 +86,26 @@ async function main() {
   assert.equal(await pageDescription(await row(id), 'fa', 'none'), 'شرح زنده متن صفحه‌ساز متن اولیه')
   assert.equal(await pageDescription(await row(id), 'fa', 'about'), 'متن اولیه شرح زنده متن صفحه‌ساز')
   switches['page-builder'] = false; assert.equal(await pageDescription(await row(id), 'fa', 'none'), 'متن اولیه'); switches['page-builder'] = true
+  for (const [mode, pageId] of [['single', id], ['bulk', published.body.id]]) {
+    deletionIds.push(pageId)
+    const personal = `page.builder.draft.${pageId}.${manager.id}`
+    const adjacent = `page.builder.draft.${pageId}0.${manager.id}`
+    draftKeys.push(personal, adjacent)
+    await db.setting.createMany({ data: [personal, adjacent].map(key => ({ key, value: JSON.stringify(builder) })) })
+    if (mode === 'single') {
+      const req = new NextRequest('http://site.invalid/api/admin/cms?type=pages&id=' + pageId, { method: 'DELETE', headers: { host: 'site.invalid', origin: 'http://site.invalid' } })
+      assert.equal((await cms.DELETE(req)).status, 200)
+    } else assert.equal((await call('BULK', { ids: [pageId], action: 'delete' })).status, 200)
+    assert.equal(await db.setting.count({ where: { key: { in: [personal, `page.builder.draft.${pageId}`, `page.builder.${pageId}`, `page.layout.${pageId}`] } } }), 0)
+    assert.equal(await db.setting.count({ where: { key: adjacent } }), 1)
+  }
   console.log('Page lifecycle PostgreSQL passed: draft defaults, explicit publication, permissions, atomic content/layout/history/audit, old snapshots, invalid metadata, concurrent edits, canonical editor, bulk status and live-source SEO.')
 }
 main().catch(error => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
     const ids = (await db.page.findMany({ where: { slug: { startsWith: stamp } }, select: { id: true } })).map(row => row.id)
+    ids.push(...deletionIds)
+    await db.setting.deleteMany({ where: { key: { in: draftKeys } } })
     await db.contentRevision.deleteMany({ where: { entityType: 'pages', entityId: { in: ids } } })
     await db.setting.deleteMany({ where: { key: { in: ids.flatMap(id => [`page.layout.${id}`, `page.builder.${id}`, `page.builder.draft.${id}`]) } } })
     await db.page.deleteMany({ where: { id: { in: ids } } })

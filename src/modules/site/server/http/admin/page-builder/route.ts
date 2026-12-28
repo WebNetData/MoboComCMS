@@ -49,9 +49,11 @@ export async function GET(req: NextRequest) {
   if (off) return off
   const pageId = readPageId(req.nextUrl.searchParams.get('pageId'))
   if (!pageId) return err('Invalid page ID')
-  if (!await requirePerm(req, permFor(pageId))) return err('forbidden', 403)
-  const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId)])
-  return ok({ revision: snapshot.revision, pageId, templateType: templateTypeOf(pageId), meta: await locate(pageId), doc: snapshot.doc || emptyDoc(), draft: draft.present ? { doc: draft.doc } : null })
+  const admin = await requirePerm(req, permFor(pageId))
+  if (!admin) return err('forbidden', 403)
+  const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, admin.id)])
+  const visible = draft.present && (!draft.legacy || await requirePerm(req, SCRIPT_PERMISSION))
+  return ok({ revision: snapshot.revision, pageId, templateType: templateTypeOf(pageId), meta: await locate(pageId), doc: snapshot.doc || emptyDoc(), draft: visible ? { doc: draft.doc, version: draft.version, baseRevision: draft.baseRevision ?? null } : null })
 }
 
 export async function PUT(req: NextRequest) {
@@ -72,15 +74,16 @@ export async function PUT(req: NextRequest) {
     return err('Advanced code (JavaScript) requires the site settings permission', 403)
   }
   if (body.expectedRevision !== undefined && (typeof body.expectedRevision !== 'string' || !/^[a-f0-9]{64}$/.test(body.expectedRevision))) return err('نسخهٔ طرح معتبر نیست')
+  let cleared = false
   let revision: string
   try {
     revision = await saveBuilderDoc(pageId, doc, { id: admin.id, email: admin.email }, undefined, body.expectedRevision, async tx => {
       for (const permission of await activePagePermissions(pageId, tx)) {
         if (!await requirePerm(req, permission, tx)) throw new RevisionError('دسترسی ویرایش این جایگاه را ندارید', 403)
       }
+      cleared = await clearBuilderDraft(pageId, draftDoc, admin.id, tx, body.draftVersion)
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.update', targetType: 'Setting', targetId: pageId, metadata: { mode: doc.mode, sections: doc.sections.length, pageId, advancedCode: scripts } }, tx)
     })
   } catch (error) { if (error instanceof RevisionError) return err(error.message, error.status); throw error }
-  await clearBuilderDraft(pageId, draftDoc)
-  return ok({ saved: true, pageId, revision, doc })
+  return ok({ saved: true, pageId, revision, doc, cleared })
 }

@@ -1,13 +1,21 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in `.mobocom/perf-platform-1748`, branch `feat/studio-layout-1748` from
-d11b3831 (#673 merged). Next, protect concurrent design drafts and provide
-conflict recovery. Start with `git grep -n expectedRevision -- src/app/admin/builder src/app/api/admin/page-builder src/app/api/admin/builder`.
-Trace preview writes and recovery on page changes before editing. Expected
-receipt var/recovery-browser.json for two editors and one temporary page.
-Independent fallback inspect keyboard reordering and slot protection.
-Active reviewed source 536581c245eb4c80acd8edb2b1dff5d5d0aa1d3933175ada10c90cbc88d9f12c.
-No pending candidate.
+Work in `.mobocom/perf-platform-1748`, feat/studio-layout-1748 (#674).
+Active source bbd80efe91d67cd301a0044fa8de2c6621302fd9df3ef0596dcca6af7cf54e01. No pending candidate.
+Next implement keyboard moves in the layer navigator with focus restoration.
+Start with `git grep -n -E "layerShortcut|duplicateLayer|moveWidget|moveSection" -- src/app/admin/builder`.
+Keep group and protected-slot rules, history and RTL. Check with
+`node --test scripts/builder-productivity.test.cjs scripts/builder-bulk.test.cjs`
+and authenticated Chromium, expected receipt var/layer-keyboard-browser.json.
+Independent fallback inspect template transfer permissions and script guards.
+Check PR state before branching or sending another change. No owner merge.
+
+## Personal draft recovery evidence — 2026-12-28
+
+Full container TypeScript, architecture and four PostgreSQL suites passed.
+The integrated 55 builder tests passed and React Doctor reviewed 11 TSX files
+with 19 warnings, zero errors. Runtime parity 6264 files except Next tsconfig.
+See var/recovery-sync.log, var/recovery-browser.json and VISUAL_SITE_STUDIO.md.
 
 ## Nested layout evidence — 2026-12-28
 

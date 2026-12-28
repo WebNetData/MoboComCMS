@@ -38,9 +38,10 @@ export async function canPreviewBuilder(pageId: string, userId: number): Promise
 }
 
 /** Draft wins over the stored document so the iframe mirrors unsaved edits. */
-export async function resolvePreviewDoc(pageId: string): Promise<BuilderDoc | null> {
-  const draft = await getBuilderDraft(pageId)
-  if (draft.present) return draft.doc
+export async function resolvePreviewDoc(pageId: string, editorId: number, savedOnly = false): Promise<BuilderDoc | null> {
+  if (savedOnly) return getBuilderDoc(pageId)
+  const draft = await getBuilderDraft(pageId, editorId)
+  if (draft.present && !draft.legacy) return draft.doc
   return getBuilderDoc(pageId)
 }
 
