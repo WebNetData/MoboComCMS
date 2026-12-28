@@ -1,5 +1,6 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
-import { exactSurfaceExample, surfaceExamples } from '@/modules/site/server/builder-surfaces'
+import { availableDetails } from './preview-samples'
+import { selectDetail } from '../domain/preview-samples'
 import { db } from '@/platform/database/prisma'
 import { parsePermissions, hasPermission } from '@/modules/identity/rbac'
 import { BUILDER_PAGE_ID, getBuilderDoc, getBuilderDraft, permFor } from '@/modules/site/server/builder'
@@ -46,7 +47,7 @@ export async function resolvePreviewDoc(pageId: string, editorId: number, savedO
 }
 
 /** A real post / product to show a single template with — preferring one its rules match. */
-async function sampleEntry(meta: ThemeTemplateMeta): Promise<string | null> {
+async function sampleEntry(meta: ThemeTemplateMeta, choice: unknown): Promise<string | null> {
   if (meta.type === 'single-post') {
     const specific = meta.conditions.find(rule => rule.mode === 'include' && rule.target.startsWith('post-id:'))
     if (specific) return (await db.post.findFirst({where:{id:Number(specific.target.slice(8))},select:{slug:true}}))?.slug || null
@@ -75,18 +76,14 @@ async function sampleEntry(meta: ThemeTemplateMeta): Promise<string | null> {
       || await db.product.findFirst({ orderBy: { id: 'desc' }, select: { slug: true } })
     return product?.slug || null
   }
-  if (meta.type === 'surface' && meta.surface && meta.surface !== 'dashboard') {
-    const specific = meta.conditions.find(rule => rule.mode === 'include' && rule.target.startsWith('entry:'))
-    if (specific) return (await exactSurfaceExample(meta.surface, Number(specific.target.slice(6))))?.slug || null
-    return (await surfaceExamples(meta.surface))[0]?.slug || null
-  }
+  if (meta.type === 'surface') return selectDetail(await availableDetails(meta), choice)?.slug ?? null
   return null
 }
 
-export async function resolvePreviewTarget(pageId: string): Promise<PreviewTarget> {
+export async function resolvePreviewTarget(pageId: string, choice?: unknown): Promise<PreviewTarget> {
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
-    return meta ? { kind: 'template', meta, sample: await sampleEntry(meta) } : { kind: 'missing', pageId }
+    return meta ? { kind: 'template', meta, sample: await sampleEntry(meta, choice) } : { kind: 'missing', pageId }
   }
   if (pageId === 'home') return { kind: 'home' }
   if (pageId === 'blog') return { kind: 'blog' }

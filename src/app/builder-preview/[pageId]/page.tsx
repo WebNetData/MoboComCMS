@@ -30,7 +30,8 @@ import HomeView from '@/modules/site/server/pages/home/page'
 import NotFoundView from '@/app/NotFoundView'
 import SearchView from '@/app/search/SearchView'
 import ProductsPage from '@/modules/catalog/server/pages/products/page'
-import { isStoreEnabled } from '@/modules/catalog/server/storefront'
+import { availableArchives } from '@/modules/site/server/preview-samples'
+import { previewQuery, selectArchive } from '@/modules/site/domain/preview-samples'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import BlogPage from '@/modules/site/server/pages/blog/page'
@@ -42,7 +43,7 @@ import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 import BuilderPreviewClient from '@/components/content/builder/BuilderPreviewClient'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Builder preview', robots: { index: false, follow: false } }
+export const metadata: Metadata = { title: 'Builder preview', referrer: 'no-referrer', robots: { index: false, follow: false } }
 
 /**
  * Live preview for the page builder. It lives OUTSIDE /admin on purpose: the admin
@@ -69,7 +70,9 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 .bp-note{max-width:42rem;margin:4rem auto;padding:1.5rem;border:1px solid #29445f;border-radius:16px;background:#0d1d2e;color:#cfe4f7;font:15px/1.8 system-ui,sans-serif;text-align:center}
 `
 
-export default async function BuilderPreviewRoute({ params, searchParams }: { params: Promise<{ pageId: string }>; searchParams: Promise<{ savedOnly?: string }> }) {
+type PreviewParams = { savedOnly?: string; sample?: string | string[] }
+
+export default async function BuilderPreviewRoute({ params, searchParams }: { params: Promise<{ pageId: string }>; searchParams: Promise<PreviewParams> }) {
   const [{ pageId }, session] = await Promise.all([params, getServerSession(authOptions)])
   const userId = Number((session?.user as { id?: string | number } | undefined)?.id)
   const allowed = validPreviewPageId(pageId) && await canPreviewBuilder(pageId, userId)
@@ -78,7 +81,7 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   if (!allowed) {
     body = <div className="bp-note">پیش‌نمایش در دسترس نیست — با حساب مدیر مجاز وارد شوید.<br />Preview unavailable — sign in with an authorized admin account.</div>
   } else {
-    body = await renderPreview(pageId, userId, (await searchParams).savedOnly === '1')
+    body = await renderPreview(pageId, userId, await searchParams)
   }
 
   return (
@@ -90,12 +93,12 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   )
 }
 
-async function renderPreview(pageId: string, userId: number, savedOnly: boolean) {
+async function renderPreview(pageId: string, userId: number, params: PreviewParams) {
   let body
-  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, savedOnly), resolvePreviewTarget(pageId)])
+  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, params.savedOnly === '1'), resolvePreviewTarget(pageId, params.sample)])
   const preview: BuilderPreview = { pageId, doc }
   switch (target.kind) {
-    case 'template': return renderTemplate(pageId, doc, target)
+    case 'template': return renderTemplate(pageId, doc, target, params.sample)
     case 'home':
       body = <HomeView preview={preview} />
       break
@@ -117,30 +120,23 @@ async function renderPreview(pageId: string, userId: number, savedOnly: boolean)
   return body
 }
 
-async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target: Extract<Awaited<ReturnType<typeof resolvePreviewTarget>>, {kind: 'template'}>) {
+async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target: Extract<Awaited<ReturnType<typeof resolvePreviewTarget>>, {kind: 'template'}>, choice: PreviewParams['sample']) {
   const preview: BuilderPreview = { pageId, doc }
   let body
   const { meta, sample } = target
   const withTemplate: BuilderPreview = { pageId, doc, template: { id: meta.id, type: meta.type, doc } }
   const none = (fa: string, en: string) => <div className="bp-note">{fa}<br />{en}</div>
   if (meta.type === 'not-found') return <NotFoundView preview={withTemplate} />
-  if (meta.type === 'archive' || meta.type === 'search') {
-    const closed = await closedSectionPlugins()
-    const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id)
-    if (meta.type === 'search' && await available('search')) {
-      return <SearchView preview={withTemplate} searchParams={Promise.resolve({ q: 'موبوکام' })} />
+  if (meta.type === 'search' && !(await closedSectionPlugins()).has('search') && await isModuleEnabled('search')) {
+    return <SearchView preview={withTemplate} searchParams={Promise.resolve({ q: previewQuery(choice) })} />
+  }
+  if (meta.type === 'archive') {
+    const current = selectArchive(await availableArchives(meta), choice)
+    if (current?.section === 'blog') {
+      return <BlogPage preview={withTemplate} searchParams={Promise.resolve({ page: '1', category: current.slug })} />
     }
-    if (meta.type === 'archive') {
-      const includes = meta.conditions.filter(c => c.mode === 'include').map(c => c.target)
-      const allows = (section: 'shop' | 'blog', category: string) =>
-        !meta.conditions.some(c => c.mode === 'exclude' && (c.target === section || c.target === 'all'))
-        && includes.some(t => t === 'all' || t === section || t.startsWith(category))
-      if (allows('blog', 'post-category:') && await available('journal')) {
-        return <BlogPage preview={withTemplate} searchParams={Promise.resolve({ page: '1' })} />
-      }
-      if (allows('shop', 'product-category:') && await available('store') && await isStoreEnabled()) {
-        return <ProductsPage preview={withTemplate} searchParams={Promise.resolve({ sort: 'cheap' })} />
-      }
+    if (current?.section === 'shop') {
+      return <ProductsPage preview={withTemplate} searchParams={Promise.resolve({ sort: 'cheap', category: current.slug })} />
     }
   }
   const missingEntry = meta.type === 'surface' && meta.surface !== 'dashboard' && meta.surface !== 'account' && !sample
@@ -149,7 +145,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     const locale = await getServerLocale()
     const title = THEME_TYPE_LABELS[meta.type][locale]
     const content = missingEntry
-      ? none('نمونهٔ عمومی در دسترس نیست. پس از انتشار محتوا، اطلاعات همین بخش اینجا نمایش داده می‌شود.', 'No public sample is available. Published content will appear here.')
+      ? none('نمونه‌ای با شرایط این قالب در دسترس نیست. انتخاب نمونه، شرط‌های نمایش و وضعیت انتشار را بررسی کنید.', 'No public sample matches this design. Check your selection, display rules and publication status.')
       : none('در حال حاضر نمونه‌ای از این بخش برای نمایش در دسترس نیست.', 'No public listing is currently available for this design.')
     if (!doc) return content
     const design = ownerSurfaceDoc(doc)

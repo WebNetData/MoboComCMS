@@ -47,7 +47,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
+| Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The six detail previews offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
@@ -66,6 +66,11 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
    every member page. The dashboard controls the overview inside that frame.
    The six content choices cover movie, series, track, album, game and software
    details independently of their section landing pages.
+   In **محتوای نمونه** choose an eligible public entry. Exact includes come
+   first in rule order, followed by up to 16 recent choices when the template
+   includes all entries. Exclusions win. A closed section or stale choice
+   keeps an editable frame. **بازنشانی نمونه** returns to the first match.
+   The choice is transient. Account and dashboard designs have no sample picker.
 2. Create a draft. The manager starts with the shared content block on the
    account frame, the eleven member blocks on the dashboard or dynamic title,
    excerpt and content on a detail page. Edit, save and preview the copy first.
@@ -78,12 +83,18 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
    keeps its document. Removing the default leaves specific entry rules
    intact. Turning off a module does not erase any designs.
 5. The shared archive design applies to both journal and store listings and
-   requires both section permissions. The preview prefers the journal when
-   both are available. To preview the store specifically, set a shop rule
-   on a draft in Theme Builder. Category-specific rules still take precedence.
-6. Search previews use the query «موبوکام» with search analytics and history
-   disabled. The missing page preview shows the real recovery links without
-   setting the public missing-page marker. The visitor route keeps its 404.
+   requires both section permissions. Under the live preview toolbar, use
+   **Sample archive** to select a section or category. Choices follow the
+   template rules, including exclusions inherited through parent categories.
+   Automatic mode picks the first eligible listing, preferring the journal.
+   Reset a stale choice to get the current default.
+6. In **Sample search**, enter up to 80 characters and press Enter or Apply.
+   Reset returns to «موبوکام». Use non-sensitive examples. The phrase is in
+   the private frame URL and can appear in server request logs. Preview
+   results have search analytics and history disabled. Neither sample
+   changes the design, revision, publishing rules or visitor defaults.
+7. The missing page preview shows the real recovery links without setting
+   the public missing-page marker. The visitor route keeps its 404.
 
 ## Shared component fields
 

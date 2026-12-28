@@ -1,5 +1,67 @@
 # Visual site studio — 2026-11-07
 
+## Private detail samples — 2026-12-28
+
+The authenticated editor and preview share the media sample resolver. Movie,
+series, track, album, game and software designs list eligible explicit entries
+in rule order followed by up to 16 recent choices when allowed. Exclusions
+apply before pagination. Module, maintenance, section visibility and live
+audience checks run again in the preview. A stale selection keeps the design
+editable. Only the key and title reach the picker. Account and dashboard
+editing remain separate. No migration or public assignment changes.
+Revert this follow-up to remove the detail selector.
+
+Seven visual studio cases, architecture, security, container TypeScript,
+PostgreSQL visual-studio and builder-history passed. The connected fixture
+checks kind, exclusions, private and unpublished entries. React Doctor
+checked three files, with 12 editor warnings and no errors or skips.
+Runtime parity differed only on generated tsconfig.json out of 6304 paths.
+Authenticated Chromium on mobocom-app:3000 read all six catalogs and checked
+that account and dashboard returned no catalog. The movie editor changed
+and reset a real title, kept the document, draft and revision unchanged
+with zero Admin writes, and rejected the previous choice after a display
+rule excluded it. Scoped axe and overflow checks passed on desktop and at
+390px. Each of the five other editors displayed the initial title and changed
+its heading to the selected record with unchanged drafts, revisions and
+documents and no Admin writes. After a Next dev reload interrupted the first
+series run, the follow-up warmed frames and blocked image and media requests.
+It does not establish media playback or image delivery. The integrated
+archive and search scenarios passed again with the same controls. Temporary
+fixtures removed. See var/studio-detail-samples-browser.json and
+var/studio-detail-extra-browser.json.
+
+## Private archive and search samples — 2026-12-28
+
+The authorized builder GET includes eligible archive labels and opaque keys
+only for archive templates. Both the editor catalog and private preview use
+the current module, maintenance and storefront checks and the public archive
+condition scorer. A category inherits ancestor exclusions. The server resolves
+a key against the current catalog before handing a slug to the listing owner.
+An invalid or stale choice keeps the editable no-sample frame. The default
+prefers the journal among eligible samples. No new public query parameter.
+
+The search control applies an explicit term on Enter or Apply. Empty input
+restores the original example. The private frame URL carries the sample, so
+use non-sensitive examples. SearchView's preview path disables the search
+log and history. The frame sets no-referrer. Like other request parameters,
+the sample can still be present in infrastructure logs.
+
+Six visual studio cases, PostgreSQL visual-studio and builder-history,
+architecture, security, container TypeScript and diff checks passed.
+React Doctor reviewed three components with 12 advisories in editor.tsx
+and no errors or skips. Of 6304 runtime paths only Next-generated tsconfig.json
+differed. Authenticated Chromium on mobocom-app:3000 verified real magazine
+and store categories, search with special characters, reset and rejection
+of stale choices after restricting the temporary template. No Admin writes
+during sample changes. Drafts, documents and revisions were unchanged.
+Scoped axe and overflow checks passed for the archive and search controls
+and phone search. Receipt var/studio-preview-samples-browser.json. Earlier
+attempts were interrupted by a Next memory restart and a dev hot reload.
+Final run warmed both frames and excluded unrelated admin requests. Removed
+temporary accounts and designs. Other engines and physical devices remain open.
+
+Rollback by reverting the preview change. No migration or stored sample.
+
 ## Adjustable grid widths — 2026-12-28
 
 The existing column and group layout accepts per-device widths in tenths

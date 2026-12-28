@@ -13,6 +13,9 @@ import {
 import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
+import PreviewSampleFields from './PreviewSampleFields'
+import type { ArchiveOption, DetailOption } from '@/modules/site/domain/preview-samples'
+import { templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
 import LayerTransfer from './LayerTransfer'
 import DraftRecovery from './DraftRecovery'
@@ -32,7 +35,7 @@ import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-co
 import { applyBulkAction, type BulkAction } from './bulk-operations'
 import { BulkToolbar } from './bulk-toolbar'
 
-type Meta = { title: string; titleEn: string; path: string; status?: string }
+type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; detailOptions?: DetailOption[] }
 
 const HISTORY_LIMIT = 80
 /** Typing into one field within this window is one undo step. */
@@ -95,7 +98,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }, [])
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
-  const frameSrc = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
+  const [sample, setSample] = useState('')
+  const templateKind = templateTypeOf(pageId)
+  const baseFrame = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
+  const frameSrc = sample ? baseFrame + '&' + new URLSearchParams({ sample }) : baseFrame
   const [reduceMotion, setReduceMotion] = useState(false)
   useEffect(() => {
     try { setReduceMotion(sessionStorage.getItem('mobocom.builder.reduceMotion') === '1') } catch {}
@@ -121,7 +127,6 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const entryId = entry ? Number(entry[2]) : 0
   const isPost = entity === 'post'
   const postId = isPost ? entryId : 0
-  const templateKind = /^tpl-(header|footer|page|post|product|surface)-/.exec(pageId)?.[1] || null
   const [chromeTemplates, setChromeTemplates] = useState<ChromeTemplate[]>([])
 
   const refreshPreview = useCallback(() => {
@@ -445,7 +450,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   // The magazine's page styles, offered to an article template (layout.postStyle).
   const [postStyles, setPostStyles] = useState<LayoutOption[]>([])
   useEffect(() => {
-    if (templateKind !== 'post') return
+    if (templateKind !== 'single-post') return
     void fetch('/api/admin/builder/post-template?options=post', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => setPostStyles((data?.options || []).filter((option: LayoutOption) => option.group === 'style' || option.group === 'mystyle')))
@@ -683,7 +688,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           onClick={() => setPanels(current => ({ left: window.matchMedia('(max-width: 900px)').matches ? false : current.left, right: true }))}>
           {L('Open batch actions', 'اقدام‌های ویرایش گروهی')}
         </button>}
-        {templateKind === 'post' && doc.mode === 'builder' && postStyles.length > 0 && (
+        {templateKind === 'single-post' && doc.mode === 'builder' && postStyles.length > 0 && (
           <label className="bld-post-tpl" title={L('The magazine page style this article template wears', 'استایل صفحهٔ نوشته‌ای که این قالب می‌پوشد')}>
             <span>{L('Article style', 'استایل نوشته')}</span>
             <select value={doc.layout?.postStyle || ''} onChange={(event) => setPostStyle(event.target.value)}>
@@ -787,6 +792,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                     <button type="button" className="btn btn-ghost btn-sm" onClick={refreshPreview}>{L('Refresh', 'تازه‌سازی')}</button>
                   </div>
                 </div>
+                {(templateKind === 'archive' || templateKind === 'search') && <PreviewSampleFields
+                  type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
+                {templateKind === 'surface' && meta?.detailOptions && <PreviewSampleFields
+                  type="surface" options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
                 <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
               </div>
             )

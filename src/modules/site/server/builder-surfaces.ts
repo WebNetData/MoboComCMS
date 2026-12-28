@@ -4,8 +4,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
 import { hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import type { BuilderPreview } from './builder-preview'
-import { getBuilderMedia, getBuilderMediaExample } from '@/modules/media/server/queries'
-import { contentPath } from '@/platform/routing/aliases'
+import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
 
 export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: number, preview?: BuilderPreview): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
@@ -25,10 +24,9 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
 }
 
 const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account'>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
-export async function surfaceExamples(surface: BuilderSurface) {
+export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[]) {
   if (surface === 'dashboard' || surface === 'account') return []
-  const feed = await getBuilderMedia(SOURCE[surface], 16)
-  return feed.items.map(item => ({ id: item.id, slug: item.slug, title: item.title, url: surface === 'movie' || surface === 'series' ? contentPath('title', item.slug) : surface === 'track' || surface === 'album' ? contentPath(surface, item.slug, { artist: 'artist' in item ? item.artist.slug : undefined }) : contentPath(surface, item.slug) }))
+  return getBuilderMediaExamples(SOURCE[surface], ids, exclude)
 }
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
