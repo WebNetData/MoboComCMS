@@ -8,6 +8,7 @@ export type Box = { t: number; r: number; b: number; l: number }
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
 import { KIT_REF, colorValue } from './builder-kit'
+import { animationCss, readTiming, onMotionDevices, type MotionTiming } from './builder-motion'
 
 export const HOVERS = ['lift', 'zoom', 'glow', 'dim', 'tilt', 'shine', 'ring', 'float', 'press', 'colorize'] as const
 export const MOTIONS = ['fade', 'up', 'down', 'start', 'end', 'zoom', 'flip', 'blur', 'rotate', 'pop'] as const
@@ -42,6 +43,7 @@ export type AdvancedStyle = {
   /** 0–99; absent means fully opaque. */
   opacity?: number
   hover?: typeof HOVERS[number]
+  timing?: MotionTiming
   motion?: typeof MOTIONS[number]
   loop?: typeof LOOPS[number]
   surface?: typeof SURFACES[number]
@@ -116,6 +118,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('parallax', int(raw.parallax, -60, 60), 0); set('scrollFx', pick(raw.scrollFx, SCROLL_FX))
   // The spotlight draws on ::before, which the beam surface already uses.
   set('pointer', pick(raw.pointer, POINTERS)); if (out.pointer === 'spotlight' && out.surface === 'beam') delete out.pointer
+  set('timing', readTiming(raw.timing, out))
   const classes = (Array.isArray(raw.classes) ? raw.classes : typeof raw.classes === 'string' ? raw.classes.split(/\s+/) : []).filter((name): name is string => typeof name === 'string' && /^[a-zA-Z][\w-]{0,40}$/.test(name) && !/^br-/.test(name)).slice(0, 6)
   if (classes.length) out.classes = [...new Set(classes)]
   const custom = cleanCustomCss(raw.customCss); if (custom) out.customCss = custom
@@ -135,10 +138,6 @@ const HOVER_CSS: Record<typeof HOVERS[number], string> = {
   float: 'transform: translateY(-10px); box-shadow: 0 30px 60px -18px rgb(0 0 0 / .32)',
   press: 'transform: scale(.97)',
   colorize: 'filter: grayscale(0)',
-}
-const LOOP_TIMING: Record<typeof LOOPS[number], string> = {
-  float: '6s ease-in-out infinite', pulse: '2.4s ease-in-out infinite', breathe: '3s ease-in-out infinite',
-  spin: '14s linear infinite', wiggle: '3.5s ease-in-out infinite', gradient: '8s ease infinite',
 }
 const ACCENTS = 'var(--primary), #8b5cf6'
 /** A layer behind the content, inside the element's own stacking context. */
@@ -163,7 +162,9 @@ export function customCssFor(sel: string, css: string | undefined): string {
   return clean.includes('{') ? clean.replace(/\bselector\b/g, sel) : `${sel} { ${clean} }`
 }
 /** Marks an element the pointer script follows. */
-export const pointerClass = (adv: AdvancedStyle | undefined) => adv?.pointer ? 'br-ptr' : ''
+export const pointerClass = (adv: AdvancedStyle | undefined) => adv?.pointer
+  ? ['br-ptr', ...(readTiming(adv.timing, adv)?.disabled ?? []).map(device => 'br-ptr-off-' + device)].join(' ')
+  : ''
 export const styleClass = (id: string) => (/^[a-zA-Z0-9_-]{1,64}$/.test(id) ? `br-x-${id}` : '')
 
 /**
@@ -172,7 +173,7 @@ export const styleClass = (id: string) => (/^[a-zA-Z0-9_-]{1,64}$/.test(id) ? `b
  * has not asked for less of it and the browser can tie an animation to scrolling — elsewhere the element is
  * simply there.
  */
-export function advancedCss(id: string, adv: AdvancedStyle | undefined): string {
+export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewControl = false): string {
   const name = styleClass(id)
   if (!adv || !name) return ''
   const sel = `.${name}`, base: string[] = [], text: string[] = [], phone: string[] = [], phoneText: string[] = [], tablet: string[] = [], tabletText: string[] = []
@@ -215,59 +216,51 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined): string 
   const gap = (value: number) => `${sel}.br-col, ${sel}.br-section > .br-container > .br-cols { gap:${value}px; }`
   if (adv.gapT !== undefined) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${gap(adv.gapT)} }`)
   if (adv.gapM !== undefined) out.push(`@media (max-width: 767px) { ${gap(adv.gapM)} }`)
-  if (adv.surface) out.push(surfaceCss(sel, adv.surface))
-  if (adv.textFx) out.push(textCss(sel, adv.textFx))
+  const timing = readTiming(adv.timing, adv)
+  const motionSel = previewControl ? ':where(:root:not([data-br-reduce])) ' + sel : sel
+  if (adv.surface) out.push(surfaceCss(sel, adv.surface, motionSel, timing))
+  if (adv.textFx) out.push(textCss(sel, adv.textFx, motionSel, timing))
   if (adv.hover) {
+    const duration = timing?.hoverDuration === undefined ? '.25s' : timing.hoverDuration + 'ms'
     // Shine draws a light across the element; colorize starts grey. Both only where a pointer hovers, so a phone sees the element as it is.
-    const before = adv.hover === 'shine' ? ` ${sel} { position: relative; overflow: clip; } ${sel}::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%) no-repeat; background-size: 250% 100%; background-position: 130% 0; transition: background-position .8s ease; } ${sel}:hover::after { background-position: -30% 0; }` : adv.hover === 'colorize' ? ` ${sel} { filter: grayscale(1); }` : ''
-    out.push(`@media (hover: hover) { ${sel} { transition: transform .25s ease, box-shadow .25s ease, filter .25s ease; } ${sel}:hover { ${HOVER_CSS[adv.hover]}; }${before} } @media (prefers-reduced-motion: reduce) { ${sel}, ${sel}:hover { transition: none; transform: none; }${adv.hover === 'shine' ? ` ${sel}::after { transition: none; }` : ''} }`)
+    const before = adv.hover === 'shine' ? ` ${motionSel} { position: relative; overflow: clip; } ${motionSel}::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%) no-repeat; background-size: 250% 100%; background-position: 130% 0; transition: background-position ${timing?.hoverDuration === undefined ? '.8s' : duration} ease; } ${motionSel}:hover::after { background-position: -30% 0; }` : adv.hover === 'colorize' ? ` ${motionSel} { filter: grayscale(1); }` : ''
+    out.push(onMotionDevices(`@media (hover: hover) { ${motionSel} { transition: transform ${duration} ease, box-shadow ${duration} ease, filter ${duration} ease; } ${motionSel}:hover { ${HOVER_CSS[adv.hover]}; }${before} } @media (prefers-reduced-motion: reduce) { ${motionSel}, ${motionSel}:hover { transition: none; transform: none; }${adv.hover === 'shine' ? ` ${motionSel}::after { transition: none; }` : ''} }`, timing))
   }
   if (adv.sticky) out.push(`${sel} { position: sticky; ${adv.sticky === 'top' ? 'inset-block-start' : 'inset-block-end'}: ${adv.stickyOffset || 0}px; z-index: ${adv.zIndex || 5}; }`)
-  if (adv.motion || adv.loop || adv.parallax || adv.scrollFx) {
-    // One animation list per element: an entrance and an exit tied to scrolling, depth across the whole pass,
-    // and the loop on its own clock. Where the browser cannot tie animations to scrolling only the loop runs.
-    const loop = adv.loop ? `br-loop-${adv.loop} ${LOOP_TIMING[adv.loop]}` : ''
-    const scroll = [
-      adv.motion && { name: `br-in-${adv.motion} linear both`, range: 'entry 0% entry 45%' },
-      adv.parallax && { name: 'br-parallax linear both', range: 'cover 0% cover 100%' },
-      adv.scrollFx && { name: `br-out-${adv.scrollFx} linear forwards`, range: 'exit 0% exit 100%' },
-    ].filter((entry): entry is { name: string; range: string } => !!entry)
-    const parts: string[] = []
-    if (loop) parts.push(`${sel} { animation: ${loop};${adv.loop === 'gradient' ? ' background-size: 240% 240%;' : ''} }`)
-    if (scroll.length) parts.push(`@supports (animation-timeline: view()) { ${sel} {${adv.parallax ? ` --br-plx: ${adv.parallax}px;` : ''} animation: ${[...scroll.map(a => a.name), ...(loop ? [loop] : [])].join(', ')}; animation-timeline: ${[...scroll.map(() => 'view()'), ...(loop ? ['auto'] : [])].join(', ')}; animation-range: ${[...scroll.map(a => a.range), ...(loop ? ['normal'] : [])].join(', ')}; } }`)
-    out.push(`@media (prefers-reduced-motion: no-preference) { ${parts.join(' ')} }`)
-  }
+  const animations = animationCss(motionSel, adv, timing)
+  if (animations) out.push(animations)
   if (adv.pointer) {
     // Driven by --mx/--my (0…1) that the builder's pointer script sets; only for a fine pointer and full motion.
     const css = adv.pointer === 'tilt'
-      ? `${sel} > * { transform: perspective(900px) rotateX(calc((var(--my, .5) - .5) * -10deg)) rotateY(calc((var(--mx, .5) - .5) * 12deg)); transition: transform .2s ease-out; }`
+      ? `${motionSel} > * { transform: perspective(900px) rotateX(calc((var(--my, .5) - .5) * -10deg)) rotateY(calc((var(--mx, .5) - .5) * 12deg)); transition: transform .2s ease-out; }`
       : adv.pointer === 'magnet'
-        ? `${sel} > * { translate: calc((var(--mx, .5) - .5) * 16px) calc((var(--my, .5) - .5) * 16px); transition: translate .25s ease-out; }`
-        : `${sel} { position: relative; } ${sel}::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: radial-gradient(260px circle at calc(var(--mx, .5) * 100%) calc(var(--my, .5) * 100%), color-mix(in srgb, var(--primary) 24%, transparent), transparent 70%); opacity: var(--ptr-on, 0); transition: opacity .3s ease; }`
-    out.push(`@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { ${css} }`)
+        ? `${motionSel} > * { translate: calc((var(--mx, .5) - .5) * 16px) calc((var(--my, .5) - .5) * 16px); transition: translate .25s ease-out; }`
+        : `${motionSel} { position: relative; } ${motionSel}::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: radial-gradient(260px circle at calc(var(--mx, .5) * 100%) calc(var(--my, .5) * 100%), color-mix(in srgb, var(--primary) 24%, transparent), transparent 70%); opacity: var(--ptr-on, 0); transition: opacity .3s ease; }`
+    out.push(onMotionDevices(`@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { ${css} }`, timing))
   }
   // Last, so the element's own CSS can override everything above.
   const custom = customCssFor(sel, adv.customCss); if (custom) out.push(custom)
   return out.join('\n')
 }
 
-function surfaceCss(sel: string, surface: typeof SURFACES[number]): string {
+function surfaceCss(sel: string, surface: typeof SURFACES[number], motionSel: string, timing?: MotionTiming): string {
   const stack = `${sel} { position: relative; isolation: isolate; }`
   switch (surface) {
     case 'glass': return `${sel} { background: color-mix(in srgb, var(--card, #ffffff) 58%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); border: 1px solid color-mix(in srgb, #ffffff 16%, transparent); }`
     case 'mesh': return `${sel} { background-image: radial-gradient(60% 80% at 15% 10%, color-mix(in srgb, var(--primary) 30%, transparent), transparent 70%), radial-gradient(50% 70% at 85% 20%, color-mix(in srgb, #8b5cf6 26%, transparent), transparent 70%), radial-gradient(60% 80% at 60% 100%, color-mix(in srgb, #06b6d4 22%, transparent), transparent 70%); }`
-    case 'aurora': return `${stack} ${sel} { overflow: clip; } ${behind(sel, 'inset: -30%; background: radial-gradient(40% 50% at 20% 30%, color-mix(in srgb, var(--primary) 45%, transparent), transparent 70%), radial-gradient(35% 45% at 80% 20%, color-mix(in srgb, #8b5cf6 40%, transparent), transparent 70%), radial-gradient(40% 50% at 60% 90%, color-mix(in srgb, #06b6d4 35%, transparent), transparent 70%); filter: blur(40px);')} @media (prefers-reduced-motion: no-preference) { ${sel}::before { animation: br-aurora 18s ease-in-out infinite alternate; } }`
+    case 'aurora': return `${stack} ${sel} { overflow: clip; } ${behind(sel, 'inset: -30%; background: radial-gradient(40% 50% at 20% 30%, color-mix(in srgb, var(--primary) 45%, transparent), transparent 70%), radial-gradient(35% 45% at 80% 20%, color-mix(in srgb, #8b5cf6 40%, transparent), transparent 70%), radial-gradient(40% 50% at 60% 90%, color-mix(in srgb, #06b6d4 35%, transparent), transparent 70%); filter: blur(40px);')}` + onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${motionSel}::before { animation: br-aurora 18s ease-in-out infinite alternate; } }`, timing)
     case 'grid': return `${stack} ${behind(sel, 'background-image: linear-gradient(color-mix(in srgb, currentColor 9%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, currentColor 9%, transparent) 1px, transparent 1px); background-size: 44px 44px; -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 25%, transparent 75%); mask-image: radial-gradient(ellipse at 50% 0%, #000 25%, transparent 75%);')}`
     case 'dots': return `${stack} ${behind(sel, 'background-image: radial-gradient(color-mix(in srgb, currentColor 18%, transparent) 1.2px, transparent 1.6px); background-size: 22px 22px; -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 78%); mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 78%);')}`
-    case 'beam': return `${stack} ${sel}::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--br-angle, 0deg), transparent 55%, ${ACCENTS}, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; } @media (prefers-reduced-motion: no-preference) { ${sel}::before { animation: br-beam 4s linear infinite; } }`
+    case 'beam': return `${stack} ${sel}::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; padding: 2px; background: conic-gradient(from var(--br-angle, 0deg), transparent 55%, ${ACCENTS}, transparent 92%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }` + onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${motionSel}::before { animation: br-beam 4s linear infinite; } }`, timing)
   }
 }
 
-function textCss(sel: string, effect: typeof TEXT_EFFECTS[number]): string {
-  const heads = `${sel} :is(h1, h2, h3, h4, h5, h6), ${sel}:is(h1, h2, h3, h4, h5, h6)`
+function textCss(sel: string, effect: typeof TEXT_EFFECTS[number], motionSel: string, timing?: MotionTiming): string {
+  const headings = (selector: string) => `${selector} :is(h1, h2, h3, h4, h5, h6), ${selector}:is(h1, h2, h3, h4, h5, h6)`
+  const heads = headings(sel)
   switch (effect) {
     case 'gradient': return `${heads} { background: linear-gradient(120deg, ${ACCENTS}); -webkit-background-clip: text; background-clip: text; color: transparent; }`
-    case 'shimmer': return `${heads} { background: linear-gradient(110deg, var(--primary) 20%, #ffffff 40%, #8b5cf6 60%, var(--primary) 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; } @media (prefers-reduced-motion: no-preference) { ${heads} { animation: br-shimmer 4s linear infinite; } }`
+    case 'shimmer': return `${heads} { background: linear-gradient(110deg, var(--primary) 20%, #ffffff 40%, #8b5cf6 60%, var(--primary) 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }` + onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${headings(motionSel)} { animation: br-shimmer 4s linear infinite; } }`, timing)
     case 'glow': return `${heads} { text-shadow: 0 0 26px color-mix(in srgb, var(--primary) 55%, transparent), 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent); }`
     case 'outline': return `${heads} { -webkit-text-stroke: 1.5px currentColor; color: transparent; }`
   }

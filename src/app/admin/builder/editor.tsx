@@ -95,6 +95,14 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
   const frameSrc = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
+  const [reduceMotion, setReduceMotion] = useState(false)
+  useEffect(() => {
+    try { setReduceMotion(sessionStorage.getItem('mobocom.builder.reduceMotion') === '1') } catch {}
+  }, [])
+  const toggleMotion = () => {
+    setReduceMotion(!reduceMotion)
+    try { sessionStorage.setItem('mobocom.builder.reduceMotion', reduceMotion ? '0' : '1') } catch {}
+  }
   const [device, setDevice] = useState<Device>('desktop')
   const draftPushed = useRef(false)
   const draftVersion = useRef('')
@@ -295,6 +303,13 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     if (!draftPushed.current && useSaved) refreshPreview()
   }
 
+  const sendMotion = useCallback((replay = false) => {
+    iframeRef.current?.contentWindow?.postMessage({
+      source: 'happ-builder-editor', type: 'motion', pageId, reduced: reduceMotion, replay,
+    }, window.location.origin)
+  }, [pageId, reduceMotion])
+  useEffect(() => { sendMotion() }, [sendMotion])
+
   const sendSelection = useCallback(() => {
     const current = selRef.current
     const target = iframeRef.current?.contentWindow
@@ -327,6 +342,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           setPreviewSrc(previewUrl(pageId, Date.now()))
         } else {
           previewReady.current = true
+          sendMotion()
           sendSelection()
         }
         return
@@ -385,7 +401,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [sendSelection, onChange, pageId])
+  }, [sendSelection, sendMotion, onChange, pageId])
 
   // Tell the preview iframe that a palette item is being dragged from the editor.
   const setDragBridged = useCallback((next: DragState) => {
@@ -749,6 +765,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         onClick={() => setDevice(entry)}
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
+                    <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
+                      onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
+                    <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="replay" disabled={reduceMotion}
+                      onClick={() => sendMotion(true)}>{L('Replay motion', 'پخش دوباره')}</button>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={refreshPreview}>{L('Refresh', 'تازه‌سازی')}</button>
                   </div>
                 </div>

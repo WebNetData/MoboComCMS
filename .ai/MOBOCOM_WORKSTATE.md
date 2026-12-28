@@ -1,15 +1,23 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in `.mobocom/perf-platform-1748`, feat/studio-transfer-1748 from
-f44f24b1 (#674 merged). Confirm PR state before branching.
-Active source ce590534b42b2ebd5b2b6db97ce50a90fcc8aca35f462093f691f7f35d0da006. No pending candidate.
-Next extend the advanced motion controls with timing, device overrides,
-scroll ranges and a reduced-motion preview. Start with
-`git grep -n -E "LOOP_TIMING|SCROLL_FX|br-in-|prefers-reduced-motion" -- src/modules/site/domain/builder-style.ts src/app/admin/builder/advanced-style.tsx src/app/builder-render.css`.
-Verify using `node --test scripts/builder-looks.test.cjs scripts/builder.test.cjs`
-and an authenticated draft with matched device and motion settings.
-Expected receipt var/motion-browser.json. Independent fallback inspect
-linked component overrides against existing template and package ownership.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-1748 from
+6ad6652c (#675 merged). Confirm PR state before branching.
+Active source 1a304f30ee4fd4dac0f769888415055732c2687e740c9080641a8168bf04ca58. No pending candidate.
+Next extend the existing image hotspot inspector with drag placement,
+keyboard adjustment and a numeric fallback. Start with
+`git grep -n hotspots -- src/app/admin/builder/inspector.tsx src/components/content/builder/InteractiveBlock.tsx src/modules/site/domain/builder.ts`.
+Verify percentage positions after save and resize, RTL keyboard controls and
+undo with `node --test scripts/builder-interactive.test.cjs` and authenticated
+Chromium. Expected receipt var/hotspots-browser.json. Independent fallback
+review linked component overrides and the template permission boundary.
+
+## Motion evidence — 2026-12-28
+
+48 checks, visual-studio and builder-history PostgreSQL, TypeScript, security
+and architecture passed. React Doctor reviewed six files with 13 warnings,
+zero errors. Authenticated browser save, device suppression, replay, reduced
+motion on reload, OS preference and scoped axe passed. See var/motion-browser.json,
+var/motion-sync.log, var/motion-doctor.json and VISUAL_SITE_STUDIO.md.
 
 ## Keyboard and transfer evidence — 2026-12-28
 

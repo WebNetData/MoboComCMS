@@ -20,6 +20,9 @@ until a published design works under its owning module's real rules.
   [multi-select](https://elementor.com/help/multi-select-feature/) and
   [nested layouts](https://elementor.com/help/identical-elements-nested-containers/)
   as separate authoring tasks.
+- [Motion effects](https://elementor.com/help/motion-effects/) and
+  [horizontal scroll](https://elementor.com/help/scrolling-effects-horizontal-scroll/)
+  inform the device targeting, viewport travel and motion preference scenarios.
 - [Navigator](https://elementor.com/help/navigator/), [hotkeys](https://elementor.com/help/hotkeys/)
   and [element transfer](https://elementor.com/help/how-do-i-copy-elements-from-one-site-to-another/)
   inform separate scenarios for keyboard reordering, same-installation reuse
@@ -40,7 +43,8 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. | Cross-installation transfer, global component instances with controlled overrides, moving whole groups with the keyboard, field-level comparison and selective merging. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, sticky and motion parity across all device sizes. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
+| Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -49,6 +53,24 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Motion timing
+
+1. Select an element and choose an entrance under Advanced. Use the viewport
+   entry range or switch to page load for millisecond duration and delay.
+   With depth or an exit effect enabled, choose a separate start and end for
+   each scroll phase. Depth can move along the horizontal or vertical axis.
+2. Select a loop and clear continuous repeat to set a cycle count. The curve
+   applies to motion tracks. Hover has its own transition duration.
+3. Disable mobile motion and compare desktop, tablet and phone. Content,
+   paint and sticky positioning remain. The device filter only controls
+   generated effects on this element. A descendant can use its own settings.
+4. Use **Reduce motion** in live preview to inspect the resting layout without
+   saving a preference. **Replay motion** restarts time-based tracks. Scrolling
+   still controls view timelines. System reduced motion takes precedence.
+5. **Reset motion timing** restores defaults and keeps selected effects.
+   Older designs require no conversion. A browser without view timeline
+   support can still play a page-load entrance and a loop.
 
 ## Keyboard and page-to-page transfer
 

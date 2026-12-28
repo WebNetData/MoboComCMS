@@ -1,5 +1,55 @@
 # Visual site studio — 2026-11-07
 
+## Responsive motion — 2026-12-28
+
+The existing AdvancedStyle contract accepts an optional timing object.
+The same validator narrows device lists and per-effect values on write and
+before rendering. Timing defaults and orphan options are omitted. No data
+migration, new permission or new script field is involved. Motion recipes
+replace timing with their own defaults. The timing reset keeps the effects.
+
+Use Advanced → Motion timing after choosing an effect. Choose viewport or
+load, separate entry / exit / depth ranges, signed horizontal or vertical
+parallax, bounded repeat counts, hover duration and device filters.
+The motion compiler supplies a time-based fallback and a scroll-aware
+animation list. It composes overlapping loop and depth, scale or rotation
+properties additively in supporting browsers. Sticky positioning, static
+surfaces and author CSS retain their own rules. A shared pointer listener
+tracks live media preference changes until the last instance unmounts.
+
+The editor sends preview-only commands to its same-origin frame with the
+page ID. Reduced motion removes generated motion selectors so an entrance
+cannot stay hidden on its first keyframe. Replay restarts time-based tracks
+without a page reload or a document write. OS motion preferences apply.
+See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md for usage and gaps.
+
+### Motion checks and limits
+
+48 focused tests in mobocom-app, TypeScript, PostgreSQL visual-studio and
+builder-history, architecture and security invariants passed. React Doctor
+checked six TSX files with no errors and 13 warnings in advanced-style.tsx
+and editor.tsx about complexity, effects and async state. Source parity
+covered 6,277 files with only the generated tsconfig.json differing.
+
+Authenticated Chromium on mobocom-app:3000 saved a private template,
+checked a reset, a 1,350 ms entrance with 80 ms delay, a 1,800 ms loop
+with four repeats, horizontal parallax and exit windows. Desktop (1440)
+and tablet (820) had motion. Mobile (390) remained visible with no
+animation. All three had zero measured horizontal overflow. Both the
+preview switch and OS preference removed motion. Replaying restarted the
+entrance. The preview switch survived an explicit editor reload via
+session storage in this tab. The final run produced no page exceptions or
+scoped axe violations on the inspector timing and preview controls.
+Earlier attempts encountered login timing, a Next dev server memory
+restart and a lost toggle on reload. The final run included the reload
+regression. Temporary accounts and templates were removed.
+
+No live default changed. Reset timing to return to built-in values or
+revert this slice to ignore the optional fields. Preserve the current
+design revision before editing with an older client that drops them.
+Other engines, physical devices and synchronized multi-layer choreography
+remain open.
+
 ## Keyboard reordering and copy between pages — 2026-12-28
 
 Structure supports Alt + Up and Alt + Down or two explicit buttons for
