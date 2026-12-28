@@ -2,7 +2,7 @@ import { validateAdvancedStyle, type AdvancedStyle } from '@/modules/site/domain
 
 const LOOK_KEYS = {
   surface: ['surface'],
-  motion: ['motion', 'timing', 'hover', 'pointer', 'parallax', 'scrollFx', 'loop'],
+  motion: ['motion', 'motionPath', 'timing', 'hover', 'pointer', 'parallax', 'scrollFx', 'loop'],
 } as const satisfies Record<string, readonly (keyof AdvancedStyle)[]>
 
 export type LookGroup = keyof typeof LOOK_KEYS

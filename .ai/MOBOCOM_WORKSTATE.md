@@ -1,19 +1,26 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-sequence-1748 based on e34e7d3c.
-Active 4b904d45f5c4393cae68dc91ae54bea770fba6289562ee43a2b942ed29f8c1f9. No pending candidate.
-Next extend the existing Advanced motion controls with editable bounded paths.
-Verify the entrance sequence PR state, then run
-`git grep -n -E "readTiming|animationCss|ParallaxTiming|br-parallax" -- src/app/admin/builder src/modules/site/domain src/app/builder-render.css`.
-Use validated coordinates, a keyboard-operable path preview and the existing
-motion and reduced-motion controls. Preserve ordinary entrances and loops.
-Expected var/studio-motion-path-browser.json for a temporary authenticated
-draft on mobocom-app port 3000. Verify movement, reset and persistence.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-path-1748 based on 5f5b2f85.
+Active 44d72c73a426c1f078e6568f5338535ac76e79832dcfdf87a83c09b93e4a005d. No pending candidate.
+Next add per-effect device targeting to Advanced motion without duplicating
+the existing element-wide control. Inspect the motion path PR state then run
+`git grep -n -E "DeviceTargets|onMotionDevices|pointerClass|trackSet" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
+Keep the global disable and reduced motion higher priority than effect
+preferences. Verify a mixed path, entrance, parallax and loop in preview.
+Expected var/studio-motion-devices-browser.json on mobocom-app port 3000.
 Use `node --test scripts/builder-motion.test.cjs` as independent preflight.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Editable motion paths — 2026-12-29
+
+See VISUAL_SITE_STUDIO.md and var/studio-motion-path-browser.json.
+21 motion, batch, preset and identity cases, TypeScript, architecture,
+security and three PostgreSQL scenarios passed. Scoped axe clean and
+13 React Doctor warnings in existing editor files. No public defaults
+changed. Real touch, cross-engine and comparative checks remain open.
 
 ## Entrance sequences — 2026-12-29
 

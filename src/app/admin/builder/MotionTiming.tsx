@@ -157,7 +157,7 @@ function ParallaxTiming(fields: TimingFields) {
 }
 
 function hasTimingControls(style: AdvancedStyle) {
-  return style.motion || style.scrollFx || style.parallax || style.loop || style.hover || style.pointer ||
+  return style.motionPath || style.motion || style.scrollFx || style.parallax || style.loop || style.hover || style.pointer ||
     style.surface === 'aurora' || style.surface === 'beam' || style.textFx === 'shimmer'
 }
 
@@ -177,7 +177,7 @@ export default function MotionTiming({ style, onChange, L }: {
     {style.scrollFx && <ScrollWindow {...fields} range="exit" label={L('Exit range', 'بازهٔ خروج')} />}
     {!!style.parallax && <ParallaxTiming {...fields} />}
     {style.loop && <LoopTiming {...fields} loop={style.loop} />}
-    {(style.motion || style.scrollFx || !!style.parallax || style.loop) && <MotionCurve {...fields} />}
+    {(style.motionPath || style.motion || style.scrollFx || !!style.parallax || style.loop) && <MotionCurve {...fields} />}
     {style.hover && <TimingNumber field="hoverDuration" label={L('Hover transition', 'زمان تغییر با عبور نشانگر')} unit="ms"
       min={0} max={1200} value={timing.hoverDuration ?? 250} onChange={hoverDuration => change({ hoverDuration })} />}
     <DeviceTargets {...fields} />

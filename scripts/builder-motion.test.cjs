@@ -26,6 +26,47 @@ test('timed entrance survives missing scroll timeline support and combines with 
   assert.ok(advancedCss('a', validate({ motion:'up', timing:{ entry:[5,90] } })).includes('entry 5% entry 90%'))
 })
 
+test('cubic paths accept bounded geometry only and keep easing and device filters when used alone', () => {
+  const points = [[-65, 20], [20, 80], [40, -60]]
+  const path = { trigger:'view', points, range:[5, 85] }
+  for (const raw of [null, 'path(m0)', { ...path, points:[...points, [0,0]] }, { ...path, trigger:'load;}' },
+    { ...path, points:[[0,Infinity],...points.slice(1)] }, { ...path, points:[['0px}</style>',2],...points.slice(1)] }]) {
+    assert.equal(validate({ motionPath:raw, timing:{ disabled:['desktop'] } }), undefined)
+    assert.equal(advancedCss('safe', { motionPath:raw }), '')
+  }
+  const style = validate({ motionPath:{ ...path, delay:8000, duration:-2, range:[70,20], points:[[400,-200], [2.4,6], [0,0]], css:'bad' },
+    timing:{ disabled:['mobile'], easing:'ease-out', entry:[5,90] } })
+  assert.deepEqual(style.motionPath, { trigger:'view', points:[[120,-120], [2,6], [0,0]], delay:3000, duration:100, range:[0,100] })
+  assert.deepEqual(style.timing, { disabled:['mobile'], easing:'ease-out' })
+  assert.deepEqual(validate(style), style)
+  const css = advancedCss('safe', style, true)
+  assert.match(css, /0%\{translate:120px -120px\}/)
+  assert.match(css, /100%\{translate:0px 0px\}/)
+  assert.match(css, /animation-range: cover 0% cover 100%/)
+  assert.match(css, /prefers-reduced-motion: no-preference/)
+  assert.match(css, /data-br-reduce/)
+  assert.match(css, /min-width: 768px/)
+  const muted = validate({ motionPath:path, timing:{ disabled:['mobile','desktop','tablet'] } })
+  assert.equal(advancedCss('safe', muted), '')
+  const other = advancedCss('safe', validate({ motionPath:path }))
+  assert.notEqual(css.match(/@keyframes ([^\{]+)/)[1], other.match(/@keyframes ([^\{]+)/)[1])
+})
+
+test('path composition and focus follow the actual tracks across load and scroll fallbacks', () => {
+  const path = { trigger:'load', points:[[0,40],[-50,-80],[60,20]], delay:120, duration:850 }
+  const css = advancedCss('both', validate({ motion:'fade', motionPath:path, loop:'float', parallax:18, timing:{entry:[10,70]} }))
+  const [fallback, additive] = css.split('@supports (animation-composition: add)')
+  assert.ok(fallback.includes('animation: br-loop-float'))
+  assert.ok(!fallback.includes('animation: br-path-'))
+  assert.match(additive, /animation: br-loop-float [^,]+, br-path-[^ ]+ 850ms linear 120ms backwards;/)
+  assert.match(additive, /animation-timeline: view\(\), view\(\), auto, auto;/)
+  assert.match(additive, /animation-composition: replace, replace, add, add;/)
+  assert.match(additive, /animation-delay: 0s, 0s, 0s, -3s; animation-name: none, br-parallax, br-loop-float, br-path-/)
+  const view = advancedCss('mixed', validate({ motion:'fade', motionPath:{ ...path, trigger:'view', range:[15,80] }, timing:{trigger:'load'} }))
+  assert.match(view, /animation-range: normal, cover 15% cover 80%/)
+  assert.match(view, /animation-delay: -3s, 0s; animation-name: br-in-fade, none;/)
+})
+
 test('disabling motion retains static paint, sticky positioning and owner CSS', () => {
   const style = validate({ surface:'aurora', textFx:'shimmer', sticky:'top', motion:'up', hover:'shine', pointer:'tilt',
     customCss:'padding: 5px', timing:{ disabled:['mobile','desktop','tablet'] } })

@@ -276,6 +276,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   })
   const beforeSave = live.beforeSave
   const save = useCallback(async () => {
+    // Blur can commit an inspector field in the same event as the save shortcut.
+    const doc = docRef.current
     if (!doc || busy || uploading || conflict || !revision) return
     setBusy(true); setMessage('')
     await beforeSave()
@@ -303,7 +305,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       } else setMessage(data?.error || L('Unable to compare versions.', 'مقایسهٔ نسخه‌ها انجام نشد.'))
     } else setMessage(data?.error || L('Save failed.', 'ذخیره انجام نشد.'))
     setBusy(false)
-  }, [doc, pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
+  }, [pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
 
   function resolveConflict(useSaved: boolean) {
     if (!conflict) return

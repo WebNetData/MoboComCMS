@@ -50,7 +50,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 28 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
-| Motion | Batch entrance sequencing with five orders, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Shared timeline triggers, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
+| Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -244,7 +244,27 @@ appearance until the editor chooses which fields to reset.
    suppress the generated animations.
 
 Open scenarios include a shared scroll trigger across distant layers,
-editable paths, effect-specific device targeting and comparative measurements.
+multi-segment paths, effect-specific device targeting and comparative measurements.
+
+## Editable motion paths
+
+Open **Advanced → Motion path** on a section, column or block. Start from
+an arc, S curve or lift. Drag the start and two control points, use arrow
+keys for 1 px steps or Shift plus arrows for 10 px, or type the physical
+X and Y offsets. Each axis is limited to ±120 px. The cubic curve always
+finishes at the normal layout position. Reset points keeps timing. Remove
+path leaves unrelated effects intact.
+
+Choose 100–3000 ms duration and 0–3000 ms delay on load, or set a
+percentage window across the layer's viewport pass. The timing curve and
+device filters are shared with other motion. The renderer samples the
+curve into CSS keyframes, keeps focused controls in their resting path
+position and respects reduced motion. In engines without additive support,
+competing parallax or float translations take priority. Account actions
+fall back to the standard owner placement outside moving paths.
+
+Additional segments, independent device filters per effect and a common
+scroll timeline for several layers remain open.
 
 ## Motion timing
 
