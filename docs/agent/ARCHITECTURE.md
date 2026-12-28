@@ -1235,6 +1235,14 @@ separate for explicit recovery by a page editor with settings permission.
 Public rendering never reads these keys. Package reference checks and page
 or template deletion include personal keys within the exact page namespace.
 
+The page-builder POST operation resolves copy and paste references. It reads
+only the authenticated editor's current private draft or the saved design.
+A local reference includes a source key, selection and version tag computed
+over the account and normalized fragment. The tag detects changes. Access
+depends on the existing page and active placement guards at both ends.
+Pasting returns a checked fragment for the editor's undo stack. Only the
+existing draft and save paths persist edits. No clipboard table is needed.
+
 Developer Studio uses the Packages aggregate for text files and revision history.
 File and history fingerprints bind editor mutations to the data the operator saw.
 The existing serializable package transaction checks permission and the fingerprint

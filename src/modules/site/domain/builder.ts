@@ -8,6 +8,8 @@ import { DASHBOARD_PARTS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-s
 import { validatePageBlocks, type PageBlock } from './page-blocks'
 import { validateAdvancedStyle, type AdvancedStyle } from './builder-style'
 
+/** Numeric pages, core landings, entries and theme template keys. */
+export const BUILDER_PAGE_ID = /^[a-zA-Z0-9-]{1,40}$/
 export const BUILDER_VERSION = 2
 
 export const WIDGET_TYPES = [

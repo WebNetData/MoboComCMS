@@ -13,6 +13,7 @@ import {
 import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
+import LayerTransfer from './LayerTransfer'
 import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
@@ -454,9 +455,25 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const redoRef = useRef(redo)
   useEffect(() => { saveRef.current = save; undoRef.current = undo; redoRef.current = redo }, [save, undo, redo])
 
+  const toolMenu = useRef<HTMLDetailsElement>(null)
+  function togglePanel(side: 'left' | 'right') {
+    const narrow = window.matchMedia('(max-width: 900px)').matches
+    setPanels(current => ({
+      ...current,
+      ...(narrow ? { left: false, right: false } : {}),
+      [side]: !current[side],
+    }))
+    if (narrow && toolMenu.current) {
+      toolMenu.current.open = false
+      toolMenu.current.querySelector('summary')?.focus()
+    }
+  }
+
   const findLayer = useCallback(() => {
     if (docRef.current?.mode !== 'builder') return
-    setPanels(current => ({ ...current, left: true }))
+    const narrow = window.matchMedia('(max-width: 900px)').matches
+    if (toolMenu.current) toolMenu.current.open = false
+    setPanels(current => ({ left: true, right: !narrow && current.right }))
     requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.builder-panel [data-layer-search] input')?.focus())
   }, [])
 
@@ -600,7 +617,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       <div className="builder-head-actions"><span className={`bld-sync is-${live.state}`} role="status">{tabConflict ? L('Previewing the saved version', 'نمایش نسخهٔ ذخیره‌شده') : conflict && !revision ? L('Review the draft before previewing it.', 'برای پیش‌نمایش، نسخه را انتخاب کنید.') : live.state === 'syncing' ? 'همگام‌سازی پیش‌نمایش…' : live.state === 'error' ? 'پیش‌نمایش همگام نیست' : 'پیش‌نمایش همگام است'}</span>
         <button type="button" className="btn btn-ghost" aria-pressed={showAi} onClick={() => setShowAi(value => !value)}>دستیار طراحی</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || uploading || !!conflict || !dirty}>
           {busy ? L('Saving…', 'در حال ذخیره…') : uploading ? L('Uploading…', 'در حال بارگذاری…') : dirty ? meta?.status === 'DRAFT' ? L('Save draft', 'ذخیره پیش‌نویس') : L('Save', 'ذخیره') : L('Saved ✓', 'ذخیره شد ✓')}
-        </button><details className="bld-tool-menu"><summary>ابزارها و تنظیمات</summary><div className="bld-tool-content">
+        </button><details className="bld-tool-menu" ref={toolMenu}><summary>ابزارها و تنظیمات</summary><div className="bld-tool-content">
         <div className="bld-modes" role="tablist">
           <button type="button" role="tab" aria-selected={doc.mode === 'builder'} className={doc.mode === 'builder' ? 'is-selected' : ''} onClick={() => setMode('builder')}>{L('Builder', 'صفحه‌ساز')}</button>
           <button type="button" role="tab" aria-selected={doc.mode === 'code'} className={doc.mode === 'code' ? 'is-selected' : ''} onClick={() => setMode('code')}>{L('Code', 'کد')}</button>
@@ -616,11 +633,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.left ? '' : ' is-on'}`}
           aria-label={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
           title={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
-          onClick={() => setPanels(previous => ({
-            ...previous,
-            left: !previous.left,
-            ...(bulk.active && !previous.left && window.matchMedia('(max-width: 900px)').matches ? { right: false } : {}),
-          }))}
+          aria-expanded={panels.left}
+          onClick={() => togglePanel('left')}
         >{L('◦ Blocks', '◦ بلوک‌ها')}</button>
         {doc.mode === 'builder' && <button type="button" className="btn btn-ghost btn-sm"
           aria-keyshortcuts="Alt+Shift+F" title="Alt+Shift+F" onClick={findLayer}>
@@ -631,11 +645,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.right ? '' : ' is-on'}`}
           aria-label={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
           title={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
-          onClick={() => setPanels(previous => ({
-            ...previous,
-            right: !previous.right,
-            ...(bulk.active && !previous.right && window.matchMedia('(max-width: 900px)').matches ? { left: false } : {}),
-          }))}
+          aria-expanded={panels.right}
+          onClick={() => togglePanel('right')}
         >{L('◧ Settings', '◧ تنظیمات')}</button>
         {bulk.active && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={panels.right}
           onClick={() => setPanels(current => ({ left: window.matchMedia('(max-width: 900px)').matches ? false : current.left, right: true }))}>
@@ -701,6 +712,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     <div className={`builder-grid${panels.left ? '' : ' is-left-hidden'}${panels.right ? '' : ' is-right-hidden'}`}>
       {doc.mode === 'builder'
         ? <Palette
+            onLayerMove={onChange}
+            transfer={!bulk.active && <LayerTransfer {...{ doc, sel, L, pageId, onChange, docRef, selRef, draftVersion, dirty, revision }}
+              disabled={busy || uploading || !!conflict || tabConflict} ready={live.state === 'ready'} />}
             doc={doc} sel={sel} L={L} drag={drag} setDrag={setDragBridged}
             pageId={pageId}
             onSelect={setSel}

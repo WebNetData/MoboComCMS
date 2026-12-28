@@ -1,5 +1,52 @@
 # Visual site studio — 2026-11-07
 
+## Keyboard reordering and copy between pages — 2026-12-28
+
+Structure supports Alt + Up and Alt + Down or two explicit buttons for
+sibling sections, columns and blocks. Moves respect nested boundaries and
+owner slots. Focus follows the layer. The localized status explains limits.
+
+Copy a block, its parent group, a column, a section or all visual sections
+from a saved page or synchronized personal draft. Paste at the selection or
+append as a new section. Cloned layers get new IDs, nested groups remap to
+their new parents, and one undo removes the edit. The destination keeps
+its page chrome and code. Check links after pasting duplicate anchors.
+
+POST on the existing page-builder route resolves references without
+writing designs. Local storage holds only the source key, selection and
+an account-bound change tag. Paste checks both page permissions, active
+placement permissions, current source content and linked designs again.
+Protected slots, dashboard parts and advanced scripts cannot travel.
+Saving still uses the normal revision, permission and audit checks.
+See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md for the workflow.
+
+### Checks and limits
+
+19 focused tests, TypeScript in mobocom-app, architecture and security
+checks passed. PostgreSQL visual-studio, builder-history and
+site-identity-homepages passed. Coverage includes changes to linked
+templates, denied placements, personal drafts and module-off behavior.
+React Doctor reviewed four TSX files with no errors and 13 warnings about
+complexity, effects and async state handling in the editor and transfer panel.
+
+Authenticated Chromium on the existing mobocom-app:3000 used a temporary
+pages-only editor and two unplaced drafts. Reordering preserved focus inside
+a group. The browser copied that group from the personal draft, confirmed
+two permission denials, pasted in the second design, checked the live grid,
+undid and redid the edit, saved, then received 409 for the stale reference.
+No page errors, horizontal panel overflow or scoped axe WCAG A/AA violations
+at 1440 and 390 px. A first screenshot revealed the preview showing through
+the mobile panel. The studio now uses the admin card token and switches
+between the blocks and settings panels on narrow screens. The final run
+verified the opaque background and switching. Fixtures were removed.
+
+Only one copied selection is retained per browser on this installation.
+Copy again when the selected content is no longer available. Cross-site
+import, arbitrary multi-selection transfer and keyboard reparenting are
+separate open scenarios. No migration or public defaults changed. Revert the
+editor and read-only route together. Pasted layouts use existing documents and
+can be undone before save or restored from their prior design revision.
+
 ## Personal drafts and version recovery — 2026-12-28
 
 The editor, preview and publication checklist follow the authenticated

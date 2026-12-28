@@ -163,6 +163,62 @@ async function main(){
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion=')).status,200)
   assert.equal((await read()).draft,null)
   assert.equal((await builder.getBuilderDraft(pageId)).present,true,'personal dismissal preserves legacy data')
+  const transfer=load('src/app/api/admin/page-builder/route.ts').POST
+  const copy=(source,version,selection)=>call(transfer,'POST',path,{action:'copy',pageId:source,version,selection})
+  const paste=(target,reference)=>call(transfer,'POST',path,{action:'paste',pageId:target,reference})
+  const source=await read(), selection={kind:'section',id:source.doc.sections[0].id}
+  const link=await copy(pageId,source.revision,selection)
+  assert.equal(link.status,200);assert.deepEqual(Object.keys(link.body),['reference'])
+  assert.deepEqual(Object.keys(link.body.reference).sort(),['selection','sourceId','tag'])
+  assert.equal((await paste('home',link.body.reference)).status,200)
+  viewer=editor
+  assert.equal((await paste('home',link.body.reference)).status,403)
+  assert.equal((await paste(pageId,link.body.reference)).status,409,'references are account-specific')
+  assert.equal((await paste(pageId,{...link.body.reference,sourceId:'blog'})).status,403)
+  const personal=await copy(pageId,source.revision,selection)
+  assert.equal(personal.status,200)
+  const moved=await paste(pageId,personal.body.reference)
+  assert.equal(moved.status,200)
+  assert.equal(moved.body.fragment.sections[0].columns[0].containers.length,2)
+  assert.equal((await copy(pageId,'stale',selection)).status,409)
+  assert.equal((await copy(pageId,source.revision,{kind:'section',id:'invalid.id'})).status,400)
+  const draftCopy=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d2,draftVersion:'',baseRevision:source.revision})
+  const unsaved=await copy(pageId,draftCopy.body.version,{kind:'widget',id:d2.sections[0].columns[0].widgets[0].id})
+  assert.equal(unsaved.status,200)
+  assert.equal((await paste(pageId,unsaved.body.reference)).body.fragment.sections[0].columns[0].widgets[0].props.text,'second')
+  assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+draftCopy.body.version)).status,200)
+  assert.equal((await paste(pageId,unsaved.body.reference)).status,409,'missing draft does not return stale content')
+  viewer=owner
+  const guarded=structuredClone(d2)
+  guarded.sections[0].columns[0].widgets.push(domain.createWidget('surface-content'))
+  for (const blocked of [guarded,injected]) {
+    const version=await builder.saveBuilderDraft(pageId,blocked,owner.id,source.revision)
+    assert.equal((await copy(pageId,version,{kind:'design',id:''})).status,422)
+  }
+  const referenceDoc=structuredClone(d2)
+  const panel=domain.createWidget('panel')
+  panel.props.templateId=stamp
+  referenceDoc.sections[0].columns[0].widgets.push(panel)
+  const panelVersion=await builder.saveBuilderDraft(pageId,referenceDoc,owner.id,source.revision)
+  const all={kind:'design',id:''}
+  assert.equal((await copy(pageId,panelVersion,all)).status,422,'missing linked designs fail closed')
+  const templateKey=builder.USER_TEMPLATES_KEY
+  const previous=await db.setting.findUnique({where:{key:templateKey}})
+  const records=JSON.parse(previous?.value||'[]')
+  const withLink=child=>JSON.stringify([...records,{id:stamp,name:stamp,doc:child}])
+  try {
+    const value=withLink(d2)
+    await db.setting.upsert({where:{key:templateKey},create:{key:templateKey,value},update:{value}})
+    const safe=await copy(pageId,panelVersion,all)
+    assert.equal(safe.status,200)
+    await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
+    assert.equal((await paste(pageId,safe.body.reference)).status,422,'recheck linked template after a protected slot was added')
+  } finally {
+    if (previous) await db.setting.update({where:{key:templateKey},data:{value:previous.value}})
+    else await db.setting.deleteMany({where:{key:templateKey}})
+  }
+  await builder.clearBuilderDraft(pageId,undefined,owner.id)
+  assert.equal((await builder.readBuilderState(pageId)).revision,source.revision,'copy and paste never publish')
   const post=await call(themeApi.POST,'POST','/api/admin/theme-templates',{type:'single-post',name:stamp,preset:''});assert.equal(post.status,200);templateIds.push(post.body.template.id);assert.equal(post.body.template.generation,1)
   await builder.saveBuilderDoc(post.body.template.id,d1)
   const pub=await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:post.body.template.id,status:'published',expectedUpdatedAt:post.body.template.updatedAt});assert.equal(pub.status,200)
@@ -192,6 +248,9 @@ async function main(){
   assert.equal((await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:landing.id,placement:{kind:'none'}})).status,403)
   assert.equal((await call(themeApi.DELETE,'DELETE','/api/admin/theme-templates?id='+landing.id)).status,403)
   assert.equal((await call(api.PUT,'PUT',path,{pageId:landing.id,doc:d2})).status,403)
+  assert.equal((await paste(landing.id,personal.body.reference)).status,403,'destination uses active placement permissions')
+  assert.equal((await copy(landing.id,source.revision,selection)).status,403,'copy also requires placement permissions')
+  assert.equal((await paste(pageId,{...personal.body.reference,sourceId:landing.id})).status,403)
   assert.equal((await themes.resolvePlacedPage('home')).meta.id,landing.id)
   assert.deepEqual(await builder.getBuilderDoc(landing.id),domain.parseBuilderDoc(d1))
   assert.equal((await call(api.PUT,'PUT',path,{pageId:'post-98765',doc:d1})).status,403)
@@ -202,6 +261,7 @@ async function main(){
   d1.code.js='alert(1)';modelText=JSON.stringify(d1);assert.equal((await call(aiApi.POST,'POST',aiPath,input)).status,422)
   assert.equal((await call(aiApi.POST,'POST',aiPath,null)).status,400)
   disabled=true;assert.equal(await surface.resolveSurfaceTemplate('movie',7),null);assert.equal(await themes.resolveEntryLayout('post',98765,{route:'post'}),null)
+  assert.equal((await paste(pageId,link.body.reference)).status,404)
   assert.equal((await call(draftApi.PUT,'PUT','/api/admin/builder/draft',{pageId,doc:d2})).status,404);assert.equal((await call(aiApi.POST,'POST',aiPath,input)).status,404)
   console.log('Visual studio PostgreSQL: exact-revision concurrent claims, strict audit rollback, history, conditional draft clearing, new/archived post opt-in, scoped surface conditions/duplicate, module-off preservation, exact permissions/Origin and proposal-only AI passed.')
 }

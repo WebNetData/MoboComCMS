@@ -1,0 +1,29 @@
+.bld-layer-moves {
+  display: grid;
+  gap: .375rem;
+  padding-block: .375rem;
+  margin-block-end: .375rem;
+  border-block-end: 1px solid var(--line, var(--border));
+  font-size: .75rem;
+  line-height: 1.65;
+}
+.bld-layer-moves p { margin: 0; }
+.bld-layer-moves [role="status"]:empty { display: none; }
+.bld-layer-moves kbd {
+  display: inline-block;
+  margin-inline: .2rem;
+  border: 1px solid var(--line, var(--border));
+  padding-inline: .25rem;
+  border-radius: .25rem;
+  color: var(--text);
+  font-family: inherit;
+}
+.bld-layer-move-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.bld-layer-move-actions button { min-block-size: 32px; white-space: normal; }
+.builder-workspace .bld-tree-row button:focus-visible, .bld-layer-move-actions button:focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .bld-layer-move-actions button { min-block-size: 44px; }
+}

@@ -20,6 +20,10 @@ until a published design works under its owning module's real rules.
   [multi-select](https://elementor.com/help/multi-select-feature/) and
   [nested layouts](https://elementor.com/help/identical-elements-nested-containers/)
   as separate authoring tasks.
+- [Navigator](https://elementor.com/help/navigator/), [hotkeys](https://elementor.com/help/hotkeys/)
+  and [element transfer](https://elementor.com/help/how-do-i-copy-elements-from-one-site-to-another/)
+  inform separate scenarios for keyboard reordering, same-installation reuse
+  and portable designs across different installations.
 - [Essential Addons](https://essential-addons.com/) includes interactive images,
   filterable galleries, navigation, comparison, forms and marketing widgets.
 - [JetEngine](https://crocoblock.com/plugins/jetengine/) covers data relationships,
@@ -35,7 +39,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private draft versions and explicit conflict recovery protect concurrent editors. | Cross-page transfer, global component instances with controlled overrides, complete keyboard reordering, field-level comparison and selective merging. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. | Cross-installation transfer, global component instances with controlled overrides, moving whole groups with the keyboard, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, sticky and motion parity across all device sizes. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
@@ -45,6 +49,29 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Keyboard and page-to-page transfer
+
+1. Focus a section, column or block in Structure. Alt + Up and Alt + Down
+   move within the current parent. The two move buttons provide the same
+   action without a shortcut. Focus follows the layer. The status reports
+   its new position or a boundary, including a protected slot.
+2. Select a layer and expand **Copy between pages** in the Blocks panel.
+   Copy a section, column, widget, immediate parent group or all sections.
+   Wait for preview sync when using an unsaved design.
+3. In a second design on the same installation, use the same signed-in
+   account and browser. Pick the insertion point or append a new section.
+   A single undo removes the pasted copy. Saving is explicit. Document
+   code and page chrome settings stay with the destination.
+4. The browser remembers only a source key, selection and account-bound
+   change tag. Paste rechecks permissions on both pages, including active
+   placements. If the selection no longer matches an accessible saved or
+   personal version, copy again. Owner-rendered slots, dashboard parts,
+   advanced HTML and unavailable or protected linked designs are excluded.
+   Forms and registered components remain references. No forms are created.
+5. The copy keeps nested layouts, grid spans and local group membership.
+   Conflicting section anchors are cleared. Review links to those anchors.
+   Browser storage is required. This is not a cross-site import format.
 
 ## Personal drafts and recovery
 

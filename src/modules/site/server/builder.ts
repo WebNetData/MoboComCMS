@@ -5,13 +5,13 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { RevisionError, recordRevision, type RestoreCommit } from '@/modules/content/server/revisions'
 import type { Snapshot } from '@/modules/content/domain/revisions'
-import { parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
+import { BUILDER_PAGE_ID, parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
 import { POST_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import type { Permission } from '@/modules/identity/rbac'
 import { cleanRichText, cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
 
 /** Page ids: numeric CMS page ids, `home`, `blog`, `post-<id>`, `product-<id>`. */
-export const BUILDER_PAGE_ID = /^[a-zA-Z0-9-]{1,40}$/
+export { BUILDER_PAGE_ID }
 
 export const USER_TEMPLATES_KEY = 'page.builder.templates.v1'
 const MAX_USER_TEMPLATES = 20

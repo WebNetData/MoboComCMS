@@ -1,14 +1,23 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in `.mobocom/perf-platform-1748`, feat/studio-layout-1748 (#674).
-Active source bbd80efe91d67cd301a0044fa8de2c6621302fd9df3ef0596dcca6af7cf54e01. No pending candidate.
-Next implement keyboard moves in the layer navigator with focus restoration.
-Start with `git grep -n -E "layerShortcut|duplicateLayer|moveWidget|moveSection" -- src/app/admin/builder`.
-Keep group and protected-slot rules, history and RTL. Check with
-`node --test scripts/builder-productivity.test.cjs scripts/builder-bulk.test.cjs`
-and authenticated Chromium, expected receipt var/layer-keyboard-browser.json.
-Independent fallback inspect template transfer permissions and script guards.
-Check PR state before branching or sending another change. No owner merge.
+Work in `.mobocom/perf-platform-1748`, feat/studio-transfer-1748 from
+f44f24b1 (#674 merged). Confirm PR state before branching.
+Active source ce590534b42b2ebd5b2b6db97ce50a90fcc8aca35f462093f691f7f35d0da006. No pending candidate.
+Next extend the advanced motion controls with timing, device overrides,
+scroll ranges and a reduced-motion preview. Start with
+`git grep -n -E "LOOP_TIMING|SCROLL_FX|br-in-|prefers-reduced-motion" -- src/modules/site/domain/builder-style.ts src/app/admin/builder/advanced-style.tsx src/app/builder-render.css`.
+Verify using `node --test scripts/builder-looks.test.cjs scripts/builder.test.cjs`
+and an authenticated draft with matched device and motion settings.
+Expected receipt var/motion-browser.json. Independent fallback inspect
+linked component overrides against existing template and package ownership.
+
+## Keyboard and transfer evidence — 2026-12-28
+
+19 tests and PostgreSQL visual-studio, builder-history and site-identity-homepages
+passed. Architecture, security, full app TypeScript, parity across 6273 files
+except Next tsconfig and authenticated browser passed. See
+var/layer-keyboard-browser.json, var/transfer-sync.log and VISUAL_SITE_STUDIO.md.
+React Doctor reviewed four files with 13 warnings and zero errors.
 
 ## Personal draft recovery evidence — 2026-12-28
 
