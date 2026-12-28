@@ -90,6 +90,94 @@ test('loop templates allow a visible linked title but never execute embedded wid
   assert.equal(saved([w('products',{paging:'raw'})]).sections[0].columns[0].widgets[0].props.paging,'local')
 })
 
+test('grid pins normalize responsive starts and row spans through document validation', () => {
+  const { readSpan } = load('src/modules/site/domain/builder-layout')
+  const raw = {
+    desktop: 4, tablet: 3, mobile: 2, rows: 2, rowsT: 6, rowsM: 1,
+    start: {
+      desktop: { row: 24, column: 12 },
+      tablet: { column: 8 },
+      mobile: { row: 1, column: 4 },
+    },
+  }
+  assert.deepEqual(readSpan(raw).span, raw)
+  const bounded = readSpan({
+    ...raw, rowsT: 12, rowsM: -1,
+    start: {
+      desktop: { row: 25, column: 20 },
+      tablet: { row: -3, column: 9 },
+      mobile: { row: 1.8, column: 5 },
+      unknown: { row: 2, column: 2 },
+    },
+  }).span
+  assert.deepEqual(bounded.start, {
+    desktop: { row: 24, column: 12 },
+    tablet: { column: 8 },
+    mobile: { row: 2, column: 4 },
+  })
+  assert.equal(bounded.rowsT, 6)
+  assert.equal(bounded.rowsM, undefined)
+  const legacy = { desktop: 2, tablet: 1, mobile: 1, rows: 3 }
+  assert.deepEqual(readSpan(legacy).span, legacy)
+  const widget = w('text', { html: '<p>Card</p>' })
+  widget.span = raw
+  const design = validateBuilderDoc(doc([sec([col([widget])])]))
+  assert.deepEqual(design.sections[0].columns[0].widgets[0].span, raw)
+})
+
+test('grid pins reserve both axes, move colliding items down and leave flow items unpinned', () => {
+  const { DEFAULT_SPAN, planGrid } = load('src/modules/site/domain/builder-layout')
+  const tracks = { desktop: 4, tablet: 3, mobile: 2 }
+  const spans = [
+    { ...DEFAULT_SPAN, desktop: 2, rows: 2, start: { desktop: { row: 1, column: 1 } } },
+    { ...DEFAULT_SPAN, desktop: 2, start: { desktop: { row: 1, column: 2 } } },
+    { ...DEFAULT_SPAN, desktop: 2, start: { desktop: { row: 1 } } },
+    { ...DEFAULT_SPAN, rows: 2, start: { desktop: { column: 3 } } },
+    undefined,
+  ]
+  const placement = planGrid(spans, tracks, 'desktop')
+  assert.deepEqual(placement, [
+    { row: 1, column: 1, rows: 2, width: 2 },
+    { row: 3, column: 2, rows: 1, width: 2 },
+    { row: 1, column: 3, rows: 1, width: 2 },
+    { row: 4, column: 3, rows: 2, width: 1 },
+    undefined,
+  ])
+  const occupied = new Set()
+  for (const cell of placement.filter(Boolean)) {
+    assert(cell.column >= 1 && cell.column + cell.width - 1 <= tracks.desktop)
+    for (let row = cell.row; row < cell.row + cell.rows; row++) {
+      for (let column = cell.column; column < cell.column + cell.width; column++) {
+        const key = row + ':' + column
+        assert(!occupied.has(key), 'pinned cells must not overlap')
+        occupied.add(key)
+      }
+    }
+  }
+})
+
+test('grid pin rows, columns and heights are resolved independently on each screen', () => {
+  const { DEFAULT_SPAN, planGrid } = load('src/modules/site/domain/builder-layout')
+  const tracks = { desktop: 4, tablet: 3, mobile: 2 }
+  const spans = [
+    { desktop: 2, tablet: 1, mobile: 2, rows: 3, rowsT: 1, rowsM: 2,
+      start: { desktop: { row: 2, column: 2 }, tablet: { row: 1, column: 3 }, mobile: { row: 4 } } },
+    { ...DEFAULT_SPAN, start: { tablet: { row: 1, column: 3 } } },
+    { ...DEFAULT_SPAN, start: { mobile: { column: 2 } } },
+  ]
+  assert.deepEqual(planGrid(spans, tracks, 'desktop'), [{ row: 2, column: 2, rows: 3, width: 2 }, undefined, undefined])
+  assert.deepEqual(planGrid(spans, tracks, 'tablet'), [
+    { row: 1, column: 3, rows: 1, width: 1 },
+    { row: 2, column: 3, rows: 1, width: 1 },
+    undefined,
+  ])
+  assert.deepEqual(planGrid(spans, tracks, 'mobile'), [
+    { row: 4, column: 1, rows: 2, width: 2 },
+    undefined,
+    { row: 1, column: 2, rows: 1, width: 1 },
+  ])
+})
+
 test('grid navigation isolates instances and native route filters and clamps untrusted requests', () => {
   const {gridHeader,gridRequest,gridLocation,nativeFilterKeys,alternateCard}=load('src/modules/site/domain/builder-grid')
   assert.deepEqual([0,1,2,3,4,5,6].filter(index=>alternateCard(index,'3')),[0,3,6])

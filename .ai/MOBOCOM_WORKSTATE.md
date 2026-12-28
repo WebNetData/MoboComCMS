@@ -1,15 +1,22 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-slide-effects-1748, based on 801a4bd6.
-Active ced177345147d35ef31ab0efcd0e6a10487feccf35770d0f9c62033d33c36304. No pending candidate.
-Next implement explicit grid starting rows and responsive row spans for blocks
-and nested containers. Check branch state before editing.
-Run `git grep -n -E "GridSpan|spanStyle|bl-rows|span.rows" -- src/app/admin/builder src/components/content/builder src/modules/site/domain/builder-layout.ts`.
-Expected var/studio-grid-rows-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-grid-placement-1748, based on e5fde0b2 (#681 merged).
+Active 5c51429565cb8319b16ac23fd259fdee71f8377e496317fc22f60b2280c01545. No pending candidate.
+Next add per-device resizable grid tracks for columns and nested groups.
+Check PR state first. Run `git grep -n -E "ColumnTracks|trackStyle|readLayout|bl-d" -- src/app/admin/builder src/components/content/builder src/modules/site/domain/builder-layout.ts`.
+Expected var/studio-grid-tracks-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Grid placement by device — 2026-12-28
+
+See var/studio-grid-rows-browser.json and VISUAL_SITE_STUDIO.md.
+Passed controls, collision resolution and focus, nested grids, RTL preview
+and six widths. 71 focused cases, PostgreSQL visual-studio and builder-history,
+TypeScript, architecture, security and React Doctor passed. Only generated
+tsconfig.json differed from the local source. No published assignments changed.
 
 ## Sticky edges by device — 2026-12-28
 

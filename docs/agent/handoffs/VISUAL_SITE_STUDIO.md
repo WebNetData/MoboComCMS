@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Grid placement for blocks and groups — 2026-12-28
+
+The existing GridSpan now accepts optional device-specific start coordinates,
+rowsT and rowsM. Legacy rows remain the fallback. The planner works per
+immediate sibling list and breakpoint. It reserves explicit rectangles in
+layer order, clamps the starting track to available space and moves collisions
+down to the first free row. A row without a column uses the first fitting
+column. Unpinned items retain CSS auto placement. The renderer sets both axes
+for every device so a parent pin cannot leak into a nested grid. The inspector
+shares the planner, displays the resolved position and preserves source order.
+The map shows pins only. Its four-row window follows the requested row to
+preserve keyboard focus when a collision moves the actual position.
+
+71 targeted builder, bulk, layer-move and interactive cases passed. Connected
+PostgreSQL visual-studio and builder-history passed before the final map focus
+and styling change. Container TypeScript and React Doctor (three files, zero
+findings or skips) passed. Architecture, security and diff checks passed.
+Of 6295 runtime paths only Next's generated tsconfig.json differed.
+
+Authenticated Chromium on mobocom-app:3000 passed keyboard selection, collision
+feedback, focus retention, unpin, undo/redo, frame position, save and reopen.
+Scoped axe found no violations. Verified 4/3/1 columns, independent row spans,
+nested automatic children, no intersection and no overflow in RTL at 1440,
+1025, 1024, 768, 767 and 390 px. Test data removed. Receipt in
+var/studio-grid-rows-browser.json. A previous attempt hit a Next development
+memory restart at login. No container settings changed. Other engines, real
+touch devices and screen readers remain open.
+
+Rollback by reverting the grid placement change. No migration. Preserve a
+revision before saving in older editors which discard the optional fields.
+
 ## Sticky layout by device — 2026-12-28
 
 AdvancedStyle keeps the desktop edge and distance. Tablet and phone each
