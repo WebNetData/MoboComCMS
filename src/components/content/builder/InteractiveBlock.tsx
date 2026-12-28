@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import type { JsonItem } from '@/modules/site/domain/builder'
-import { ImagePoints, PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDesign'
+import { BOX_ICONS, type JsonItem } from '@/modules/site/domain/builder'
+import ImagePoints from './ImagePoints'
+import { PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDesign'
 import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
-import { percentage } from '@/modules/site/domain/builder-hotspots'
+import { markerFor, percentage } from '@/modules/site/domain/builder-hotspots'
 
 export function renderInteractiveBlock({ type, props, fa, preview, images, safeHref, safeSrc, embedded }: {
   type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'
@@ -20,6 +21,7 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, safeH
     case 'hotspots': {
       const src = safeSrc(props.src)
       const points = images.map((row, i) => ({
+        ...markerFor(row, BOX_ICONS, fa),
         title: pick(row, 'title') || (fa ? 'نقطهٔ ' : 'Point ') + (i + 1), text: pick(row, 'text'),
         href: safeHref(row.href), x: percentage(row.x), y: percentage(row.y),
       }))

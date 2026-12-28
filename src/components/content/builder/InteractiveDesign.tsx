@@ -1,31 +1,10 @@
 'use client'
 
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { pinPosition } from '@/modules/site/domain/builder-hotspots'
 import SiteImage from '@/components/media/SiteImage'
 import './interactive-design.css'
 
-type Point = { x: number; y: number; title: string; text: string; href: string }
 type Photo = { src: string; alt: string; title: string; group: string }
-
-export function ImagePoints({ src, alt, points, fa }: { src: string; alt: string; points: Point[]; fa: boolean }) {
-  const [active, setActive] = useState(0)
-  const detail = useId()
-  const point = points[active] ?? points[0]
-  return <figure className="bri-map">
-    <div className="bri-picture">
-      <SiteImage source={src} requestWidth={1280} alt={alt} loading="lazy" decoding="async" />
-      {points.map((item, index) => <button type="button" className="bri-pin" style={pinPosition(item)}
-        key={index} aria-label={item.title} aria-pressed={item === point} aria-controls={detail} onClick={() => setActive(index)}>
-        {(index + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}
-      </button>)}
-    </div>
-    {point && <figcaption className="bri-detail" id={detail} aria-live="polite" aria-atomic="true">
-      <strong>{point.href && point.href !== '#' ? <a href={point.href}>{point.title} ↗</a> : point.title}</strong>
-      {point.text && <p>{point.text}</p>}
-    </figcaption>}
-  </figure>
-}
 
 export function PhotoCollection({ photos, columns, shape, fa }: { photos: Photo[]; columns: number; shape: string; fa: boolean }) {
   const [group, setGroup] = useState('')

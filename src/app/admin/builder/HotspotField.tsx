@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { safeSrc, type JsonItem } from '@/modules/site/domain/builder'
 import { HOTSPOT_LIMIT, percentage, type Position } from '@/modules/site/domain/builder-hotspots'
 import HotspotCanvas, { type PinControls } from './HotspotCanvas'
+import PointAppearance from './PointAppearance'
 import './hotspot-field.css'
 
 type Props = Pick<PinControls, 'items' | 'L'> & {
@@ -61,6 +62,7 @@ function PointDetails({ item, L, patch }: { item: JsonItem; L: Props['L']; patch
           }} />
       </label>)}
     </div>
+    <PointAppearance item={item} L={L} patch={patch} />
     {fields.map(([name, label]) => {
       const props = { dir: name.endsWith('En') || name === 'href' ? 'ltr' : undefined, value: item[name] ?? '', maxLength: 600 }
       return <label key={name} className="bld-item-row"><span>{label}</span>

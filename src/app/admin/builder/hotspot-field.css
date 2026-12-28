@@ -96,3 +96,7 @@
 @media (pointer: coarse) {
   .bld-pin-field .btn { min-block-size: 44px; }
 }
+
+.bld-pin-image > .bld-image-pin[data-label] { border-radius: 999px; padding-inline: 12px; min-inline-size: 0; grid-template-columns: minmax(0, 1fr); }
+.bld-image-pin[data-label] bdi { font-size: .75rem; white-space: nowrap; overflow: hidden; max-inline-size: 100%; text-overflow: ellipsis; }
+.bld-image-pin > * { pointer-events: none; }
