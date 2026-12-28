@@ -1,0 +1,79 @@
+.bld-sequence {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.bld-sequence > summary {
+  min-block-size: 2rem;
+  align-content: center;
+}
+.bld-sequence > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.bld-sequence-body, .bld-sequence-fields, .bld-sequence-timeline, .bld-sequence-timeline > ol {
+  display: grid;
+  min-inline-size: 0;
+  gap: .5rem;
+}
+.bld-sequence-body { margin-block-start: .65rem; }
+.bld-sequence-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+.bld-sequence-fields .bld-field { min-inline-size: 0; margin: 0; }
+.bld-sequence-fields :is(.input, .select) { min-inline-size: 0; max-inline-size: 100%; }
+.bld-sequence-timeline {
+  padding: .5rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  background: var(--panel);
+  font-variant-numeric: tabular-nums;
+}
+.bld-sequence-timeline > header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .5rem;
+  color: var(--text);
+  font-size: .75rem;
+}
+.bld-sequence-timeline > ol { margin: 0; padding: 0; list-style: none; }
+.bld-sequence-timeline li {
+  display: grid;
+  grid-template-columns: 1.1rem minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: .35rem;
+  color: var(--muted);
+  font-size: .7rem;
+}
+.bld-sequence-label {
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-weight: 500;
+}
+.bld-sequence-track-index { grid-column: 1; grid-row: 1; color: var(--text); }
+.bld-sequence-timeline li > span:last-child { grid-column: 3; grid-row: 1; }
+.bld-sequence-track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  position: relative;
+  min-inline-size: 0;
+  block-size: .65rem;
+  border-radius: .3rem;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-soft));
+  overflow: clip;
+}
+.bld-sequence-track > span {
+  position: absolute;
+  inset-block: 0;
+  min-inline-size: 2px;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.bld-sequence-body .bld-bulk-actions { scroll-margin-block-end: 4.5rem; }
+.bld-sequence-body p { margin: 0; line-height: 1.7; }
+@media (pointer: coarse) {
+  .bld-sequence :is(summary, select, input, button) { min-block-size: 44px; }
+}

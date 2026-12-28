@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { WIDGET_TYPES, cloneSections, emptyDoc, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
+import { WIDGET_TYPES, cloneSections, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
 import {
   addSection as addSectionOp, addWidget,
   insertSectionAt, insertSectionNear, insertSections, locateWidget, moveSection, moveSectionTo, moveWidget,
@@ -147,8 +147,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     setLoading(true)
     const response = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' }).catch(() => null)
     const data = await response?.json().catch(() => null)
-    if (response?.ok) {
-      const stored: BuilderDoc = data.doc || emptyDoc()
+    // A navigation can interrupt a successful response before its body arrives.
+    // Keep the retry screen until the server supplies the current document.
+    if (response?.ok && data?.pageId === pageId && data.revision && Array.isArray(data.doc?.sections)
+      && (data.draft == null || Array.isArray(data.draft.doc?.sections))) {
+      const stored: BuilderDoc = data.doc
       const draftDoc: BuilderDoc | null = data.draft?.doc || null
       const restored = !!draftDoc && JSON.stringify(draftDoc) !== JSON.stringify(stored)
       const next = restored && draftDoc ? draftDoc : stored
@@ -494,12 +497,12 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => { saveRef.current = save; undoRef.current = undo; redoRef.current = redo }, [save, undo, redo])
 
   const toolMenu = useRef<HTMLDetailsElement>(null)
-  function togglePanel(side: 'left' | 'right') {
+  function togglePanel(side: 'left' | 'right', forceOpen = false) {
     const narrow = window.matchMedia('(max-width: 900px)').matches
     setPanels(current => ({
       ...current,
       ...(narrow ? { left: false, right: false } : {}),
-      [side]: !current[side],
+      [side]: forceOpen || !current[side],
     }))
     if (narrow && toolMenu.current) {
       toolMenu.current.open = false
@@ -689,7 +692,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           onClick={() => togglePanel('right')}
         >{L('◧ Settings', '◧ تنظیمات')}</button>
         {bulk.active && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={panels.right}
-          onClick={() => setPanels(current => ({ left: window.matchMedia('(max-width: 900px)').matches ? false : current.left, right: true }))}>
+          onClick={() => togglePanel('right', true)}>
           {L('Open batch actions', 'اقدام‌های ویرایش گروهی')}
         </button>}
         {templateKind === 'single-post' && doc.mode === 'builder' && postStyles.length > 0 && (

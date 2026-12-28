@@ -16,6 +16,54 @@ function fixture() {
   return { doc: { ...emptyDoc(), sections: [section] }, section, first, second, heading, space, note, slot }
 }
 
+test('motion sequences keep layer order across nested groups and columns, or respect checkbox order', () => {
+  const { defaultSequence } = load('src/app/admin/builder/motion-sequence')
+  const { doc, first, second, heading, note, space, slot } = fixture()
+  first.containers = [{ id: 'group', name: 'Group' }, { id: 'inside', parentId: 'group' }]
+  heading.containerId = 'inside'
+  note.containerId = 'inside'
+  const last = createWidget('heading')
+  second.widgets = [last]
+  heading.adv = { motion: 'zoom', linkedStyle: 'preset_card', loop: 'pulse', timing: { iterations: 3, disabled: ['mobile'], entry: [8, 61] } }
+  const picked = new Set([space.id, last.id, note.id, heading.id])
+  const action = { kind: 'sequence', options: { ...defaultSequence('load'), effect: 'keep' } }
+  const apply = (input, a) => applyBulkAction(input, picked, a).doc
+  const widgets = d => d.sections[0].columns.flatMap(c => c.widgets).filter(w => picked.has(w.id))
+  const delays = d => widgets(d).map(w => w.adv.timing.delay ?? 0)
+  const timed = apply(doc, action)
+  assert.deepEqual(delays(timed), [0, 240, 120, 360])
+  assert.equal(timed.sections[0].columns[0].widgets[3], slot)
+  assert.equal(widgets(timed)[0].adv.motion, 'zoom')
+  assert.equal(widgets(timed)[1].adv.motion, 'up')
+  assert.equal(widgets(timed)[0].adv.timing.entry, undefined)
+  assert.equal(apply(timed, action), timed)
+  assert.deepEqual(delays(apply(timed, { ...action, options: { ...action.options, order: 'selection' } })), [360, 0, 240, 120])
+  const view = apply(timed, { kind: 'sequence', options: { ...defaultSequence('view'), order: 'reverse' } })
+  assert.deepEqual(widgets(view).map(w => w.adv.timing?.entry), [[36, 81], [12, 57], [24, 69], undefined])
+  assert.equal(widgets(view)[1].adv.timing.delay, undefined)
+  const cleared = apply(view, { kind: 'remove-entry' })
+  assert.deepEqual(widgets(cleared)[0].adv, { linkedStyle: 'preset_card', loop: 'pulse', timing: { iterations: 3, disabled: ['mobile'] } })
+  assert.equal(widgets(cleared)[1].adv, undefined)
+  assert.equal(apply(cleared, { kind: 'remove-entry' }), cleared)
+  assert.deepEqual(heading.adv.timing.entry, [8, 61])
+  assert.deepEqual(applyBulkAction(doc, new Set([heading.id, slot.id]), action), { error: 'stale' })
+})
+
+test('stagger plans fit delay and scroll bounds, with symmetric starts for even and odd counts', () => {
+  const { sequencePlan, defaultSequence } = load('src/app/admin/builder/motion-sequence')
+  const starts = (count, order) => sequencePlan(count, { ...defaultSequence('load'), order }).tracks.map(t => t.start)
+  assert.deepEqual(starts(4, 'center'), [120, 0, 0, 120])
+  assert.deepEqual(starts(5, 'edges'), [0, 120, 240, 120, 0])
+  const timed = sequencePlan(4, { ...defaultSequence('load'), step: 2000 })
+  assert.equal(timed.compressed, true)
+  assert.deepEqual(timed.tracks.map(t => t.start), [0, 1000, 2000, 3000])
+  for (const count of [1, 8, 120]) {
+    const view = sequencePlan(count, { ...defaultSequence('view'), start: 99, step: 90, duration: 80 })
+    assert(view.compressed && view.tracks.every(t => t.start >= 0 && t.start < t.end && t.end <= 100))
+    assert.equal(view.tracks.at(-1).end, 100)
+  }
+})
+
 test('align and paste act on the batch while preserving visibility and protected widgets', () => {
   const { doc, heading, space, slot } = fixture()
   heading.adv = { customCss: 'selector { color: red }', fontSize: 24, hiddenT: true }

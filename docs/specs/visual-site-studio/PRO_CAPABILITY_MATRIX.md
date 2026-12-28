@@ -50,7 +50,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 28 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
-| Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
+| Motion | Batch entrance sequencing with five orders, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Shared timeline triggers, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -219,6 +219,32 @@ appearance until the editor chooses which fields to reset.
 3. Scroll the preview. The element stays inside its parent. A short column
    or group may have no space for movement. Place a bottom-pinned block
    after the longer content it should accompany.
+
+## Entrance sequences
+
+1. Use **Multi-select** in the layer navigator, choose the blocks, then open
+   **Entrance sequence** in batch editing. Native slots remain unavailable.
+   Choose a single entrance effect or preserve existing effects. A block
+   without an entrance defaults to rising from below in preserve mode.
+2. Select layer order, reverse, center out, edges inward or the order in
+   which blocks were checked. Layer order follows nested groups. It can
+   differ from physical position in responsive grids. A zero gap starts
+   tracks together. The inspector labels each track and previews the
+   effective range, including any compression.
+3. On page load, set the initial delay, gap and duration in milliseconds.
+   Delays scale proportionally when the last start would exceed 3000 ms.
+   For scrolling, each layer uses its own viewport entry. Windows fit
+   within 0–100 percent, rounded to integer percentages. A very large
+   selection can share a start percentage. This is a relative sequence.
+4. Apply or remove entrances in one undoable edit. Per-layer styles, other
+   effects and their supported timing settings remain intact. Each block
+   stores its normal entrance and can be edited independently afterwards.
+   Moving layers later does not automatically reschedule them. Keyboard
+   focus bypasses a hidden entrance. System and preview reduced motion
+   suppress the generated animations.
+
+Open scenarios include a shared scroll trigger across distant layers,
+editable paths, effect-specific device targeting and comparative measurements.
 
 ## Motion timing
 
