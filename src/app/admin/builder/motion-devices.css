@@ -1,0 +1,47 @@
+.bld-motion-devices {
+  min-inline-size: 0;
+  padding-block-start: .45rem;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.bld-motion-devices > summary {
+  min-block-size: 2rem;
+  align-content: center;
+  cursor: pointer;
+  color: var(--text);
+  font-size: .8125rem;
+  font-weight: 650;
+}
+.bld-motion-devices > summary:focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+.bld-motion-device-body { display: grid; min-inline-size: 0; gap: .55rem; margin-block-start: .2rem; }
+.bld-motion-device-matrix {
+  inline-size: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .75rem;
+  line-height: 1.4;
+  color: var(--text);
+}
+.bld-motion-device-column { inline-size: 21%; }
+.bld-motion-device-matrix :is(th, td) { border-block-end: 1px solid var(--border); }
+.bld-motion-device-matrix th { text-align: start; font-weight: 600; padding-block: .35rem; padding-inline: .175rem; }
+.bld-motion-device-matrix thead th { color: var(--muted); font-size: .6875rem; }
+.bld-motion-device-matrix thead th:not(:first-child) { text-align: center; }
+.bld-motion-device-matrix thead small { display: block; font-size: .6875rem; }
+.bld-motion-device-matrix td { padding: 0; }
+.bld-motion-device-matrix [data-device-off] { background: color-mix(in srgb, var(--muted) 8%, transparent); }
+.bld-motion-device-check {
+  display: grid;
+  place-items: center;
+  min-block-size: 32px;
+  cursor: pointer;
+}
+.bld-motion-device-check:has(input:disabled) { cursor: default; }
+.bld-motion-device-check input { inline-size: 1rem; block-size: 1rem; margin: 0; accent-color: var(--accent, var(--primary)); }
+.bld-motion-device-body > button { justify-self: start; max-inline-size: 100%; min-block-size: 36px; white-space: normal; }
+@media (pointer: coarse) {
+  .bld-motion-devices > summary, .bld-motion-device-check, .bld-motion-device-body > button { min-block-size: 44px; }
+}

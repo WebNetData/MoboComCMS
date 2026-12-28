@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Device choices by effect — 2026-12-29
+
+MotionTiming now lists the active effects of a section, column or widget in
+MotionDevices. The optional timing.disabledByEffect map is filtered by
+builder-motion against nine active keys and three existing device names.
+Turning off a device globally preserves its individual settings. Resetting
+the grid leaves global switches and timing alone. Each change is undoable.
+The CSS renderer groups matching track sets, shares sampled keyframes and
+recalculates focus, timeline and composition lists. PointerEffects uses the
+same gapless media queries. Reduced motion still wins over both controls.
+
+Rollback by reverting the device change. There is no migration. Back up
+documents before saving with an older editor that drops unknown settings.
+
+20 focused motion, bulk and style tests passed in mobocom-app. Connected
+PostgreSQL visual-studio and builder-history passed. TypeScript and
+architecture checks passed. React Doctor checked three components with
+no findings or skipped checks. Of 6318 runtime paths only Next's generated
+tsconfig.json differed. Authenticated Chromium on mobocom-app port 3000 exercised all nine effects on
+one heading at widths 1440, 820 and 390. Observed five, three and two tracks
+respectively, with separate hover, mouse, surface and text behavior. Verified
+reversible global switches, grid reset and undo, editor and OS reduced
+motion, draft save and reload, unchanged kit, and no panel overflow. No page
+errors or scoped axe violations on the device controls. Temporary user and
+draft removed.
+See var/studio-motion-devices-browser.json. Other engines and physical
+touch remain open. The scoped axe result does not cover the authored
+canvas. Check shimmer contrast on pale surfaces before publishing.
+
 ## Editable motion paths — 2026-12-29
 
 Advanced styles now accept one validated cubic path with a fixed origin

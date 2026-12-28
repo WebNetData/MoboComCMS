@@ -1,8 +1,9 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { EASINGS, LOOP_MS, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
+import { EASINGS, LOOP_MS, motionEffects, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
+import MotionDevices from './MotionDevices'
 import './motion-timing.css'
 
 type L = (en: string, fa: string) => string
@@ -156,18 +157,14 @@ function ParallaxTiming(fields: TimingFields) {
   </>
 }
 
-function hasTimingControls(style: AdvancedStyle) {
-  return style.motionPath || style.motion || style.scrollFx || style.parallax || style.loop || style.hover || style.pointer ||
-    style.surface === 'aurora' || style.surface === 'beam' || style.textFx === 'shimmer'
-}
-
 export default function MotionTiming({ style, onChange, L }: {
   style: AdvancedStyle
   onChange: (next: Timing | undefined, history: boolean) => void
   L: L
 }) {
   const title = useId()
-  if (!hasTimingControls(style)) return null
+  const effects = motionEffects(style)
+  if (!effects.length) return null
   const timing = style.timing ?? {}
   const change: Change = (values, history = false) => onChange({ ...timing, ...values }, history)
   const fields = { timing, change, L }
@@ -181,6 +178,7 @@ export default function MotionTiming({ style, onChange, L }: {
     {style.hover && <TimingNumber field="hoverDuration" label={L('Hover transition', 'زمان تغییر با عبور نشانگر')} unit="ms"
       min={0} max={1200} value={timing.hoverDuration ?? 250} onChange={hoverDuration => change({ hoverDuration })} />}
     <DeviceTargets {...fields} />
+    <MotionDevices {...fields} effects={effects} />
     <small className="bld-motion-note">
       {L('Reduced motion is respected. Scroll effects depend on browser support. Pointer effects need a mouse.',
         'تنظیم «کاهش حرکت» رعایت می‌شود. جلوه‌های پیمایش به پشتیبانی مرورگر و جلوه‌های نشانگر به ماوس نیاز دارند.')}
