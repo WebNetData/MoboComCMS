@@ -1,20 +1,38 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-feed-presets-1748 based on ce72befa.
-Active b5cc09d2662c6552dd1f28aa3f5e5367e303e681b556dead8c4c1429635c9b5b. No pending candidate.
-Next address recovery from an expired builder save. Under dev compilation
-load a fixture PUT returned 500 P2028 in auditLog.create at 5604 ms. Save
-must remain atomic with permissions, revision, draft clearing and audit.
-Inspect with `git grep -n -E "saveBuilderDoc|beforeSave|expectedRevision" -- src/app/admin/builder src/modules/site/server`.
-Exercise a failed save and explicit retry preserving newer edits and conflicts.
-Expected var/studio-save-recovery-browser.json on mobocom-app port 3000.
-Independent fallback inspect dynamic-value bindings on headings, images and
-buttons with `git grep -n DYNAMIC_FIELDS -- src/modules/site src/app/admin/builder src/components/content/builder`.
-Use the existing field whitelist and URL and image policies.
+Work in .mobocom/perf-platform-1748, fix/studio-save-recovery-1748 based on c39d5eff.
+Active 941144cb80c9bdabbab0e56c9f0e8d8de0c59b7eb6f22856c2b318cddb3f69a7. No pending candidate.
+Next expose native dynamic values on heading, button and image fields.
+Inspect `git grep -n -E "DYNAMIC_FIELDS|BuilderValues|case 'dynamic-value'" -- src/app/admin/builder src/modules/site src/components/content/builder`.
+Use the current field whitelist, safe image/link helpers and the static
+property for fallback. Preserve locked owner slots and the loop card rules.
+Test local preview with different entry samples and missing bindings.
+Expected var/studio-dynamic-fields-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-interactive.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Interrupted save recovery — 2026-12-29
+
+Bound standalone transactions at 10 seconds, retain atomic write checks
+and offer explicit retry on a sanitized P2028 response.
+PostgreSQL visual-studio injected P2028 during strict audit with a pending
+private draft. All writes rolled back. Retry created one audit and revision
+and cleared the matched draft. Builder-history passed. TypeScript and
+architecture checks passed. React Doctor ran without skips and reported
+11 editor warnings for size, complexity, loading and effects. Of 6323
+runtime paths only Next's tsconfig differed. Local receipt in
+var/studio-save-recovery-browser.json.
+Authenticated Chromium on mobocom-app port 3000 received a synthetic
+interrupted response to the first save. A newer edit reached the real private
+draft without changing the saved design. An explicit keyboard retry used the
+correct revision and current draft token and persisted the newer edit. No
+automatic replay, no page exceptions or scoped axe violations, no overflow at
+390px. Temporary user and draft removed. Dev HMR messages were paused in the
+test client after editor load. A console hydration warning in preview showed
+a transparent caret style on a menu input during screenshot capture.
 
 ## Reuse feed queries — 2026-12-29
 

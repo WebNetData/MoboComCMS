@@ -82,6 +82,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [busy, setBusy] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [message, setMessage] = useState('')
+  const [saveInterrupted, setSaveInterrupted] = useState(false)
   const [showTemplates, setShowTemplates] = useState(false)
   const [showKit, setShowKit] = useState(false)
   const [showAi, setShowAi] = useState(false)
@@ -279,32 +280,38 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     // Blur can commit an inspector field in the same event as the save shortcut.
     const doc = docRef.current
     if (!doc || busy || uploading || conflict || !revision) return
-    setBusy(true); setMessage('')
-    await beforeSave()
-    const response = await fetch('/api/admin/page-builder', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pageId, doc, expectedRevision: revision, draftVersion: draftVersion.current }),
-    }).catch(() => null)
-    const data = await response?.json().catch(() => null)
-    if (response?.ok && data?.revision) {
-      const stored: BuilderDoc = data.doc || doc
-      setRevision(data.revision)
-      if (docRef.current === doc) { docRef.current = stored; setDoc(stored) }
-      if (data.cleared) { draftPushed.current = false; draftVersion.current = '' }
-      else setTabConflict(true)
-      setSaved(JSON.stringify(stored))
-      setMessage(data.cleared ? L('Saved.', 'ذخیره شد.') : L('Saved. A separate draft from another window remains.', 'ذخیره شد. پیش‌نویس پنجرهٔ دیگر هم حفظ شد.'))
-      if (data.cleared) refreshPreview()
-    } else if (response?.status === 409) {
-      const latest = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
-        .then(r => r.ok ? r.json() : null).catch(() => null)
-      if (latest?.revision && latest.doc) {
-        // Keep the original revision on any private autosave until the author resolves the conflict.
-        setConflict({ doc: latest.doc, revision: latest.revision })
-        setMeta(latest.meta)
-      } else setMessage(data?.error || L('Unable to compare versions.', 'مقایسهٔ نسخه‌ها انجام نشد.'))
-    } else setMessage(data?.error || L('Save failed.', 'ذخیره انجام نشد.'))
-    setBusy(false)
+    setBusy(true); setMessage(''); setSaveInterrupted(false)
+    try {
+      await beforeSave()
+      const response = await fetch('/api/admin/page-builder', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pageId, doc, expectedRevision: revision, draftVersion: draftVersion.current }),
+      }).catch(() => null)
+      const data = await response?.json().catch(() => null)
+      if (response?.ok && data?.revision) {
+        const stored: BuilderDoc = data.doc || doc
+        setRevision(data.revision)
+        if (docRef.current === doc) { docRef.current = stored; setDoc(stored) }
+        if (data.cleared) { draftPushed.current = false; draftVersion.current = '' }
+        else setTabConflict(true)
+        setSaved(JSON.stringify(stored))
+        setMessage(data.cleared ? L('Saved.', 'ذخیره شد.') : L('Saved. A separate draft from another window remains.', 'ذخیره شد. پیش‌نویس پنجرهٔ دیگر هم حفظ شد.'))
+        if (data.cleared) refreshPreview()
+      } else if (response?.status === 409) {
+        const latest = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
+          .then(r => r.ok ? r.json() : null).catch(() => null)
+        if (latest?.revision && latest.doc) {
+          // Keep the original revision on any private autosave until the author resolves the conflict.
+          setConflict({ doc: latest.doc, revision: latest.revision })
+          setMeta(latest.meta)
+        } else setMessage(data?.error || L('Unable to compare versions.', 'مقایسهٔ نسخه‌ها انجام نشد.'))
+      } else if (response?.status === 503 && data?.code === 'BUILDER_SAVE_INTERRUPTED') {
+        setSaveInterrupted(true)
+      } else setMessage(data?.error || L('Save failed.', 'ذخیره انجام نشد.'))
+    } finally {
+      // Let the preview hook queue the latest edits even after a failed save.
+      setBusy(false)
+    }
   }, [pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
 
   function resolveConflict(useSaved: boolean) {
@@ -745,6 +752,12 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     {conflict && <DraftRecovery local={doc} remote={conflict.doc} busy={busy || uploading} L={L}
       onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
     {message && <p role="status" className="builder-status">{message}</p>}
+    {saveInterrupted && dirty && !conflict && !tabConflict && <p role="alert" className="builder-status" data-save-interrupted="">
+      {L('Save could not be confirmed. Review the current edits before trying again.', 'ذخیرهٔ طرح تأیید نشد. پیش از تلاش دوباره، تغییرات فعلی را بررسی کنید.')}
+      {' '}<button type="button" className="btn btn-ghost btn-sm" disabled={busy || uploading} onClick={() => void save()}>
+        {L('Retry saving current edits', 'ذخیرهٔ دوبارهٔ تغییرات فعلی')}
+      </button>
+    </p>}
     {tabConflict && <p className="builder-status" role="alert">
       {L('Another window changed your draft. Preview shows only the saved design. Automatic updates are paused to protect the other draft.',
         'پیش‌نویس شما در پنجرهٔ دیگری تغییر کرد. پیش‌نمایش فقط طرح ذخیره‌شده را نشان می‌دهد. برای حفظ پیش‌نویس دیگر، همگام‌سازی خودکار متوقف شد.')}

@@ -5,7 +5,7 @@ const db=new PrismaClient(),stamp='studio-'+Date.now().toString(36),started=new 
 let viewer,disabled=false,fault=false,modelCalls=0,modelText=''
 const wrap=target=>new Proxy(target,{get(object,key){
   if(key==='$transaction')return(work,options)=>object.$transaction(tx=>work(wrap(tx)),options)
-  if(key==='auditLog')return new Proxy(object[key],{get(model,method){if(method==='create')return args=>{if(fault)throw Error('owned audit outage');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}})
+  if(key==='auditLog')return new Proxy(object[key],{get(model,method){if(method==='create')return args=>{if(fault==='expired')throw Object.assign(Error('private transaction detail'),{code:'P2028'});if(fault)throw Error('owned audit outage');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}})
   return typeof object[key]==='function'?object[key].bind(object):object[key]
 }})
 class AiError extends Error{}
@@ -276,7 +276,26 @@ async function main(){
   assert.equal(otherTab.status,200);assert.equal(otherTab.body.cleared,false)
   assert.equal((await preview.resolvePreviewDoc(pageId,editor.id,true)).sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await read()).draft.version,update.body.version)
-  const savedEdit=await call(api.PUT,'PUT',path,{pageId,doc:d1,expectedRevision:otherTab.body.revision,draftVersion:update.body.version})
+  // Fail after the document claim, revision and conditional draft cleanup.
+  const retryBody={pageId,doc:d1,expectedRevision:otherTab.body.revision,draftVersion:update.body.version}
+  const checkpoint=async()=>({
+    state:await read(),
+    revisions:await db.contentRevision.count({where:{entityType:builder.builderHistoryType(pageId)}}),
+    audits:await db.auditLog.count({where:{actorUserId:editor.id,action:'page.builder.update',targetId:pageId}}),
+  })
+  const pending=await checkpoint()
+  fault='expired'
+  const interrupted=await call(api.PUT,'PUT',path,retryBody)
+  fault=false
+  assert.equal(interrupted.status,503)
+  assert.equal(interrupted.body.code,'BUILDER_SAVE_INTERRUPTED')
+  assert.doesNotMatch(JSON.stringify(interrupted.body),/private transaction detail|P2028/)
+  assert.deepEqual(await checkpoint(),pending,'an expired audit rolls back the claim, history and draft deletion')
+  const savedEdit=await call(api.PUT,'PUT',path,retryBody)
+  const recovered=await checkpoint()
+  assert.equal(recovered.revisions,pending.revisions+1)
+  assert.equal(recovered.audits,pending.audits+1)
+  assert.equal(recovered.state.revision,savedEdit.body.revision)
   assert.equal(savedEdit.status,200);assert.equal((await read()).draft,null)
   viewer=owner
   const staleDraft=await read()
