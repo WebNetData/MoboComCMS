@@ -42,6 +42,8 @@ type Props = {
   drag: DragState
   setDrag: (drag: DragState) => void
   pageId?: string
+  onLayerMove: (next: BuilderDoc, selection: Sel, history: true) => void
+  transfer: React.ReactNode
   onSelect: (sel: Sel) => void
   onAddSection: (columns: number) => void
   onAddWidget: (type: WidgetType) => void
@@ -49,7 +51,7 @@ type Props = {
   onDropSection: (toSectionId: string) => void
 }
 
-export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, onAddSection, onAddWidget, onDropWidget, onDropSection }: Props) {
+export default function Palette({ doc, sel, L, drag, setDrag, pageId, onLayerMove, transfer, onSelect, onAddSection, onAddWidget, onDropWidget, onDropSection }: Props) {
   const [query, setQuery] = useState('')
   const terms = discoveryTerms(query)
   const groups = groupsFor(pageId).map(group => ({
@@ -72,6 +74,7 @@ export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, 
         {count === 1 ? L('Section', 'بخش') : L(`${count}-col section`, `بخش ${count} ستونه`)}
       </button>)}
     </div>
+    {transfer}
     <BuilderDiscovery label={L('Search blocks', 'جست‌وجوی بلوک‌ها')} query={query} onQuery={setQuery} count={count} L={L} />
     {groups.map((group) => <div className="bld-group" key={group.titleEn}>
       <h3>{L(group.titleEn, group.titleFa)}</h3>
@@ -90,6 +93,6 @@ export default function Palette({ doc, sel, L, drag, setDrag, pageId, onSelect, 
       </div>
     </div>)}
 
-    <LayerNavigator {...{ doc, sel, L, drag, setDrag, onSelect, onDropWidget, onDropSection }} />
+    <LayerNavigator {...{ doc, sel, L, drag, setDrag, onSelect, onLayerMove, onDropWidget, onDropSection }} />
   </aside>
 }

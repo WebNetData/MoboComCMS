@@ -1,14 +1,16 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
 import type { Sel } from './state'
 import type { DragState } from './canvas'
 import { BuilderDiscovery } from './builder-discovery'
 import { discoveryTerms, matchesDiscovery } from './discovery-search'
 import { useBulkSelection } from './bulk-selection-context'
+import { moveLayer } from './layer-moves'
 import './builder-layer-navigator.css'
 import './bulk-layer-selection.css'
+import './layer-moves.css'
 
 type Props = {
   doc: BuilderDoc
@@ -17,6 +19,7 @@ type Props = {
   drag: DragState
   setDrag: (drag: DragState) => void
   onSelect: (sel: Sel) => void
+  onLayerMove: (next: BuilderDoc, selection: Sel, history: true) => void
   onDropWidget: (to: { sectionId: string; columnId: string; index?: number }) => void
   onDropSection: (toSectionId: string) => void
 }
@@ -116,13 +119,17 @@ function BulkLayerControls({ bulk, L, canSelectAny, stopDrag }: {
   </div>
 }
 
-export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, onDropWidget, onDropSection }: Props) {
+export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, onLayerMove, onDropWidget, onDropSection }: Props) {
   const bulk = useBulkSelection()
   const bulkActive = bulk?.active === true
   const [folded, setFolded] = useState<Record<string, boolean>>({})
   const [query, setQuery] = useState('')
   const layerControls = useRef(new Map<string, HTMLElement>())
+  const keyboardHelp = useId()
+  const focusAfterMove = useRef<string | null>(null)
+  const [feedback, setFeedback] = useState('')
   const layerIndex = useMemo(() => new Map(collectLayers(doc.sections).map(layer => [layerKey(layer.target), layer])), [doc.sections])
+  const selected = sel ? layerIndex.get(layerKey(sel)) : undefined
   const terms = discoveryTerms(query)
   const matches = terms.length ? [...layerIndex.values()]
     .filter(layer => matchesDiscovery(terms, layer.en, layer.fa, layer.anchor, layer.path, layer.group, ...layer.texts))
@@ -132,6 +139,56 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
     return (control: HTMLElement | null) => {
       if (control) layerControls.current.set(key, control)
       else layerControls.current.delete(key)
+    }
+  }
+
+  useLayoutEffect(() => {
+    const key = focusAfterMove.current
+    if (!key) return
+    focusAfterMove.current = null
+    const row = layerControls.current.get(key)
+    if (row) {
+      row.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }, [doc])
+
+  function reorder(target: Sel, direction: -1 | 1) {
+    if (bulkActive || drag) return
+    const result = moveLayer(doc, target, direction)
+    if ('error' in result) {
+      const failures = {
+        first: L('Already first in this group.', 'این لایه در ابتدای گروه است.'),
+        last: L('Already last in this group.', 'این لایه در انتهای گروه است.'),
+        protected: L('This move would reposition a protected layer.', 'این جابه‌جایی جای یک لایهٔ محافظت‌شده را تغییر می‌دهد.'),
+        missing: L('Select a layer in the current document.', 'لایه‌ای از سند فعلی را انتخاب کنید.'),
+      }
+      setFeedback(failures[result.error])
+      return
+    }
+    if (target.kind !== 'section' && folded[target.sectionId]) {
+      setFolded(current => ({ ...current, [target.sectionId]: false }))
+    }
+    focusAfterMove.current = layerKey(target)
+    onLayerMove(result.doc, target, true)
+    const name = layerIndex.get(layerKey(target))
+    const label = name ? L(name.en, name.fa) : L('Layer', 'لایه')
+    setFeedback(L(`${label} moved to position ${result.position} of ${result.total}.`,
+      `${label} به جایگاه ${result.position.toLocaleString('fa-IR')} از ${result.total.toLocaleString('fa-IR')} منتقل شد.`))
+  }
+
+  function shortcut(target: Sel) {
+    if (bulkActive) return {}
+    return {
+      'aria-describedby': keyboardHelp,
+      'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
+      onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+        if (!event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+        event.preventDefault()
+        event.stopPropagation()
+        if (!event.repeat) reorder(target, event.key === 'ArrowUp' ? -1 : 1)
+      },
     }
   }
 
@@ -151,6 +208,19 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
         count={terms.length ? matches.length : layerIndex.size} L={L} />
     </div>
     {matches.length > 0 && <LayerMatches matches={matches} sel={sel} L={L} onReach={reach} />}
+    {!bulkActive && <div className="bld-layer-moves">
+      <p className="muted text-sm" id={keyboardHelp}>
+        {L('Move within the same level', 'جابه‌جایی در همان سطح')} <kbd dir="ltr">Alt + ↑ / ↓</kbd>
+      </p>
+      {selected && <div className="bld-layer-move-actions" role="group"
+        aria-label={L(`Reorder ${selected.en}`, `تغییر ترتیب ${selected.fa}`)}>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={!!drag}
+          onClick={() => reorder(selected.target, -1)}>{L('Move up', 'یک ردیف بالا')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={!!drag}
+          onClick={() => reorder(selected.target, 1)}>{L('Move down', 'یک ردیف پایین')}</button>
+      </div>}
+      <p role="status" aria-atomic="true">{feedback}</p>
+    </div>}
     <div className="bld-tree">
       {doc.sections.map((section, sectionIndex) => {
         const sectionSel = sel?.kind === 'section' && sel.sectionId === section.id
@@ -165,6 +235,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
           >
             <button type="button" className="bld-tree-fold" aria-expanded={!folded[section.id]} aria-label={folded[section.id] ? L('Show what is inside', 'نمایش محتوا') : L('Fold', 'جمع کردن')} onClick={() => setFolded((now) => ({ ...now, [section.id]: !now[section.id] }))}>{folded[section.id] ? '▸' : '▾'}</button>
             <button type="button" ref={remember(layerKey({ kind: 'section', sectionId: section.id }))}
+              {...shortcut({ kind: 'section', sectionId: section.id })}
               onClick={() => onSelect({ kind: 'section', sectionId: section.id })}>
               <small>{sectionIndex + 1}</small>
               <span>{section.anchor ? `#${section.anchor}` : L('Section', 'بخش')} · {section.columns.length}{L(' col', ' ستون')}{section.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
@@ -173,6 +244,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
           {!folded[section.id] && section.columns.map((column, columnIndex) => <div className="bld-tree-col" key={column.id}>
             <div className={`bld-tree-row is-col ${sel?.kind === 'column' && sel.columnId === column.id ? 'is-selected' : ''}`}>
               <button type="button" ref={remember(layerKey({ kind: 'column', sectionId: section.id, columnId: column.id }))}
+                {...shortcut({ kind: 'column', sectionId: section.id, columnId: column.id })}
                 onClick={() => onSelect({ kind: 'column', sectionId: section.id, columnId: column.id })}>
                 <small>{sectionIndex + 1}.{columnIndex + 1}</small>
                 <span>{L('Column', 'ستون')} {column.width}%</span>
@@ -203,7 +275,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
                   checked={!protectedLayer && bulk.selected.has(widget.id)} onChange={() => bulk.toggle(widget.id)} />
                 {text}
                 {protectedLayer && <small>{L('Protected', 'محافظت‌شده')}</small>}
-              </label> : <button type="button" ref={remember(key)} onClick={() => onSelect(target)}>
+              </label> : <button type="button" ref={remember(key)} {...shortcut(target)} onClick={() => onSelect(target)}>
                 <small>·</small>
                 {text}
               </button>}

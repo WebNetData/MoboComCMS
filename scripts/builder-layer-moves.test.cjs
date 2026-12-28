@@ -1,0 +1,84 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const load = require('./connected-source-loader.cjs')()
+
+const { emptyDoc, createSection, createWidget, validateBuilderDoc, SLOT_WIDGET_TYPES } = load('src/modules/site/domain/builder')
+const { DEFAULT_LAYOUT } = load('src/modules/site/domain/builder-layout')
+const { moveLayer } = load('src/app/admin/builder/layer-moves')
+
+function fixture() {
+  const section = createSection(2)
+  const [first, second] = section.columns
+  const heading = createWidget('heading'), text = createWidget('text'), button = createWidget('button')
+  first.widgets = [heading, text, button]
+  const target = { kind: 'widget', sectionId: section.id, columnId: first.id, widgetId: text.id }
+  const doc = { ...emptyDoc(), sections: [section, createSection(1)] }
+  return { doc, section, first, second, heading, text, button, target }
+}
+
+test('reordering sections and columns is immutable and keeps references, identities and widths', () => {
+  const { doc, section, first, second } = fixture()
+  first.width = 35
+  second.width = 65
+  const moved = moveLayer(doc, { kind: 'section', sectionId: section.id }, 1)
+  assert.equal(moved.position, 2)
+  assert.equal(moved.total, 2)
+  assert.equal(moved.doc.sections[1], section)
+  const shifted = moveLayer(moved.doc, { kind: 'column', sectionId: section.id, columnId: second.id }, -1)
+  assert.deepEqual(shifted.doc.sections[1].columns.map(column => column.width), [65, 35])
+  assert.equal(shifted.doc.sections[1].columns[0], second)
+  assert.equal(shifted.doc.sections[1].columns[1], first)
+  assert.equal(doc.sections[0], section)
+  assert.deepEqual(section.columns, [first, second])
+  assert.doesNotThrow(() => validateBuilderDoc(shifted.doc))
+})
+
+test('grid members only cross siblings in the same container and move by rendered order', () => {
+  const { doc, section, first, heading, text, target, button } = fixture()
+  const layout = { ...DEFAULT_LAYOUT, dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 1 } }
+  first.layout = layout
+  const group = { id: 'group-one', name: 'Cards', layout, tone: 'none', inset: 0, radius: 0 }
+  first.containers = [group, { ...group, id: 'child', parentId: group.id }]
+  const tail = createWidget('image')
+  heading.containerId = text.containerId = 'child'
+  heading.span = { desktop: 2, tablet: 1, mobile: 1, rows: 2 }
+  // Old drafts can store an unrelated item between members of the same group.
+  first.widgets = [heading, button, text, tail]
+  const snapshot = JSON.stringify(doc)
+  const moved = moveLayer(doc, target, -1)
+  assert.equal(moved.position, 1)
+  assert.equal(moved.total, 2)
+  const result = moved.doc.sections[0].columns[0]
+  assert.deepEqual(result.widgets, [text, heading, button, tail])
+  assert.equal(result.widgets[1], heading)
+  assert.deepEqual(result.containers, first.containers)
+  assert.equal(JSON.stringify(doc), snapshot, 'prior state remains available to Undo')
+  assert.deepEqual(moveLayer(moved.doc, target, -1), { error: 'first' })
+  const acrossGroup = moveLayer(doc, { ...target, widgetId: button.id }, -1)
+  assert.deepEqual(acrossGroup.doc.sections[0].columns[0].widgets, [button, heading, text, tail])
+  assert.equal(acrossGroup.doc.sections[0].id, section.id)
+  assert.doesNotThrow(() => validateBuilderDoc(acrossGroup.doc))
+})
+
+test('protected slots and their enclosing layers stay pinned', () => {
+  for (const kind of [...SLOT_WIDGET_TYPES, 'dashboard-part']) {
+    const { doc, section, first, target, heading, button } = fixture()
+    const slot = createWidget(kind)
+    first.widgets = [slot, heading, button]
+    for (const layer of [
+      { kind: 'section', sectionId: section.id },
+      { kind: 'column', sectionId: section.id, columnId: first.id },
+      { ...target, widgetId: slot.id },
+    ]) assert.deepEqual(moveLayer(doc, layer, 1), { error: 'protected' }, kind)
+    assert.deepEqual(moveLayer(doc, { ...target, widgetId: heading.id }, -1), { error: 'protected' })
+    assert.deepEqual(moveLayer(doc, { ...target, widgetId: button.id }, -1).doc.sections[0].columns[0].widgets, [slot, button, heading])
+  }
+})
+
+test('boundaries, stale selections and code mode cannot create an edit', () => {
+  const { doc, target, heading, button } = fixture()
+  assert.deepEqual(moveLayer(doc, { ...target, widgetId: heading.id }, -1), { error: 'first' })
+  assert.deepEqual(moveLayer(doc, { ...target, widgetId: button.id }, 1), { error: 'last' })
+  assert.deepEqual(moveLayer(doc, { ...target, widgetId: 'absent' }, 1), { error: 'missing' })
+  assert.deepEqual(moveLayer({ ...doc, mode: 'code' }, target, 1), { error: 'missing' })
+})

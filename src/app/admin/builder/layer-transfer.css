@@ -1,0 +1,16 @@
+.bld-transfer {
+  margin-block: .75rem;
+  padding-block: .625rem;
+  border-block: 1px solid var(--line, var(--border));
+  font-size: .8125rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.bld-transfer summary { cursor: pointer; font-weight: 650; }
+.bld-transfer summary small { margin-inline-start: .625rem; color: var(--muted); }
+.bld-transfer-content { display: grid; gap: .625rem; margin-block-start: .75rem; }
+.bld-transfer-content > div { display: flex; flex-wrap: wrap; gap: .375rem; }
+.bld-transfer-content button { white-space: normal; min-block-size: 34px; }
+.bld-transfer-content p { margin: 0; color: var(--muted); }
+.bld-transfer-content [role=status]:empty { display: none; }
+.bld-transfer :is(button, summary):focus-visible { outline: 2px solid var(--accent, var(--primary)); outline-offset: 2px; }

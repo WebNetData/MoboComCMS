@@ -1,4 +1,5 @@
-/* The builder is a workspace; its canvas remains available at every viewport. */
+/* Keep editor overlays opaque above the live iframe in both admin themes. */
+.builder-workspace { --panel: var(--card); --panel2: var(--bg-soft); }
 .app-shell.admin-shell:has(.builder-workspace) .app-main{height:100dvh;overflow:hidden;padding:0}
 .admin-shell:has(.builder-workspace) .builder-workspace{height:100dvh;overflow:hidden;display:flex;flex-direction:column;gap:0;color:var(--text)}
 .builder-workspace>.builder-head{flex:none;align-items:center;padding:12px 16px;background:var(--panel);border-color:var(--line,var(--border))}

@@ -1,0 +1,139 @@
+'use client'
+
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import type { BuilderDoc } from '@/modules/site/domain/builder'
+import { readReference, type TransferKind, type TransferSelection } from '@/modules/site/domain/builder-transfer'
+import { getWidget, type Sel } from './state'
+import { pasteTransfer } from './transfer-edits'
+import './layer-transfer.css'
+
+type Props = {
+  doc: BuilderDoc; sel: Sel | null; pageId: string; revision?: string
+  docRef: RefObject<BuilderDoc | null>; selRef: RefObject<Sel | null>; draftVersion: RefObject<string>
+  dirty: boolean; disabled: boolean; ready: boolean
+  L: (en: string, fa: string) => string
+  onChange: (doc: BuilderDoc, selection: Sel, history: true) => void
+}
+
+const key = 'mc-builder-layer-v1'
+const labels: Record<TransferKind, [string, string]> = {
+  design: ['All sections', 'همهٔ بخش‌ها'], section: ['Section', 'بخش'], column: ['Column', 'ستون'],
+  group: ['Group', 'گروه'], widget: ['Block', 'بلوک'],
+}
+function subscribe(update: () => void) {
+  window.addEventListener('storage', update)
+  window.addEventListener(key, update)
+  return () => { window.removeEventListener('storage', update); window.removeEventListener(key, update) }
+}
+function snapshot() {
+  try { return window.localStorage.getItem(key) } catch { return null }
+}
+function read(raw: string | null) {
+  if (!raw || raw.length > 512) return null
+  try { return readReference(JSON.parse(raw)) } catch { return null }
+}
+
+function choice(sel: Sel | null, kind?: TransferKind): TransferSelection {
+  if (!sel || kind === 'design') return { kind: 'design', id: '' }
+  const id = sel.kind === 'widget' ? sel.widgetId : sel.kind === 'column' ? sel.columnId : sel.sectionId
+  return { kind: kind ?? sel.kind, id }
+}
+
+function insertionLabel(sel: Sel | null, target: TransferKind | undefined, L: Props['L']) {
+  return !sel ? L('At the end of the page', 'انتهای صفحه')
+    : target === 'design' || target === 'section' ? L('After this section', 'بعد از این بخش')
+    : target === 'column' ? L('In this section', 'در همین بخش')
+    : sel.kind === 'section' ? L('In the first column', 'در ستون اول')
+    : sel.kind === 'widget' ? L('After this block', 'بعد از این بلوک') : L('In this column', 'در همین ستون')
+}
+
+export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, ready, disabled, docRef, selRef, draftVersion, onChange }: Props) {
+  const raw = useSyncExternalStore(subscribe, snapshot, () => null)
+  const ref = read(raw)
+  const [pending, setPending] = useState(false)
+  const [message, notice] = useState('')
+  const blocked = pending || disabled
+  const canCopy = !blocked && !!doc.sections.length && (!dirty || (ready && !!draftVersion.current))
+  const inGroup = sel?.kind === 'widget' && getWidget(doc, sel)?.containerId
+  const target = ref?.selection.kind
+  const destination = insertionLabel(sel, target, L)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  function remember(value: string | null) {
+    try {
+      if (value) localStorage.setItem(key, value)
+      else localStorage.removeItem(key)
+      window.dispatchEvent(new Event(key))
+      notice(value ? L('Copied. Open another design and paste here.', 'کپی شد. در طرح دیگر از همین منو بچسبانید.') : '')
+    } catch { notice(L('Browser storage is unavailable.', 'ذخیره‌سازی مرورگر در دسترس نیست.')) }
+  }
+
+  async function transfer(action: 'copy' | 'paste', selection?: TransferSelection, append = false) {
+    if (blocked || request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setPending(true)
+    try {
+      const body = action === 'copy' ? { action, pageId, selection, version: dirty ? draftVersion.current : revision }
+        : { action, pageId, reference: ref }
+      const response = await fetch('/api/admin/page-builder', {
+        signal: controller.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      })
+      if (response.status === 403) return notice(L('Check your access to both pages.', 'دسترسی ویرایش هر دو صفحه لازم است.'))
+      if (response.status === 409) return notice(L('The source has changed. Sync and copy again.', 'مبدا تغییر کرده است. پس از همگام‌سازی دوباره کپی کنید.'))
+      if (response.status === 422) return notice(L('This selection includes a protected block, advanced code or an unavailable template.',
+        'این انتخاب شامل بلوک محافظت‌شده، کد پیشرفته یا قالب ناموجود است.'))
+      if (!response.ok) throw new Error()
+      const data = await response.json()
+      if (controller.signal.aborted) return
+      if (action === 'copy') {
+        const value = readReference(data.reference)
+        if (!value) throw new Error()
+        return remember(JSON.stringify(value))
+      }
+      if (!target || docRef.current !== doc || selRef.current !== sel || raw !== snapshot()) {
+        return notice(L('Selection changed. Paste again.', 'انتخاب تغییر کرد. دوباره بچسبانید.'))
+      }
+      const result = pasteTransfer(doc, append ? null : sel, data.fragment, target, pageId)
+      if ('error' in result) return notice(result.error === 'limit'
+        ? L('Layout or page limit reached. Try a new section or a smaller selection.', 'ظرفیت چیدمان یا صفحه کافی نیست. در بخش جدید یا با انتخاب کوچک‌تر امتحان کنید.')
+        : L('Choose a different destination.', 'مقصد دیگری انتخاب کنید.'))
+      onChange(result.doc, result.sel, true)
+      notice(L('Added to your design. Undo removes the copy.', 'به طرح اضافه شد. با بازگردانی می‌توانید آن را حذف کنید.'))
+    } catch {
+      if (!controller.signal.aborted) notice(L('Could not transfer the layer. Try again.', 'انتقال لایه انجام نشد. دوباره تلاش کنید.'))
+    } finally {
+      if (request.current === controller) {
+        request.current = null
+        if (!controller.signal.aborted) setPending(false)
+      }
+    }
+  }
+
+  return <details className="bld-transfer">
+    <summary>{L('Copy between pages', 'کپی بین صفحه‌ها')}{ref && <small>{L(...labels[ref.selection.kind])}</small>}</summary>
+    <div className="bld-transfer-content" aria-busy={pending}>
+      <div>
+        {sel && <button className="btn btn-ghost btn-sm" type="button" disabled={!canCopy} onClick={() => transfer('copy', choice(sel))}>
+          {L('Copy selected ' + labels[sel.kind][0].toLowerCase(), 'کپی ' + labels[sel.kind][1] + ' انتخابی')}
+        </button>}
+        {inGroup && <button className="btn btn-ghost btn-sm" type="button" disabled={!canCopy} onClick={() => transfer('copy', choice(sel, 'group'))}>
+          {L('Copy parent group', 'کپی گروه والد')}
+        </button>}
+        <button className="btn btn-ghost btn-sm" type="button" disabled={!canCopy} onClick={() => transfer('copy', choice(null))}>
+          {L('Copy all sections', 'کپی همهٔ بخش‌ها')}
+        </button>
+      </div>
+      {ref ? <>
+        <p>{L('Paste', 'چسباندن')} {L(...labels[ref.selection.kind])} · {destination}</p>
+        <div>
+          <button type="button" className="btn btn-primary btn-sm" disabled={blocked} onClick={() => transfer('paste')}>{L('Paste here', 'چسباندن اینجا')}</button>
+          {sel && <button type="button" className="btn btn-ghost btn-sm" disabled={blocked} onClick={() => transfer('paste', undefined, true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>}
+          <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => remember(null)}>{L('Clear copy', 'پاک کردن کپی')}</button>
+        </div>
+      </> : <p>{L('Choose a layer, then paste it in another design in this browser.', 'لایه را کپی کنید و در طرح دیگری در همین مرورگر بچسبانید.')}</p>}
+      <span role="status">{pending ? L('Checking…', 'در حال بررسی…') : message}</span>
+    </div>
+  </details>
+}
