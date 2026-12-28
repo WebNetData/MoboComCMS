@@ -58,7 +58,7 @@ export async function introducesScripts(pageId: string, doc: BuilderDoc): Promis
 }
 
 export async function activePagePermissions(pageId: string, tx?: Prisma.TransactionClient) {
-  if (!pageId.startsWith('tpl-page-') && !pageId.startsWith('tpl-surface-')) return []
+  if (!/^tpl-(page|surface|archive)-/.test(pageId)) return []
   const { list } = await readThemeIndex(tx)
   const active = list.find(t => t.id === pageId && t.status === 'published')
   return active ? templatePermissions(active) : []

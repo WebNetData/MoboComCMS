@@ -281,7 +281,7 @@ export function placementConflict(list: ThemeTemplateMeta[], meta: ThemeTemplate
     // Keep legacy lists repairable. Only a new catch-all can introduce a second simple default.
     if (current?.status === 'published' && isSurfaceDefault(current)) return null
     return list.find(entry => entry.id !== meta.id && entry.status === 'published'
-      && entry.surface === meta.surface && isSurfaceDefault(entry)) || null
+      && entry.type === meta.type && entry.surface === meta.surface && isSurfaceDefault(entry)) || null
   }
   if (meta.type !== 'page' || meta.placement.kind === 'none') return null
   return list.find((other) => other.id !== meta.id && other.type === 'page' && other.status === 'published'

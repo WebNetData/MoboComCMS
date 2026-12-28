@@ -117,6 +117,42 @@ try{
   assert.equal(await resolveSurfaceTemplate(surface,0),null)
   assert(await builder.getBuilderDoc(id))
  }
+ const frameDraft=async type=>{
+  const meta=await templates.createThemeTemplate({type,name:stamp+' '+type,doc:slotDoc},actor)
+  createdKeys.add(builder.builderKey(meta.id))
+  return meta.id
+ }
+ const setFrame=async(type,id,status=200)=>{
+  const response=await choose('frame-'+type,id,(await home.homepageSettings(req)).revision)
+  assert.equal(response.status,status,await response.clone().text())
+  return response.json()
+ }
+ const archive=await frameDraft('archive'),search=await frameDraft('search'),missing=await frameDraft('not-found')
+ const category=await frameDraft('archive')
+ await templates.updateThemeTemplate(category,{status:'published',conditions:[{mode:'include',target:'post-category:17'}]})
+ perms.add('cms.posts')
+ await setFrame('archive',archive,403)
+ assert(!(await home.homepageSettings(req)).templates.some(t=>t.id===category))
+ perms.add('cms.products')
+ await setFrame('archive',category,409)
+ await setFrame('archive',search,404)
+ const chosenArchive=await setFrame('archive',archive)
+ assert.equal(chosenArchive.destinations.find(d=>d.id==='frame-archive').exceptions,1)
+ assert.deepEqual(await builder.activePagePermissions(archive),['cms.posts','cms.products'])
+ assert.deepEqual(await builder.activePagePermissions(category),['cms.posts'])
+ await setFrame('search',search)
+ await setFrame('not-found',missing)
+ const match=async(type,extra={})=>(await templates.resolveThemeTemplate(type,{route:type,...extra}))?.meta.id
+ assert.equal(await match('archive',{archiveOf:'posts',archiveCategoryIds:[17]}),category)
+ assert.equal(await match('archive',{archiveOf:'products'}),archive)
+ assert.equal(await match('search'),search)
+ assert.equal(await match('not-found'),missing)
+ await setFrame('archive',null)
+ assert.equal(await match('archive',{archiveOf:'posts',archiveCategoryIds:[17]}),category)
+ assert.equal(await match('archive',{archiveOf:'products'}),undefined)
+ assert(await builder.getBuilderDoc(archive))
+ await setFrame('search',null)
+ await setFrame('not-found',null)
  state=await home.homepageSettings(req)
  perms.delete('cms.pages');await assert.rejects(home.createHomepageDraft(req,SPECIALIST_HOMES[2].id),e=>e.status===403);perms.add('cms.pages');perms.delete('settings.manage');await assert.rejects(home.selectHomepage(req,{revision:state.revision,templateId:first.id}),e=>e.status===403);perms.add('settings.manage')
  await db.setting.update({where:{key:'extension.hosting.state.v1'},data:{value:'{"enabled":false,"settings":{}}'}});await assert.rejects(home.selectHomepage(req,{revision:state.revision,templateId:first.id}),e=>e.status===409)

@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Archive, search and missing page defaults — 2026-12-28
+
+The manager now spans 26 destinations. A shared archive requires both journal
+and shop rights in addition to the manager guards. Theme writes and restores
+also check published archive scope. Category-specific rules survive switching
+and reset. The preview injects the edited template via ThemeFrame. Journal and
+shop use their actual filtered listing routes. Search uses a fixed query with
+search logging, history and requests disabled in the preview. The missing
+page marker is emitted only on the real visitor route. No new storage or routes.
+
+Checked 38 focused builder/archive cases, connected site-identity-homepages,
+visual-studio, builder-history and search-editions. The last passed after adding
+the existing migration's movie format to the isolated test database. Docker
+TypeScript, architecture, security and diff checks passed. React Doctor reviewed
+nine files with no skipped checks, zero errors and 18 advisories.
+Authenticated Chromium on mobocom-app:3000 verified three new seeded drafts,
+cancellation, all three owner previews and a shop-specific draft. Scoped axe
+and width checks passed at 390 and 1440 px. Removed temporary records without
+selecting any public defaults. Public shop, journal and search responded 200.
+The public missing slug returned 404 with noindex and the order link, but the
+clean-console assertion failed in both signed-in and anonymous Chromium.
+The stack points to React Server DOM development flushComponentPerformance
+measuring SectionPage with a negative timestamp. Production behavior unverified.
+Revert this follow-up to restore previous manager and preview behavior. The
+templates remain in the existing index. No data migration.
+
 ## Entry and member area defaults — 2026-12-28
 
 The existing homepage manager now offers 23 destinations before permission

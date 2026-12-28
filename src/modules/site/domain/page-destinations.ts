@@ -9,6 +9,7 @@ export type PageDestination = {
   permission?: string
   frame?: boolean
   surface?: BuilderSurface
+  ownerFrame?: 'archive' | 'search' | 'not-found'
 }
 
 export const PAGE_DESTINATIONS: PageDestination[] = [
@@ -33,6 +34,9 @@ export const PAGE_DESTINATIONS: PageDestination[] = [
 const parents = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' } as const
 export const DESIGN_DESTINATIONS: PageDestination[] = [
   ...PAGE_DESTINATIONS,
+  { id: 'frame-archive', ownerFrame: 'archive', name: 'آرشیو مجله و فروشگاه', href: '/blog?page=1', modules: ['journal', 'store'] },
+  { id: 'frame-search', ownerFrame: 'search', name: 'جست‌وجو', href: '/search', modules: ['search'] },
+  { id: 'frame-not-found', ownerFrame: 'not-found', name: 'صفحهٔ ۴۰۴', href: '', modules: [] },
   ...BUILDER_SURFACES.map(surface => {
     const parent = surface === 'account' || surface === 'dashboard'
       ? { href: '/dashboard', modules: [] }
@@ -42,24 +46,26 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
 ]
 
 export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
+  if (target.ownerFrame) return template.type === target.ownerFrame
   return target.surface
     ? template.type === 'surface' && template.surface === target.surface
     : template.type === 'page'
 }
 
 export function isSurfaceDefault(template: ThemeTemplateMeta) {
-  return template.type === 'surface' && template.conditions.length === 1
+  return (template.type === 'surface' || template.type === 'archive' || template.type === 'search' || template.type === 'not-found')
+    && template.conditions.length === 1
     && template.conditions[0].mode === 'include' && template.conditions[0].target === 'all'
 }
 
 export function atDestination(template: ThemeTemplateMeta, target: PageDestination) {
-  if (target.surface) return matchesDestinationType(template, target) && isSurfaceDefault(template)
+  if (target.surface || target.ownerFrame) return matchesDestinationType(template, target) && isSurfaceDefault(template)
   const { kind, slug } = template.placement
   return template.type === 'page' && (kind === 'section' ? slug === target.id : kind === target.id)
 }
 
 export function destinationPlacement(target: PageDestination): Placement {
-  if (target.surface) throw new Error('Surface defaults use theme conditions')
+  if (target.surface || target.ownerFrame) throw new Error('Surface defaults use theme conditions')
   const { id } = target
   const base = { postCategoryId: null, productCategoryId: null }
   return id === 'home' || id === 'blog' || id === 'shop'
@@ -78,8 +84,24 @@ export function placementPermissions(placement: Placement): string[] {
 }
 
 export function templatePermissions(template: ThemeTemplateMeta): string[] {
+  if (template.type === 'archive' && template.status === 'published') {
+    const targets = template.conditions.filter(c => c.mode === 'include').map(c => c.target)
+    return archivePermissions(targets)
+  }
   if (template.type !== 'surface') return placementPermissions(template.placement)
   if (template.status !== 'published') return []
   const destination = DESIGN_DESTINATIONS.find(d => d.surface && d.surface === template.surface)
   return destination?.permission ? [destination.permission] : []
+}
+
+function archivePermissions(targets: string[]) {
+  const permissions: string[] = []
+  if (targets.some(t => t === 'all' || t === 'blog' || t.startsWith('post-category:'))) permissions.push('cms.posts')
+  if (targets.some(t => t === 'all' || t === 'shop' || t.startsWith('product-category:'))) permissions.push('cms.products')
+  return permissions
+}
+
+export function destinationPermissions(target: PageDestination) {
+  if (target.ownerFrame === 'archive') return archivePermissions(['all'])
+  return target.permission ? [target.permission] : []
 }

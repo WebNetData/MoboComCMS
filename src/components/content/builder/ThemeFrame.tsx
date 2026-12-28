@@ -3,6 +3,7 @@ import BuilderRenderer from './BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
 import { ownerSurfaceDoc, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import type { RenderContext } from '@/modules/site/domain/theme-templates'
+import { previewTemplate, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { resolveThemeTemplate } from '@/modules/site/server/theme-templates'
 
 /**
@@ -10,18 +11,20 @@ import { resolveThemeTemplate } from '@/modules/site/server/theme-templates'
  * The owner keeps its data, access and actions: its rendered output is the template's «current content» block,
  * or follows the template when the template has no such block. Without a matching template nothing changes.
  */
-export default async function ThemeFrame({ type, context, values, locale, children }: {
+export default async function ThemeFrame({ type, context, values, locale, children, preview }: {
   type: 'archive' | 'search' | 'not-found'
   context: RenderContext
   values?: BuilderValues
   locale: 'fa' | 'en'
   children: ReactNode
+  preview?: BuilderPreview
 }) {
-  const template = await resolveThemeTemplate(type, context).catch(() => null)
-  if (!template) return children
+  const draft = previewTemplate(preview, type)
+  const template = draft ?? await resolveThemeTemplate(type, context).catch(() => null)
+  if (!template?.doc) return children
   const doc = ownerSurfaceDoc(template.doc)
-  return <div className={`br-surface br-theme-${type}`}>
-    <BuilderRenderer doc={doc} locale={locale} values={values} slots={{ 'surface-content': children }} />
+  return <div data-frame-preview={draft ? type : undefined} className={`br-surface br-theme-${type}`}>
+    <BuilderRenderer preview={!!draft} doc={doc} locale={locale} values={values} slots={{ 'surface-content': children }} />
     {!docHasSlotWidget(doc, 'surface-content') && children}
   </div>
 }

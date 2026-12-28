@@ -12,6 +12,7 @@ type Preset = { id: string; name: string; description: string; module: string; s
 type DestinationAccess = { id: string; enabled: boolean; selectedId?: string | null; conflict?: boolean; exceptions?: number }
 type State = { destinations: DestinationAccess[]; revision: string; templates: ThemeTemplateMeta[]; selectedId: string | null; presets: Preset[]; modules: Record<string, boolean>; createdId?: string }
 const endpoint = '/api/admin/homepage'
+const framePresets = { archive: 'archive-newsletter', search: 'search-help', 'not-found': 'not-found-latest' } as const
 const icons: Record<string, string> = { hosting: 'server', journal: 'book', store: 'bag', music: 'music', cinema: 'film', software: 'download', games: 'gamepad' }
 
 function memberDestination(target: PageDestination) {
@@ -19,13 +20,17 @@ function memberDestination(target: PageDestination) {
 }
 
 const destinationGroups = [
-  { label: 'تمام صفحه', matches: (target: PageDestination) => !target.surface && !target.frame },
-  { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !!target.frame },
+  { label: 'تمام صفحه', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !target.frame },
+  { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !!target.frame },
   { label: 'پیشخوان و حساب کاربری', matches: memberDestination },
   { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => !!target.surface && !memberDestination(target) },
+  { label: 'بایگانی، جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => !!target.ownerFrame },
 ]
 
 function destinationDescription(target: PageDestination) {
+  if (target.ownerFrame === 'archive') return 'یک طرح پیش‌فرض برای فهرست‌های بایگانی مجله و فروشگاه انتخاب کنید. بلوک «محتوای اصلی همین بخش» جای فهرست و فیلترهای هر بخش را مشخص می‌کند.'
+  if (target.ownerFrame === 'search') return 'چیدمان صفحهٔ جست‌وجو را طراحی کنید. کادر جست‌وجو، نتایج و فیلترها در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
+  if (target.ownerFrame === 'not-found') return 'چیدمان صفحهٔ خطای ۴۰۴ را طراحی کنید. بلوک «محتوای اصلی همین بخش» پیام اصلی و راه‌های ادامه را نمایش می‌دهد.'
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
@@ -47,7 +52,7 @@ function DestinationPicker({ id, destinations, disabled, onSelect }: {
       {!allowed.has(id) && <option value={id} disabled>{current?.name}</option>}
       {groups.filter(group => group.items.length).map(group => <optgroup key={group.label} label={group.label}>
         {group.items.map(target => <option key={target.id} value={target.id}>
-          {target.surface ? target.name : `${target.name} · ${'\u2066' + target.href + '\u2069'}`}
+          {target.surface || target.ownerFrame ? target.name : `${target.name} · ${'\u2066' + target.href + '\u2069'}`}
         </option>)}
       </optgroup>)}
     </select>
@@ -92,7 +97,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     setFailed(false)
     setNotice('')
     try {
-      const custom = key === 'blank' || key === 'surface-draft' || key.startsWith('copy-')
+      const custom = key === 'blank' || key === 'template-draft' || key.startsWith('copy-')
       const result = await request(custom ? '/api/admin/theme-templates' : endpoint, method, body)
       const value: State = custom ? { ...await request(endpoint, 'GET'), createdId: result.template.id } : result
       setData(value)
@@ -109,28 +114,32 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     } finally { running.current = false; setBusy('') }
   }
   const access = data?.destinations.find(d => d.id === target.id)
-  const isSurface = !!target.surface
-  const hasConflict = isSurface && !!access?.conflict
+  const isThemeDefault = !!(target.surface || target.ownerFrame)
+  const hasConflict = isThemeDefault && !!access?.conflict
   const exceptions = access?.exceptions ?? 0
   const choices = data?.templates.filter(template => matchesDestinationType(template, target)) ?? []
   function publish(template: ThemeTemplateMeta | null) {
     if (!data || hasConflict || !window.confirm(`«${template?.name || 'طرح اصلی'}» برای بازدیدکنندگان «${target.name}» نمایش داده شود؟`)) return
     void action(template?.id || 'default', 'PUT', { destination: target.id, revision: data.revision, templateId: template?.id ?? null })
   }
-  const selected = isSurface ? choices.find(t => t.id === access?.selectedId)
+  const selected = isThemeDefault ? choices.find(t => t.id === access?.selectedId)
     : choices.find(t => t.status === 'published' && atDestination(t, target) && (!target.frame || t.placement.frame))
   const fallback = !!selected?.solution && data?.modules[selected.solution] === false
-  const presets = isSurface ? [] : [...(data?.presets || [])].sort((a,b) => Number(target.modules.includes(b.module)) - Number(target.modules.includes(a.module)))
+  const presets = isThemeDefault ? [] : [...(data?.presets || [])].sort((a,b) => Number(target.modules.includes(b.module)) - Number(target.modules.includes(a.module)))
   const designs = choices.filter(t => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
     .sort((a,b) => Number(b.id === data?.createdId) - Number(a.id === data?.createdId) || b.updatedAt.localeCompare(a.updatedAt))
   const native = target.id === 'home' ? 'صفحه‌ساز خانه / طرح اصلی سایت' : 'طرح اصلی ' + target.name
-  return <div className={`xm-page ${styles.page}`} dir="rtl" data-design-destination={target.id} data-design-surface={target.surface}>
+  return <div className={`xm-page ${styles.page}`} dir="rtl" data-design-destination={target.id} data-design-surface={target.surface} data-design-owner-frame={target.ownerFrame}>
     <header className="tb-hero">
       <div><Link href="/admin/design-studio" className="tb-eyebrow">استودیوی طراحی</Link>
         <h1>طرح {target.name}</h1>
         <p>{destinationDescription(target)}</p>
       </div>
-      <div className={styles.actions}><Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isSurface && !memberDestination(target) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>
+      <div className={styles.actions}>
+        {target.ownerFrame === 'archive' ? <>
+          <Link className="btn btn-ghost" href="/blog?page=1" target="_blank" rel="noreferrer">مشاهدهٔ بایگانی مجله</Link>
+          <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer">مشاهدهٔ فهرست فروشگاه</Link>
+        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{target.surface && !memberDestination(target) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>
     {!data && !notice && <p role="status">در حال دریافت طرح‌ها…</p>}
@@ -145,7 +154,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {!access.enabled ? <p role="status">این بخش غیرفعال یا در حال نگهداری است. می‌توانید پیش‌نویس آماده کنید.</p>
             : fallback ? <p role="status">ماژول این قالب در دسترس نیست. فعلاً طرح اصلی نمایش داده می‌شود.</p>
               : !hasConflict && <p>برای امتحان کردن تغییرات، روی یک نسخهٔ جدا کار کنید. بازگشت به طرح اصلی هیچ نسخه‌ای را حذف نمی‌کند.</p>}
-          {isSurface && exceptions > 0 && <p className={styles.exceptions} data-design-exceptions={exceptions}>
+          {isThemeDefault && exceptions > 0 && <p className={styles.exceptions} data-design-exceptions={exceptions}>
             {exceptions.toLocaleString('fa-IR')} قالب با شرط اختصاصی منتشر شده است. این قالب‌ها با تغییر پیش‌فرض باقی می‌مانند.
           </p>}
         </div>
@@ -160,12 +169,16 @@ function DefaultDesign({ target }: { target: PageDestination }) {
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name
-        if (target.surface) void action('surface-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName })
+        if (target.ownerFrame) {
+          void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: framePresets[target.ownerFrame] })
+        } else if (target.surface) {
+          void action('template-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName })
+        }
         else void action('blank', 'POST', { type: 'page', name: draftName })
       }}>
         <label className={styles.field}>نام طرح جدید<input className="input" placeholder={'طرح جدید ' + target.name} value={name} onChange={event => setName(event.target.value)} maxLength={80}/></label>
-        <button className="btn btn-primary" type="submit" data-design-create disabled={!!busy}>{isSurface ? 'ساخت پیش‌نویس' : 'ساخت صفحهٔ خالی'}</button>
-        {!isSurface && <a className="btn btn-ghost" href="#hp-library">شروع با طرح آماده</a>}
+        <button className="btn btn-primary" type="submit" data-design-create disabled={!!busy}>{isThemeDefault ? 'ساخت پیش‌نویس' : 'ساخت صفحهٔ خالی'}</button>
+        {!isThemeDefault && <a className="btn btn-ghost" href="#hp-library">شروع با طرح آماده</a>}
       </form>
       <section ref={owned} tabIndex={-1} aria-labelledby="hp-owned" className={styles.owned}>
         <h2 id="hp-owned">نسخه‌های شما</h2>
@@ -176,8 +189,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         </div>
         <div className={styles.grid}>{designs.map(template => {
           const active = template.id === selected?.id
-          const elsewhere = !isSurface && template.placement.kind !== 'none' && !atDestination(template, target)
-          const conditional = isSurface && !isSurfaceDefault(template)
+          const elsewhere = !isThemeDefault && template.placement.kind !== 'none' && !atDestination(template, target)
+          const conditional = isThemeDefault && !isSurfaceDefault(template)
           return <article className={`card ${styles.card}`} key={template.id} data-created={data.createdId === template.id || undefined}
             data-design-template={template.id} data-design-conditional={conditional || undefined}>
             <div><span className="badge">{active ? 'پیش‌فرض فعلی' : conditional ? (template.conditions.length ? 'دارای شرط اختصاصی' : 'بدون شرط نمایش') : elsewhere ? 'دارای جایگاه دیگر' : template.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</span>
@@ -191,9 +204,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
               : !active && <button className="btn btn-primary" type="button" data-design-publish disabled={!!busy || !access.enabled || hasConflict || (!!template.solution && !data.modules[template.solution])} onClick={() => publish(template)}>انتشار و انتخاب برای {target.name}</button>}
           </article>
         })}</div>
-        {!designs.length && <p className="muted">{filter ? 'طرح موردنظر پیدا نشد.' : isSurface ? 'برای این مقصد هنوز قالبی ندارید. یک پیش‌نویس بسازید و آن را در صفحه‌ساز ویرایش کنید.' : 'هنوز طرحی نساخته‌اید. با صفحهٔ خالی یا یکی از طرح‌های زیر شروع کنید.'}</p>}
+        {!designs.length && <p className="muted">{filter ? 'طرح موردنظر پیدا نشد.' : isThemeDefault ? 'برای این مقصد هنوز قالبی ندارید. یک پیش‌نویس بسازید و آن را در صفحه‌ساز ویرایش کنید.' : 'هنوز طرحی نساخته‌اید. با صفحهٔ خالی یا یکی از طرح‌های زیر شروع کنید.'}</p>}
       </section>
-      {!isSurface && <section aria-labelledby="hp-library"><h2 id="hp-library">طرح‌های تخصصی</h2><p className="muted">ابتدا یک نسخهٔ پیش‌نویس بسازید؛ متن، ترتیب، رنگ و افکت‌ها را ویرایش کنید و پس از پیش‌نمایش، آن را برای مقصد دلخواه انتخاب کنید.</p><div className={styles.grid}>{presets.map(p => <article className={`card ${styles.card}`} key={p.id}>
+      {!isThemeDefault && <section aria-labelledby="hp-library"><h2 id="hp-library">طرح‌های تخصصی</h2><p className="muted">ابتدا یک نسخهٔ پیش‌نویس بسازید؛ متن، ترتیب، رنگ و افکت‌ها را ویرایش کنید و پس از پیش‌نمایش، آن را برای مقصد دلخواه انتخاب کنید.</p><div className={styles.grid}>{presets.map(p => <article className={`card ${styles.card}`} key={p.id}>
         <div className={styles.preview} data-kind={p.module} aria-hidden="true"><Icon name={icons[p.module]} size={36} /><div className={styles.lines}><i /><i /><i /></div><div className={styles.tiles}><i /><i /><i /><i /></div></div><div><span className="badge">{p.sections.toLocaleString('fa-IR')} بخش قابل ویرایش</span><h3>{p.name}</h3><p>{p.description}</p></div>{!data.modules[p.module] && <p className="muted">ماژول این بخش خاموش است؛ می‌توانید طرح بسازید، اما برای نمایش باید بخش را از مدیریت افزونه‌ها فعال کنید.</p>}<button className="btn btn-primary" type="button" disabled={!!busy} onClick={() => void action(p.id, 'POST', { presetId: p.id })}>{busy === p.id ? 'در حال ساخت…' : `ساخت نسخهٔ ${p.name}`}</button>
       </article>)}</div></section>}
     </>}

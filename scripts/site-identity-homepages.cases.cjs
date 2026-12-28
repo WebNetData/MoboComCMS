@@ -5,7 +5,13 @@ test('surface defaults are isolated from landing slugs and keep one usable owner
  const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')
  const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
  const {BUILTIN_SECTIONS}=load('src/modules/site/domain/theme-templates.ts')
- assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length)
+ assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+3)
+ for(const type of ['archive','search','not-found']){
+  const target=DESIGN_DESTINATIONS.find(d=>d.ownerFrame===type)
+  assert.throws(()=>destinationPlacement(target))
+  assert(atDestination({type,conditions:[{mode:'include',target:'all'}]},target))
+  assert(!atDestination({type,conditions:[{mode:'include',target:'blog'}]},target))
+ }
  for(const surface of BUILDER_SURFACES){
   const target=DESIGN_DESTINATIONS.find(d=>d.surface===surface)
   const base={type:'surface',surface,conditions:[{mode:'include',target:'all'}]}

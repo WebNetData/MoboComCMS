@@ -1,14 +1,25 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748,
-based on 966ce9d1 (#679 merged). Confirm PR state before branching.
-Active source 6ecb8be7fdde0ef3cc9adc9d93a2e1ffe37689a6ae04ab56d63fdbdde5eb17d6. No pending candidate.
-Next extend the design manager to archive, search and missing page frames.
-Inspect the actual route owners and use their public samples in previews.
-Start with `git grep -n -E "ThemeFrame|resolveThemeTemplate|OWNER_FRAME_PRESETS|renderTemplate" -- src`.
-Expected var/studio-owner-frames-browser.json after the new fixture.
-Independent fallback implement group keyboard moves using the existing
-selection and transfer owners. See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748 (#680).
+Active source a7d5615f85c040929bacf1111df478ca16ec1d4b74624d1ead6beff6018390c9. No pending candidate.
+Next support keyboard moves of the entire selection, preserving nesting,
+relative order, live owner slots and one-step undo. Confirm PR state first.
+Start with `git grep -n -E "moveSelection|moveSibling|ArrowUp|ArrowDown" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
+Expected var/studio-group-keyboard-browser.json on the retained port 3000 app.
+Independent fallback investigate the public 404 development timing error
+with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
+shows React development flushComponentPerformance passing a negative end
+for SectionPage when Next handles notFound. Do not mask the error.
+
+## Archive, search and missing page frames — 2026-12-28
+
+Synced 15 changed files after backup /tmp/studio-pro-rHdaga. Parity across
+6,290 files except generated tsconfig.json. See var/studio-owner-frames-browser.json,
+var/studio-shop-archive-browser.json and var/studio-owner-frames-doctor.json.
+The manager and owner previews passed. Public 404 returned correct controls,
+status and noindex but failed the page-error assertion. PostgreSQL search-editions
+passed after seeding the isolated database's migration-defined movie format.
+See docs/agent/handoffs/VISUAL_SITE_STUDIO.md for the other checks.
 
 ## Entry and member area defaults — 2026-12-28
 

@@ -66,7 +66,7 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
     <SectionBarSlot section="shop" searchValue={query.q} />
     <StoreThemeScope appearance={theme}>
       <main className="sx-page">
-        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing fa={locale === 'fa'} live={!isPreview(preview)} />}
+        {isFileStoreFront(query) ? <FileStoreFront /> : isStoreFront(query) && query.kind ? <StoreFront kind={query.kind} /> : filtered ? <ShopArchive preview={preview} query={query} locale={locale === 'fa' ? 'fa' : 'en'}><Listing query={query} /></ShopArchive> : <Landing fa={locale === 'fa'} live={!isPreview(preview)} />}
       </main>
     </StoreThemeScope>
     <ThemeFooter context={SHOP_CONTEXT} locale={locale} navPages={navPages} preview={preview} />
@@ -74,13 +74,13 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
 }
 
 /** A filtered shop listing inside the archive theme template that matches its category, when one is published. */
-async function ShopArchive({ query, locale, children }: { query: ShopQuery; locale: 'fa' | 'en'; children: ReactNode }) {
+async function ShopArchive({ query, locale, children, preview }: { preview?: BuilderPreview; query: ShopQuery; locale: 'fa' | 'en'; children: ReactNode }) {
   const nodes = query.category ? await db.productCategory.findMany({ select: { id: true, slug: true, name: true, parentId: true } }).catch(() => []) : []
   const ancestry: number[] = []
   for (let node = nodes.find((c) => c.slug === query.category); node && !ancestry.includes(node.id); node = nodes.find((c) => c.id === node!.parentId)) ancestry.push(node.id)
   const current = nodes.find((c) => c.slug === query.category)
   const title = current?.name || (query.q ? (locale === 'fa' ? `نتایج «${query.q}»` : `Results for “${query.q}”`) : locale === 'fa' ? 'فروشگاه' : 'Shop')
-  return <ThemeFrame type="archive" locale={locale} context={{ route: 'archive', archiveOf: 'products', archiveCategoryIds: ancestry }} values={{ title }}>{children}</ThemeFrame>
+  return <ThemeFrame preview={preview} type="archive" locale={locale} context={{ route: 'archive', archiveOf: 'products', archiveCategoryIds: ancestry }} values={{ title }}>{children}</ThemeFrame>
 }
 
 const STORE_NAME = { VIRTUAL: 'فروشگاه دیجیتال', PHYSICAL: 'فروشگاه فیزیکی' } as const
