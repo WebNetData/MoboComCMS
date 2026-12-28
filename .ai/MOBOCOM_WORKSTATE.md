@@ -1,18 +1,40 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-devices-1748 based on f063f2bc.
-Active 99de6d2e3d9356b988a96e132626b0c2c24087c4022cc680d25d3ecbf4c015a2. No pending candidate.
-Next check the device PR state, then reuse saved designs as query presets.
-Run `git grep -n -E "gridFields|WidgetFields|listUserTemplates|FEED_CONTROLS" -- src/app/admin/builder src/modules/site`.
-Let an editor choose a compatible posts or products feed from the library.
-Copy only validated query fields in one undo step. Keep the target title,
-card designs, layout and style. No new settings store or public query API.
-Expected var/studio-feed-presets-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder-feed-presets.test.cjs` after adding the fixture.
+Work in .mobocom/perf-platform-1748, feat/studio-feed-presets-1748 based on ce72befa.
+Active b5cc09d2662c6552dd1f28aa3f5e5367e303e681b556dead8c4c1429635c9b5b. No pending candidate.
+Next address recovery from an expired builder save. Under dev compilation
+load a fixture PUT returned 500 P2028 in auditLog.create at 5604 ms. Save
+must remain atomic with permissions, revision, draft clearing and audit.
+Inspect with `git grep -n -E "saveBuilderDoc|beforeSave|expectedRevision" -- src/app/admin/builder src/modules/site/server`.
+Exercise a failed save and explicit retry preserving newer edits and conflicts.
+Expected var/studio-save-recovery-browser.json on mobocom-app port 3000.
+Independent fallback inspect dynamic-value bindings on headings, images and
+buttons with `git grep -n DYNAMIC_FIELDS -- src/modules/site src/app/admin/builder src/components/content/builder`.
+Use the existing field whitelist and URL and image policies.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Reuse feed queries — 2026-12-29
+
+Compatible direct Journal and Products sources support one-step copies.
+Three focused tests, PostgreSQL visual-studio, builder-history and
+site-identity-homepages, architecture boundaries and TypeScript passed.
+React Doctor checked both TSX files. Seven warnings remain in inspector.tsx
+for complexity, label controls, array keys and fetching in an effect.
+No diagnostics in the new panel. Of 6323 runtime files, only Next's
+tsconfig.json differed. See var/studio-feed-presets-browser.json.
+Authenticated Chromium on mobocom-app port 3000 verified same-page Journal
+selection, undo, optional navigation transfer, switching to Products without
+duplicate keys, unchanged layout and kit, save and reload, a disabled
+identical action and no overflow on desktop or 390px mobile. Scoped axe found
+no violations. The saved source was a synthetic addition to the real template
+GET response in the test browser. No shared library writes. Images were
+blocked. The draft and user were removed.
+An earlier attempt failed with P2028 during the atomic audit write under
+development compilation load. The successful run does not resolve that
+failure. The client filtered development HMR reload messages during review.
 
 ## Device choices by effect — 2026-12-29
 

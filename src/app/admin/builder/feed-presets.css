@@ -1,0 +1,38 @@
+.bld-feed-presets { min-inline-size: 0; overflow-wrap: anywhere; }
+.bld-feed-presets > summary { min-block-size: 2rem; align-content: center; }
+.bld-feed-presets :is(summary, select, input, button):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+.bld-feed-preset-body { display: grid; min-inline-size: 0; gap: .55rem; margin-block-start: .45rem; }
+.bld-feed-preset-body .bld-field { min-inline-size: 0; margin: 0; }
+.bld-feed-preset-body .select { min-inline-size: 0; max-inline-size: 100%; }
+.bld-feed-preset-body p { margin: 0; font-size: .75rem; line-height: 1.65; }
+.bld-feed-navigation {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-block-size: 32px;
+  color: var(--text);
+  font-size: .75rem;
+  cursor: pointer;
+}
+.bld-feed-navigation input { flex: none; inline-size: 1rem; block-size: 1rem; margin: 0; accent-color: var(--accent, var(--primary)); }
+.bld-feed-summary {
+  display: grid;
+  gap: .2rem;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--panel, var(--card));
+  font-size: .75rem;
+}
+.bld-feed-summary > div { display: flex; flex-wrap: wrap; gap: .125rem .5rem; justify-content: space-between; }
+.bld-feed-summary dt { color: var(--muted); }
+.bld-feed-summary dd { margin: 0; color: var(--text); font-weight: 600; }
+.bld-feed-preset-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.bld-feed-preset-actions button { min-block-size: 2rem; max-inline-size: 100%; white-space: normal; }
+@media (pointer: coarse) {
+  .bld-feed-presets :is(summary, .bld-feed-navigation, select, button) { min-block-size: 44px; }
+}

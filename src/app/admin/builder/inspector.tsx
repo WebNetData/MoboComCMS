@@ -17,6 +17,8 @@ import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
+import FeedPresets from './FeedPresets'
+import { templateListing, type PageTemplateListing } from './template-listing'
 import './tab-items.css'
 
 type Field = {
@@ -685,21 +687,6 @@ function CategoryPicker({ source, value, L, onChange }: { source: 'post' | 'prod
   </select>
 }
 
-// Template selectors on the same page share one in-flight request.
-type TemplateListing = {
-  bundled?: { id: string; fa: string; en: string; doc?: BuilderDoc }[]
-  mine?: { id: string; name: string; nameEn?: string; kind?: string; doc?: BuilderDoc }[]
-}
-type PageTemplateListing = { pageId: string; data: TemplateListing | null } | null
-const listings = new Map<string, Promise<TemplateListing | null>>()
-function templateListing(pageId: string) {
-  const request = listings.get(pageId) || fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
-    .then((response): Promise<TemplateListing> | null => response.ok ? response.json() : null)
-    .finally(() => listings.delete(pageId))
-  listings.set(pageId, request)
-  return request
-}
-
 function useTemplateListing(pageId: string | null) {
   const [listing, setListing] = useState<PageTemplateListing>(null)
   useEffect(() => {
@@ -1022,6 +1009,8 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
     <div className="bld-fields">
       {column && <LayoutInspector column={column} widget={widget} L={L}
         change={(next, history) => onChange(patchColumn(doc, ref.sectionId, column.id, { ...next, containers: next.containers }), sel, history)} />}
+      <FeedPresets pageId={pageId} doc={doc} widget={widget} L={L}
+        onApply={props => onChange(patchWidget(doc, ref, { props }), sel, true)} />
       <WidgetFields
         widget={widget}
         pageId={pageId}
