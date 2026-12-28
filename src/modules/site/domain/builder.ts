@@ -325,6 +325,16 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   return props
 }
 
+/** Reuse the widget schema without transferring layout, card references or copy. */
+export function readFeedQuery(type: 'posts' | 'products', input: unknown, includeNavigation = false): Record<string, string> {
+  const { sort, featured, skip, category, limit, kind, filter, paging, pageSize } = validateProps(type, input)
+  return {
+    sort, featured, skip, category, limit,
+    ...(type === 'products' ? { kind } : {}),
+    ...(includeNavigation ? { filter, paging, pageSize } : {}),
+  }
+}
+
 export function validateWidgetStyle(input: unknown): WidgetStyle {
   const s = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   return {

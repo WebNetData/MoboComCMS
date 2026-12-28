@@ -54,7 +54,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can copy a compatible query from the current design or a saved template and optionally include navigation. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, standalone named and linked query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
@@ -245,6 +245,24 @@ appearance until the editor chooses which fields to reset.
 
 Open scenarios include a shared scroll trigger across distant layers,
 multi-segment paths, effect-specific device targeting and comparative measurements.
+
+## Reuse a feed query
+
+Select a Journal or Products block. Open **Post query presets** or
+**Product query presets** and choose another list from the page or a
+saved page template. The summary shows order, category, selection,
+offset, limit and product type where applicable. Review it and choose
+**Apply preset**. A current-section category follows the destination.
+Choose **Copy pagination and filters too** to also transfer the paging
+mode, local page size and visitor filters. One undo restores the prior
+settings. The block keeps its title, responsive grid, cards and styling.
+
+To keep a source, use **Templates → Save the current page as a template**.
+Refresh the picker after changing the library. Each application makes a
+snapshot. Future edits to the source do not change the destination.
+Only direct compatible feeds in builder layouts are offered. Retired
+article templates, code-only pages and nested template references are
+excluded. Standalone saved searches and live-linked queries remain open.
 
 ## Device choices by effect
 

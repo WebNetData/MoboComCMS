@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Reuse feed queries — 2026-12-29
+
+Journal and Products inspectors offer direct feeds of the same type from
+the page or saved page templates. The selector shares the existing
+authenticated template request with the card pickers and skips retired
+article templates. It never follows nested references. A saved design can
+share IDs with the current page. Only the selected object itself is omitted.
+
+The existing widget schema normalizes order, category, limit, skip,
+featured selection and product type. The current-section token resolves
+in the destination. Pagination, page size and visitor filters are opt-in.
+Applying updates the target in one history step, without copying titles,
+card references, columns, styles or executable content. No new endpoint,
+schema or link is stored. Reverting the patch removes the picker and keeps
+any copied queries as standard feed settings.
+
+Three focused tests, PostgreSQL visual-studio, builder-history and
+site-identity-homepages, architecture boundaries and TypeScript passed.
+React Doctor checked both TSX files. Seven warnings remain in inspector.tsx
+for complexity, label controls, array keys and fetching in an effect.
+No diagnostics in the new panel. Of 6323 runtime files, only Next's
+tsconfig.json differed. See var/studio-feed-presets-browser.json.
+Authenticated Chromium on mobocom-app port 3000 verified same-page Journal
+selection, undo, optional navigation transfer, switching to Products without
+duplicate keys, unchanged layout and kit, save and reload, a disabled
+identical action and no overflow on desktop or 390px mobile. Scoped axe found
+no violations. The saved source was a synthetic addition to the real template
+GET response in the test browser. No shared library writes. Images were
+blocked. The draft and user were removed.
+An earlier attempt failed with P2028 during the atomic audit write under
+development compilation load. The successful run does not resolve that
+failure. The client filtered development HMR reload messages during review.
+
 ## Device choices by effect — 2026-12-29
 
 MotionTiming now lists the active effects of a section, column or widget in
