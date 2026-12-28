@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Private archive and search samples — 2026-12-28
+
+The authorized builder GET includes eligible archive labels and opaque keys
+only for archive templates. Both the editor catalog and private preview use
+the current module, maintenance and storefront checks and the public archive
+condition scorer. A category inherits ancestor exclusions. The server resolves
+a key against the current catalog before handing a slug to the listing owner.
+An invalid or stale choice keeps the editable no-sample frame. The default
+prefers the journal among eligible samples. No new public query parameter.
+
+The search control applies an explicit term on Enter or Apply. Empty input
+restores the original example. The private frame URL carries the sample, so
+use non-sensitive examples. SearchView's preview path disables the search
+log and history. The frame sets no-referrer. Like other request parameters,
+the sample can still be present in infrastructure logs.
+
+Six visual studio cases, PostgreSQL visual-studio and builder-history,
+architecture, security, container TypeScript and diff checks passed.
+React Doctor reviewed three components with 12 advisories in editor.tsx
+and no errors or skips. Of 6304 runtime paths only Next-generated tsconfig.json
+differed. Authenticated Chromium on mobocom-app:3000 verified real magazine
+and store categories, search with special characters, reset and rejection
+of stale choices after restricting the temporary template. No Admin writes
+during sample changes. Drafts, documents and revisions were unchanged.
+Scoped axe and overflow checks passed for the archive and search controls
+and phone search. Receipt var/studio-preview-samples-browser.json. Earlier
+attempts were interrupted by a Next memory restart and a dev hot reload.
+Final run warmed both frames and excluded unrelated admin requests. Removed
+temporary accounts and designs. Other engines and physical devices remain open.
+
+Rollback by reverting the preview change. No migration or stored sample.
+
 ## Adjustable grid widths — 2026-12-28
 
 The existing column and group layout accepts per-device widths in tenths

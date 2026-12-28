@@ -8,6 +8,8 @@ import {
 } from '@/modules/site/server/builder'
 import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
+import type { ArchiveOption } from '@/modules/site/domain/preview-samples'
+import { archiveOptions } from '@/modules/site/server/preview-samples'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { moduleGuard } from '@/extensions/server/modules'
@@ -19,13 +21,14 @@ function readPageId(value: unknown): string | null {
   return BUILDER_PAGE_ID.test(id) ? id : null
 }
 
-async function locate(pageId: string): Promise<{ title: string; titleEn: string; path: string; status?: string }> {
+async function locate(pageId: string): Promise<{ title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[] }> {
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
     if (!meta) return { title: pageId, titleEn: pageId, path: '' }
     const p = meta.placement
     const path = meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
-    return { title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
+    return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
+      title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
   }
   if (pageId === 'home') return { title: 'صفحه اصلی', titleEn: 'Home', path: '/' }
   if (pageId === 'blog') return { title: 'مجله', titleEn: 'Journal', path: '/blog' }

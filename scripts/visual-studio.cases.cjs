@@ -2,6 +2,37 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), R
 const load = require('./connected-source-loader.cjs')()
 const builder = load('src/modules/site/domain/builder.ts'), themes = load('src/modules/site/domain/theme-templates.ts'), ai = load('src/modules/site/domain/builder-design.ts')
 function doc(type = 'heading') { const d = builder.emptyDoc(), s = builder.createSection(1); s.columns[0].widgets.push(builder.createWidget(type)); d.sections.push(s); return d }
+test('archive preview obeys section and ancestor rules and never broadens an invalid choice', () => {
+  const { archiveSamples, selectArchive } = load('src/modules/site/domain/preview-samples')
+  const categories = [
+    { id:1, slug:'guides', name:'راهنما', nameEn:'Guides', parentId:null },
+    { id:2, slug:'news', name:'خبر', parentId:1 },
+    { id:3, slug:'series', name:'سری', parentId:2 },
+    { id:4, slug:'other', name:'سایر', parentId:null },
+  ]
+  const include = target => ({ mode:'include', target })
+  const exclude = target => ({ mode:'exclude', target })
+  const rules = [include('post-category:1'), exclude('post-category:2')]
+  const options = archiveSamples('blog', categories, rules)
+  assert.deepEqual(options.map(x=>x.key), ['blog:1'])
+  assert.equal(selectArchive(options, undefined).slug, 'guides')
+  for (const key of ['blog','blog:3','shop:1','blog:4','/products',['blog:1']]) assert.equal(selectArchive(options,key),undefined)
+  assert.deepEqual(archiveSamples('shop', categories, rules), [])
+  assert.deepEqual(archiveSamples('blog', categories, [include('all'),exclude('blog')]), [])
+  const shop = archiveSamples('shop',categories,[include('shop'),exclude('product-category:4')])
+  assert.deepEqual(shop.map(x=>x.key), ['shop','shop:1','shop:2','shop:3'])
+  assert.equal(selectArchive(shop,'shop:3').fa,'راهنما / خبر / سری')
+  assert.equal(selectArchive(shop,'shop:2').en,'Guides / خبر')
+  assert.equal(selectArchive(shop,'').section,'shop')
+})
+
+test('search previews use a bounded single term and preserve the automatic example', () => {
+  const { previewQuery } = load('src/modules/site/domain/preview-samples')
+  assert.equal(previewQuery('  راهنمای\nخرید  '),'راهنمای خرید')
+  assert.equal(previewQuery('x'.repeat(130)).length,80)
+  for (const raw of [undefined, ' ', ['term'], { q:'term' }]) assert.equal(previewQuery(raw),'موبوکام')
+})
+
 test('studio dynamic bindings and account parts accept closed values only', () => {
   for (const [type, field, value] of [['dynamic-value', 'field', 'secret'], ['dashboard-part', 'part', 'other-user']]) {
     const d = doc(type); d.sections[0].columns[0].widgets[0].props[field] = value

@@ -1,15 +1,24 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-grid-placement-1748 (#682).
-Active 7ad49f8925eceb7da8813e28a9deea9cbfafa613a8d879244fced2a47ffa5a9f. No pending candidate.
-Next allow a sample search term and section/category choice in archive and
-search template previews. Keep public routes, owner rules and assignments intact.
-Check PR state first. Run `git grep -n -E "templateTypeOf|meta.type|previewUrl|frameSrc" -- src/app/builder-preview src/app/admin/builder/editor.tsx src/modules/site/server/builder-preview-admin.ts`.
-Expected var/studio-preview-samples-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-preview-samples-1748, based on 3c0a96d9.
+Active 76984a36366189d9c541093864954b224aba6698e35d41ae7a77674f8528824c. No pending candidate.
+Next offer eligible published entry selection inside six media detail template previews.
+Reuse exactSurfaceExample, surfaceExamples and the condition scorer. Preserve
+module and maintenance checks and account/dashboard isolation.
+Check PR state first. Run `git grep -n -E "surfaceExamples|exactSurfaceExample|currentSurfaceScore|sampleEntry" -- src/modules/site src/modules/media/server/queries/page-builder-feed.ts`.
+Expected var/studio-detail-samples-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Private archive and search samples — 2026-12-28
+
+See var/studio-preview-samples-browser.json and VISUAL_SITE_STUDIO.md.
+Passed authenticated preview, category eligibility and unchanged draft checks.
+Six cases, PostgreSQL visual-studio and builder-history, TypeScript, architecture,
+security and diff passed. Doctor 12 advisories and no errors. Only generated
+tsconfig.json differed. No public assignments changed.
 
 ## Grid widths by device — 2026-12-28
 

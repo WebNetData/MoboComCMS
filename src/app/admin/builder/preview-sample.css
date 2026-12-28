@@ -1,0 +1,44 @@
+.bld-preview-sample {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  gap: .4rem .65rem;
+  padding: .5rem .75rem;
+  border-block-end: 1px solid var(--line, var(--border));
+  background: var(--panel);
+  font-size: .8125rem;
+}
+.bld-preview-sample .bld-sample-label {
+  color: var(--text);
+  font-weight: 600;
+}
+.bld-preview-sample .bld-sample-field {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  inline-size: auto;
+  min-block-size: 2rem;
+  padding-block: .3rem;
+  color: var(--text);
+  background: var(--panel);
+  font-size: inherit;
+}
+.bld-preview-sample .bld-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+}
+.bld-preview-sample button {
+  min-block-size: 2rem;
+  white-space: normal;
+}
+.bld-preview-sample :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-preview-sample :is(button, input, select) { min-block-size: 44px; }
+}
