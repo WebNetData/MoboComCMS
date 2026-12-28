@@ -1,3 +1,4 @@
+import { pathFrames, readMotionPath } from './builder-motion-path'
 import type { AdvancedStyle } from './builder-style'
 
 export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const
@@ -43,7 +44,7 @@ function interval(input: unknown, end = 100): Interval | undefined {
 export function readTiming(input: unknown, style: AdvancedStyle): MotionTiming | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return
   const raw = input as Record<string, unknown>, out: MotionTiming = {}
-  const animated = style.motion || style.parallax || style.scrollFx || style.loop
+  const animated = style.motionPath || style.motion || style.parallax || style.scrollFx || style.loop
   if (animated && EASINGS.some(e => e === raw.easing)) out.easing = raw.easing as MotionTiming['easing']
   if (style.motion && raw.trigger === 'load') {
     out.trigger = 'load'
@@ -85,38 +86,76 @@ function loopAnimation(effect: NonNullable<AdvancedStyle['loop']>, timing: Motio
   return `br-loop-${effect} ${ms / 1000}s ${easing} ${timing.iterations ?? 'infinite'}`
 }
 
-/** One ordered animation list. Browsers without view timelines keep the time-based tracks. */
+type Track = {
+  name: string
+  range?: string
+  focus?: 'finish' | 'skip'
+  add?: boolean
+}
+
+function trackRules(sel: string, tracks: Track[], adv: AdvancedStyle) {
+  if (!tracks.length) return ''
+  const view = tracks.some(item => item.range)
+  const names = tracks.map(item => item.name).join(', ')
+  let css = `animation: ${names};`
+  if (adv.loop === 'gradient') css += ' background-size: 240% 240%;'
+  if (view) {
+    if (adv.parallax) css += ` --br-plx: ${adv.parallax}px;`
+    css += ` animation-timeline: ${tracks.map(item => item.range ? 'view()' : 'auto').join(', ')};`
+    css += ` animation-range: ${tracks.map(item => item.range ?? 'normal').join(', ')};`
+  }
+  if (tracks.some(item => item.add)) {
+    css += ` animation-composition: ${tracks.map(item => item.add ? 'add' : 'replace').join(', ')};`
+  }
+  let focus = ''
+  if (tracks.some(item => item.focus === 'finish')) {
+    focus += ` animation-delay: ${tracks.map(item => item.focus === 'finish' ? '-3s' : '0s').join(', ')};`
+  }
+  if (tracks.some(item => item.focus === 'skip')) {
+    focus += ` animation-name: ${tracks.map(item => item.focus === 'skip' ? 'none' : item.name.split(' ')[0]).join(', ')};`
+  }
+  return `${sel} { ${css} }` + (focus ? ` ${sel}:focus-within {${focus} }` : '')
+}
+
+/** Each fallback receives matching lists of names, delays, timelines and composition modes. */
+function trackSet(sel: string, tracks: Track[], adv: AdvancedStyle) {
+  const timed = tracks.filter(item => !item.range)
+  let css = trackRules(sel, timed, adv)
+  if (timed.length !== tracks.length) {
+    css += ` @supports (animation-timeline: view()) { ${trackRules(sel, tracks, adv)} }`
+  }
+  return css
+}
+
 export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTiming = {}) {
-  const animations: { name: string; range?: string }[] = []
+  const tracks: Track[] = []
   const ease = timing.easing || 'linear'
   if (adv.motion) {
-    animations.push(timing.trigger === 'load'
-      ? { name: `br-in-${adv.motion} ${timing.duration ?? 600}ms ${timing.easing ?? 'ease-out'} ${timing.delay ?? 0}ms backwards` }
-      : { name: `br-in-${adv.motion} ${ease} both`, range: range('entry', timing.entry ?? [0, 45]) })
+    tracks.push(timing.trigger === 'load'
+      ? { name: `br-in-${adv.motion} ${timing.duration ?? 600}ms ${timing.easing ?? 'ease-out'} ${timing.delay ?? 0}ms backwards`, focus: 'finish' }
+      : { name: `br-in-${adv.motion} ${ease} both`, range: range('entry', timing.entry ?? [0, 45]), focus: 'skip' })
   }
-  if (adv.parallax) animations.push({ name: `br-parallax${timing.axis === 'x' ? '-x' : ''} ${ease} both`, range: range('cover', timing.depth) })
-  if (adv.scrollFx) animations.push({ name: `br-out-${adv.scrollFx} ${ease} forwards`, range: range('exit', timing.exit) })
-  if (adv.loop) animations.push({ name: loopAnimation(adv.loop, timing) })
-  if (!animations.length) return ''
-  const parts: string[] = []
-  const timed = animations.filter(a => !a.range)
-  if (timed.length) parts.push(`${sel} { animation: ${timed.map(a => a.name).join(', ')};${adv.loop === 'gradient' ? ' background-size: 240% 240%;' : ''} }`)
-  // A focused control must be visible even during a delayed entrance. Advance
-  // only the time-based entrance, leaving sibling tracks on their own clocks.
-  if (adv.motion && timing.trigger === 'load') {
-    parts.push(`${sel}:focus-within { animation-delay: ${animations.map((_, i) => i ? '0s' : '-3s').join(', ')}; }`)
+  if (adv.parallax) tracks.push({ name: `br-parallax${timing.axis === 'x' ? '-x' : ''} ${ease} both`, range: range('cover', timing.depth) })
+  if (adv.scrollFx) tracks.push({ name: `br-out-${adv.scrollFx} ${ease} forwards`, range: range('exit', timing.exit) })
+  if (adv.loop) {
+    const overlap = !!adv.parallax && adv.loop === 'float' || adv.scrollFx === 'shrink' && adv.loop === 'pulse' ||
+      adv.scrollFx === 'rotate' && (adv.loop === 'spin' || adv.loop === 'wiggle')
+    tracks.push({ name: loopAnimation(adv.loop, timing), add: overlap })
   }
-  if (timed.length !== animations.length) {
-    const names = animations.map(a => a.name).join(', ')
-    const timelines = animations.map(a => a.range ? 'view()' : 'auto').join(', ')
-    const ranges = animations.map(a => a.range ?? 'normal').join(', ')
-    const depth = adv.parallax ? ` --br-plx: ${adv.parallax}px;` : ''
-    const overlap = (adv.parallax && adv.loop === 'float') || (adv.scrollFx === 'shrink' && adv.loop === 'pulse') ||
-      (adv.scrollFx === 'rotate' && (adv.loop === 'spin' || adv.loop === 'wiggle'))
-    const composition = overlap ? ` animation-composition: ${animations.map((_, i) => i === animations.length - 1 ? 'add' : 'replace').join(', ')};` : ''
-    const focus = adv.motion && timing.trigger !== 'load'
-      ? ` ${sel}:focus-within { animation-name: ${animations.map((track, i) => i ? track.name.split(' ')[0] : 'none').join(', ')}; }` : ''
-    parts.push(`@supports (animation-timeline: view()) { ${sel} {${depth} animation: ${names}; animation-timeline: ${timelines}; animation-range: ${ranges};${composition} }${focus} }`)
-  }
-  return onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${parts.join(' ')} }`, timing)
+  const path = readMotionPath(adv.motionPath)
+  if (!tracks.length && !path) return ''
+  let css = ''
+  if (path) {
+    const frames = pathFrames(path, timing.easing ?? (path.trigger === 'load' ? 'ease-out' : 'linear'))
+    const overlap = !!adv.parallax || adv.loop === 'float'
+    const track: Track = path.trigger === 'load'
+      ? { name: `${frames.name} ${path.duration}ms linear ${path.delay}ms backwards`, focus: 'finish', add: overlap }
+      : { name: `${frames.name} linear both`, range: range('cover', path.range), focus: 'skip', add: overlap }
+    const combined = trackSet(sel, [...tracks, track], adv)
+    // Older engines must not let a path replace an existing translation.
+    css = frames.css + (overlap
+      ? trackSet(sel, tracks, adv) + ` @supports (animation-composition: add) { ${combined} }`
+      : combined)
+  } else css = trackSet(sel, tracks, adv)
+  return onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${css} }`, timing)
 }

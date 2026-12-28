@@ -18,7 +18,7 @@ export function ownerSurfaceDoc(doc: BuilderDoc, account = false): BuilderDoc {
         if (placed || doc.mode !== 'builder' || section.style.hideOn !== 'none' || widget.style.hideOn !== 'none') return false
         // Keep account actions outside any custom or fading wrapper. Do not edit the saved layout.
         if (account && [section.adv, column.adv, widget.adv].some(adv =>
-          adv && (adv.customCss || adv.scrollFx || adv.opacity === 0))) return false
+          adv && (adv.customCss || adv.scrollFx || adv.motionPath || adv.opacity === 0))) return false
         placed = true
         return true
       }),

@@ -42,6 +42,9 @@ test('surface defaults are isolated from landing slugs and keep one usable owner
  assert.equal(slots(ownerSurfaceDoc(account,true)).length,0,'account tools escape an invisible wrapper')
  body.adv={customCss:'display:none'}
  assert.equal(slots(ownerSurfaceDoc(account,true)).length,0)
+ body.adv={motionPath:{trigger:'view',points:[[120,0],[90,30],[60,0]],range:[0,100],duration:800,delay:0}}
+ assert.equal(slots(ownerSurfaceDoc(account,true)).length,0,'account actions stay outside moving paths')
+ assert.equal(slots(ownerSurfaceDoc(account)).length,1)
  delete body.adv
  body.widgets[0].style.hideOn='mobile'
  assert.equal(slots(ownerSurfaceDoc(account))[0].id,body.widgets[1].id)

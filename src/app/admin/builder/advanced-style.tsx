@@ -7,6 +7,7 @@ import AiCodePanel from './AiCodePanel'
 import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
+import MotionPath from './MotionPath'
 import MotionTiming from './MotionTiming'
 import StickyFields from './StickyFields'
 import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, SURFACES, TEXT_EFFECTS, transferableStyle, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
@@ -160,6 +161,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       <label className="bld-field"><span>{L('Depth while scrolling (parallax)', 'عمق هنگام اسکرول (پارالاکس)')} · {adv.parallax ? `${adv.parallax}px` : L('off', 'خاموش')}</span><input type="range" min={-60} max={60} step={5} value={adv.parallax || 0} onChange={(event) => number('parallax', event.target.value === '0' ? '' : event.target.value)} /></label>
       {choice('scrollFx', L('While leaving the screen', 'هنگام خارج شدن از صفحه'), SCROLL_FX, { fade: L('Fade out', 'محو شدن'), shrink: L('Shrink', 'کوچک شدن'), blur: L('Blur', 'تار شدن'), rotate: L('Rotate away', 'چرخیدن') })}
       {choice('pointer', L('Follow the pointer', 'دنبال کردن نشانگر'), POINTERS, { tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), magnet: L('Magnet', 'آهنربایی'), spotlight: L('Spotlight', 'نور دنبال‌کننده') })}
+      <MotionPath value={value?.motionPath} onChange={motionPath => patch({ motionPath }, true)} L={L} />
       <MotionTiming style={adv} L={L} onChange={(timing, history) => patch({ timing }, history)} />
 
       <h4>{L('Layout', 'چیدمان')}</h4>

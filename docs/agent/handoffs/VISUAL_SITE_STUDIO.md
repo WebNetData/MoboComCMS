@@ -1,5 +1,42 @@
 # Visual site studio — 2026-11-07
 
+## Editable motion paths — 2026-12-29
+
+Advanced styles now accept one validated cubic path with a fixed origin
+as the endpoint. The start and two controls use bounded integer offsets in
+physical pixels. Three presets, a draggable diagram, keyboard controls and
+numeric fields share the same model for sections, columns and blocks.
+Pointer changes commit on release. The save shortcut commits an active
+coordinate or duration input and reads the current document reference.
+
+The CSS renderer samples the cubic and easing curve together into 25 frames.
+Only numeric coordinates and known easing names enter generated keyframes.
+The path has its own load duration, delay and scroll range. Existing motion
+timing owns easing and device filters. Composition and focus rules follow
+the actual track list in each support branch. If additive composition is
+unavailable, existing parallax or float takes precedence. The shared style
+library does not propagate motion. Account placements keep interactive tools
+outside a moving path. Roll back with Undo or remove the path. Older code
+ignores path data and may discard it on resave. No migration or public
+default change.
+
+Verified 21 focused cases covering bounds, composition, existing motion
+recipes, batch operations and account fallback. PostgreSQL visual-studio,
+builder-history and site-identity-homepages passed in the isolated database.
+Architecture, security and TypeScript passed. React Doctor checked four
+components with no errors or skips. 13 existing warnings concern editor
+complexity and effects. Scoped axe found no violations in the path controls.
+
+Authenticated Chromium on mobocom-app port 3000 verified keyboard and
+pointer changes, drag undo and redo, preset reset, removal, timed replay,
+real viewport scrolling, focus, reduced motion and disabling mobile effects.
+The linear midpoint measured (-31.25, -48.75) px on a sampled load animation
+and (-31.32, -48.73) px on scroll. Saving with Ctrl+S from the active input
+kept the last coordinate after reload. At 390 px the inspector measured
+280 px without horizontal overflow. Development HMR was blocked in the
+test browser after a reload interrupted an earlier attempt. Temporary records
+were removed. Other browser engines and real touch hardware remain open.
+
 ## Entrance sequences — 2026-12-29
 
 Multi-select now owns a bilingual entrance timeline. The plan follows layer

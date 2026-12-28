@@ -22,6 +22,7 @@ test('a surface choice preserves existing responsive settings and motion', () =>
 test('replacing custom motion clears its group and preserves document styling', () => {
   const prior = validateAdvancedStyle({
     surface: 'grid', hover: 'shine', motion: 'flip', scrollFx: 'blur', loop: 'spin', parallax: -25,
+    motionPath: { trigger: 'load', points: [[90, 0], [60, 25], [0, 15]] },
     sticky: 'top', stickyOffset: 32, textFx: 'outline',
   })
   const applied = applyBuilderLook(prior, 'motion', 'tilt')

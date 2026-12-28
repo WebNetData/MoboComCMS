@@ -8,6 +8,7 @@ export type Box = { t: number; r: number; b: number; l: number }
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
 import { KIT_REF, colorValue } from './builder-color'
+import { readMotionPath, type MotionPathSpec } from './builder-motion-path'
 import { animationCss, readTiming, onMotionDevices, type MotionTiming } from './builder-motion'
 
 export const HOVERS = ['lift', 'zoom', 'glow', 'dim', 'tilt', 'shine', 'ring', 'float', 'press', 'colorize'] as const
@@ -58,6 +59,7 @@ export type AdvancedStyle = {
   opacity?: number
   hover?: typeof HOVERS[number]
   timing?: MotionTiming
+  motionPath?: MotionPathSpec
   motion?: typeof MOTIONS[number]
   loop?: typeof LOOPS[number]
   surface?: typeof SURFACES[number]
@@ -149,6 +151,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('parallax', int(raw.parallax, -60, 60), 0); set('scrollFx', pick(raw.scrollFx, SCROLL_FX))
   // The spotlight draws on ::before, which the beam surface already uses.
   set('pointer', pick(raw.pointer, POINTERS)); if (out.pointer === 'spotlight' && out.surface === 'beam') delete out.pointer
+  set('motionPath', readMotionPath(raw.motionPath))
   set('timing', readTiming(raw.timing, out))
   const classes = (Array.isArray(raw.classes) ? raw.classes : typeof raw.classes === 'string' ? raw.classes.split(/\s+/) : []).filter((name): name is string => typeof name === 'string' && /^[a-zA-Z][\w-]{0,40}$/.test(name) && !/^br-/.test(name)).slice(0, 6)
   if (classes.length) out.classes = [...new Set(classes)]
