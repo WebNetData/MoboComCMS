@@ -5,7 +5,16 @@ test('surface defaults are isolated from landing slugs and keep one usable owner
  const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')
  const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
  const {BUILTIN_SECTIONS}=load('src/modules/site/domain/theme-templates.ts')
- assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+3)
+ assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+5)
+ for(const type of ['single-post','single-product']){
+  const target=DESIGN_DESTINATIONS.find(d=>d.ownerFrame===type)
+  const base={type,generation:1,conditions:[{mode:'include',target:type==='single-post'?'posts':'products'}]}
+  assert.throws(()=>destinationPlacement(target))
+  assert(atDestination(base,target))
+  assert(atDestination({...base,conditions:[{mode:'include',target:'all'}]},target))
+  assert(!atDestination({...base,conditions:[...base.conditions,{mode:'exclude',target:'all'}]},target))
+  if(type==='single-post')assert(!atDestination({...base,generation:undefined},target))
+ }
  for(const type of ['archive','search','not-found']){
   const target=DESIGN_DESTINATIONS.find(d=>d.ownerFrame===type)
   assert.throws(()=>destinationPlacement(target))

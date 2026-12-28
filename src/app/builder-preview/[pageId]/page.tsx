@@ -31,7 +31,7 @@ import NotFoundView from '@/app/NotFoundView'
 import SearchView from '@/app/search/SearchView'
 import ProductsPage from '@/modules/catalog/server/pages/products/page'
 import { availableArchives } from '@/modules/site/server/preview-samples'
-import { previewQuery, selectArchive } from '@/modules/site/domain/preview-samples'
+import { isDetailTemplate, previewQuery, selectArchive } from '@/modules/site/domain/preview-samples'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import BlogPage from '@/modules/site/server/pages/blog/page'
@@ -139,7 +139,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
       return <ProductsPage preview={withTemplate} searchParams={Promise.resolve({ sort: 'cheap', category: current.slug })} />
     }
   }
-  const missingEntry = meta.type === 'surface' && meta.surface !== 'dashboard' && meta.surface !== 'account' && !sample
+  const missingEntry = !sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'
   if (missingEntry || meta.type === 'archive' || meta.type === 'search') {
     // Keep an editable canvas even without a public sample. Avoid querying an unrelated item.
     const locale = await getServerLocale()
@@ -165,7 +165,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
   }
   else if (meta.type === 'page') body = <ThemePageView meta={meta} doc={doc} preview={preview} />
   else if (meta.type === 'header' || meta.type === 'footer') body = <HomeView preview={withTemplate} />
-  else if (meta.type === 'single-post') body = sample ? <PostPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب پست، ابتدا یک مطلب بسازید.', 'Create a post to preview this layout.')
-  else body = sample ? <ProductPage params={Promise.resolve({ slug: sample })} preview={withTemplate} /> : none('برای پیش‌نمایش قالب محصول، ابتدا یک محصول بسازید.', 'Create a product to preview this layout.')
+  else if (sample && meta.type === 'single-post') body = <PostPage params={Promise.resolve({ slug: sample })} preview={withTemplate} />
+  else if (sample && meta.type === 'single-product') body = <ProductPage params={Promise.resolve({ slug: sample })} preview={withTemplate} />
   return body
 }

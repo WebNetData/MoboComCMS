@@ -41,6 +41,10 @@ export function selectArchive(samples: ArchiveSample[], key: unknown) {
   return typeof key === 'string' ? samples.find(item => item.key === key) : undefined
 }
 
+export function isDetailTemplate(type: string | null) {
+  return type === 'surface' || type === 'single-post' || type === 'single-product'
+}
+
 export type DetailOption = { key: string; title: string }
 
 export function detailSampleRules(rules: ConditionRule[]) {

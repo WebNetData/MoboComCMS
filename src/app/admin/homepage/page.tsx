@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useRouter } from '@/platform/routing/navigation'
-import { atDestination, DESIGN_DESTINATIONS, isSurfaceDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
+import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -12,22 +12,28 @@ type Preset = { id: string; name: string; description: string; module: string; s
 type DestinationAccess = { id: string; enabled: boolean; selectedId?: string | null; conflict?: boolean; exceptions?: number }
 type State = { destinations: DestinationAccess[]; revision: string; templates: ThemeTemplateMeta[]; selectedId: string | null; presets: Preset[]; modules: Record<string, boolean>; createdId?: string }
 const endpoint = '/api/admin/homepage'
-const framePresets = { archive: 'archive-newsletter', search: 'search-help', 'not-found': 'not-found-latest' } as const
+const framePresets = { 'single-post': 'post-classic', 'single-product': 'product-classic', archive: 'archive-newsletter', search: 'search-help', 'not-found': 'not-found-latest' } as const
 const icons: Record<string, string> = { hosting: 'server', journal: 'book', store: 'bag', music: 'music', cinema: 'film', software: 'download', games: 'gamepad' }
 
 function memberDestination(target: PageDestination) {
   return target.surface === 'account' || target.surface === 'dashboard'
 }
 
+function singleEntry(target: PageDestination) {
+  return target.ownerFrame === 'single-post' || target.ownerFrame === 'single-product'
+}
+
 const destinationGroups = [
   { label: 'تمام صفحه', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !target.frame },
   { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !!target.frame },
   { label: 'پیشخوان و حساب کاربری', matches: memberDestination },
-  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => !!target.surface && !memberDestination(target) },
-  { label: 'بایگانی، جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => !!target.ownerFrame },
+  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && !memberDestination(target)) },
+  { label: 'بایگانی، جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => !!target.ownerFrame && !singleEntry(target) },
 ]
 
 function destinationDescription(target: PageDestination) {
+  if (target.ownerFrame === 'single-post') return 'قالب پیش‌فرض مقاله‌های مجله را با تیتر، تصویر و متن واقعی طراحی کنید. طرح‌های اختصاصی مقاله و شرط‌های دسته‌بندی همچنان اولویت دارند.'
+  if (target.ownerFrame === 'single-product') return 'گالری، مشخصات، بخش خرید و تب‌های محصول را در قالب پیش‌فرض بچینید. طرح‌های اختصاصی محصول و شرط‌های دسته‌بندی و نوع کالا همچنان اولویت دارند.'
   if (target.ownerFrame === 'archive') return 'یک طرح پیش‌فرض برای فهرست‌های بایگانی مجله و فروشگاه انتخاب کنید. بلوک «محتوای اصلی همین بخش» جای فهرست و فیلترهای هر بخش را مشخص می‌کند.'
   if (target.ownerFrame === 'search') return 'چیدمان صفحهٔ جست‌وجو را طراحی کنید. کادر جست‌وجو، نتایج و فیلترها در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
   if (target.ownerFrame === 'not-found') return 'چیدمان صفحهٔ خطای ۴۰۴ را طراحی کنید. بلوک «محتوای اصلی همین بخش» پیام اصلی و راه‌های ادامه را نمایش می‌دهد.'
@@ -139,7 +145,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         {target.ownerFrame === 'archive' ? <>
           <Link className="btn btn-ghost" href="/blog?page=1" target="_blank" rel="noreferrer">مشاهدهٔ بایگانی مجله</Link>
           <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer">مشاهدهٔ فهرست فروشگاه</Link>
-        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{target.surface && !memberDestination(target) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
+        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>
     {!data && !notice && <p role="status">در حال دریافت طرح‌ها…</p>}
@@ -190,7 +196,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         <div className={styles.grid}>{designs.map(template => {
           const active = template.id === selected?.id
           const elsewhere = !isThemeDefault && template.placement.kind !== 'none' && !atDestination(template, target)
-          const conditional = isThemeDefault && !isSurfaceDefault(template)
+          const conditional = isThemeDefault && !isDestinationDefault(template)
           return <article className={`card ${styles.card}`} key={template.id} data-created={data.createdId === template.id || undefined}
             data-design-template={template.id} data-design-conditional={conditional || undefined}>
             <div><span className="badge">{active ? 'پیش‌فرض فعلی' : conditional ? (template.conditions.length ? 'دارای شرط اختصاصی' : 'بدون شرط نمایش') : elsewhere ? 'دارای جایگاه دیگر' : template.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</span>

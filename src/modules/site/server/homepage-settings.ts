@@ -2,8 +2,9 @@ import type { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { currentAdminHasPermission, requirePerm } from '@/modules/identity/server/access'
 import { isModuleEnabled, moduleGuard, getModuleStates } from '@/extensions/server/modules'
+import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
 import { auditAdminStrict } from '@/platform/audit/server'
-import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, isSurfaceDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
+import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
 import { hasDashboardContent } from '../domain/builder-surfaces'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
@@ -21,18 +22,18 @@ async function manager(req: NextRequest, tx?: Prisma.TransactionClient) {
 /** Only an unambiguous catch-all belongs to the default picker. Exact entries always keep their rules. */
 function defaultState(list: ThemeTemplateMeta[], target: PageDestination) {
   const published = list.filter(t => t.status === 'published' && matchesDestinationType(t, target))
-  const general = published.filter(t => t.conditions.some(rule => rule.mode === 'include' && rule.target === 'all'))
-  const conflict = general.length > 1 || general.some(t => !isSurfaceDefault(t))
-  return { selectedId: conflict ? null : general[0]?.id ?? null, conflict, exceptions: published.filter(t => !isSurfaceDefault(t)).length }
+  const general = published.filter(hasGeneralInclude)
+  const conflict = general.length > 1 || general.some(t => !isDestinationDefault(t))
+  return { selectedId: conflict ? null : general[0]?.id ?? null, conflict, exceptions: published.filter(t => !isDestinationDefault(t)).length }
 }
 
 export async function homepageSettings(req: NextRequest) {
   const actor = await manager(req)
-  const [{ list, revision }, modules, closed] = await Promise.all([readThemeIndex(), getModuleStates(), closedSectionPlugins()])
+  const [{ list, revision }, modules, closed, storefront] = await Promise.all([readThemeIndex(), getModuleStates(), closedSectionPlugins(), storefrontEnabledFrom()])
   const available = (id: string) => modules[id] !== false && !closed.has(id)
   const allowed = DESIGN_DESTINATIONS.filter(d => destinationPermissions(d).every(p => currentAdminHasPermission(actor, p)))
   const destinations = allowed.map(d => ({
-    id: d.id, enabled: !d.modules.length || d.modules.some(available),
+    id: d.id, enabled: (d.ownerFrame !== 'single-product' || storefront) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
   }))
   const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d)))
@@ -66,9 +67,10 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
     const chosen = input.templateId === null ? null : list.find(t => t.id === input.templateId && matchesDestinationType(t, destination))
     if (input.templateId !== null && !chosen) throw new ThemeIndexError('صفحه پیدا نشد', 404)
     if (chosen) {
-      if (conditional && !isSurfaceDefault(chosen)) throw new ThemeIndexError('شرط‌های اختصاصی این طرح را در مدیریت قالب‌ها ویرایش کنید.')
+      if (conditional && !isDestinationDefault(chosen)) throw new ThemeIndexError('شرط‌های اختصاصی این طرح را در مدیریت قالب‌ها ویرایش کنید.')
       if (chosen.placement.kind !== 'none' && !atDestination(chosen, destination)) throw new ThemeIndexError('برای حفظ جایگاه قبلی، ابتدا از این قالب نسخهٔ کپی بسازید')
-      const closed = await closedSectionPlugins()
+      if (destination.ownerFrame === 'single-product' && !await storefrontEnabledFrom(tx)) throw new ThemeIndexError('فروشگاه غیرفعال است')
+      const closed = await closedSectionPlugins(tx)
       const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id, tx)
       if (destination.modules.length && !(await Promise.all(destination.modules.map(available))).some(Boolean)) throw new ThemeIndexError('مقصد غیرفعال یا در حال نگهداری است')
       if (chosen.solution && !await available(chosen.solution)) throw new ThemeIndexError('بخش این طرح غیرفعال یا در حال نگهداری است')

@@ -1,5 +1,63 @@
 # Visual site studio — 2026-11-07
 
+## Article and product default destinations — 2026-12-28
+
+The default design picker now has 28 registered destinations. The two
+new owner frames reuse single-post and single-product templates and their
+classic presets. Article management requires cms.posts and product management
+requires cms.products alongside the existing manager permissions. Only current
+article templates qualify. Publication rechecks availability, maintenance
+and the storefront in the transaction. Mixed or competing general conditions
+block simplified selection. Theme Builder retains its ranked rule handling.
+Manual entry designs and specific conditions continue to win over defaults.
+Reverting the picker changes removes the shortcuts. Existing templates stay
+in Theme Builder. Reset a default in the manager to withdraw its assignment.
+
+Three domain cases and PostgreSQL site-identity-homepages passed, including
+denied access, disabled storefront, activation, replacement, stale revision,
+manual and exact precedence, conflict and reset. Container TypeScript,
+architecture, security and diff checks passed. React Doctor reviewed one
+file with two warnings on DefaultDesign and no errors or skips. Of 6305 paths
+only Next-generated tsconfig.json differed. Chromium on mobocom-app:3000
+verified 27 exact choices for the test role without forum.moderate out of
+28 registered destinations. The initial assertion incorrectly expected all
+28 for that role. The corrected test compared every allowed ID. It created
+private drafts, canceled both confirmation dialogs, sent no selection writes
+and verified unchanged assignments. Scoped axe and overflow checks passed
+on desktop for articles and at 390px for products. Image and media requests
+were excluded. Removed fixtures. See var/studio-single-defaults-browser.json.
+Public switching was exercised in disposable PostgreSQL only.
+
+## Article and product previews — 2026-12-28
+
+The authenticated template editor and private frame share single-preview-samples.
+Current article designs use live public posts, including secondary category
+membership. Active direct prices, membership rules, member-only access and
+restricted audiences disqualify an article. Products require public access,
+approval, activation and the storefront. Both respect closed sections and
+module state. The query combines positive conditions by union and vetoes
+matches before paging, including descendants. Explicit choices come first.
+Up to 16 recent choices follow. The article pool examines at most 64 recent
+candidates before batched price and membership checks. Older matches can be
+absent from this convenience list. An unavailable or stale choice renders
+the document with editable placeholders. Individual document editing,
+public assignments and checkout are unchanged.
+
+The PostgreSQL visual-studio fixture exercises exclusions, explicit entries
+outside the recent page, category membership, price, membership, scheduling,
+unpublished and restricted states and storefront availability. It and
+builder-history passed. Seven domain cases, TypeScript, architecture,
+security and diff checks passed. React Doctor checked three components
+with 12 existing editor warnings, no errors or skips. Of 6304 runtime paths
+only Next-generated tsconfig.json differed. Chromium on mobocom-app:3000
+verified 16 choices per template, changed headings, reset, stale selection
+and placeholders. No Admin writes during sample changes and no change to
+drafts, revisions or documents. Scoped axe and overflow checks passed on
+desktop and 390px. Temporary fixtures removed. The harness excluded image,
+media and unrelated requests. No purchase, delivery, screen reader or
+physical device check. See var/studio-single-samples-browser.json.
+Rollback by reverting this change. No migration or persistent sample.
+
 ## Private detail samples — 2026-12-28
 
 The authenticated editor and preview share the media sample resolver. Movie,

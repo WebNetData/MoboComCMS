@@ -1,17 +1,34 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-preview-samples-1748. Verify #683 state.
-Active 3862c7ff5888880211e17e108f477b9efdaebe964829d6ec2912f11f2eb953f6. No pending candidate.
-Next offer eligible published journal and product template examples. Preserve the
-private editor for individual documents, post generation and access boundaries.
-Run `git grep -n -E "livePostWhere|publicProductWhere|sampleEntry|postContext|productContext|categoryMembership" -- src/modules/site/server`.
-Reuse live predicates, all post categories, product kinds and ancestor exclusions.
-Avoid the old fallback to unrelated drafts or inactive products. Confirm the
-no-sample state still edits the template. Expected var/studio-single-samples-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-single-samples-1748 based on 37c4832d.
+Active 10291e466e2d6ccb84b9c27cdd2db0285a79ec4b1cd28bd395d2f64f3d3bb585. No pending candidate.
+Next extend the existing global design kit with reusable named styles that
+can be linked and detached in the inspector. Preserve local overrides, bounded
+validation, no arbitrary code, role checks and existing documents without links.
+Check #684 first. Run `git grep -n -E "BuilderKit|builderKit|Global kit|kitStyle|kitVars" -- src/app/admin/builder src/modules/site src/components/content/builder`.
+Expected var/studio-linked-styles-browser.json. Use temporary isolated fixtures
+and keep the retained site's global kit and public assignments unchanged.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Article and product defaults — 2026-12-28
+
+See var/studio-single-defaults-browser.json and VISUAL_SITE_STUDIO.md.
+Three cases and PostgreSQL site-identity-homepages passed, including
+switching, precedence and reversal. Chromium verified role-filtered choices,
+draft creation and publication cancellation, axe and overflow. No public
+assignments changed. TypeScript, architecture, security and diff passed.
+Doctor had two warnings and no errors. Only generated tsconfig.json differed.
+
+## Article and product samples — 2026-12-28
+
+See var/studio-single-samples-browser.json and VISUAL_SITE_STUDIO.md.
+Chromium verified both choices, reset, exclusions, unchanged documents and
+editable placeholders. Connected visual-studio and builder-history passed.
+Seven cases, TypeScript, architecture, security and diff passed. Doctor had
+12 editor warnings, no errors. Only generated tsconfig.json differed.
 
 ## Eligible media samples — 2026-12-28
 

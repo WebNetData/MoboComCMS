@@ -3,6 +3,7 @@ import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
+import { singleSamples } from './single-preview-samples'
 import { surfaceExamples } from './builder-surfaces'
 import { closedSectionPlugins } from './maintenance'
 import { getPostCategoryOptions, getProductCategoryOptions } from './theme-templates'
@@ -30,6 +31,7 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
 }
 
 export async function availableDetails(meta: ThemeTemplateMeta) {
+  if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
   if (meta.type !== 'surface' || !surface || surface === 'account' || surface === 'dashboard') return []
   const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
