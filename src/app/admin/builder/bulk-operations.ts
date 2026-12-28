@@ -1,3 +1,4 @@
+import { removeEntry, sequenceEdits, type SequenceOptions } from './motion-sequence'
 import { wrapWidget } from './container-edits'
 import { cloneSections, isSlotWidget, validateBuilderDoc, type BuilderColumn, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
 import { compactContainers } from '@/modules/site/domain/builder-layout'
@@ -5,6 +6,8 @@ import { transferableStyle, validateAdvancedStyle, type AdvancedStyle } from '@/
 
 export type BulkDestination = { sectionId: string; columnId: string }
 export type BulkAction =
+  | { kind: 'sequence'; options: SequenceOptions }
+  | { kind: 'remove-entry' }
   | { kind: 'duplicate' }
   | { kind: 'group'; name: string }
   | { kind: 'align'; align: BuilderWidget['style']['align'] }
@@ -48,6 +51,12 @@ export function applyBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>,
 
 function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, action: BulkAction): BulkResult | BulkError {
   switch (action.kind) {
+    case 'sequence':
+    case 'remove-entry': {
+      const change = action.kind === 'remove-entry' ? removeEntry : sequenceEdits(doc, selection, action.options)
+      const next = mapWidgets(doc, selection, change)
+      return next === doc ? { doc, selection } : validatedBatch(next, selection)
+    }
     case 'align':
       return {
         selection,

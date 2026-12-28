@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Entrance sequences — 2026-12-29
+
+Multi-select now owns a bilingual entrance timeline. The plan follows layer
+order through existing nested containers or checkbox insertion order. It
+also supports reverse and symmetric orders. It scales overlong delays to
+3000 ms and viewport entry windows to integer percentages. One batch action
+writes the existing advanced style and timing fields on eligible blocks.
+Removing an entrance keeps unrelated effects. Animation CSS bypasses the
+entrance when a control gains focus. No new browser runtime, stored schema,
+shared setting, permission or migration is required.
+
+Load triggers run on a clock. View triggers depend on each block's position
+and browser scroll timeline support. Neither changes the grid or reorders
+the document. There is no persistent sequence group. For rollback use
+Undo, a previous document revision or remove entrance motion from the
+selection. Reverting the inspector leaves standard per-block motion readable.
+
+Scoped checks passed for 13 bulk and motion cases, TypeScript, architectural
+boundaries and PostgreSQL visual-studio and builder-history on an isolated
+database. React Doctor reviewed three components with zero errors and no
+skips. The 12 warnings were in the existing editor, including size and effects.
+Authenticated Chromium on mobocom-app port 3000 exercised a temporary page
+template with three animated blocks and an untouched control. Verified
+selection order and labels, matching timeline widths, one-step undo and redo,
+replay and focus during a delayed entrance, preview and system reduced motion,
+reversed entry windows, intermediate opacity during actual scrolling, removal,
+undo, save and reload. Scoped axe found no violations. The kit was unchanged.
+At 390 px the tools menu now closes and returns focus to its summary when
+opening batch actions. The sequence panel measured 282 px without overflow.
+An interrupted response exposed an unchecked document read. A simulated
+HTTP 200 with truncated JSON now shows Retry. Retrying fetched the saved
+draft design with the same entry windows and no page errors.
+No publication or full release checks. Hardware and other engines remain open.
+
 ## Linked styles and appearance history — 2026-12-29
 
 The existing kit owns up to 48 custom styles, including archived entries.

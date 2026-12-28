@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import type { BulkAction } from './bulk-operations'
+import BulkMotion from './BulkMotion'
 import './bulk-toolbar.css'
 
 type Props = {
@@ -45,6 +46,7 @@ export function BulkToolbar({ doc, count, L, onAction, onReadStyle, onExit }: Pr
         if (style) onAction({ kind: 'style', style })
       }}>{L('Paste advanced style to selection', 'چسباندن استایل پیشرفته به انتخاب')}</button>
     </div>
+    <BulkMotion doc={doc} L={L} onAction={onAction} />
     <fieldset disabled={!count} className="bld-bulk-align">
       <legend>{L('Align selected blocks', 'تراز بلوک‌های انتخاب‌شده')}</legend>
       <div className="bld-bulk-actions">

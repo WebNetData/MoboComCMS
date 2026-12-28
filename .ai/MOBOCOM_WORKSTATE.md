@@ -1,17 +1,26 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-linked-styles-1748 based on fd8f1ac5.
-Active ec0d2eba9c2b923d88eface9f2dd576a92cae29c0e2a68287b6383004c68b4ec. No pending candidate.
-Next add a staggered motion sequence to multi-select in the existing editor.
-Check the linked styles PR state and keep pending work separate.
-Run `git grep -n -E "bulk[.]|MotionTiming|readTiming|animationCss" -- src/app/admin/builder src/modules/site/domain`.
-Expected var/studio-motion-sequence-browser.json from an authenticated draft
-on mobocom-app port 3000. Verify ordering, delay bounds, undo, reduced motion
-and persistence. Preserve unrelated motion and shared defaults.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-sequence-1748 based on e34e7d3c.
+Active 4b904d45f5c4393cae68dc91ae54bea770fba6289562ee43a2b942ed29f8c1f9. No pending candidate.
+Next extend the existing Advanced motion controls with editable bounded paths.
+Verify the entrance sequence PR state, then run
+`git grep -n -E "readTiming|animationCss|ParallaxTiming|br-parallax" -- src/app/admin/builder src/modules/site/domain src/app/builder-render.css`.
+Use validated coordinates, a keyboard-operable path preview and the existing
+motion and reduced-motion controls. Preserve ordinary entrances and loops.
+Expected var/studio-motion-path-browser.json for a temporary authenticated
+draft on mobocom-app port 3000. Verify movement, reset and persistence.
+Use `node --test scripts/builder-motion.test.cjs` as independent preflight.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Entrance sequences — 2026-12-29
+
+See VISUAL_SITE_STUDIO.md and var/studio-motion-sequence-browser.json.
+13 motion and bulk tests, TypeScript, architecture, PostgreSQL visual-studio
+and builder-history passed. Scoped axe clean, React Doctor 12 warnings
+in the existing editor. No public defaults changed. No competitor benchmark.
 
 ## Linked styles — 2026-12-29
 

@@ -101,6 +101,11 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
   const parts: string[] = []
   const timed = animations.filter(a => !a.range)
   if (timed.length) parts.push(`${sel} { animation: ${timed.map(a => a.name).join(', ')};${adv.loop === 'gradient' ? ' background-size: 240% 240%;' : ''} }`)
+  // A focused control must be visible even during a delayed entrance. Advance
+  // only the time-based entrance, leaving sibling tracks on their own clocks.
+  if (adv.motion && timing.trigger === 'load') {
+    parts.push(`${sel}:focus-within { animation-delay: ${animations.map((_, i) => i ? '0s' : '-3s').join(', ')}; }`)
+  }
   if (timed.length !== animations.length) {
     const names = animations.map(a => a.name).join(', ')
     const timelines = animations.map(a => a.range ? 'view()' : 'auto').join(', ')
@@ -109,7 +114,9 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
     const overlap = (adv.parallax && adv.loop === 'float') || (adv.scrollFx === 'shrink' && adv.loop === 'pulse') ||
       (adv.scrollFx === 'rotate' && (adv.loop === 'spin' || adv.loop === 'wiggle'))
     const composition = overlap ? ` animation-composition: ${animations.map((_, i) => i === animations.length - 1 ? 'add' : 'replace').join(', ')};` : ''
-    parts.push(`@supports (animation-timeline: view()) { ${sel} {${depth} animation: ${names}; animation-timeline: ${timelines}; animation-range: ${ranges};${composition} } }`)
+    const focus = adv.motion && timing.trigger !== 'load'
+      ? ` ${sel}:focus-within { animation-name: ${animations.map((track, i) => i ? track.name.split(' ')[0] : 'none').join(', ')}; }` : ''
+    parts.push(`@supports (animation-timeline: view()) { ${sel} {${depth} animation: ${names}; animation-timeline: ${timelines}; animation-range: ${ranges};${composition} }${focus} }`)
   }
   return onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${parts.join(' ')} }`, timing)
 }

@@ -20,6 +20,9 @@ test('timed entrance survives missing scroll timeline support and combines with 
   assert.ok(css.includes('br-parallax-x ease-in both'))
   assert.ok(css.includes('animation-timeline: auto, view(), view(), auto; animation-range: normal, cover 16% cover 81%, exit 14% exit 94%, normal;'))
   assert.ok(css.includes('animation-composition: replace, replace, replace, add;'))
+  assert.ok(css.includes(':focus-within { animation-delay: -3s, 0s, 0s, 0s; }'))
+  const view = advancedCss('a', validate({ motion:'up', loop:'float', parallax:12, timing:{ entry:[80,100] } }))
+  assert.ok(view.includes(':focus-within { animation-name: none, br-parallax, br-loop-float; }'))
   assert.ok(advancedCss('a', validate({ motion:'up', timing:{ entry:[5,90] } })).includes('entry 5% entry 90%'))
 })
 
