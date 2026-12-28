@@ -1,3 +1,4 @@
+import { BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -7,6 +8,7 @@ export type PageDestination = {
   modules: string[]
   permission?: string
   frame?: boolean
+  surface?: BuilderSurface
 }
 
 export const PAGE_DESTINATIONS: PageDestination[] = [
@@ -27,12 +29,37 @@ export const PAGE_DESTINATIONS: PageDestination[] = [
   { id: 'studios', name: 'سازندگان', href: '/studios', modules: ['games', 'software'], frame: true },
 ]
 
+// Surface templates are matched by the theme resolver. They must never reserve a section slug.
+const parents = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' } as const
+export const DESIGN_DESTINATIONS: PageDestination[] = [
+  ...PAGE_DESTINATIONS,
+  ...BUILDER_SURFACES.map(surface => {
+    const parent = surface === 'account' || surface === 'dashboard'
+      ? { href: '/dashboard', modules: [] }
+      : PAGE_DESTINATIONS.find(page => page.id === parents[surface])!
+    return { ...parent, id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface] }
+  }),
+]
+
+export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
+  return target.surface
+    ? template.type === 'surface' && template.surface === target.surface
+    : template.type === 'page'
+}
+
+export function isSurfaceDefault(template: ThemeTemplateMeta) {
+  return template.type === 'surface' && template.conditions.length === 1
+    && template.conditions[0].mode === 'include' && template.conditions[0].target === 'all'
+}
+
 export function atDestination(template: ThemeTemplateMeta, target: PageDestination) {
+  if (target.surface) return matchesDestinationType(template, target) && isSurfaceDefault(template)
   const { kind, slug } = template.placement
   return template.type === 'page' && (kind === 'section' ? slug === target.id : kind === target.id)
 }
 
 export function destinationPlacement(target: PageDestination): Placement {
+  if (target.surface) throw new Error('Surface defaults use theme conditions')
   const { id } = target
   const base = { postCategoryId: null, productCategoryId: null }
   return id === 'home' || id === 'blog' || id === 'shop'
@@ -48,4 +75,11 @@ export function placementPermissions(placement: Placement): string[] {
   const destination = PAGE_DESTINATIONS.find(d => d.id === (kind === 'section' ? slug : kind))
   if (!destination) return []
   return destination?.permission ? [destination.permission] : ['settings.manage']
+}
+
+export function templatePermissions(template: ThemeTemplateMeta): string[] {
+  if (template.type !== 'surface') return placementPermissions(template.placement)
+  if (template.status !== 'published') return []
+  const destination = DESIGN_DESTINATIONS.find(d => d.surface && d.surface === template.surface)
+  return destination?.permission ? [destination.permission] : []
 }

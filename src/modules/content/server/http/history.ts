@@ -13,7 +13,7 @@ import { RevisionError, listRevisions, recordRevision, revisionDetail, revisionS
 // history of an item is whoever may edit that item: the permission comes from the item's own owner.
 
 /** `extraPerms`: what putting back a particular version also needs (a builder version that adds script code). */
-type Owner = { requiredPerms?: readonly string[]; perms: readonly string[]; module: string | null; extraPerms?: (snapshot: Snapshot) => Promise<string[]>; current: (id: number) => Promise<Record<string, unknown> | null>; restore: (id: number, snapshot: Snapshot, commit: RestoreCommit) => Promise<{ before: Record<string, unknown>; after: Record<string, unknown> }> }
+type Owner = { requiredPerms?: readonly string[]; perms: readonly string[]; module: string | null; extraPerms?: (snapshot: Snapshot, tx?: Parameters<RestoreCommit>[0], before?: Record<string, unknown>) => Promise<string[]>; current: (id: number) => Promise<Record<string, unknown> | null>; restore: (id: number, snapshot: Snapshot, commit: RestoreCommit) => Promise<{ before: Record<string, unknown>; after: Record<string, unknown> }> }
 
 async function ownerOf(type: string): Promise<Owner | null> {
   const { pageIdOfHistoryType, builderHistoryOwner } = await import('@/modules/site/server/builder')
@@ -191,9 +191,16 @@ export async function POST_history(req: NextRequest) {
   try {
     const snapshot = await revisionSnapshot(type, id, version)
     const extra = await owner.extraPerms?.(snapshot)
-    if (extra?.length) { const allowed = await adminGuard(req, owner.module, extra); if ('response' in allowed) return allowed.response }
+    // Placement and script requirements are cumulative. The base guard accepts alternatives.
+    for (const permission of extra || []) if (!await requirePerm(req, permission)) return err('دسترسی کافی نیست', 403)
     let made: number | null = null
     await owner.restore(id, snapshot, async (tx, before, after) => {
+      if (owner.extraPerms) {
+        const required = await owner.extraPerms(snapshot, tx, before)
+        for (const permission of new Set([...owner.perms, ...required])) {
+          if (!await requirePerm(req, permission, tx)) throw new RevisionError('دسترسی کافی نیست', 403)
+        }
+      }
       made = await recordRevision({ entityType: type, entityId: id, before, after, actor: g.admin, source: 'restore', client: tx, strict: true })
       await auditAdminStrict({ req, actor: g.admin, action: 'content.restore', targetType: type, targetId: id, metadata: { version, newVersion: made } }, tx)
     })

@@ -1,3 +1,17 @@
+## Account design wrapper — 2026-12-28
+
+The design manager can select an account frame around existing dashboard routes,
+including invoice and checkout views. The owner still supplies the body. The
+renderer suppresses duplicate and nested slots and falls back for unsafe account
+frames. Independent review identified duplicate rendering and a history guard
+gap. Both were addressed. No payment API, state, amount, permission or schema
+changed. Connected dashboard-service-ordering, site-identity-homepages,
+visual-studio and builder-history passed. A temporary authenticated browser
+fixture verified account placement and 11 dashboard blocks on port 3000.
+No financial transaction, checkout journey or live provider was exercised.
+Revert the design changes to restore previous frame behavior without migrating
+financial data.
+
 ## Platform follow-ups after PR #670 — 2026-12-28
 
 The active-merchant lookup now lives in the existing transaction context. The same actor, ACTIVE check, error and transaction client apply. The obsolete unreferenced MerchantFees component was removed after tracing merchant-detail to MerchantProfile, FeeFields and the terms action. The terms endpoint and monetary state transitions are unchanged. Standard Store listing reads summarize variants in SQL. Checkout still resolves offers independently. Public form quotes retain the server price and discard stale requests.

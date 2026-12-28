@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import BuilderRenderer from './BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
+import { ownerSurfaceDoc, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import type { RenderContext } from '@/modules/site/domain/theme-templates'
 import { resolveThemeTemplate } from '@/modules/site/server/theme-templates'
 
@@ -19,8 +19,9 @@ export default async function ThemeFrame({ type, context, values, locale, childr
 }) {
   const template = await resolveThemeTemplate(type, context).catch(() => null)
   if (!template) return children
+  const doc = ownerSurfaceDoc(template.doc)
   return <div className={`br-surface br-theme-${type}`}>
-    <BuilderRenderer doc={template.doc} locale={locale} values={values} slots={{ 'surface-content': children }} />
-    {!docHasSlotWidget(template.doc, 'surface-content') && children}
+    <BuilderRenderer doc={doc} locale={locale} values={values} slots={{ 'surface-content': children }} />
+    {!docHasSlotWidget(doc, 'surface-content') && children}
   </div>
 }

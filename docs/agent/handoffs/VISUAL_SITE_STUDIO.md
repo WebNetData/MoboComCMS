@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Entry and member area defaults — 2026-12-28
+
+The existing homepage manager now offers 23 destinations before permission
+filtering. Six entry types, account and dashboard share the existing surface
+templates. An exact entry rule wins if its document exists. Switching a default
+retires only the prior global assignment. Complex or ambiguous global rules
+require explicit repair in Theme Builder. The manager checks the revision,
+scope, linked document and audit in the same transaction. Theme Builder and
+history recheck the rights to modify the original and proposed surfaces.
+A revision containing advanced code also requires the code permission.
+
+Account and dashboard drafts start separately. Blank drafts honor the selected
+preset. Guard the native content slot against repeated or nested insertion and
+fall back when the frame would hide required content. Dashboard designs must
+retain owner content on both phone and desktop. Archive, search and missing
+page previews show content placement in the editable frame. Full owner samples
+and published-route browser coverage remain open.
+
+Verified 48 builder cases, connected site-identity-homepages, visual-studio,
+builder-history and dashboard-service-ordering, container TypeScript, architecture
+and security checks. React Doctor reviewed seven files with 12 warnings and
+zero errors. Authenticated Chromium on mobocom-app:3000 checked all eight new
+destinations, scoped visibility, draft creation, member previews, three placement
+previews and cancellation. The manager had no scoped axe violations or overflow
+at 390 and 1440 px. No default was changed. Fixtures removed.
+Rollback by reverting the slice. Existing templates and documents remain in
+their current stores and can be managed through Theme Builder.
+
 ## Reusable panels and component defaults — 2026-12-28
 
 The existing tabs block now has three presentations, a localized group name

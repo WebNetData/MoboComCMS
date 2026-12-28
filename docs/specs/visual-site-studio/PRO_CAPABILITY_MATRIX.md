@@ -47,7 +47,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
+| Destinations | The homepage manager selects nine landings, six frames, six detail types, the dashboard and the account shell. Eight added defaults have PostgreSQL selection, fallback and reset coverage. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Use owner-rendered samples instead of a placement notice for archive, search and missing page previews. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, moving whole groups with the keyboard, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
@@ -59,6 +59,24 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Choosing defaults across the site
+
+1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
+   every member page. The dashboard controls the overview inside that frame.
+   The six content choices cover movie, series, track, album, game and software
+   details independently of their section landing pages.
+2. Create a draft. The manager starts with the shared content block on the
+   account frame, the eleven member blocks on the dashboard or dynamic title,
+   excerpt and content on a detail page. Edit, save and preview the copy first.
+   In Theme Builder a blank canvas is another option.
+3. Choose **انتشار و انتخاب** and confirm. Only a single unconditional
+   default can be switched here. Changes to entry conditions belong in
+   Theme Builder. A mixed or competing catch-all blocks the simple picker
+   until the owner resolves it. Exact rules keep precedence over defaults.
+4. Returning to the original design unpublishes the surface default and
+   keeps its document. Removing the default leaves specific entry rules
+   intact. Turning off a module does not erase any designs.
 
 ## Shared component fields
 

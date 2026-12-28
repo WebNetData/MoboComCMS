@@ -1,16 +1,25 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-nested-designs-1748,
-based on 45a15b77 (#678 merged). Confirm PR state before branching.
-Active source 730829c56f80adb8c9c407336601382b139f6ba4e369e9bca8d3dbf1fcfa2685. No pending candidate.
-Next expand design destinations in the existing homepage manager. Verify
-the actual route coverage of the section defaults, account and dashboard,
-then expose missing owner-supported destinations with their current guards.
-Start with `git grep -n -E "BUILDER_SURFACES|SURFACE_LABELS|builder-surfaces|HomepageManager" -- src/app/admin src/modules/site src/components`.
-Use PostgreSQL visual-studio and a private authenticated design fixture
-on mobocom-app:3000. Expected var/studio-destinations-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748,
+based on 966ce9d1 (#679 merged). Confirm PR state before branching.
+Active source 6ecb8be7fdde0ef3cc9adc9d93a2e1ffe37689a6ae04ab56d63fdbdde5eb17d6. No pending candidate.
+Next extend the design manager to archive, search and missing page frames.
+Inspect the actual route owners and use their public samples in previews.
+Start with `git grep -n -E "ThemeFrame|resolveThemeTemplate|OWNER_FRAME_PRESETS|renderTemplate" -- src`.
+Expected var/studio-owner-frames-browser.json after the new fixture.
 Independent fallback implement group keyboard moves using the existing
 selection and transfer owners. See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+
+## Entry and member area defaults — 2026-12-28
+
+Verified 48 builder cases, PostgreSQL site-identity-homepages, visual-studio,
+builder-history and dashboard-service-ordering, Docker TypeScript, architecture,
+security and authenticated Chromium at port 3000. Receipts in var/studio-destinations-browser.json
+and var/studio-destinations-doctor.json. Scoped axe clean, Doctor 12 warnings.
+Retained /app backed up in /tmp/studio-pro-Sb7NTG and /tmp/studio-pro-1t4Jcw
+before each delta. Only generated tsconfig.json differed across 6,288 files.
+The host compiler has mismatched generated dependencies. Use the container.
+No public defaults changed. See docs/agent/handoffs/VISUAL_SITE_STUDIO.md.
 
 ## Grouped designs and component defaults — 2026-12-28
 

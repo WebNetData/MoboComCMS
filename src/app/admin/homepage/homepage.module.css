@@ -7,3 +7,6 @@
 @media(max-width:700px){.current{align-items:stretch;flex-direction:column}.grid{gap:16px}.page section+section{margin-top:24px}}
 .field{display:grid;gap:8px;max-inline-size:28rem;flex:1;min-inline-size:0}.field select,.field input{width:100%}.start{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-block:24px}.actions input{max-inline-size:24rem}.owned,.page h2{scroll-margin-block-start:96px}.owned:focus{outline:none}.page :is(input,select,button,a):focus-visible{outline:2px solid var(--accent);outline-offset:3px}.card h3,.current h2{overflow-wrap:anywhere}.page .actions :is(button,a){height:auto;min-block-size:42px;white-space:normal}.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 @media(max-width:700px){.start{display:grid;grid-template-columns:minmax(0,1fr)}.field{max-inline-size:100%}}
+.page .current .conflict{padding:.75rem 1rem;border-inline-start:3px solid currentColor;border-radius:.5rem;background:var(--sds-color-background-warning-tertiary);color:var(--sds-color-text-warning-default);line-height:1.75}
+.exceptions{font-size:.875rem;line-height:1.75}
+.card[data-design-conditional]>a:last-child{align-self:start;margin-block-start:auto}

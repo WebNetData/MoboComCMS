@@ -1,4 +1,4 @@
-import { PAGE_DESTINATIONS } from './page-destinations'
+import { PAGE_DESTINATIONS, isSurfaceDefault } from './page-destinations'
 /**
  * Theme builder (Elementor Pro "Theme Builder" style).
  *
@@ -275,7 +275,15 @@ export function parseTemplateIndex(raw: string | null | undefined): ThemeTemplat
 
 /** A placement must be unique among published page templates. */
 export function placementConflict(list: ThemeTemplateMeta[], meta: ThemeTemplateMeta): ThemeTemplateMeta | null {
-  if (meta.type !== 'page' || meta.status !== 'published' || meta.placement.kind === 'none') return null
+  if (meta.status !== 'published') return null
+  if (isSurfaceDefault(meta)) {
+    const current = list.find(entry => entry.id === meta.id)
+    // Keep legacy lists repairable. Only a new catch-all can introduce a second simple default.
+    if (current?.status === 'published' && isSurfaceDefault(current)) return null
+    return list.find(entry => entry.id !== meta.id && entry.status === 'published'
+      && entry.surface === meta.surface && isSurfaceDefault(entry)) || null
+  }
+  if (meta.type !== 'page' || meta.placement.kind === 'none') return null
   return list.find((other) => other.id !== meta.id && other.type === 'page' && other.status === 'published'
     && other.placement.kind === meta.placement.kind
     && (meta.placement.kind !== 'section' || other.placement.slug === meta.placement.slug)) || null

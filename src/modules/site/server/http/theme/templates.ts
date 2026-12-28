@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client'
-import { placementPermissions } from '@/modules/site/domain/page-destinations'
+import { templatePermissions } from '@/modules/site/domain/page-destinations'
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
@@ -12,7 +12,7 @@ import {
 } from '@/modules/site/server/theme-templates'
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
-import { isBuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { isBuilderSurface, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -27,7 +27,7 @@ function presetsFor(type: ThemeTemplateType): BundledTemplate[] {
 }
 
 async function checkWrite(req: NextRequest, tx: Prisma.TransactionClient, ...entries: ThemeTemplateMeta[]) {
-  const permissions = new Set([TYPE_PERMISSION(entries[0].type) as string, ...entries.flatMap(t => placementPermissions(t.placement))])
+  const permissions = new Set([TYPE_PERMISSION(entries[0].type) as string, ...entries.flatMap(templatePermissions)])
   for (const permission of permissions) {
     if (!await requirePerm(req, permission, tx)) throw new ThemeIndexError('forbidden', 403)
   }
@@ -77,7 +77,8 @@ export async function POST(req: NextRequest) {
   const admin = await requirePerm(req, TYPE_PERMISSION(type))
   if (!admin) return err('forbidden', 403)
   if (type === 'surface' && !isBuilderSurface(body?.surface)) return err('نوع بخش را انتخاب کنید')
-  const presetId = String(body?.preset || (type === 'surface' ? body?.surface === 'dashboard' ? 'surface-dashboard' : 'surface-entry' : ''))
+  const blank = type === 'surface' && body?.preset === 'surface-blank'
+  const presetId = blank ? '' : String(body?.preset || (type === 'surface' ? surfacePreset(body.surface) : ''))
   const preset = presetId ? presetsFor(type).find((entry) => entry.id === presetId) : null
   if (presetId && !preset) return err('Preset not found', 404)
   try {

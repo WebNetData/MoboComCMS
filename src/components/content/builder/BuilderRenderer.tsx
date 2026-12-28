@@ -211,6 +211,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <Tag>{text}</Tag>)
     }
     case 'dashboard-part': {
+      if (ctx.depth > 0) return null
       const part = DASHBOARD_PARTS.find(key => key === props.part) || 'profile', node = ctx.slots?.[`dashboard-${part}`]
       return node ? frame(widget, ctx, node) : ctx.preview ? frame(widget, ctx, <p className="muted">این بخش برای کاربر یا ماژول فعلی موجود نیست</p>) : null
     }
@@ -596,6 +597,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <SiteFooter navPages={ctx.nav || []} />, 'br-plain br-site-chrome')
     default: {
       if (!SLOT_TYPES.has(widget.type)) return null
+      if (widget.type === 'surface-content' && ctx.depth > 0) return null
       const slot = ctx.slots?.[widget.type as SlotWidgetType]
       if (slot) return frame(widget, ctx, slot, widget.type === 'content' || widget.type === 'post-footer' ? 'br-slot journal-post-col' : 'br-slot')
       const product = widget.type.startsWith('product-')
