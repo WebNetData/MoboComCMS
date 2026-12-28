@@ -1,5 +1,42 @@
 # Visual site studio — 2026-11-07
 
+## Linked styles and appearance history — 2026-12-29
+
+The existing kit owns up to 48 custom styles, including archived entries.
+Sections, columns and widgets keep a stable style ID and sparse overrides.
+The renderer resolves the same kit for nested designs. Only validated type,
+padding, colour, background, border, radius and shadow fields propagate.
+Clearing a local group can mask inheritance. Detach resolves the current
+values and retains references to kit colours. The inspector also offers
+three read-only starter styles.
+
+Existing editor permissions can read the palette and apply styles.
+settings.manage owns shared changes and history. Each write checks the
+current style version. The settings transaction keeps content revisions and
+strict audit together. A restore copies appearance only, increments the
+version and records another revision. Up to 50 revisions are retained.
+The preview reads a fresh kit and the public cache can take 30 seconds.
+
+Verified in mobocom-app with a disposable database for visual-studio and
+builder-history. Checks include concurrent writes, old palette clients,
+auditing failure, permissions, stale restores and reversing a restore.
+All 41 builder tests, TypeScript, architecture and security checks passed.
+React Doctor reviewed six files without errors or skips and reported 22
+warnings, including component complexity and effect handling.
+Authenticated Chromium on port 3000 used a temporary editor and page
+template draft. Verified measured local and inherited spacing, detach,
+undo and redo, clearing a border, save and reload, failed kit read with
+retry and read-only protection. The manager comparison, cancellation and
+confirmation used intercepted kit responses. Scoped axe returned no
+violations in either panel. Temporary records were removed and the real
+kit remained unchanged. No live shared style or default was published.
+
+Rollback by reverting the implementation after preserving the kit and linked
+documents. Older code will ignore the shared appearance and may strip links
+on resave. No schema migration. For an individual mistake prefer the style
+history or detach. Impact counts, cross-device comparisons and comparative
+benchmarks remain open.
+
 ## Article and product default destinations — 2026-12-28
 
 The default design picker now has 28 registered destinations. The two

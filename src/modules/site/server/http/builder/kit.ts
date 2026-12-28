@@ -1,25 +1,136 @@
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
-import { requirePerm } from '@/modules/identity/server/access'
-import { auditAdmin } from '@/platform/audit/server'
+import { requireAdmin, requirePerm, currentAdminHasPermission } from '@/modules/identity/server/access'
+import { randomBytes } from 'node:crypto'
+import { mutationOrigin } from '@/platform/http/origin-policy'
+import { moduleGuard } from '@/extensions/server/modules'
+import { readStyle, styleName, readLinkedStyles, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
+import { LINKED_STYLE_ID } from '@/modules/site/domain/builder-style'
+import { listRevisions, recordRevision, revisionSnapshot, RevisionError } from '@/modules/content/server/revisions'
+import { auditAdminStrict } from '@/platform/audit/server'
 import { updateJsonSetting } from '@/modules/settings/server'
 import { KIT_KEY, validateKit } from '@/modules/site/domain/builder-kit'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 
+const historyType = (id: string) => 'builder-style:' + id
+const snapshot = (style: LinkedStyle) => ({
+  name: style.name, version: style.version, archived: !!style.archived, appearance: JSON.stringify(style.values),
+})
+
+async function previousStyle(id: string, revision: number) {
+  if (!Number.isSafeInteger(revision) || revision < 1 || revision > 2147483647) return
+  try {
+    const saved = await revisionSnapshot(historyType(id), 1, revision)
+    if (typeof saved.appearance !== 'string') return
+    return readStyle({ id, name: saved.name, version: saved.version, values: JSON.parse(saved.appearance), archived: saved.archived })
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof RevisionError) return
+    throw error
+  }
+}
+
 // Anyone who builds pages reads the kit (the editor shows its colours); changing it changes every built page,
 // so it takes the site settings permission.
 export async function GET(req: NextRequest) {
-  if (!await requirePerm(req, 'cms.pages')) return err('forbidden', 403)
-  return ok({ kit: await getBuilderKit() })
+  const off = await moduleGuard('page-builder')
+  if (off) return off
+  const admin = await requireAdmin(req)
+  if (!['cms.pages', 'cms.posts', 'cms.products', 'settings.manage'].some(p => currentAdminHasPermission(admin, p))) return err('forbidden', 403)
+  const canManage = currentAdminHasPermission(admin, 'settings.manage')
+  const id = req.nextUrl.searchParams.get('styleHistory')
+  if (id !== null && !canManage) return err('forbidden', 403)
+  const kit = await getBuilderKit(true)
+  if (id === null) return ok({ kit, canManage })
+  if (!kit.styles?.some(style => style.id === id)) return err('Unknown style', 404)
+  const revision = req.nextUrl.searchParams.get('revision')
+  if (revision !== null) {
+    const style = await previousStyle(id, Number(revision))
+    return style ? ok({ style }) : err('Unknown revision', 404)
+  }
+  const history = await listRevisions(historyType(id), 1)
+  return ok({ history: history.map(({ version, at, source }) => ({ version, at, source })) })
+}
+
+async function writeGuard(req: NextRequest) {
+  const origin = mutationOrigin({ origin: req.headers.get('origin'), secFetchSite: req.headers.get('sec-fetch-site'), referer: req.headers.get('referer'), hasCookies: !!req.headers.get('cookie'), hosts: [req.nextUrl.host, new URL(process.env.NEXTAUTH_URL || req.url).host] })
+  if (origin !== 'allow') return err('درخواست باید از همین سایت ارسال شود', 403)
+  return moduleGuard('page-builder')
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await writeGuard(req)
+  if (denied) return denied
   const admin = await requirePerm(req, 'settings.manage')
   if (!admin) return err('forbidden', 403)
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || JSON.stringify(body).length > 8000) return err('Invalid kit')
-  const kit = validateKit(body.kit)
-  await updateJsonSetting(KIT_KEY, async (value) => { for (const key of Object.keys(value)) delete value[key]; Object.assign(value, kit) })
-  await auditAdmin({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY, metadata: { colors: kit.colors.filter((color) => color.hex).length, buttons: kit.buttons, radius: kit.radius } })
-  return ok({ kit })
+  if (!body.kit || typeof body.kit !== 'object' || Array.isArray(body.kit)) return err('Invalid kit')
+  const kit = validateKit({ ...body.kit, styles: undefined })
+  // Palette updates from older clients cannot remove or change named styles.
+  const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
+    Object.assign(value, kit)
+    await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
+      metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius } }, tx)
+    return validateKit(value)
+  })
+  return ok({ kit: stored })
+}
+
+class StyleConflict extends Error {}
+
+/** A single style is edited at a time. Archived IDs stay resolvable by previously linked documents. */
+export async function PATCH(req: NextRequest) {
+  const denied = await writeGuard(req)
+  if (denied) return denied
+  const admin = await requirePerm(req, 'settings.manage')
+  if (!admin) return err('forbidden', 403)
+  const raw = await req.text()
+  if (raw.length > 4096) return err('Invalid style', 413)
+  let body
+  try { body = JSON.parse(raw) } catch { return err('Invalid style') }
+  if (!body || !['create', 'update', 'rename', 'archive', 'restore', 'revert'].includes(body.action)) return err('Invalid style')
+  const creating = body.action === 'create'
+  const id = creating ? 'ls_' + randomBytes(12).toString('hex') : body.id
+  const label = styleName(body.name)
+  if (body.action === 'rename' && !label) return err('Invalid style name')
+  const input = readStyle({ id, name: body.name, values: body.values, version: 1 })
+  if ((creating || body.action === 'update') && !input) return err('Invalid style')
+  const reverting = body.action === 'revert'
+  if (reverting && (typeof id !== 'string' || !id.startsWith('ls_') || !LINKED_STYLE_ID.test(id))) return err('Invalid style')
+  const previous = reverting ? await previousStyle(id, body.revision) : undefined
+  if (reverting && !previous) return err('Unknown revision', 404)
+  try {
+    const result = await updateJsonSetting(KIT_KEY, async (value, tx) => {
+      if (!await requirePerm(req, 'settings.manage', tx)) throw new StyleConflict()
+      const styles = readLinkedStyles(value.styles)
+      if (value.styles !== undefined && (!Array.isArray(value.styles) || value.styles.length !== styles.length)) throw new StyleConflict()
+      const current = styles.find(style => style.id === id)
+      const before = current ? snapshot(current) : null
+      if (creating) {
+        if (current || styles.length >= STYLE_LIMIT || !input) throw new StyleConflict()
+        styles.push(input)
+      } else {
+        if (!current || current.version !== body.version || !!current.archived !== (body.action === 'restore')) throw new StyleConflict()
+        // Restoring an appearance never rewinds the name, archive flag or concurrency token.
+        if (previous) current.values = previous.values
+        else if (body.action === 'update' && input) {
+          current.values = input.values
+        } else if (body.action === 'rename') current.name = label
+        else if (body.action === 'archive') current.archived = true
+        else delete current.archived
+        current.version++
+      }
+      value.styles = styles
+      const style = current ?? input!
+      await recordRevision({ entityType: historyType(style.id), entityId: 1, before, after: snapshot(style),
+        actor: admin, source: reverting ? 'restore' : 'edit', client: tx, strict: true })
+      await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.style.' + body.action, targetType: 'Setting', targetId: KIT_KEY,
+        metadata: { id: style.id, version: style.version, ...(reverting && { revision: body.revision }) } }, tx)
+      return { kit: validateKit(value), style }
+    })
+    return ok(result)
+  } catch (error) {
+    if (error instanceof StyleConflict) return err('فهرست استایل‌ها تغییر کرده یا ظرفیت آن تکمیل شده است.', 409)
+    throw error
+  }
 }

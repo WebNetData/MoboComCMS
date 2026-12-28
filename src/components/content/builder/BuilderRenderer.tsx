@@ -42,6 +42,7 @@ import Icon from '@/components/site/Icon'
 import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/content/builder/BuilderInteractive'
 import BuilderSlides from '@/components/content/builder/BuilderSlides'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
+import { styleResolver } from '@/modules/site/domain/builder-linked-styles'
 import { kitCss } from '@/modules/site/domain/builder-kit'
 import { AnimatedWords, BeforeAfter, VideoBox } from '@/components/content/builder/BuilderBlocks'
 import ComponentScript from '@/components/content/builder/ComponentScript'
@@ -675,11 +676,12 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   context?: BuilderContext
 }) {
   // Stored track/album links get their final address here, so visitors are not sent through a redirect.
-  const [canonical, modules] = await Promise.all([withCanonicalContentLinks(storedDoc), getModuleStates()])
+  const [canonical, modules, settings] = await Promise.all([withCanonicalContentLinks(storedDoc), getModuleStates(), getBuilderKit(!!preview)])
+  const resolveStyles = styleResolver(settings.styles ?? [])
   const now = Date.now()
-  const visible = (design: BuilderDoc) => visibleDesign(design, locale, modules, now)
+  const visible = (design: BuilderDoc) => resolveStyles(visibleDesign(design, locale, modules, now))
   const doc = visible(canonical)
-  const kit = kitCss(await getBuilderKit(!!preview))
+  const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
   const { templates, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)

@@ -57,7 +57,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
+| Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
@@ -109,6 +109,29 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
    changes the design, revision, publishing rules or visitor defaults.
 7. The missing page preview shows the real recovery links without setting
    the public missing-page marker. The visitor route keeps its 404.
+
+## Linked styles and shared appearance history
+
+The inspector links sections, columns and widgets to one of three starter
+styles or up to 48 custom styles per site, including archived entries.
+The renderer resolves one validated kit for a document and its nested designs.
+Linked pages keep their own text, data and layout. Padding and type can differ
+by device. A local fill replaces the whole shared gradient. Clearing a border
+can explicitly suppress an inherited border. Reset returns to inheritance.
+Detach keeps the resolved visual values, including references to kit colours.
+
+Managers with settings.manage can name a style, rename it separately, apply
+the current appearance across linked pages after confirmation, archive it or
+return it to the picker. Archiving preserves existing links. The inspector
+compares earlier revisions with the current shared style using the site's
+current palette. Restoring an appearance records another revision and retains
+the current name, local overrides and existing links. Content history keeps
+up to 50 revisions per custom style. Public appearance follows kit cache
+expiry. No page rewrite or schema migration is required.
+
+Still open are impact counts by destination, comparisons at independent
+device widths, portability across installations and measured comparison with
+third-party workflows.
 
 ## Shared component fields
 

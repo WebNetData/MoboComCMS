@@ -1,0 +1,68 @@
+.bld-linked summary { overflow-wrap: anywhere; }
+.bld-linked > summary small {
+  display: block;
+  max-inline-size: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bld-linked-body, .bld-linked-manager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .625rem;
+  padding-block-start: .625rem;
+}
+.bld-linked-manager { border-block-start: 1px solid var(--border); }
+.bld-linked :is(p, [role=status]) {
+  margin: 0;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.bld-linked [role=status]:empty { display: none; }
+.bld-linked-actions { display: flex; flex-wrap: wrap; gap: .375rem; }
+.bld-linked :is(.select, .input, .btn) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 38px;
+}
+.bld-linked .btn { white-space: normal; overflow-wrap: anywhere; height: auto; }
+
+.bld-style-history {
+  display: grid;
+  min-inline-size: 0;
+  gap: .55rem;
+  padding-block-start: .625rem;
+  border-block-start: 1px solid var(--border);
+}
+.bld-style-history > .bld-field { min-inline-size: 0; margin: 0; }
+.bld-style-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  min-inline-size: 0;
+  gap: .5rem;
+}
+.bld-style-comparison > figure {
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  overflow: clip;
+}
+.bld-style-comparison figcaption {
+  padding: .35rem .5rem;
+  border-block-end: 1px solid var(--border);
+  color: var(--text);
+  font-size: .75rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.bld-style-comparison figcaption small { display: block; color: var(--muted); font-weight: 400; }
+.bld-style-sample-window { padding: .55rem; background: var(--bg); max-block-size: 9rem; overflow: clip; }
+.bld-style-sample { min-inline-size: 0; min-block-size: 2rem; background: var(--panel); overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .bld-style-history :is(button, select) { min-block-size: 44px; }
+}

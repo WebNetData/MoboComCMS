@@ -136,6 +136,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       if (previewReady.current) { frame.contentWindow.postMessage({ source: 'happ-builder-editor', type: 'refresh', pageId }, window.location.origin); refreshPending.current = false }
     } else { previewReady.current = false; setPreviewSrc(previewUrl(pageId, Date.now())) }
   }, [pageId])
+  useEffect(() => {
+    window.addEventListener('mc-builder-kit', refreshPreview)
+    return () => window.removeEventListener('mc-builder-kit', refreshPreview)
+  }, [refreshPreview])
   // A new frame already requests current state. Only replay writes queued during its load.
   useEffect(() => { previewReady.current = false; refreshPending.current = false }, [pageId, view, doc?.mode, frameSrc])
 
@@ -821,7 +825,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         onRemove={removeSelection}
       /></GridPreviewContext.Provider>}
     </div>
-    <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={(text) => { setMessage(text); refreshPreview() }} />
+    <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={setMessage} />
     <TemplatesPanel
       open={showTemplates}
       pageId={pageId}

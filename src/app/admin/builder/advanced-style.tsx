@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { detachStyle, patchLinkedStyle, STARTER_STYLES } from '@/modules/site/domain/builder-linked-styles'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
 import ResponsiveLayout from './ResponsiveLayout'
+import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
 import MotionTiming from './MotionTiming'
 import StickyFields from './StickyFields'
@@ -62,7 +64,9 @@ function Colour({ label, value, onChange, L }: { label: string; value: string | 
 }
 
 export default function AdvancedStyleFields({ value, onChange, L, section = false }: { value: AdvancedStyle | undefined; onChange: (next: AdvancedStyle | undefined, history?: boolean) => void; L: L; section?: boolean }) {
-  const adv = value || {}
+  const kit = useKit()
+  const linked = value?.linkedStyle && [...STARTER_STYLES, ...(kit?.styles ?? [])].find(item => item.id === value.linkedStyle)
+  const adv = (linked && value ? detachStyle(value, linked) : value) ?? {}
   // Which screen responsive spacing, type, layout and sticky values are for.
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop')
   const phone = device === 'phone', tablet = device === 'tablet'
@@ -70,7 +74,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   // A style copied here can be pasted on any block or section, on this device (it is a convenience, not stored).
   const copyStyle = () => { try { window.localStorage.setItem('mc-builder-style', JSON.stringify(adv)); setNote(L('Style copied', 'استایل کپی شد')) } catch { setNote(L('Could not copy here', 'کپی در این مرورگر ممکن نشد')) } }
   const pasteStyle = () => { try { const source = validateAdvancedStyle(JSON.parse(window.localStorage.getItem('mc-builder-style') || 'null')); const copied = source && transferableStyle(source, value); if (!copied) { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')); return } onChange(copied, true); setNote(L('Style pasted', 'استایل چسبانده شد')) } catch { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')) } }
-  const patch = (change: Partial<AdvancedStyle>, history = false) => onChange(validateAdvancedStyle({ ...adv, ...change }), history)
+  const patch = (change: Partial<AdvancedStyle>, history = false) => onChange(patchLinkedStyle(value, linked || undefined, change), history)
   const number = (key: keyof AdvancedStyle, raw: string) => patch({ [key]: raw === '' ? undefined : Number(raw) } as Partial<AdvancedStyle>)
   const choice = <T extends string>(key: keyof AdvancedStyle, label: string, list: readonly T[], names: Record<T, string>) => <label className="bld-field"><span>{label}</span>
     <select className="select" value={(adv[key] as string) || ''} onChange={(event) => patch({ [key]: event.target.value || undefined } as Partial<AdvancedStyle>, true)}>
@@ -80,6 +84,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   const set = Object.keys(adv).length
 
   return <>
+    <LinkedStyleFields value={value} onChange={(next) => onChange(next, true)} L={L} />
     <LookRecipes value={value} onChange={(next) => onChange(next, true)} L={L} />
     <details className="bld-style bld-adv">
     <summary>{L('Advanced', 'پیشرفته')}{set > 0 && <em className="bld-adv-dot" title={L(`${set} set`, `${set.toLocaleString('fa-IR')} تنظیم`)} />}</summary>

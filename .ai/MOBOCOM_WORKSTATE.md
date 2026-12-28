@@ -1,17 +1,25 @@
-## Visual studio continuation — 2026-12-28
+## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-single-samples-1748 based on 37c4832d.
-Active 10291e466e2d6ccb84b9c27cdd2db0285a79ec4b1cd28bd395d2f64f3d3bb585. No pending candidate.
-Next extend the existing global design kit with reusable named styles that
-can be linked and detached in the inspector. Preserve local overrides, bounded
-validation, no arbitrary code, role checks and existing documents without links.
-Check #684 first. Run `git grep -n -E "BuilderKit|builderKit|Global kit|kitStyle|kitVars" -- src/app/admin/builder src/modules/site src/components/content/builder`.
-Expected var/studio-linked-styles-browser.json. Use temporary isolated fixtures
-and keep the retained site's global kit and public assignments unchanged.
+Work in .mobocom/perf-platform-1748, feat/studio-linked-styles-1748 based on fd8f1ac5.
+Active ec0d2eba9c2b923d88eface9f2dd576a92cae29c0e2a68287b6383004c68b4ec. No pending candidate.
+Next add a staggered motion sequence to multi-select in the existing editor.
+Check the linked styles PR state and keep pending work separate.
+Run `git grep -n -E "bulk[.]|MotionTiming|readTiming|animationCss" -- src/app/admin/builder src/modules/site/domain`.
+Expected var/studio-motion-sequence-browser.json from an authenticated draft
+on mobocom-app port 3000. Verify ordering, delay bounds, undo, reduced motion
+and persistence. Preserve unrelated motion and shared defaults.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Linked styles — 2026-12-29
+
+See VISUAL_SITE_STUDIO.md and var/studio-linked-styles-browser.json.
+41 builder cases, TypeScript, architecture, security and PostgreSQL
+visual-studio and builder-history passed. Scoped axe clean in the authenticated
+draft and simulated manager comparison. React Doctor logged 22 warnings.
+The live kit remained unchanged. No full release or competitor benchmark.
 
 ## Article and product defaults — 2026-12-28
 
