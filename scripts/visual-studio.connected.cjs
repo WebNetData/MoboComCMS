@@ -23,6 +23,59 @@ const api=load('src/modules/site/server/http/admin/page-builder/route.ts'),theme
 const request=(path,method='GET',body,origin=true)=>new NextRequest('http://site.invalid'+path,{method,headers:{host:'site.invalid',cookie:'owned-fixture=1',...(origin?{origin:'http://site.invalid'}:{}),'content-type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{})})
 async function call(handler,method,path,body,origin=true){const response=await handler(request(path,method,body,origin));return{status:response.status,body:await response.json()}}
 function doc(text){const d=domain.emptyDoc(),s=domain.createSection(1),w=domain.createWidget('heading');w.props.text=text;s.columns[0].widgets.push(w);d.sections.push(s);return d}
+async function singlePreviewChecks(cat, group) {
+  const {singleSamples}=load('src/modules/site/server/single-preview-samples.ts')
+  const include=target=>({mode:'include',target}), exclude=target=>({mode:'exclude',target})
+  const posts=(...conditions)=>singleSamples({type:'single-post',generation:1,conditions})
+  const products=(...conditions)=>singleSamples({type:'single-product',conditions})
+  const post=await db.post.findUniqueOrThrow({where:{slug:stamp+'-0'}})
+  const product=await db.product.findUniqueOrThrow({where:{slug:stamp+'-0'}})
+  const article='post-id:'+post.id, item='product-id:'+product.id
+  const root=await db.postCategory.create({data:{name:stamp+' root',slug:stamp+'-root'}})
+  const child=await db.postCategory.create({data:{name:stamp+' leaf',slug:stamp+'-leaf',parentId:root.id}})
+  const setting=await db.setting.findUnique({where:{key:'storeEnabled'}})
+  try {
+    await db.setting.upsert({where:{key:'storeEnabled'},create:{key:'storeEnabled',value:'true'},update:{value:'true'}})
+    await db.postCategoryAssignment.create({data:{postId:post.id,categoryId:child.id}})
+    const parent='post-category:'+root.id
+    assert.deepEqual((await posts(include(parent))).map(row=>row.id),[post.id])
+    assert.deepEqual(await posts(include(article),exclude(parent)),[])
+    assert.deepEqual(await singleSamples({type:'single-post',conditions:[include(article)]}),[])
+    assert.deepEqual((await products(include(item),exclude('product-category:'+group.id))),[])
+    assert.deepEqual((await products(include(item),exclude('product-kind:'+product.kind))),[])
+    assert.equal((await products(include('product-kind:PHYSICAL'),include('product-category:'+group.id))).length,16)
+    for(const [get,id,category] of [[posts,article,'post-category:'+cat.id],[products,item,'product-category:'+group.id]]){
+      const picks=await get(include(category),include(id))
+      assert.equal(picks[0].slug,stamp+'-0','explicit item beyond the recent page')
+      assert.equal(picks.length,17)
+      assert.equal(new Set(picks.map(row=>row.id)).size,picks.length)
+      assert.deepEqual(await get(include(id),exclude('all')),[])
+    }
+    for(const index of [2,3]){
+      const slug=stamp+'-'+index
+      const a=await db.post.findUniqueOrThrow({where:{slug}}),b=await db.product.findUniqueOrThrow({where:{slug}})
+      assert.deepEqual(await posts(include('post-id:'+a.id)),[])
+      assert.deepEqual(await products(include('product-id:'+b.id)),[])
+    }
+    await db.membershipRule.create({data:{ownerType:'cat:post',ownerId:root.id,minRank:1}})
+    assert.deepEqual(await posts(include(article)),[])
+    await db.membershipRule.deleteMany({where:{ownerType:'cat:post',ownerId:root.id}})
+    await db.paidItem.create({data:{ownerType:'post',ownerId:post.id,priceMinor:100n}})
+    assert.deepEqual(await posts(include(article)),[])
+    await db.paidItem.deleteMany({where:{ownerType:'post',ownerId:post.id}})
+    await db.post.update({where:{id:post.id},data:{publishedAt:new Date(Date.now()+3600000)}})
+    assert.deepEqual(await posts(include(article)),[])
+    await db.setting.update({where:{key:'storeEnabled'},data:{value:'false'}})
+    assert.deepEqual(await products(include(item)),[])
+  } finally {
+    await db.membershipRule.deleteMany({where:{ownerType:'cat:post',ownerId:root.id}})
+    await db.paidItem.deleteMany({where:{ownerType:'post',ownerId:post.id}})
+    await db.postCategory.deleteMany({where:{id:{in:[child.id,root.id]}}})
+    if(setting)await db.setting.update({where:{key:'storeEnabled'},data:{value:setting.value}})
+    else await db.setting.deleteMany({where:{key:'storeEnabled'}})
+  }
+}
+
 async function liveGrid() {
   const cat = await db.postCategory.create({ data:{ name:stamp,slug:stamp } })
   let group
@@ -77,6 +130,7 @@ async function liveGrid() {
         assert.deepEqual(exact.rows.map(row=>row[field]), [literal])
       }
     }
+    await singlePreviewChecks(cat,group)
     storeEnabled='false'
     assert.deepEqual((await grid.getProductPage(query,{page:2,term:'',group:0,facets:true})).rows,[])
     assert.notEqual(grid.postQueryKey(query),grid.postQueryKey({...query,skip:1}))

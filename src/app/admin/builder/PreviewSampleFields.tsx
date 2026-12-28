@@ -4,11 +4,23 @@ import { useId, useState } from 'react'
 import type { ArchiveOption, DetailOption } from '@/modules/site/domain/preview-samples'
 import './preview-sample.css'
 
+const labels = {
+  'single-post': ['Sample article', 'مقالهٔ نمونه'],
+  'single-product': ['Sample product', 'محصول نمونه'],
+  surface: ['Sample entry', 'محتوای نمونه'],
+  archive: ['Sample archive', 'نمونهٔ بایگانی'],
+  search: ['Sample search', 'عبارت نمونهٔ جست‌وجو'],
+} as const
+
 type Props = {
   value: string
   onChange: (value: string) => void
   L: (en: string, fa: string) => string
-} & ({ type: 'archive' | 'search'; options: ArchiveOption[] } | { type: 'surface'; options: DetailOption[] })
+} & (
+  | { type: 'archive'; options: ArchiveOption[] }
+  | { type: 'search'; options: ArchiveOption[] }
+  | { type: 'surface' | 'single-post' | 'single-product'; options: DetailOption[] }
+)
 
 export default function PreviewSampleFields({ type, options, value, onChange, L }: Props) {
   const [draft, setDraft] = useState<{ value: string; text: string } | null>(null)
@@ -16,8 +28,7 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
   const search = type === 'search'
   const text = draft?.value === value ? draft.text : value
   const active = options.some(option => option.key === value) ? value : ''
-  const label = type === 'surface' ? L('Sample entry', 'محتوای نمونه')
-    : type === 'archive' ? L('Sample archive', 'نمونهٔ بایگانی') : L('Sample search', 'عبارت نمونهٔ جست‌وجو')
+  const [en, fa] = labels[type]
   const apply = () => {
     setDraft(null)
     if (text.trim() !== value) onChange(text.trim())
@@ -27,10 +38,10 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
     if (value) onChange('')
   }
   return <div className="bld-preview-sample" data-preview-sample={type}>
-    <label className="bld-sample-label" htmlFor={id}>{label}</label>
+    <label className="bld-sample-label" htmlFor={id}>{L(en, fa)}</label>
     {!search ? <select id={id} className="select bld-sample-field" value={active} onChange={event => onChange(event.currentTarget.value)}>
       <option value="">{L('Automatic sample', 'نمونهٔ خودکار')}</option>
-      {type === 'surface' ? options.map(option =>
+      {type !== 'archive' ? options.map(option =>
         <option key={option.key} value={option.key}>{option.title}</option>) : (['blog', 'shop'] as const).map(section => {
         const group = options.filter(option => option.section === section)
         if (!group.length) return null

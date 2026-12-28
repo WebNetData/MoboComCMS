@@ -7,8 +7,6 @@ import { BUILDER_PAGE_ID, getBuilderDoc, getBuilderDraft, permFor } from '@/modu
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { templateTypeOf, type ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
-import { categoryDescendants } from '@/modules/site/domain/categories'
-import { categoryMembership } from '@/modules/site/server/categories'
 
 export type PreviewTarget =
   | { kind: 'home' }
@@ -46,44 +44,12 @@ export async function resolvePreviewDoc(pageId: string, editorId: number, savedO
   return getBuilderDoc(pageId)
 }
 
-/** A real post / product to show a single template with — preferring one its rules match. */
-async function sampleEntry(meta: ThemeTemplateMeta, choice: unknown): Promise<string | null> {
-  if (meta.type === 'single-post') {
-    const specific = meta.conditions.find(rule => rule.mode === 'include' && rule.target.startsWith('post-id:'))
-    if (specific) return (await db.post.findFirst({where:{id:Number(specific.target.slice(8))},select:{slug:true}}))?.slug || null
-    const category = meta.conditions.find((rule) => rule.mode === 'include' && rule.target.startsWith('post-category:'))
-    let where: Record<string, unknown> = { status: 'PUBLISHED' }
-    if (category) {
-      const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, name: true } })
-      where = { ...where, ...categoryMembership(categoryDescendants(nodes, Number(category.target.split(':')[1]))) }
-    }
-    const post = await db.post.findFirst({ where, orderBy: { publishedAt: 'desc' }, select: { slug: true } })
-      || await db.post.findFirst({ orderBy: { publishedAt: 'desc' }, select: { slug: true } })
-    return post?.slug || null
-  }
-  if (meta.type === 'single-product') {
-    const specific = meta.conditions.find(rule => rule.mode === 'include' && rule.target.startsWith('product-id:'))
-    if (specific) return (await db.product.findFirst({where:{id:Number(specific.target.slice(11))},select:{slug:true}}))?.slug || null
-    const kind = meta.conditions.find((rule) => rule.mode === 'include' && rule.target.startsWith('product-kind:'))
-    const category = meta.conditions.find((rule) => rule.mode === 'include' && rule.target.startsWith('product-category:'))
-    const where: Record<string, unknown> = {}
-    if (kind) where.kind = kind.target.split(':')[1]
-    if (category) {
-      const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true, name: true } })
-      where.categoryId = { in: categoryDescendants(nodes, Number(category.target.split(':')[1])) }
-    }
-    const product = await db.product.findFirst({ where, orderBy: [{ active: 'desc' }, { id: 'desc' }], select: { slug: true } })
-      || await db.product.findFirst({ orderBy: { id: 'desc' }, select: { slug: true } })
-    return product?.slug || null
-  }
-  if (meta.type === 'surface') return selectDetail(await availableDetails(meta), choice)?.slug ?? null
-  return null
-}
-
 export async function resolvePreviewTarget(pageId: string, choice?: unknown): Promise<PreviewTarget> {
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
-    return meta ? { kind: 'template', meta, sample: await sampleEntry(meta, choice) } : { kind: 'missing', pageId }
+    if (!meta) return { kind: 'missing', pageId }
+    const sample = selectDetail(await availableDetails(meta), choice)?.slug ?? null
+    return { kind: 'template', meta, sample }
   }
   if (pageId === 'home') return { kind: 'home' }
   if (pageId === 'blog') return { kind: 'blog' }

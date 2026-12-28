@@ -14,7 +14,7 @@ import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewSampleFields from './PreviewSampleFields'
-import type { ArchiveOption, DetailOption } from '@/modules/site/domain/preview-samples'
+import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import { templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
 import LayerTransfer from './LayerTransfer'
@@ -794,8 +794,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                 </div>
                 {(templateKind === 'archive' || templateKind === 'search') && <PreviewSampleFields
                   type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
-                {templateKind === 'surface' && meta?.detailOptions && <PreviewSampleFields
-                  type="surface" options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
+                {meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields
+                  type={templateKind} options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
                 <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
               </div>
             )
