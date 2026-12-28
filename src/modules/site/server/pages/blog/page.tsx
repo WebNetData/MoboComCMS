@@ -212,7 +212,7 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
     const ancestry: number[] = []
     for (let node = currentCategory; node && !ancestry.includes(node.id); node = cats.find((c) => c.id === node!.parentId)) ancestry.push(node.id)
     const heading = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || englishLabel(currentCategory.name)) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : section
-    body = <ThemeFrame type="archive" locale={isFa ? 'fa' : 'en'} context={{ route: 'archive', archiveOf: 'posts', archiveCategoryIds: ancestry }} values={{ title: heading, excerpt: `${total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} ${isFa ? 'مطلب' : 'stories'}`, url: browseUrl(category, 1) }}>{body}</ThemeFrame>
+    body = <ThemeFrame preview={preview} type="archive" locale={isFa ? 'fa' : 'en'} context={{ route: 'archive', archiveOf: 'posts', archiveCategoryIds: ancestry }} values={{ title: heading, excerpt: `${total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} ${isFa ? 'مطلب' : 'stories'}`, url: browseUrl(category, 1) }}>{body}</ThemeFrame>
   }
 
   return (

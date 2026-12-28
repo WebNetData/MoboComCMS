@@ -47,18 +47,43 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, moving whole groups with the keyboard, field-level comparison and selective merging. |
+| Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. | Dynamic point content, separate hover interactions, inline nested editing, swipe, multiple visible slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides have directional swipe and per-device visible counts. | Dynamic point content, separate hover interactions, inline nested editing, per-slide transitions, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Choosing defaults across the site
+
+1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
+   every member page. The dashboard controls the overview inside that frame.
+   The six content choices cover movie, series, track, album, game and software
+   details independently of their section landing pages.
+2. Create a draft. The manager starts with the shared content block on the
+   account frame, the eleven member blocks on the dashboard or dynamic title,
+   excerpt and content on a detail page. Edit, save and preview the copy first.
+   In Theme Builder a blank canvas is another option.
+3. Choose **انتشار و انتخاب** and confirm. Only a single unconditional
+   default can be switched here. Changes to entry conditions belong in
+   Theme Builder. A mixed or competing catch-all blocks the simple picker
+   until the owner resolves it. Exact rules keep precedence over defaults.
+4. Returning to the original design unpublishes the surface default and
+   keeps its document. Removing the default leaves specific entry rules
+   intact. Turning off a module does not erase any designs.
+5. The shared archive design applies to both journal and store listings and
+   requires both section permissions. The preview prefers the journal when
+   both are available. To preview the store specifically, set a shop rule
+   on a draft in Theme Builder. Category-specific rules still take precedence.
+6. Search previews use the query «موبوکام» with search analytics and history
+   disabled. The missing page preview shows the real recovery links without
+   setting the public missing-page marker. The visitor route keeps its 404.
 
 ## Shared component fields
 
@@ -82,6 +107,12 @@ appearance until the editor chooses which fields to reset.
    reading direction. Home and End reach the limits. In an accordion, Up
    and Down move focus. Enter or Space opens or closes the focused item.
    Slide controls wrap. Slides do not advance automatically.
+   Choose how many panels appear together on desktop (1–4), tablet (1–3)
+   and phone (1–2). The active panel appears first, followed by the next
+   entries in reading order. An entry never appears twice in one window.
+   A horizontal swipe on the panel advances one item in reading direction.
+   Disable swipe to keep navigation on the buttons and keyboard only.
+   Forms, links, media controls and nested scrolling regions keep their input.
 4. Links to removed designs fall back to authored text. Code, components,
    page slots, post layouts, cycles and incompatible descendants are excluded.
    Public rendering also checks visibility and limits repeated content.
@@ -146,6 +177,13 @@ appearance until the editor chooses which fields to reset.
    move within the current parent. The two move buttons provide the same
    action without a shortcut. Focus follows the layer. The status reports
    its new position or a boundary, including a protected slot.
+   On a grouped block use Alt + Shift + Up or Down to move its immediate
+   parent with all descendants. The group buttons do the same.
+   In Multi-select mode, focus a checked block and use Alt + Up or Down.
+   Each selected run moves one sibling in its parent. Selecting a whole
+   group moves the outermost fully selected group, even for one member.
+   A boundary or protected neighbor cancels the entire operation, including
+   moves in other columns. Ctrl/Cmd + Z undoes one move from the checkbox.
 2. Select a layer and expand **Copy between pages** in the Blocks panel.
    Copy a section, column, widget, immediate parent group or all sections.
    Wait for preview sync when using an unsaved design.

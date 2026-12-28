@@ -4,7 +4,7 @@ const load = require('./connected-source-loader.cjs')()
 
 const { emptyDoc, createSection, createWidget, validateBuilderDoc, SLOT_WIDGET_TYPES } = load('src/modules/site/domain/builder')
 const { DEFAULT_LAYOUT } = load('src/modules/site/domain/builder-layout')
-const { moveLayer } = load('src/app/admin/builder/layer-moves')
+const { moveLayer, moveParentGroup, moveSelectedLayers } = load('src/app/admin/builder/layer-moves')
 
 function fixture() {
   const section = createSection(2)
@@ -81,4 +81,98 @@ test('boundaries, stale selections and code mode cannot create an edit', () => {
   assert.deepEqual(moveLayer(doc, { ...target, widgetId: button.id }, 1), { error: 'last' })
   assert.deepEqual(moveLayer(doc, { ...target, widgetId: 'absent' }, 1), { error: 'missing' })
   assert.deepEqual(moveLayer({ ...doc, mode: 'code' }, target, 1), { error: 'missing' })
+})
+
+function group(id, parentId, span) {
+  return { id, parentId, name: id, layout: { ...DEFAULT_LAYOUT, dir: 'grid' }, tone: 'none', inset: 0, radius: 0, span }
+}
+
+test('selected runs move one position while preserving their members and the gaps between runs', () => {
+  const { doc, first, heading, text, button } = fixture()
+  const left = createWidget('heading'), middle = createWidget('image'), right = createWidget('text')
+  first.widgets = [left, heading, text, middle, button, right]
+  const selected = new Set([button.id, text.id, heading.id])
+  const up = moveSelectedLayers(doc, selected, -1)
+  assert.deepEqual(up.doc.sections[0].columns[0].widgets, [heading, text, left, button, middle, right])
+  const down = moveSelectedLayers(doc, selected, 1)
+  assert.deepEqual(down.doc.sections[0].columns[0].widgets, [left, middle, heading, text, right, button])
+  assert.equal(up.doc.sections[1], doc.sections[1])
+  assert.equal(up.doc.sections[0].columns[1], doc.sections[0].columns[1])
+  assert.deepEqual(first.widgets, [left, heading, text, middle, button, right])
+})
+
+test('complete nested groups move as the outermost selected group, including single-member groups', () => {
+  const { doc, first, heading, text, button } = fixture()
+  const span = { desktop: 2, tablet: 1, mobile: 1, rows: 2 }
+  first.containers = [group('outer', undefined, span), group('inner', 'outer'), group('one')]
+  heading.containerId = 'inner'
+  heading.span = span
+  text.containerId = 'outer'
+  button.containerId = 'one'
+  const lead = createWidget('image'), middle = createWidget('heading'), tail = createWidget('text')
+  first.widgets = [lead, heading, middle, text, button, tail]
+  const snapshot = JSON.stringify(doc)
+  const moved = moveSelectedLayers(doc, new Set([button.id, heading.id, text.id]), -1)
+  const result = moved.doc.sections[0].columns[0]
+  assert.deepEqual(result.widgets, [heading, text, lead, button, middle, tail])
+  assert.equal(result.widgets[0], heading)
+  assert.equal(result.widgets[0].span, span)
+  assert.equal(result.containers, first.containers)
+  assert.equal(JSON.stringify(doc), snapshot)
+  assert.doesNotThrow(() => validateBuilderDoc(moved.doc))
+})
+
+test('partial groups move only inside their own parents alongside selected siblings in other columns', () => {
+  const { doc, first, second, heading, text, button } = fixture()
+  first.containers = [group('outer'), group('inner', 'outer')]
+  heading.containerId = text.containerId = 'inner'
+  first.widgets = [heading, text, button]
+  const start = createWidget('image'), end = createWidget('text')
+  second.widgets = [start, end]
+  const result = moveSelectedLayers(doc, new Set([text.id, end.id]), -1)
+  assert.deepEqual(result.doc.sections[0].columns[0].widgets, [text, heading, button])
+  assert.deepEqual(result.doc.sections[0].columns[1].widgets, [end, start])
+  assert.equal(result.doc.sections[0].columns[0].widgets[0].containerId, 'inner')
+})
+
+test('one blocked parent or stale widget prevents the entire selection from moving', () => {
+  const { doc, first, second, heading, text, button } = fixture()
+  const lead = createWidget('heading')
+  second.widgets = [lead, createWidget('image')]
+  const snapshot = JSON.stringify(doc)
+  assert.deepEqual(moveSelectedLayers(doc, new Set([text.id, lead.id]), -1), { error: 'first' })
+  assert.deepEqual(moveSelectedLayers(doc, new Set([heading.id, button.id]), 1), { error: 'last' })
+  assert.deepEqual(moveSelectedLayers(doc, new Set([heading.id, 'stale']), -1), { error: 'missing' })
+  assert.deepEqual(moveSelectedLayers(doc, new Set(), 1), { error: 'missing' })
+  assert.deepEqual(moveSelectedLayers({ ...doc, mode: 'code' }, new Set([text.id]), 1), { error: 'missing' })
+  assert.equal(JSON.stringify(doc), snapshot)
+  assert.deepEqual(first.widgets, [heading, text, button])
+})
+
+test('a protected descendant pins its group for both single and bulk moves', () => {
+  const { doc, first, heading, text, button, target } = fixture()
+  const slot = createWidget('dashboard-part')
+  first.containers = [group('outer'), group('inner', 'outer')]
+  slot.containerId = 'inner'
+  first.widgets = [heading, slot, text, button]
+  assert.deepEqual(moveLayer(doc, target, -1), { error: 'protected' })
+  assert.deepEqual(moveSelectedLayers(doc, new Set([text.id, button.id]), -1), { error: 'protected' })
+  assert.deepEqual(moveSelectedLayers(doc, new Set([slot.id, text.id]), 1), { error: 'protected' })
+  assert.deepEqual(moveParentGroup(doc, { ...target, widgetId: slot.id }, 1), { error: 'protected' })
+})
+
+test('an explicit group move acts at the immediate parent level and retains the selection', () => {
+  const { doc, first, heading, text, button, target } = fixture()
+  first.containers = [group('outer'), group('inner', 'outer')]
+  heading.containerId = 'outer'
+  text.containerId = button.containerId = 'inner'
+  const outside = createWidget('image')
+  first.widgets = [heading, text, button, outside]
+  const result = moveParentGroup(doc, target, -1)
+  assert.equal(result.position, 1)
+  assert.equal(result.total, 2)
+  assert.deepEqual(result.doc.sections[0].columns[0].widgets, [text, button, heading, outside])
+  assert.deepEqual(moveParentGroup(result.doc, target, -1), { error: 'first' })
+  assert.deepEqual(moveParentGroup(doc, { ...target, widgetId: outside.id }, 1), { error: 'missing' })
+  assert.deepEqual(moveParentGroup(doc, { ...target, widgetId: 'stale' }, 1), { error: 'missing' })
 })

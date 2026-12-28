@@ -1,4 +1,4 @@
-import { placementPermissions } from '../domain/page-destinations'
+import { templatePermissions } from '../domain/page-destinations'
 import { readThemeIndex } from './theme-index'
 import { createHash } from 'node:crypto'
 import type { Prisma } from '@prisma/client'
@@ -58,10 +58,10 @@ export async function introducesScripts(pageId: string, doc: BuilderDoc): Promis
 }
 
 export async function activePagePermissions(pageId: string, tx?: Prisma.TransactionClient) {
-  if (!pageId.startsWith('tpl-page-')) return []
+  if (!/^tpl-(page|surface|archive)-/.test(pageId)) return []
   const { list } = await readThemeIndex(tx)
   const active = list.find(t => t.id === pageId && t.status === 'published')
-  return active ? placementPermissions(active.placement) : []
+  return active ? templatePermissions(active) : []
 }
 
 export function permFor(pageId: string): Permission {
@@ -244,7 +244,12 @@ export function builderHistoryOwner(pageId: string) {
     perms: [permFor(pageId)] as readonly string[],
     module: 'page-builder',
     current: async (id: number) => (id === 1 ? builderSnapshot(await getBuilderDoc(pageId)) ?? {} : null),
-    extraPerms: async (snapshot: Snapshot): Promise<string[]> => [...await activePagePermissions(pageId), ...(await introducesScripts(pageId, versionDoc(snapshot)) ? [SCRIPT_PERMISSION] : [])],
+    extraPerms: async (snapshot: Snapshot, tx?: Prisma.TransactionClient, before?: Record<string, unknown>): Promise<string[]> => {
+      const doc = versionDoc(snapshot)
+      const previous = before?.configurationDocument ? parseMeaningful(String(before.configurationDocument)) : null
+      const scripts = tx ? docUsesScripts(doc) && scriptFingerprint(doc) !== scriptFingerprint(previous) : await introducesScripts(pageId, doc)
+      return [...await activePagePermissions(pageId, tx), ...(scripts ? [SCRIPT_PERMISSION] : [])]
+    },
     restore: async (id: number, snapshot: Snapshot, commit: RestoreCommit) => {
       if (id !== 1) throw new RevisionError('این طرح پیدا نشد', 404)
       const doc = versionDoc(snapshot)
@@ -259,7 +264,7 @@ export function builderHistoryOwner(pageId: string) {
         const after = builderSnapshot(doc)!
         await commit(tx, before, after)
         return { before, after }
-      })
+      }, { isolationLevel: 'Serializable' })
     },
   }
 }

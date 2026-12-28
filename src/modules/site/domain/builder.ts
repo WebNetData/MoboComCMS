@@ -258,7 +258,11 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   media: { source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] } },
   'vip-cta': { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200), label: TEXT(100), labelEn: TEXT(100) },
   'icon-box': { icon: { enum: BOX_ICONS }, title: TEXT(200), titleEn: TEXT(200), text: TEXT(1200), textEn: TEXT(1200), href: { url: 'link' }, layout: { enum: ['top', 'side'] } },
-  tabs: { presentation: { enum: ['tabs', 'accordion', 'slides'] }, label: TEXT(120), labelEn: TEXT(120), items: { json: TAB_LIMIT } },
+  tabs: {
+    presentation: { enum: ['tabs', 'accordion', 'slides'] }, label: TEXT(120), labelEn: TEXT(120), items: { json: TAB_LIMIT },
+    slidesD: { enum: ['1', '2', '3', '4'] }, slidesT: { enum: ['1', '2', '3'] }, slidesM: { enum: ['1', '2'] },
+    swipe: { enum: ['on', 'off'] },
+  },
   testimonials: { title: TEXT(300), titleEn: TEXT(300), items: { json: 12 } },
   counters: { items: { json: 8 } },
   gallery: { items: { json: 24 }, columns: { enum: ['3', '2', '4', '5'] } },

@@ -19,7 +19,16 @@ function dashboard(): BuilderDoc {
   }
   return doc
 }
+function account(): BuilderDoc {
+  const doc = emptyDoc(), body = createSection(1)
+  body.style.paddingY = 0
+  body.style.width = 'full'
+  body.columns[0].widgets.push(createWidget('surface-content'))
+  doc.sections.push(body)
+  return doc
+}
 export const SURFACE_PRESETS: BundledTemplate[] = [
+  { id: 'surface-account', fa: 'قاب حساب کاربری', en: 'Account frame', descFa: 'محتوای اصلی هر صفحهٔ حساب در جای خود می‌ماند', descEn: 'Keep each account page in its original content slot', doc: account() },
   { id: 'surface-entry', fa: 'جزئیات محتوا', en: 'Entry detail', descFa: 'عنوان و توضیح پویا، همراه محتوای واقعی همان بخش', descEn: 'Dynamic title and lead with the real owner content', doc: entry() },
   { id: 'surface-dashboard', fa: 'پیشخوان ماژولار', en: 'Modular member home', descFa: 'کارت‌های واقعی هر کاربر، قابل چیدمان و استایل', descEn: 'Arrange the current member’s real dashboard parts', doc: dashboard() },
 ]

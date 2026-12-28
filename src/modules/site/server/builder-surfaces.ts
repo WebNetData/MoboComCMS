@@ -2,7 +2,7 @@ import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
-import type { BuilderSurface } from '../domain/builder-surfaces'
+import { hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMedia, getBuilderMediaExample } from '@/modules/media/server/queries'
 import { contentPath } from '@/platform/routing/aliases'
@@ -13,7 +13,15 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   const meta = preview?.template?.type === 'surface' ? templates.find(t => t.id === preview.template!.id) : pickTemplate(templates, 'surface', { route: 'surface', surface, entryId })
   if (!meta) return null
   const doc = preview?.template?.id === meta.id ? preview.template.doc : await getBuilderDoc(meta.id)
-  return doc ? { meta, doc } : null
+  if (preview?.template?.id === meta.id) return doc ? { meta, doc } : null
+  if (doc && (surface !== 'dashboard' || hasDashboardContent(doc))) return { meta, doc }
+  // An unavailable exact-entry design should not erase a valid general design.
+  if (!entryId || !meta.conditions.some(rule => rule.mode === 'include' && rule.target === 'entry:' + entryId)) return null
+  const fallback = pickTemplate(templates.filter(t => t.id !== meta.id && t.conditions.some(rule =>
+    rule.mode === 'include' && rule.target === 'all')), 'surface', { route: 'surface', surface, entryId })
+  if (!fallback) return null
+  const general = await getBuilderDoc(fallback.id)
+  return general ? { meta: fallback, doc: general } : null
 }
 
 const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account'>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }

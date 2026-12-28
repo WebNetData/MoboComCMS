@@ -26,6 +26,7 @@ type Field = {
   hint?: [string, string]
   ltr?: boolean
   rows?: number
+  slidesOnly?: boolean
   options?: { value: string; en: string; fa: string }[]
 }
 
@@ -54,8 +55,8 @@ function tabPresentation(value: string | undefined) {
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
 const feedLimits = [...limitOptions, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '9', en: '9 items', fa: '۹ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }]
 
-const gridSizes = (values: string[]) => [{ value: '', en: 'Auto', fa: 'خودکار' },
-  ...values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))]
+const countOptions = (values: string[]) => values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))
+const gridSizes = (values: string[]) => [{ value: '', en: 'Auto', fa: 'خودکار' }, ...countOptions(values)]
 
 const gridFields: Field[] = [
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
@@ -105,6 +106,13 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   tabs: [
     { key: 'presentation', en: 'Presentation', fa: 'شیوهٔ نمایش', kind: 'select',
       options: Object.entries(TAB_PRESENTATIONS).map(([value, { name: [en, fa] }]) => ({ value, en, fa })) },
+    { key: 'slidesD', en: 'Visible slides on desktop', fa: 'تعداد اسلاید در دسکتاپ', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2', '3', '4']) },
+    { key: 'slidesT', en: 'Visible slides on tablet', fa: 'تعداد اسلاید در تبلت', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2', '3']) },
+    { key: 'slidesM', en: 'Visible slides on phone', fa: 'تعداد اسلاید در موبایل', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2']) },
+    { key: 'swipe', en: 'Swipe navigation', fa: 'حرکت با کشیدن انگشت', kind: 'select', slidesOnly: true, options: [
+      { value: 'on', en: 'Enabled', fa: 'فعال' },
+      { value: 'off', en: 'Disabled', fa: 'غیرفعال' },
+    ] },
     { key: 'label', en: 'Group label (FA, optional)', fa: 'نام گروه (فارسی، اختیاری)', kind: 'text',
       hint: ['Assistive technology uses this name to identify the group.', 'فناوری کمکی گروه را با این نام معرفی می‌کند.'] },
     { key: 'labelEn', en: 'Group label (EN, optional)', fa: 'نام گروه (انگلیسی، اختیاری)', kind: 'text', ltr: true },
@@ -732,7 +740,9 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
     if (isServerList && field.key === 'pageSize') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
+    if (field.slidesOnly && widget.props.presentation !== 'slides') return null
+    const fallback = field.slidesOnly ? field.options?.[0]?.value || '' : field.key === 'paging' ? 'local' : ''
+    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || fallback
     const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
@@ -756,9 +766,10 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
     if (field.kind === 'select') return <Row key={field.key}
-      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
+      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.slidesOnly ? field.ltr : field.key !== 'presentation'}>
       <select className="select" value={value} data-tab-presentation={field.key === 'presentation' ? '' : undefined}
-        onChange={(event) => onProp(field.key, event.target.value, field.key === 'presentation')}>
+        data-slide-option={field.slidesOnly ? field.key : undefined}
+        onChange={(event) => onProp(field.key, event.target.value, field.slidesOnly || field.key === 'presentation')}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>
       {hint}

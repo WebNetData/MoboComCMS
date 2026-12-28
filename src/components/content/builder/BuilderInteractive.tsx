@@ -1,13 +1,15 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type TouchEvent } from 'react'
 
 // Client-side controls for grouped content, counters and countdowns.
 const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 type Panel = { title: string } & ({ html: string; content?: never } | { content: ReactNode; html?: never })
 
-type PanelProps = { tabs: Panel[]; initial: number; label: string; presentation: string; fa: boolean }
+type DeckOptions = { desktop: number; tablet: number; mobile: number; swipe: boolean }
+const defaultDeck = { desktop: 1, tablet: 1, mobile: 1, swipe: true }
+type PanelProps = { deck?: DeckOptions; tabs: Panel[]; initial: number; label: string; presentation: string; fa: boolean }
 
 function panelBody(tab: Panel) {
   return tab.content ? tab.content : <div className="br-rich" dangerouslySetInnerHTML={{ __html: tab.html ?? '' }} />
@@ -18,11 +20,45 @@ function direction(button: HTMLButtonElement, key: string) {
   return (key === 'ArrowLeft') === rtl ? 1 : -1
 }
 
-function Slides({ tabs, initial, label, fa }: PanelProps) {
+function canSwipe(target: EventTarget, track: HTMLDivElement) {
+  if (!(target instanceof Element) || target.closest('.br-deck-track') !== track) return false
+  if (target.closest('a, button, input, textarea, select, form, label, video, audio, summary, [contenteditable], [role="button"], [role="slider"], .br-carousel, .br-slides, .br-tabs-list')) return false
+  for (let node: Element | null = target; node && node !== track; node = node.parentElement) {
+    if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return false
+  }
+  return true
+}
+
+function useDeckSwipe(enabled: boolean, move: (step: number) => void) {
+  const start = useRef<{ id: number; x: number; y: number } | null>(null)
+  function cancel() { start.current = null }
+  function begin(event: TouchEvent<HTMLDivElement>) {
+    cancel()
+    if (!enabled || event.touches.length !== 1 || !canSwipe(event.target, event.currentTarget)) return
+    const finger = event.touches[0]
+    start.current = { id: finger.identifier, x: finger.clientX, y: finger.clientY }
+  }
+  function finish(event: TouchEvent<HTMLDivElement>) {
+    const from = start.current
+    cancel()
+    if (!from || !enabled || event.touches.length || event.changedTouches.length !== 1 || event.defaultPrevented) return
+    const finger = event.changedTouches[0]
+    const dx = finger.clientX - from.x
+    const dy = finger.clientY - from.y
+    if (finger.identifier !== from.id || Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.5) return
+    if (window.getSelection()?.type === 'Range') return
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    move((dx > 0) === rtl ? 1 : -1)
+  }
+  return { onTouchStart: begin, onTouchCancel: cancel, onTouchEnd: finish }
+}
+
+function Slides({ tabs, initial, label, fa, deck = defaultDeck }: PanelProps) {
   const [active, setActive] = useState(initial)
   const id = useId()
   const move = (step: number) => setActive(current => (current + step + tabs.length) % tabs.length)
   const number = (value: number) => fa ? String(value).replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]) : value
+  const swipe = useDeckSwipe(deck.swipe && tabs.length > 1, move)
   const slide = tabs[active]
   return <div className="br-tabs br-deck" role="region" aria-roledescription={fa ? 'اسلایدر' : 'Carousel'}
     aria-label={label || (fa ? 'اسلایدهای محتوا' : 'Content slides')}>
@@ -38,8 +74,19 @@ function Slides({ tabs, initial, label, fa }: PanelProps) {
       </div>
       {tabs.length > 1 && <button type="button" aria-controls={id} aria-label={fa ? 'اسلاید بعدی' : 'Next slide'} onClick={() => move(1)}><span aria-hidden="true">→</span></button>}
     </div>
-    <div id={id} role="group" aria-label={slide.title} aria-roledescription={fa ? 'اسلاید' : 'Slide'}>
-      {tabs.map((tab, index) => <div key={index} hidden={active !== index} className={panelClass(tab)}>{panelBody(tab)}</div>)}
+    <div id={id} className="br-deck-track" {...swipe}>
+      {tabs.map((_, offset) => {
+        // Keep stable panel identities and align the tab order with the visible order after wrapping.
+        const index = (active + offset) % tabs.length
+        const tab = tabs[index]
+        return <div key={index} className={panelClass(tab)} role="group" aria-label={tab.title}
+          aria-roledescription={fa ? 'اسلاید' : 'Slide'}
+          data-hide-desktop={offset >= deck.desktop || undefined}
+          data-hide-tablet={offset >= deck.tablet || undefined}
+          data-hide-mobile={offset >= deck.mobile || undefined}>
+          {panelBody(tab)}
+        </div>
+      })}
     </div>
   </div>
 }

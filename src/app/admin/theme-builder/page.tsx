@@ -7,7 +7,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -247,7 +247,7 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
   const create = async () => {
     if (!type || !name.trim()) return
     setBusy(true); setError('')
-    const response = await fetch('/api/admin/theme-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, name, nameEn, surface, preset: type === 'surface' ? (surface === 'dashboard' ? 'surface-dashboard' : 'surface-entry') : preset }) }).catch(() => null)
+    const response = await fetch('/api/admin/theme-templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type, name, nameEn, surface, preset: type === 'surface' && !preset ? 'surface-blank' : preset }) }).catch(() => null)
     const result = await response?.json().catch(() => null)
     setBusy(false)
     if (response?.ok && result?.template) onCreated(result.template)
@@ -261,13 +261,13 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={L('Close', 'بستن')}>✕</button>
       </header>
       {!type ? <div className="tb-type-grid">
-        {AUTHORING_TYPES.map((entry) => <button type="button" key={entry} className={`tb-type-tile t-${entry}`} onClick={() => { setType(entry); setPreset('') }}>
+        {AUTHORING_TYPES.map((entry) => <button type="button" key={entry} className={`tb-type-tile t-${entry}`} onClick={() => { setType(entry); setPreset(entry === 'surface' ? surfacePreset(surface) : '') }}>
           <span className="tb-type-glyph" aria-hidden="true">{TYPE_GLYPH[entry]}</span>
           <b>{L(THEME_TYPE_LABELS[entry].en, THEME_TYPE_LABELS[entry].fa)}</b>
           <small>{L(THEME_TYPE_LABELS[entry].descEn, THEME_TYPE_LABELS[entry].descFa)}</small>
         </button>)}
       </div> : <>
-        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => setSurface(event.target.value as BuilderSurface)}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{SURFACE_LABELS[value]}</option>)}</select></label>}
+        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{SURFACE_LABELS[value]}</option>)}</select></label>}
         <div className="tb-form-row">
           <label><span>{L('Name (FA)', 'نام (فارسی)')}</span><input className="input" autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={type === 'single-post' ? 'مثلاً: قالب نقد فیلم' : type === 'page' ? 'مثلاً: بخش گیمینگ' : ''} /></label>
           <label><span>{L('Name (EN)', 'نام (انگلیسی)')}</span><input className="input" dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} /></label>
@@ -279,7 +279,7 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
             <b>{L('Blank canvas', 'بوم خالی')}</b>
             <small>{L('Build everything from scratch', 'همه‌چیز را از صفر بسازید')}</small>
           </button>
-          {(presets[type] || []).map((entry) => <button type="button" key={entry.id} className={`tb-preset${preset === entry.id ? ' is-selected' : ''}`} onClick={() => setPreset(entry.id)}>
+          {(presets[type] || []).filter(entry => type !== 'surface' || entry.id === surfacePreset(surface)).map((entry) => <button type="button" key={entry.id} className={`tb-preset${preset === entry.id ? ' is-selected' : ''}`} onClick={() => setPreset(entry.id)}>
             <span className="tb-preset-art" aria-hidden="true">{Array.from({ length: Math.min(4, entry.sections) }, (_, i) => <i key={i} />)}</span>
             <b>{L(entry.en, entry.fa)}</b>
             <small>{L(entry.descEn, entry.descFa)}</small>

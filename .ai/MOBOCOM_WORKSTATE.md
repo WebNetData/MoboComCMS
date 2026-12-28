@@ -1,16 +1,53 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-nested-designs-1748,
-based on 45a15b77 (#678 merged). Confirm PR state before branching.
-Active source 730829c56f80adb8c9c407336601382b139f6ba4e369e9bca8d3dbf1fcfa2685. No pending candidate.
-Next expand design destinations in the existing homepage manager. Verify
-the actual route coverage of the section defaults, account and dashboard,
-then expose missing owner-supported destinations with their current guards.
-Start with `git grep -n -E "BUILDER_SURFACES|SURFACE_LABELS|builder-surfaces|HomepageManager" -- src/app/admin src/modules/site src/components`.
-Use PostgreSQL visual-studio and a private authenticated design fixture
-on mobocom-app:3000. Expected var/studio-destinations-browser.json.
-Independent fallback implement group keyboard moves using the existing
-selection and transfer owners. See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748 (#680).
+Active source e44fe4b77682183487d9a56b6855914f74c109b0176369b6b4859021bcfd24a5. No pending candidate.
+Next extend nested slide layouts with configurable gap, optional transitions,
+and position navigation using the existing registry, preview and motion guards.
+First confirm PR state then run `git grep -n -E "br-deck|BuilderTabs|slidesD|data-br-reduce" -- src/app/admin/builder src/components/content/builder src/app/builder-render.css src/modules/site/domain/builder.ts`.
+Expected var/studio-slide-effects-browser.json on the retained port 3000 app.
+Independent fallback investigate the public 404 development timing error
+with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
+shows React development flushComponentPerformance passing a negative end
+for SectionPage when Next handles notFound. Do not mask the error.
+
+## Nested slides by device — 2026-12-28
+
+Backup /tmp/studio-pro-VD4yCh. Only generated tsconfig.json differed across
+6,291 files. See var/studio-slide-deck-browser.json and var/studio-slide-deck-doctor.json.
+49 focused builder tests, connected visual-studio and builder-history, Docker
+TypeScript, architecture, security and authenticated Chromium passed. The browser
+used touch emulation with private drafts. No public defaults changed.
+
+## Layer keyboard moves — 2026-12-28
+
+Synced six files with incremental backups listed in var/studio-destinations-sync.log.
+Only generated tsconfig.json differed across 6,291 files. See var/studio-group-keyboard-browser.json
+and var/studio-group-keyboard-doctor.json. 17 tests, PostgreSQL visual-studio and
+builder-history, container TypeScript, architecture and authenticated Chromium passed.
+Final browser used a private page draft and waited for the preview canvas before
+testing keyboard moves. No public defaults changed.
+
+## Archive, search and missing page frames — 2026-12-28
+
+Synced 15 changed files after backup /tmp/studio-pro-rHdaga. Parity across
+6,290 files except generated tsconfig.json. See var/studio-owner-frames-browser.json,
+var/studio-shop-archive-browser.json and var/studio-owner-frames-doctor.json.
+The manager and owner previews passed. Public 404 returned correct controls,
+status and noindex but failed the page-error assertion. PostgreSQL search-editions
+passed after seeding the isolated database's migration-defined movie format.
+See docs/agent/handoffs/VISUAL_SITE_STUDIO.md for the other checks.
+
+## Entry and member area defaults — 2026-12-28
+
+Verified 48 builder cases, PostgreSQL site-identity-homepages, visual-studio,
+builder-history and dashboard-service-ordering, Docker TypeScript, architecture,
+security and authenticated Chromium at port 3000. Receipts in var/studio-destinations-browser.json
+and var/studio-destinations-doctor.json. Scoped axe clean, Doctor 12 warnings.
+Retained /app backed up in /tmp/studio-pro-Sb7NTG and /tmp/studio-pro-1t4Jcw
+before each delta. Only generated tsconfig.json differed across 6,288 files.
+The host compiler has mismatched generated dependencies. Use the container.
+No public defaults changed. See docs/agent/handoffs/VISUAL_SITE_STUDIO.md.
 
 ## Grouped designs and component defaults — 2026-12-28
 

@@ -14,6 +14,10 @@ import {
   canPreviewBuilder, resolvePreviewDoc, resolvePreviewTarget, validPreviewPageId,
 } from '@/modules/site/server/builder-preview-admin'
 import DesignSurface from '@/components/content/builder/DesignSurface'
+import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
+import { docHasSlotWidget } from '@/modules/site/domain/builder'
+import { ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
+import { THEME_TYPE_LABELS } from '@/modules/site/domain/theme-templates'
 import DashboardHome from '@/app/dashboard/OverviewHome'
 import { getServerLocale } from '@/i18n/server'
 import DashboardDesign from '@/app/dashboard/DesignView'
@@ -23,6 +27,12 @@ import AlbumPage from '@/app/music/album/[slug]/detail-view'
 import GamePage from '@/app/games/[slug]/detail-view'
 import SoftwarePage from '@/app/software/[slug]/detail-view'
 import HomeView from '@/modules/site/server/pages/home/page'
+import NotFoundView from '@/app/NotFoundView'
+import SearchView from '@/app/search/SearchView'
+import ProductsPage from '@/modules/catalog/server/pages/products/page'
+import { isStoreEnabled } from '@/modules/catalog/server/storefront'
+import { closedSectionPlugins } from '@/modules/site/server/maintenance'
+import { isModuleEnabled } from '@/extensions/server/modules'
 import BlogPage from '@/modules/site/server/pages/blog/page'
 import PostPage from '@/modules/site/server/pages/blog/[slug]/page'
 import ProductPage from '@/modules/catalog/server/pages/products/[slug]/page'
@@ -113,11 +123,45 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
   const { meta, sample } = target
   const withTemplate: BuilderPreview = { pageId, doc, template: { id: meta.id, type: meta.type, doc } }
   const none = (fa: string, en: string) => <div className="bp-note">{fa}<br />{en}</div>
+  if (meta.type === 'not-found') return <NotFoundView preview={withTemplate} />
+  if (meta.type === 'archive' || meta.type === 'search') {
+    const closed = await closedSectionPlugins()
+    const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id)
+    if (meta.type === 'search' && await available('search')) {
+      return <SearchView preview={withTemplate} searchParams={Promise.resolve({ q: 'موبوکام' })} />
+    }
+    if (meta.type === 'archive') {
+      const includes = meta.conditions.filter(c => c.mode === 'include').map(c => c.target)
+      const allows = (section: 'shop' | 'blog', category: string) =>
+        !meta.conditions.some(c => c.mode === 'exclude' && (c.target === section || c.target === 'all'))
+        && includes.some(t => t === 'all' || t === section || t.startsWith(category))
+      if (allows('blog', 'post-category:') && await available('journal')) {
+        return <BlogPage preview={withTemplate} searchParams={Promise.resolve({ page: '1' })} />
+      }
+      if (allows('shop', 'product-category:') && await available('store') && await isStoreEnabled()) {
+        return <ProductsPage preview={withTemplate} searchParams={Promise.resolve({ sort: 'cheap' })} />
+      }
+    }
+  }
+  const missingEntry = meta.type === 'surface' && meta.surface !== 'dashboard' && meta.surface !== 'account' && !sample
+  if (missingEntry || meta.type === 'archive' || meta.type === 'search') {
+    // Keep an editable canvas even without a public sample. Avoid querying an unrelated item.
+    const locale = await getServerLocale()
+    const title = THEME_TYPE_LABELS[meta.type][locale]
+    const content = missingEntry
+      ? none('نمونهٔ عمومی در دسترس نیست. پس از انتشار محتوا، اطلاعات همین بخش اینجا نمایش داده می‌شود.', 'No public sample is available. Published content will appear here.')
+      : none('در حال حاضر نمونه‌ای از این بخش برای نمایش در دسترس نیست.', 'No public listing is currently available for this design.')
+    if (!doc) return content
+    const design = ownerSurfaceDoc(doc)
+    return <div className="br-surface" data-frame-preview={meta.type}>
+      <BuilderRenderer doc={design} locale={locale} preview values={{ title }} slots={{ 'surface-content': content }} />
+      {!docHasSlotWidget(design, 'surface-content') && content}
+    </div>
+  }
   if (meta.type === 'surface') {
     const props = { params: Promise.resolve({slug: sample || ''}), preview: withTemplate }
     body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
       : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
-      : !sample ? none('برای پیش‌نمایش، ابتدا یک محتوای منتشرشده در این بخش بسازید.', 'Publish an entry in this section first.')
       : meta.surface === 'movie' || meta.surface === 'series' ? <TitlePage {...props} />
       : meta.surface === 'track' ? <TrackPage {...props} />
       : meta.surface === 'album' ? <AlbumPage {...props} />

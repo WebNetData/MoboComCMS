@@ -1,5 +1,104 @@
 # Visual site studio — 2026-11-07
 
+## Responsive nested slides — 2026-12-28
+
+The tabs registry accepts slidesD, slidesT, slidesM and swipe. Existing designs
+show one item with manual navigation, now with directional touch enabled.
+The inspector exposes the settings only for slides. Each edit is undoable.
+A panel keeps its identity as the active index wraps. CSS selects how many
+panels are visible using the 767 and 1024 layout breakpoints. Native controls,
+forms, nested carousels and horizontal scroll regions keep their own gestures.
+No global listener or autoplay was added.
+
+Verified 49 builder and interactive cases, PostgreSQL visual-studio and
+builder-history, container TypeScript, architecture, security and diff checks.
+React Doctor reviewed three components with 12 warnings, no errors and no
+skipped checks. Authenticated Chromium on mobocom-app:3000 saved a private
+draft after switching presentations and exercising undo/redo. Verified the
+visible order across wrap and counts 3/2/2/1/1 at 1440/1024/768/767/390 px,
+a linked design, scoped axe and zero horizontal overflow. Chromium touch
+emulation covered RTL, LTR, vertical movement and opt-out. Physical devices
+and other browser engines still need verification. Removed the test records.
+Revert the slice for previous single-panel behavior. Older editors can omit
+the new optional settings on resave. No migration.
+
+## Keyboard moves for entire groups and selections — 2026-12-28
+
+Structure uses the existing layout tree. Alt + Shift + Up or Down moves the
+immediate parent of a focused widget. Alt + Up or Down on checked blocks
+moves selected runs one sibling per parent. A fully checked group travels
+as one unit, including its descendant groups and responsive grid spans.
+Protected descendants, stale IDs or a blocked run prevent the entire change.
+The editor records one undo entry. Text input undo remains native. Buttons
+offer the same moves and the grouped row describes both shortcuts.
+
+Verified 17 tests in builder-layer-moves and builder-bulk, connected
+visual-studio and builder-history, architecture, Docker TypeScript and diff.
+React Doctor reviewed three components with 12 existing editor advisories
+and zero errors. Independent review prompted the grouped row description.
+Authenticated Chromium on mobocom-app:3000 verified focus, a partial group,
+a whole group, atomic rejection across columns, keyboard undo and redo,
+native search-field undo, autosaved draft, save and reload. The first run
+hit a development reload. The final run waited for the canvas and isolated
+the dev reload socket. After fixing number contrast, scoped axe and overflow
+checks passed at 390 and 1440 px. Removed temporary records. Browser evidence
+for protected slots and hardware screen readers is still open. Revert the
+editor changes to remove these shortcuts. Saved documents keep their order.
+
+## Archive, search and missing page defaults — 2026-12-28
+
+The manager now spans 26 destinations. A shared archive requires both journal
+and shop rights in addition to the manager guards. Theme writes and restores
+also check published archive scope. Category-specific rules survive switching
+and reset. The preview injects the edited template via ThemeFrame. Journal and
+shop use their actual filtered listing routes. Search uses a fixed query with
+search logging, history and requests disabled in the preview. The missing
+page marker is emitted only on the real visitor route. No new storage or routes.
+
+Checked 38 focused builder/archive cases, connected site-identity-homepages,
+visual-studio, builder-history and search-editions. The last passed after adding
+the existing migration's movie format to the isolated test database. Docker
+TypeScript, architecture, security and diff checks passed. React Doctor reviewed
+nine files with no skipped checks, zero errors and 18 advisories.
+Authenticated Chromium on mobocom-app:3000 verified three new seeded drafts,
+cancellation, all three owner previews and a shop-specific draft. Scoped axe
+and width checks passed at 390 and 1440 px. Removed temporary records without
+selecting any public defaults. Public shop, journal and search responded 200.
+The public missing slug returned 404 with noindex and the order link, but the
+clean-console assertion failed in both signed-in and anonymous Chromium.
+The stack points to React Server DOM development flushComponentPerformance
+measuring SectionPage with a negative timestamp. Production behavior unverified.
+Revert this follow-up to restore previous manager and preview behavior. The
+templates remain in the existing index. No data migration.
+
+## Entry and member area defaults — 2026-12-28
+
+The existing homepage manager now offers 23 destinations before permission
+filtering. Six entry types, account and dashboard share the existing surface
+templates. An exact entry rule wins if its document exists. Switching a default
+retires only the prior global assignment. Complex or ambiguous global rules
+require explicit repair in Theme Builder. The manager checks the revision,
+scope, linked document and audit in the same transaction. Theme Builder and
+history recheck the rights to modify the original and proposed surfaces.
+A revision containing advanced code also requires the code permission.
+
+Account and dashboard drafts start separately. Blank drafts honor the selected
+preset. Guard the native content slot against repeated or nested insertion and
+fall back when the frame would hide required content. Dashboard designs must
+retain owner content on both phone and desktop. Archive, search and missing
+page previews show content placement in the editable frame. Full owner samples
+and published-route browser coverage remain open.
+
+Verified 48 builder cases, connected site-identity-homepages, visual-studio,
+builder-history and dashboard-service-ordering, container TypeScript, architecture
+and security checks. React Doctor reviewed seven files with 12 warnings and
+zero errors. Authenticated Chromium on mobocom-app:3000 checked all eight new
+destinations, scoped visibility, draft creation, member previews, three placement
+previews and cancellation. The manager had no scoped axe violations or overflow
+at 390 and 1440 px. No default was changed. Fixtures removed.
+Rollback by reverting the slice. Existing templates and documents remain in
+their current stores and can be managed through Theme Builder.
+
 ## Reusable panels and component defaults — 2026-12-28
 
 The existing tabs block now has three presentations, a localized group name

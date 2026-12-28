@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import BuilderRenderer, { type BuilderSlots } from './BuilderRenderer'
 import { resolveSurfaceTemplate } from '@/modules/site/server/builder-surfaces'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import type { BuilderSurface, BuilderValues } from '@/modules/site/domain/builder-surfaces'
+import { ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 
 export type SurfaceDesign = { surface: BuilderSurface; entryId: number; values?: BuilderValues; preview?: BuilderPreview }
@@ -12,7 +12,7 @@ export default async function DesignSurface({ design, children, locale, slots }:
 }) {
   const template = await resolveSurfaceTemplate(design.surface, design.entryId, design.preview)
   if (!template) return children
-  const doc = template.doc
+  const doc = ownerSurfaceDoc(template.doc, design.surface === 'account')
   return <div className={`br-surface br-surface-${design.surface}`}>
     <BuilderRenderer doc={doc} locale={locale} preview={!!design.preview} values={design.values} slots={{ 'surface-content': children, ...slots }} />
     {design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}

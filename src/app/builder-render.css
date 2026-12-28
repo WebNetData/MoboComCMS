@@ -163,6 +163,11 @@
 .br-fold-item > button > span, .br-deck-nav > button { font-size: 1.3rem; line-height: 1; }
 .br-fold-item > button.is-on, .br-deck-nav > button:hover { background: color-mix(in srgb, var(--primary) 11%, transparent); }
 .br-fold-item > .br-tabs-panel { padding: .85rem 1rem; }
+.br-deck-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1rem; }
+.br-deck-track > .br-tabs-panel { overflow-wrap: anywhere; }
+@media (width >= 1025px) { .br-deck-track > [data-hide-desktop] { display: none; } }
+@media (767px < width < 1025px) { .br-deck-track > [data-hide-tablet] { display: none; } }
+@media (width <= 767px) { .br-deck-track > [data-hide-mobile] { display: none; } }
 .br-deck-nav { display: flex; align-items: center; gap: .5rem; padding: 5px; }
 .br-deck-nav > button { flex: 0 0 44px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); }
 .br-deck-nav > button:dir(rtl) span { transform: scaleX(-1); }

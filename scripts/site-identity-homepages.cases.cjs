@@ -1,5 +1,55 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),load=require('./connected-source-loader.cjs')()
 const identity=load('src/modules/site/domain/site-identity.ts'),builder=load('src/modules/site/domain/builder.ts')
+test('surface defaults are isolated from landing slugs and keep one usable owner slot',()=>{
+ const {DESIGN_DESTINATIONS,PAGE_DESTINATIONS,atDestination,destinationPlacement}=load('src/modules/site/domain/page-destinations.ts')
+ const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')
+ const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
+ const {BUILTIN_SECTIONS}=load('src/modules/site/domain/theme-templates.ts')
+ assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+3)
+ for(const type of ['archive','search','not-found']){
+  const target=DESIGN_DESTINATIONS.find(d=>d.ownerFrame===type)
+  assert.throws(()=>destinationPlacement(target))
+  assert(atDestination({type,conditions:[{mode:'include',target:'all'}]},target))
+  assert(!atDestination({type,conditions:[{mode:'include',target:'blog'}]},target))
+ }
+ for(const surface of BUILDER_SURFACES){
+  const target=DESIGN_DESTINATIONS.find(d=>d.surface===surface)
+  const base={type:'surface',surface,conditions:[{mode:'include',target:'all'}]}
+  assert.ok(atDestination(base,target))
+  assert(!atDestination({...base,conditions:[...base.conditions,{mode:'exclude',target:'entry:7'}]},target))
+  assert(!BUILTIN_SECTIONS.has(target.id))
+  assert.throws(()=>destinationPlacement(target))
+  const design=builder.validateBuilderDoc(SURFACE_PRESETS.find(p=>p.id===surfacePreset(surface)).doc)
+  if(surface==='dashboard')assert(hasDashboardContent(design))
+  else assert(builder.docHasSlotWidget(design,'surface-content'))
+ }
+ const account=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-account').doc)
+ const body=account.sections[0].columns[0]
+ body.widgets.push(builder.createWidget('surface-content'))
+ const slots=doc=>doc.sections[0].columns[0].widgets.filter(w=>w.type==='surface-content')
+ assert.equal(slots(ownerSurfaceDoc(account)).length,1)
+ assert.equal(slots(account).length,2)
+ body.adv={opacity:0}
+ assert.equal(slots(ownerSurfaceDoc(account,true)).length,0,'account tools escape an invisible wrapper')
+ body.adv={customCss:'display:none'}
+ assert.equal(slots(ownerSurfaceDoc(account,true)).length,0)
+ delete body.adv
+ body.widgets[0].style.hideOn='mobile'
+ assert.equal(slots(ownerSurfaceDoc(account))[0].id,body.widgets[1].id)
+ account.sections[0].style.hideOn='desktop'
+ assert.equal(slots(ownerSurfaceDoc(account)).length,0,'hidden placements defer to the normal body')
+ const {dashboardSurfaceDoc}=load('src/modules/site/domain/builder-surfaces.ts')
+ assert(!hasDashboardContent(account))
+ account.sections[0].style.hideOn='none'
+ body.widgets.push(builder.createWidget('dashboard-part'))
+ assert.equal(dashboardSurfaceDoc(account).sections[0].columns[0].widgets.length,1)
+ body.widgets=body.widgets.filter(w=>w.type==='dashboard-part')
+ body.widgets[0].style.hideOn='mobile'
+ assert(!hasDashboardContent(account))
+ body.widgets.push(builder.createWidget('dashboard-part'))
+ body.widgets[1].style.hideOn='desktop'
+ assert(hasDashboardContent(account))
+})
 test('site identity keeps legacy icons and rejects executable, credentialed or malformed icon settings',()=>{
  assert.deepEqual(identity.siteIcons().icon,'/favicon.svg');assert.equal(identity.appIcons().length,3)
  for(const value of ['javascript:alert(1)','data:image/svg+xml,abc','//evil.test/a.png','https://u:p@evil.test/a.png','#icon','/a\\b.png','https://evil.test/\nicon'])assert.equal(identity.validSiteIdentity({favicon:value}),false)

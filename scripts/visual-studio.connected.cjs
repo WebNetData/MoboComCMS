@@ -293,6 +293,24 @@ async function main(){
   await themes.updateThemeTemplate(movie.body.template.id,{status:'published',conditions:[{mode:'include',target:'entry:7'}]})
   assert.ok(await surface.resolveSurfaceTemplate('movie',7));assert.equal(await surface.resolveSurfaceTemplate('movie',8),null);assert.equal(await surface.resolveSurfaceTemplate('series',7),null)
   const duplicate=await themes.duplicateThemeTemplate(movie.body.template.id);templateIds.push(duplicate.id);assert.equal(duplicate.surface,'movie');assert.equal(duplicate.status,'draft')
+  const history=load('src/modules/content/server/http/history.ts')
+  const movieId=movie.body.template.id
+  await builder.saveBuilderDoc(movieId,injected,owner)
+  const scripted=await db.contentRevision.findFirstOrThrow({where:{entityType:builder.builderHistoryType(movieId)},orderBy:{version:'desc'}})
+  await builder.saveBuilderDoc(movieId,d1,owner)
+  const movieRevision=(await builder.readBuilderState(movieId)).revision
+  // Settings alone can author drafts but cannot alter an active section template.
+  await db.role.update({where:{id:role.id},data:{permissions:'dashboard.view,cms.pages,settings.manage'}})
+  viewer=editor
+  assert.equal((await call(history.POST_history,'POST','/api/admin/history',{type:scripted.entityType,id:1,version:scripted.version})).status,403)
+  assert.equal((await builder.readBuilderState(movieId)).revision,movieRevision)
+  assert.equal((await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:duplicate.id,status:'published'})).status,403)
+  assert.equal((await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:movieId,status:'draft'})).status,403)
+  assert.equal((await call(themeApi.DELETE,'DELETE','/api/admin/theme-templates?id='+movieId)).status,403)
+  assert.equal((await call(api.PUT,'PUT',path,{pageId:movieId,doc:d2})).status,403)
+  assert.equal((await surface.resolveSurfaceTemplate('movie',7)).meta.id,movieId)
+  viewer=owner
+  await db.role.update({where:{id:role.id},data:{permissions:role.permissions}})
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})
