@@ -23,8 +23,11 @@ import { useBuilderLivePreview } from './use-live-preview'
 import './studio.css'
 import { ensureTemplateForms } from './template-forms'
 import LayerTools from './LayerTools'
-import { layerShortcut, selectedLayer } from './productivity'
+import { layerShortcut, readStyleClipboard, selectedLayer, STYLE_CLIPBOARD_KEY } from './productivity'
 import { useLayerTools } from './use-layer-tools'
+import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-context'
+import { applyBulkAction, type BulkAction } from './bulk-operations'
+import { BulkToolbar } from './bulk-toolbar'
 
 type Meta = { title: string; titleEn: string; path: string; status?: string }
 
@@ -175,6 +178,42 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const layerTools = useLayerTools({ docRef, selRef, onChange, notice: setMessage, L })
   const runLayerCommand = layerTools.run
   const layer = selectedLayer(doc, sel)
+  const startBulkEditing = useCallback(() => {
+    setDrag(null)
+    const narrow = window.matchMedia('(max-width: 900px)').matches
+    setPanels({ left: true, right: !narrow })
+  }, [])
+  const { context: bulk, setSelected: setBulkSelected } = useBulkSelectionState(doc, startBulkEditing)
+
+  function applyBatch(action: BulkAction) {
+    if (!docRef.current || !bulk.active) return
+    const result = applyBulkAction(docRef.current, bulk.selected, action)
+    if ('error' in result) {
+      const notice = {
+        empty: L('Select one or more blocks first.', 'ابتدا یک یا چند بلوک را انتخاب کنید.'),
+        stale: L('The selected blocks have changed. Select them again.', 'بلوک‌های انتخاب‌شده تغییر کرده‌اند. دوباره انتخاب کنید.'),
+        parent: L('Select blocks in the same column and container.', 'بلوک‌ها را از یک ستون و یک کانتینر انتخاب کنید.'),
+        target: L('Choose an existing destination column.', 'یکی از ستون‌های موجود را برای مقصد انتخاب کنید.'),
+        limits: L('The edit would exceed this document’s limits.', 'این ویرایش از محدودیت‌های سند بیشتر می‌شود.'),
+      }
+      setMessage(notice[result.error])
+      return
+    }
+    if (result.doc === docRef.current) {
+      setMessage(L('The selected blocks already match.', 'بلوک‌های انتخاب‌شده از قبل این تنظیم را دارند.'))
+      return
+    }
+    onChange(result.doc, undefined, true)
+    setBulkSelected(result.selection)
+    setMessage(L('Batch edit applied.', 'ویرایش گروهی انجام شد.'))
+  }
+
+  function readBatchStyle() {
+    let style
+    try { style = readStyleClipboard(window.localStorage.getItem(STYLE_CLIPBOARD_KEY)) } catch {}
+    if (!style) setMessage(L('Copy an advanced style first.', 'ابتدا یک استایل پیشرفته کپی کنید.'))
+    return style
+  }
 
   const undo = useCallback(() => {
     const previous = past[past.length - 1]
@@ -234,7 +273,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow) return
       const data = event.data as {
         pageId?: string; source?: string; type?: string; sectionId?: string | null; columnId?: string | null; widgetId?: string | null
-        fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number
+        fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number; parent?: string | null
         widgetType?: string; columns?: number; key?: string; shift?: boolean
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
@@ -248,12 +287,13 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const current = docRef.current
       if (!current) return
       const index = typeof data.index === 'number' && Number.isFinite(data.index) ? data.index : undefined
+      const parent = typeof data.parent === 'string' || data.parent === null ? data.parent : undefined
       if (data.type === 'move-widget') {
         const { widgetId, sectionId, columnId } = data
         if (!widgetId || !sectionId || !columnId) return
         const source = locateWidget(current, widgetId)
         if (!source) return
-        const result = moveWidget(current, source, { sectionId, columnId, index })
+        const result = moveWidget(current, source, { sectionId, columnId, index, parent })
         onChange(result.doc, result.sel)
         return
       }
@@ -261,7 +301,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         const type = WIDGET_TYPES.find((entry) => entry === data.widgetType)
         if (!type) return
         if (data.sectionId && data.columnId && current.sections.some((section) => section.id === data.sectionId)) {
-          const result = addWidget(current, data.sectionId, data.columnId, type, index)
+          const result = addWidget(current, data.sectionId, data.columnId, type, index, parent)
           onChange(result.doc, result.sel)
         } else {
           const created = addSectionOp(current, 1)
@@ -372,7 +412,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
       if (!isTyping(event.target)) {
-        const command = layerShortcut(event)
+        const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
         if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.isComposing
           && !event.repeat && event.code === 'KeyF' && docRef.current?.mode === 'builder') {
@@ -391,7 +431,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [save, undo, redo, showTemplates, showKit, runLayerCommand, findLayer])
+  }, [save, undo, redo, showTemplates, showKit, runLayerCommand, findLayer, bulk.active])
 
   useEffect(() => {
     const onBefore = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = '' } }
@@ -472,7 +512,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }
 
   const title = fa ? meta?.title : meta?.titleEn
-  const setMode = (mode: BuilderDoc['mode']) => { if (mode !== doc.mode) onChange({ ...doc, mode }, sel) }
+  const setMode = (mode: BuilderDoc['mode']) => {
+    if (mode === doc.mode) return
+    if (mode === 'code') bulk.setActive(false)
+    onChange({ ...doc, mode }, sel)
+  }
   const setChrome = (part: 'header' | 'footer', value: string) => {
     const layout = { ...doc.layout, header: doc.layout?.header ?? 'default', footer: doc.layout?.footer ?? 'default', [part]: value }
     onChange({ ...doc, layout: layout as BuilderDoc['layout'] }, sel)
@@ -490,7 +534,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     onChange({ ...doc, layout: { header: rest.header ?? 'default', footer: rest.footer ?? 'default', ...(value ? { postStyle: value } : {}) } }, sel)
   }
 
-  return <div className="builder-workspace">
+  return <BulkSelectionContext.Provider value={bulk}><div className="builder-workspace">
     <header className="builder-head">
       <div>
         <Link href={back.href} className="muted text-sm">← {L(...back.label)}</Link>
@@ -520,7 +564,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.left ? '' : ' is-on'}`}
           aria-label={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
           title={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
-          onClick={() => setPanels((previous) => ({ ...previous, left: !previous.left }))}
+          onClick={() => setPanels(previous => ({
+            ...previous,
+            left: !previous.left,
+            ...(bulk.active && !previous.left && window.matchMedia('(max-width: 900px)').matches ? { right: false } : {}),
+          }))}
         >{L('◦ Blocks', '◦ بلوک‌ها')}</button>
         {doc.mode === 'builder' && <button type="button" className="btn btn-ghost btn-sm"
           aria-keyshortcuts="Alt+Shift+F" title="Alt+Shift+F" onClick={findLayer}>
@@ -531,8 +579,16 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.right ? '' : ' is-on'}`}
           aria-label={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
           title={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
-          onClick={() => setPanels((previous) => ({ ...previous, right: !previous.right }))}
+          onClick={() => setPanels(previous => ({
+            ...previous,
+            right: !previous.right,
+            ...(bulk.active && !previous.right && window.matchMedia('(max-width: 900px)').matches ? { left: false } : {}),
+          }))}
         >{L('◧ Settings', '◧ تنظیمات')}</button>
+        {bulk.active && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={panels.right}
+          onClick={() => setPanels(current => ({ left: window.matchMedia('(max-width: 900px)').matches ? false : current.left, right: true }))}>
+          {L('Open batch actions', 'اقدام‌های ویرایش گروهی')}
+        </button>}
         {templateKind === 'post' && doc.mode === 'builder' && postStyles.length > 0 && (
           <label className="bld-post-tpl" title={L('The magazine page style this article template wears', 'استایل صفحهٔ نوشته‌ای که این قالب می‌پوشد')}>
             <span>{L('Article style', 'استایل نوشته')}</span>
@@ -572,7 +628,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         {meta?.path && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? previewSrc : meta.path} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
         {meta?.status && /^\d+$/.test(pageId) && <Link className="btn btn-ghost" href={`/admin/pages?edit=${pageId}`}>{L('Publication & page settings', 'انتشار و تنظیمات صفحه')}</Link>}
         <Link className="btn btn-ghost" href={`/admin/history?type=${encodeURIComponent(`builder:${pageId}`)}&id=1`} title={L('Every saved version of this design; an earlier one can be put back', 'هر نسخهٔ ذخیره‌شدهٔ این طرح؛ می‌توانید نسخهٔ قبلی را برگردانید')}>{L('History', 'تاریخچه')}</Link>
-        {layer && sel && <LayerTools {...layerTools}
+        {layer && sel && !bulk.active && <LayerTools {...layerTools}
           layer={sel.kind === 'section' ? L('Section', 'بخش') : sel.kind === 'column' ? L('Column', 'ستون') : L('Block', 'بلوک')}
           L={L} canCopy={!!layer.advanced} canDuplicate={layer.canDuplicate !== false} visibility={layer.visibility} />}
 
@@ -638,14 +694,15 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           )
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
-      <Inspector
+      {bulk.active ? <BulkToolbar doc={doc} count={bulk.selected.size} L={L}
+        onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}
         onBusy={setUploading}
         onChange={onChange}
         onDuplicate={duplicateSelection}
         onRemove={removeSelection}
-      />
+      />}
     </div>
     <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={(text) => { setMessage(text); refreshPreview() }} />
     <TemplatesPanel
@@ -659,5 +716,5 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       onInsert={(sections) => { const result = insertSections(doc, sections); onChange(result.doc, result.sel) }}
       onNotice={setMessage}
     />
-  </div>
+  </div></BulkSelectionContext.Provider>
 }

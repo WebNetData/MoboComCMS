@@ -1,5 +1,46 @@
 # Visual site studio — 2026-11-07
 
+## Nested responsive layouts and multi-select editing — 2026-12-28
+
+A column or group can now use a responsive grid. Set widths separately on
+desktop, tablet and phone, span rows and columns, and combine stacked, row and
+grid groups. The Editorial grid starter includes two live journal stories.
+Multi-select in Layers groups, aligns, pastes advanced styles, duplicates or
+moves blocks in one undo step. Keyboard selection and filtering work together.
+
+The existing column still owns its widgets. Group references stay local to it.
+The normalizer limits nesting to three levels, removes empty groups and
+rejects invalid ancestry. Moving blocks keeps reading order. Protected owner
+content stays outside batch actions. The editor and public renderer share the
+layout component. No new dependency or database migration.
+
+### Verification
+
+- 55 focused tests passed, including a no-op drop preserving group membership
+  and dissolving an outer group preserving an inner grid span.
+- Full TypeScript and architecture checks passed. React Doctor scanned eight
+  changed TSX files with zero errors and 19 warnings about complexity, effects,
+  fetch handling and form labels in the editor and inspector.
+- PostgreSQL passed visual-studio, builder-history and site-identity-homepages
+  on an isolated fixture. The checks include preserving nested designs and
+  rejecting script writes from a pages-only editor in drafts and saved designs.
+- Authenticated Chromium on the existing mobocom-app at port 3000 exercised a
+  temporary draft. Selected two blocks, aligned, grouped, duplicated, undid
+  duplication, edited nested layout and appearance, selected through preview,
+  saved and reopened the private preview. The outer grid rendered 4, 2 and 1
+  columns at 1440, 820 and 390 px. The first block spanned 3, 1 and 1 tracks.
+  No horizontal overflow or page errors. Scoped axe WCAG A/AA checks found
+  no violations in the tested controls and previews. The fixture was removed.
+  No owner placement or public default changed.
+
+### Limits and rollback
+
+The browser run covered a private draft. Public placements, all routes, touch
+editing and the full add-on comparison remain open. The capability matrix in
+docs/specs/visual-site-studio tracks the remaining scenarios. Restore earlier
+design revisions or dissolve groups and switch grids to stacks before reverting
+to an older editor that would discard layout metadata on save.
+
 ## Reusable listing cards and server paging — 2026-12-28
 
 The existing live journal and shop blocks accept a saved single section or a

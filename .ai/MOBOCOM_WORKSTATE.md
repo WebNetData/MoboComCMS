@@ -1,3 +1,22 @@
+## Visual studio continuation — 2026-12-28
+
+Work in `.mobocom/perf-platform-1748`, branch `feat/studio-layout-1748` from
+d11b3831 (#673 merged). Next, protect concurrent design drafts and provide
+conflict recovery. Start with `git grep -n expectedRevision -- src/app/admin/builder src/app/api/admin/page-builder src/app/api/admin/builder`.
+Trace preview writes and recovery on page changes before editing. Expected
+receipt var/recovery-browser.json for two editors and one temporary page.
+Independent fallback inspect keyboard reordering and slot protection.
+Active reviewed source 536581c245eb4c80acd8edb2b1dff5d5d0aa1d3933175ada10c90cbc88d9f12c.
+No pending candidate.
+
+## Nested layout evidence — 2026-12-28
+
+55 tests, architecture, full container TypeScript, PostgreSQL visual-studio,
+builder-history and site-identity-homepages passed. 6262 runtime files compared,
+only Next-managed tsconfig differed. Authenticated browser and scoped axe
+passed at three widths. See var/layout-browser.json and VISUAL_SITE_STUDIO.md.
+React Doctor reported 19 warnings and zero errors. No public defaults changed.
+
 ## Professional builder continuation — 2026-12-28
 
 Active, branch `feat/studio-pro-1748`, directory `.mobocom/perf-platform-1748`.

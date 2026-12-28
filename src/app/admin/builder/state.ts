@@ -1,3 +1,4 @@
+import { canNest, compactContainers } from '@/modules/site/domain/builder-layout'
 import {
   createSection, createWidget, cloneSections,
   type BuilderColumn, type BuilderDoc, type BuilderSection, type BuilderWidget, type WidgetStyle, type WidgetType,
@@ -25,7 +26,7 @@ function mapSections(doc: BuilderDoc, sectionId: string, fn: (section: BuilderSe
 }
 
 function mapColumns(section: BuilderSection, columnId: string, fn: (column: BuilderColumn) => BuilderColumn): BuilderSection {
-  return { ...section, columns: section.columns.map((column) => (column.id === columnId ? fn(column) : column)) }
+  return { ...section, columns: section.columns.map((column) => (column.id === columnId ? compactContainers(fn(column)) : column)) }
 }
 
 export function patchSection(doc: BuilderDoc, sectionId: string, patch: Partial<BuilderSection>): BuilderDoc {
@@ -71,11 +72,13 @@ export function removeColumn(doc: BuilderDoc, sectionId: string, columnId: strin
   })
 }
 
-export function addWidget(doc: BuilderDoc, sectionId: string, columnId: string, type: WidgetType, at?: number): { doc: BuilderDoc; sel: Sel } {
+export function addWidget(doc: BuilderDoc, sectionId: string, columnId: string, type: WidgetType, at?: number, parent?: string | null): { doc: BuilderDoc; sel: Sel } {
   const widget = createWidget(type)
   const next = mapSections(doc, sectionId, (section) =>
     mapColumns(section, columnId, (column) => {
       const widgets = [...column.widgets]
+      const group = parent === undefined && at !== undefined ? widgets[at]?.containerId : parent
+      if (group && canNest(type) && column.containers?.some(g => g.id === group)) widget.containerId = group
       widgets.splice(at === undefined ? widgets.length : at, 0, widget)
       return { ...column, widgets }
     }))
@@ -181,7 +184,8 @@ export function nudgeWidget(doc: BuilderDoc, ref: WidgetRef, delta: -1 | 1): Bui
       if (from < 0 || to < 0 || to >= column.widgets.length) return column
       const widgets = [...column.widgets]
       const [moved] = widgets.splice(from, 1)
-      widgets.splice(to, 0, moved)
+      const neighbor = column.widgets[to]
+      widgets.splice(to, 0, { ...moved, containerId: canNest(moved.type) ? neighbor.containerId : undefined })
       return { ...column, widgets }
     }))
 }
@@ -214,7 +218,7 @@ export function insertSectionAt(doc: BuilderDoc, columns: number, beforeId: stri
   return { doc: { ...doc, sections }, sel: { kind: 'section', sectionId: section.id } }
 }
 
-export function moveWidget(doc: BuilderDoc, from: WidgetRef, to: { sectionId: string; columnId: string; index?: number }): { doc: BuilderDoc; sel: Sel } {
+export function moveWidget(doc: BuilderDoc, from: WidgetRef, to: { sectionId: string; columnId: string; index?: number; parent?: string | null }): { doc: BuilderDoc; sel: Sel } {
   const source = getWidget(doc, from)
   if (!source) return { doc, sel: { kind: 'section', sectionId: from.sectionId } }
   const targetColumn = getSection(doc, to.sectionId)?.columns.find((column) => column.id === to.columnId)
@@ -222,11 +226,15 @@ export function moveWidget(doc: BuilderDoc, from: WidgetRef, to: { sectionId: st
   const sameColumn = from.sectionId === to.sectionId && from.columnId === to.columnId
   let index = to.index
   if (index === undefined) index = sameColumn ? targetColumn.widgets.findIndex((widget) => widget.id === from.widgetId) : targetColumn.widgets.length
-  const stripped = removeWidget(doc, from)
+  if (sameColumn && targetColumn.widgets[index]?.id === source.id) return { doc, sel: { kind: 'widget', ...from } }
+  const stripped = sameColumn ? doc : removeWidget(doc, from)
   const next = mapSections(stripped, to.sectionId, (section) =>
     mapColumns(section, to.columnId, (column) => {
-      const widgets = [...column.widgets]
-      widgets.splice(Math.max(0, Math.min(widgets.length, index)), 0, source)
+      const widgets = column.widgets.filter(widget => widget.id !== source.id)
+      const target = Math.max(0, Math.min(widgets.length, index))
+      const group = to.parent === undefined ? widgets[target]?.containerId : to.parent
+      const containerId = canNest(source.type) && group && column.containers?.some(g => g.id === group) ? group : undefined
+      widgets.splice(target, 0, { ...source, containerId })
       return { ...column, widgets }
     }))
   return { doc: next, sel: { kind: 'widget', sectionId: to.sectionId, columnId: to.columnId, widgetId: source.id } }

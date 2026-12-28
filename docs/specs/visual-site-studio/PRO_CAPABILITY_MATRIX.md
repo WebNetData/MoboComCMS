@@ -15,6 +15,11 @@ until a published design works under its owning module's real rules.
 - [Ultimate Addons Posts](https://ultimateelementor.com/docs/posts-widget/) adds
   masonry, carousel, featured arrangements, numbered paging and infinite scroll to
   the comparison. These layouts and navigation modes remain separate acceptance items.
+- Compare [grid containers](https://elementor.com/help/create-a-grid-container/),
+  [spanning](https://elementor.com/help/span-content-over-multiple-cells-in-a-grid-layout/),
+  [multi-select](https://elementor.com/help/multi-select-feature/) and
+  [nested layouts](https://elementor.com/help/identical-elements-nested-containers/)
+  as separate authoring tasks.
 - [Essential Addons](https://essential-addons.com/) includes interactive images,
   filterable galleries, navigation, comparison, forms and marketing widgets.
 - [JetEngine](https://crocoblock.com/plugins/jetengine/) covers data relationships,
@@ -30,8 +35,8 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. | Nested containers and multi-selection, cross-page transfer, global component instances with controlled overrides, complete keyboard reordering and conflict recovery. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. | Additional breakpoints, visual grid tracks and spanning, container-aware sizing, sticky and motion parity across all device sizes. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. | Cross-page transfer, global component instances with controlled overrides, complete keyboard reordering and conflict recovery. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, sticky and motion parity across all device sizes. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -40,6 +45,23 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Nested layouts and batch edits
+
+1. In Structure, choose a column and set Direction to Grid. Set the number of
+   tracks independently for desktop, tablet and phone (up to 12, 8 and 4).
+   Select a block to set its width in tracks and height in rows. A block never
+   spans more tracks than the parent provides at that width.
+2. Use Multi-select to group sibling blocks, align them, paste advanced style,
+   duplicate or move to the end of a chosen column. Each operation has one undo
+   step. Owner-rendered slots and member dashboard parts stay outside batches.
+3. Select a member to configure the group. Containers support stacked, row and
+   grid layouts with spacing and surfaces. Wrap again to nest up to three levels.
+   Move a member out or dissolve a container to keep its contents. Container
+   membership belongs to one column. Moving across columns leaves the original
+   group behind. A column can contain up to 12 blocks and 12 groups.
+4. Insert **Editorial grid** for a responsive journal introduction with grouped
+   actions and two live stories. Check the preview at all three device widths.
 
 ## Loop design and navigation
 

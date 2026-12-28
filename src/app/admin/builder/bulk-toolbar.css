@@ -1,0 +1,16 @@
+.bld-bulk-toolbar { display: grid; align-content: start; gap: .75rem; min-inline-size: 0; overflow: auto; }
+.bld-bulk-toolbar > header { display: flex; gap: .5rem; align-items: start; flex-wrap: wrap; justify-content: space-between; }
+.bld-bulk-toolbar h2, .bld-bulk-toolbar p { margin: 0; }
+.bld-bulk-toolbar p { color: var(--muted); font-size: .8125rem; }
+.bld-bulk-toolbar button { min-block-size: 36px; max-inline-size: 100%; white-space: normal; }
+.bld-bulk-actions { display: flex; flex-wrap: wrap; gap: .375rem; }
+.bld-bulk-align { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.bld-bulk-align legend { margin-block-end: .375rem; padding: 0; font-size: .8125rem; }
+.bld-bulk-move, .bld-bulk-move label { display: grid; align-items: start; justify-items: start; gap: .375rem; }
+.bld-bulk-move label { width: 100%; }
+.bld-bulk-move label span { font-size: .8125rem; }
+.bld-bulk-move select { width: 100%; min-inline-size: 0; }
+.bld-bulk-toolbar :is(button, select):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}

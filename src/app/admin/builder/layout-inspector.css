@@ -1,0 +1,12 @@
+.bld-layout-tools,.bld-nest[open]{display:grid;gap:.8rem;min-inline-size:0}
+.bld-tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;border:0;padding:0;min-inline-size:0;margin:0}
+.bld-tracks legend{padding:0;margin-block-end:.6rem;font-weight:600}
+.bld-tracks label{display:grid;min-inline-size:0;gap:.35rem;font-size:.8rem}
+.bld-tracks .select{min-inline-size:0;padding-inline:.5rem 1.4rem;min-block-size:40px}
+.bld-track-map{display:flex;gap:2px;block-size:.6rem}
+.bld-track-map i{flex:1;background:var(--primary);border-radius:2px}
+.bld-nest{padding:.75rem;border:1px solid var(--border);border-radius:12px;min-inline-size:0}
+.bld-nest summary{cursor:pointer;overflow-wrap:anywhere;font-weight:600;line-height:2}
+.bld-nest[open] summary{margin-block-end:.65rem}
+.bld-nest input[type=range]{inline-size:100%;accent-color:var(--primary)}
+.bld-layout-tools :is(input,select,button,summary):focus-visible,.bld-tracks select:focus-visible{outline:2px solid var(--text);outline-offset:3px}

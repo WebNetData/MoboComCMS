@@ -1,3 +1,4 @@
+import { DEFAULT_LAYOUT } from './builder-layout'
 import type { BundledTemplate } from './builder-templates'
 import { center, col, doc, fx, sec, w } from './builder-template-kit'
 
@@ -14,7 +15,33 @@ const field = (name: string, as = 'p') => w('dynamic-value', { field: name, as }
 const title = () => fx(field('title', 'h3'), { fontSize: 21, fontSizeM: 18, fontWeight: 800 })
 const caption = (name: string) => fx(field(name), { fontSize: 14, fontWeight: 500 })
 
+function editorialGrid() {
+  const section = sec([col([
+    { ...fx(w('heading', { level: 'h2', text: 'از تحریریه', textEn: 'From the editors' }),
+      { fontSize: 36, fontSizeM: 26, fontWeight: 800 }), containerId: 'lead' },
+    { ...w('text', { html: '<p>گزارش‌ها و راهنماهای تازه را در مجله بخوانید.</p>', htmlEn: '<p>Explore recent features and guides in the journal.</p>' }), containerId: 'lead' },
+    { ...w('button', { label: 'رفتن به مجله', labelEn: 'Read the journal', href: '/blog' }), containerId: 'links' },
+    { ...w('share-tools', { label: 'اشتراک‌گذاری', labelEn: 'Share' }), containerId: 'links' },
+    w('posts', { limit: '2', columnsD: '1', columnsT: '1', columnsM: '1', cardId: 'loop-brief', sort: 'latest' }),
+  ])], { paddingY: 36 })
+  const column = section.columns[0]
+  column.layout = { ...DEFAULT_LAYOUT, dir: 'grid', tracks: { desktop: 5, tablet: 2, mobile: 1 } }
+  column.containers = [
+    { id: 'lead', name: 'معرفی مجله', layout: { ...DEFAULT_LAYOUT, justify: 'center' }, tone: 'accent', inset: 24, radius: 24,
+      span: { desktop: 3, tablet: 1, mobile: 1, rows: 1 } },
+    { id: 'links', parentId: 'lead', name: 'پیوندها', layout: { ...DEFAULT_LAYOUT, dir: 'row', wrap: true, gap: 'sm', align: 'center' }, tone: 'none', inset: 0, radius: 0 },
+  ]
+  column.widgets[4].span = { desktop: 2, tablet: 1, mobile: 1, rows: 1 }
+  return doc([section])
+}
+
 export const INTERACTIVE_SECTIONS: BundledTemplate[] = [
+  {
+    id: 'editorial-grid', module: 'journal', fa: 'ویترین شبکه‌ای مجله', en: 'Editorial grid',
+    descFa: 'معرفی، پیوندها و آخرین مطالب با چیدمان متناسب با دستگاه',
+    descEn: 'An introduction, nested actions and recent stories with responsive tracks.',
+    doc: editorialGrid(),
+  },
   {
     id: 'loop-feature', fa: 'کارت تصویری', en: 'Feature card',
     descFa: 'تصویر، دسته، عنوان و تاریخ یا قیمت', descEn: 'Cover, category, headline and date or price',
