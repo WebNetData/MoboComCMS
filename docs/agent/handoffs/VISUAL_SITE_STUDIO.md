@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Marker appearance and anchored details — 2026-12-28
+
+Each existing hotspot row accepts an optional marker mode, site icon,
+localized short labels and preferred detail side. The inspector uses the
+36 BOX_ICONS and mirrors the marker on its placement canvases. The
+validator preserves string coordinates and links, normalizes options only
+for this widget, and keeps inactive valid labels/icons for future edits.
+Text extraction includes the active short label. Unknown styles use the
+existing numbered caption. Switching to a blank label shows a number.
+
+Standalone ImagePoints uses one caption for the active item. On explicit
+activation, a disclosure can float inside the picture. The layout helper
+uses local CSS pixels, accounts for label width and edge clamping, and
+tries available space on other sides. It returns to flow below 520px or
+when space or observation support is insufficient. ResizeObserver tracks
+the open panel, marker and picture. Keyboard activation focuses the
+details. Escape or the close button returns focus. The existing safeHref
+boundary and plain text remain in force. No new script, database or API.
+
+45 tests, visual-studio PostgreSQL, container TypeScript, architecture,
+security and diff checks passed. React Doctor reviewed six files with
+three ordinal-key warnings and no errors. Compared 6,285 inputs against
+mobocom-app with only generated tsconfig.json differing.
+
+Authenticated Chromium on localhost:3000 saved a star icon and two-language
+label, checked a second legacy instance and the unmodified number default,
+and verified opposite edge flips at 1440. At 390 both panels moved below
+the image with zero horizontal overflow. Resizing restored the anchor.
+Enter, Tab to the existing link, Escape and focus return, touch emulation,
+outside dismissal and four scoped axe checks passed. The first run lost
+selection during dev reload. The completed run had no page errors.
+Temporary account and draft removed. No public defaults changed.
+
+Physical devices, other engines, remote icon uploads, dynamic values and
+hover-triggered cards are outside this evidence. Reset to number and
+caption or revert this slice. Previous clients ignore presentation fields.
+See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md for the workflow.
+
 ## Image point placement — 2026-12-28
 
 The existing hotspots widget now has an inspector canvas and a larger

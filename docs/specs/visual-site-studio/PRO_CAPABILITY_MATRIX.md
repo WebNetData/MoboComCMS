@@ -49,7 +49,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points, reusable template switch, modal and off-canvas panels. | Configurable pin icons, tooltip placement, dynamic point content, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. | Dynamic point content, separate hover interactions, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
@@ -73,6 +73,24 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 4. Save the document, then compare desktop, tablet and phone. Numbered
    points use the existing localized detail and link. The editor does not
    add scripts, public overlays or an external image proxy.
+
+## Image point appearance and details
+
+1. Select the point, open **Point appearance** and choose number, icon or
+   short label. Pick from the existing 36 site icons. Localized labels use
+   the alternate language when one is blank and show a number if both
+   are empty. The visible text may be shortened to fit a 128px marker.
+2. Keep the existing caption or choose automatic placement or a physical
+   side. On images at least 520 CSS pixels wide, a card fits on the chosen
+   side or tries another direction. If no side fits, it stays below the
+   image. The size of the picture, including its column, governs placement.
+3. In standalone preview, activate a point with a click, tap or Enter.
+   Press Tab to reach its link after keyboard activation. Escape and the
+   close button return focus to the trigger. A pointer press outside the
+   figure dismisses its open panel. Test a second instance separately.
+4. Save and reopen. The numbered caption remains the default. Changing
+   modes preserves valid labels and icons while only the displayed label
+   contributes to extracted text. No raw HTML or remote icon source is used.
 
 ## Motion timing
 

@@ -1,4 +1,4 @@
-import { HOTSPOT_LIMIT } from './builder-hotspots'
+import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
   COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
   type LayoutContainer, type ColumnLayout, type GridSpan,
@@ -284,7 +284,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
 
 export type JsonItem = Record<string, string>
 
-function validateItems(rule: number, raw: string): string {
+function validateItems(rule: number, raw: string, type: WidgetType): string {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '[]') } catch { throw new Error('Invalid items list') }
   if (!Array.isArray(parsed) || parsed.length > rule) throw new Error('Invalid items list')
@@ -295,7 +295,7 @@ function validateItems(rule: number, raw: string): string {
       if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
       if (typeof value === 'string') out[key] = value.slice(0, 600)
     }
-    return out
+    return type === 'hotspots' ? normalizePoint(out, BOX_ICONS) : out
   }))
 }
 
@@ -306,7 +306,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   for (const [key, rule] of Object.entries(spec)) {
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
-    else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, 40000)) }
+    else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, 40000), type) }
     else if (rule.url) { props[key] = safeUrl(raw, rule.max || 2048) }
     else { props[key] = string(raw, rule.max || 600) }
   }

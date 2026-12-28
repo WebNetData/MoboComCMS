@@ -51,6 +51,7 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
           const rows: unknown = JSON.parse(props.items)
           if (Array.isArray(rows)) for (const row of rows.slice(0, 100)) {
             if (!row || typeof row !== 'object' || Array.isArray(row)) continue
+            if (widget.type === 'hotspots' && row.marker === 'label') add(pick(row, 'label'))
             for (const key of ITEM_FIELDS[widget.type]!) add(pick(row, key))
           }
         } catch { /* An invalid optional list has no public words. */ }

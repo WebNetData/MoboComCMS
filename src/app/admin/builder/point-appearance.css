@@ -1,0 +1,72 @@
+.bld-point-appearance {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .625rem;
+  display: grid;
+  gap: .5rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .625rem;
+}
+.bld-point-appearance legend {
+  padding-inline: .25rem;
+  font-size: .8125rem;
+  font-weight: 650;
+}
+.bld-point-settings, .bld-point-labels {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  min-inline-size: 0;
+}
+.bld-point-settings > :is(.bld-point-icons, .bld-point-labels) { grid-column: 1 / -1; }
+.bld-point-appearance :is(select, input) { min-block-size: 38px; }
+.bld-point-icons {
+  min-inline-size: 0;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .5rem;
+  padding: .375rem;
+}
+.bld-point-icons summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .375rem;
+  min-block-size: 32px;
+  padding-inline: .25rem;
+  cursor: pointer;
+}
+.bld-point-icons summary::after {
+  content: '';
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  inline-size: .35rem;
+  block-size: .35rem;
+  margin-inline-start: auto;
+  transform: translateY(-1px) rotate(45deg);
+}
+.bld-point-icons[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.bld-point-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(36px, 1fr));
+  gap: .25rem;
+  margin-block-start: .375rem;
+}
+.bld-point-appearance .bld-point-icon-grid button {
+  display: grid;
+  place-items: center;
+  min-block-size: 36px;
+  padding: 0;
+}
+.bld-point-appearance .bld-point-icon-grid button[aria-pressed='true'] {
+  color: var(--text);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, var(--panel, var(--card)));
+}
+.bld-point-appearance :is(select, input, button, summary):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-point-icon-grid { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+  .bld-point-appearance :is(.bld-point-icon-grid button, select, input, summary) { min-block-size: 44px; }
+}

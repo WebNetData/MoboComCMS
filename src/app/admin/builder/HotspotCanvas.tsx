@@ -2,8 +2,9 @@
 
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import SiteImage from '@/components/media/SiteImage'
-import type { JsonItem } from '@/modules/site/domain/builder'
-import { imagePosition, nudge, percentage, pinPosition, type Position } from '@/modules/site/domain/builder-hotspots'
+import Icon from '@/components/site/Icon'
+import { BOX_ICONS, type JsonItem } from '@/modules/site/domain/builder'
+import { imagePosition, markerFor, markerPosition, nudge, percentage, type Position } from '@/modules/site/domain/builder-hotspots'
 
 export type PinControls = {
   items: JsonItem[]
@@ -79,12 +80,13 @@ export default function HotspotCanvas({ src, items, labels, active, L, select, p
           }} />
         {items.map((item, index) => {
           const position = drag.preview?.index === index ? drag.preview.position : locationOf(item)
-          return <button type="button" key={index} className="bld-image-pin" style={pinPosition(position)}
-            aria-pressed={index === active} aria-label={labels[index]} aria-describedby={help}
+          const { icon, label } = markerFor(item, BOX_ICONS, L('en', 'fa') === 'fa')
+          return <button type="button" key={index} className="bld-image-pin" data-label={label ? '' : undefined} style={markerPosition(position, label)}
+            aria-pressed={index === active} aria-label={label ? label + " · " + labels[index] : labels[index]} aria-describedby={help}
             onPointerDown={event => drag.start(event, index)} onPointerMove={event => drag.move(event, false)}
             onPointerUp={event => drag.move(event, true)} onPointerCancel={drag.cancel} onLostPointerCapture={drag.cancel}
             onClick={() => select(index)} onKeyDown={event => keyDown(event, index)}>
-            {(index + 1).toLocaleString(L('en-US', 'fa-IR'))}
+            {icon ? <Icon name={icon} size={17} /> : label ? <bdi>{label}</bdi> : (index + 1).toLocaleString(L('en-US', 'fa-IR'))}
           </button>
         })}
       </>}

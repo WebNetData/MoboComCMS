@@ -1,0 +1,73 @@
+.bri-map { position: relative; isolation: isolate; }
+.bri-map .bri-pin[data-label] {
+  border-radius: 999px;
+  padding-inline: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+}
+.bri-pin[data-label] bdi {
+  max-inline-size: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: .8125rem;
+}
+.bri-map .bri-pin[aria-expanded=true] { color: var(--bg); background: var(--text); border-color: var(--text); }
+.bri-map .bri-pin:focus-visible { z-index: 3; }
+.bri-map .bri-detail[hidden] { display: none; }
+.bri-map .bri-detail[data-disclosure] {
+  box-sizing: border-box;
+  position: relative;
+  padding: 1rem;
+  padding-inline-end: 3.25rem;
+  min-block-size: 60px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.bri-detail[data-disclosure] a { color: inherit; }
+.bri-detail[data-disclosure]:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.bri-dismiss {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  font: inherit;
+  font-size: 1.375rem;
+  cursor: pointer;
+}
+.bri-dismiss:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+/* Measure the same width before and after placement, including when a long note wraps. */
+@container (min-width: 520px) {
+  .bri-map > .bri-detail[data-disclosure] { inline-size: min(18rem, 55%); }
+  .bri-map > .bri-detail[data-side] {
+    position: absolute;
+    top: var(--pin-top);
+    left: var(--pin-left);
+    margin: 0;
+    z-index: 2;
+    box-shadow: 0 6px 24px rgb(0 0 0 / .2);
+  }
+  .bri-detail[data-side]::before {
+    content: '';
+    position: absolute;
+    background: var(--bg);
+    width: 12px;
+    height: 12px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    pointer-events: none;
+  }
+  .bri-detail[data-side=left]::before { left: 100%; top: var(--pin-tip); }
+  .bri-detail[data-side=right]::before { left: 0; top: var(--pin-tip); }
+  .bri-detail[data-side=top]::before { left: var(--pin-tip); top: 100%; }
+  .bri-detail[data-side=bottom]::before { left: var(--pin-tip); top: 0; }
+}

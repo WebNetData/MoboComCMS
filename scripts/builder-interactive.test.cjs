@@ -113,3 +113,44 @@ test('the editor and renderer share the image policy and 24 point limit without 
   assert.deepEqual(JSON.parse(build(rows).sections[0].columns[0].widgets[0].props.items),rows)
   assert.throws(()=>build([...rows,rows[0]]),/Invalid items list/)
 })
+
+test('point presentation defaults are sparse, validate the icon set and project only the displayed label', () => {
+  const { BOX_ICONS } = load('src/modules/site/domain/builder')
+  const { markerFor } = load('src/modules/site/domain/builder-hotspots')
+  const rows = [
+    {x:'1',y:'0',title:'Plain'},
+    {marker:'url',icon:'<svg onload=1>',detail:'right;display:none',title:'Forged'},
+    {marker:'label',label:'  توضیح  ',labelEn:'Z'.repeat(30),detail:'top'},
+    {marker:'icon',icon:'invalid',label:'inactive',detail:'auto'},
+    {marker:'icon',icon:'star',detail:'right'},
+  ]
+  const design = validateBuilderDoc(doc([sec([col([w('hotspots',{src:'/images/network-earth.webp',items:JSON.stringify(rows)})])])]))
+  const items=JSON.parse(design.sections[0].columns[0].widgets[0].props.items)
+  assert.deepEqual(items[0],rows[0])
+  assert.deepEqual(items[1],{title:'Forged'})
+  assert.equal(markerFor(items[2],BOX_ICONS,true).label,'توضیح')
+  assert.equal(markerFor(items[2],BOX_ICONS,false).label,'Z'.repeat(24))
+  assert.deepEqual(markerFor(items[3],BOX_ICONS,true),{icon:'pin',label:undefined,detail:'auto'})
+  assert.deepEqual(items[4],rows[4])
+  assert.match(builderContentText(design,'fa'),/توضیح/)
+  assert.doesNotMatch(builderContentText(design,'en'),/inactive|pin|star|display:none/)
+  assert.deepEqual(validateBuilderDoc(design),design)
+})
+
+test('anchored point details respect physical sides, flip at edges and fall back when space runs out', () => {
+  const {detailAnchor}=load('src/modules/site/domain/builder-hotspots')
+  const map={width:900,height:500}, card={width:280,height:90}
+  const pin={width:44,height:44,left:428,top:228}
+  for (const side of ['top','bottom','left','right']) assert.equal(detailAnchor(side,map,pin,card).side,side)
+  for(const left of [0,856]) for(const top of [0,456]){
+    const edge={...pin,left,top}
+    for(const side of ['auto','left','top','right','bottom']){
+      const a=detailAnchor(side,map,edge,card)
+      assert(a.left>=10 && a.top>=10 && a.left+card.width<=890 && a.top+card.height<=490)
+      assert(a.left+card.width<=left || a.left>=left+44 || a.top+card.height<=top || a.top>=top+44)
+    }
+  }
+  assert.equal(detailAnchor('top',{width:390,height:400},pin,card),undefined)
+  assert.equal(detailAnchor('right',map,pin,{...card,height:520}),undefined)
+  assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
+})

@@ -103,7 +103,7 @@ async function main(){
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
-  map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal'}])}
+  map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
   const withMap=structuredClone(d1)
   withMap.sections[0].columns[0].widgets.push(map)

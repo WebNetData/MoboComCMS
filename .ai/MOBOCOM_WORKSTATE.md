@@ -1,15 +1,25 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-hotspots-1748 from
-3cc472fd (#676 merged). Confirm PR state before branching.
-Active source 91bf130c8d27814597d0ba44c8ec1f4ce64de26195ace1caba15c88eb7c299f3. No pending candidate.
-Next implement accessible optional pin icons, labels and anchored details
-with a narrow-screen fallback. Preserve the current numbered caption default.
-Start with `git grep -n -E "ImagePoints|bri-detail|BOX_ICONS|HotspotField" -- src/app/admin/builder src/modules/site/domain/builder.ts src/components/content/builder`.
-Run `node --test scripts/builder-interactive.test.cjs` and extend the
-authenticated scenario in var/hotspots-browser.cjs for viewport edges,
-keyboard dismissal and retained links. Expected var/point-details-browser.json.
-Independent fallback review nested template relationships for tabs and slides.
+Work in .mobocom/perf-platform-1748, feat/studio-point-details-1748
+from e2bb4ff2 (#677 merged). Confirm PR state before branching.
+Active source f3d05e53b71bb8e31a1a525f299604f4ed729f74ded1db68cd206f901961a1d9. No pending candidate.
+Next extend the existing tabs block with reusable nested template content
+and a localized text fallback. Follow the established linkedTemplates
+contract for authorization, publication, transfer, data needs and depth.
+Start with `git grep -n -E "linkedTemplates|content-switch|case 'tabs'|TemplateSwitch" -- src/modules/site src/app/admin/builder src/components/content/builder`.
+Run `node --test scripts/builder-interactive.test.cjs` plus PostgreSQL
+visual-studio and an authenticated template fixture for keyboard access
+and fallback. Expected var/nested-tabs-browser.json. Independent fallback
+review the current reusable component overrides against the matrix.
+
+## Point details evidence — 2026-12-28
+
+45 focused tests, PostgreSQL visual-studio, TypeScript, architecture and
+security passed. React Doctor checked six files, zero errors and three
+ordinal-key warnings. Authenticated Chromium on 3000 verified two instances,
+edge flips, keyboard, touch emulation, saved labels, narrow captions and axe.
+See var/point-details-browser.json, var/point-details-sync.log,
+var/point-details-doctor.json and VISUAL_SITE_STUDIO.md.
 
 ## Image point evidence — 2026-12-28
 
