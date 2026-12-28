@@ -1,3 +1,4 @@
+import { retiredTemplates, tabResolver, type TabResolver } from '@/modules/site/domain/builder-embeds'
 import type { NextRequest } from 'next/server'
 import { moduleGuard } from '@/extensions/server/modules'
 import { err } from '@/platform/http/response'
@@ -27,14 +28,20 @@ async function safeLinks(doc: BuilderDoc, target: string) {
   const pending = [doc]
   const seen = new Set<string>()
   let templates: Map<string, BuilderDoc> | undefined
+  let resolveTab: TabResolver | undefined
   for (const design of pending) {
     if (design.mode !== 'builder' || docUsesScripts(design)) return false
     for (const section of design.sections) for (const column of section.columns) for (const widget of column.widgets) {
       if (!portableWidget(widget, target)) return false
       for (const id of linkedTemplates(widget)) {
+        if (!templates) {
+          const saved = await listUserTemplates()
+          templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(item => [item.id, item.doc]))
+          resolveTab = tabResolver(templates, retiredTemplates(saved))
+        }
+        if (widget.type === 'tabs' && !resolveTab?.(id, 0)) return false
         if (seen.has(id)) continue
         seen.add(id)
-        templates ??= new Map([...BUNDLED_TEMPLATES, ...await listUserTemplates()].map(item => [item.id, item.doc]))
         const child = templates.get(id)
         if (!child) return false
         pending.push(child)

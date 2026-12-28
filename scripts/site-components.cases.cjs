@@ -25,6 +25,22 @@ test('components: definitions are bounded and values are always escaped and type
   assert.match(c.componentScript({ ...def, js: 'root.dataset.ok = 1' }, 'cc-card0001-w"1'), /data-cc-instance="cc-card0001-w1"/)
   assert.match(c.newComponentId(), c.COMPONENT_ID)
 })
+test('component instances follow changed defaults only for inherited fields', () => {
+  const c = source()('src/modules/site/domain/components.ts')
+  const card = (title, body) => c.normalizeComponent({ id: 'cc-card0001', fields: [
+    { key: 'title', type: 'text', default: title }, { key: 'body', type: 'textarea', default: body },
+    { key: 'show', type: 'toggle', default: '1' }, { key: 'link', type: 'url', default: '/safe' },
+  ] })
+  const first = card('One', 'A'), second = card('Two', 'B')
+  const local = c.componentOverrides(first, JSON.stringify({ title: 'One', show: '', link: 'javascript:bad', rogue: 'untrusted' }))
+  assert.deepEqual(local, { title: 'One', show: '', link: '/safe' })
+  assert.deepEqual(c.componentValues(second, local), { title: 'One', body: 'B', show: '', link: '/safe' })
+  assert.equal(c.componentValues(second, { body: '' }).body, '')
+  assert.equal(c.componentValues(second, c.componentValues(first, '{}')).body, 'A')
+  delete local.title
+  assert.equal(c.componentValues(second, local).title, 'Two')
+  assert.deepEqual(c.componentOverrides(second, 'not json'), {})
+})
 test('components: AI component target asks for fields and keeps them', () => {
   const a = source()('src/modules/ai/domain/code-assist.ts')
   const req = a.parseCodeRequest({ target: 'component', instruction: 'کارت قیمت', scope: 'mc-x-ab12cd34' })

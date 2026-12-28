@@ -1,26 +1,91 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 
-// The three builder blocks that need the browser: tabs, numbers that count up when they come into view, and a
-// countdown to a date. Each one is readable without script (all panels in order, the final number, the date)
-// and does nothing a reader who asked for less motion would see moving.
-
+// Client-side controls for grouped content, counters and countdowns.
 const still = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function BuilderTabs({ tabs }: { tabs: { title: string; html: string }[] }) {
+type Panel = { title: string } & ({ html: string; content?: never } | { content: ReactNode; html?: never })
+
+type PanelProps = { tabs: Panel[]; initial: number; label: string; presentation: string; fa: boolean }
+
+function panelBody(tab: Panel) {
+  return tab.content ? tab.content : <div className="br-rich" dangerouslySetInnerHTML={{ __html: tab.html ?? '' }} />
+}
+
+function direction(button: HTMLButtonElement, key: string) {
+  const rtl = getComputedStyle(button).direction === 'rtl'
+  return (key === 'ArrowLeft') === rtl ? 1 : -1
+}
+
+function Slides({ tabs, initial, label, fa }: PanelProps) {
+  const [active, setActive] = useState(initial)
   const id = useId()
-  const [active, setActive] = useState(0)
+  const move = (step: number) => setActive(current => (current + step + tabs.length) % tabs.length)
+  const number = (value: number) => fa ? String(value).replace(/\d/g, digit => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]) : value
+  const slide = tabs[active]
+  return <div className="br-tabs br-deck" role="region" aria-roledescription={fa ? 'اسلایدر' : 'Carousel'}
+    aria-label={label || (fa ? 'اسلایدهای محتوا' : 'Content slides')}>
+    <div className="br-deck-nav" onKeyDown={event => {
+      if (!(event.target instanceof HTMLButtonElement)) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); move(direction(event.target, event.key)) }
+      if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); setActive(event.key === 'Home' ? 0 : tabs.length - 1) }
+    }}>
+      {tabs.length > 1 && <button type="button" aria-controls={id} aria-label={fa ? 'اسلاید قبلی' : 'Previous slide'} onClick={() => move(-1)}><span aria-hidden="true">←</span></button>}
+      <div aria-live="polite" aria-atomic="true">
+        <bdi dir="ltr">{number(active + 1)} / {number(tabs.length)}</bdi>
+        <strong dir="auto">{slide.title}</strong>
+      </div>
+      {tabs.length > 1 && <button type="button" aria-controls={id} aria-label={fa ? 'اسلاید بعدی' : 'Next slide'} onClick={() => move(1)}><span aria-hidden="true">→</span></button>}
+    </div>
+    <div id={id} role="group" aria-label={slide.title} aria-roledescription={fa ? 'اسلاید' : 'Slide'}>
+      {tabs.map((tab, index) => <div key={index} hidden={active !== index} className={panelClass(tab)}>{panelBody(tab)}</div>)}
+    </div>
+  </div>
+}
+
+function panelClass(tab: Panel) {
+  return tab.content ? 'br-tabs-panel br-tabs-design' : 'br-tabs-panel'
+}
+
+export function BuilderTabs(props: PanelProps) {
+  const { tabs, initial, label, presentation, fa } = props
+  const id = useId()
+  const [selected, setActive] = useState(initial)
+  const active = selected < tabs.length ? selected : 0
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   if (!tabs.length) return null
-  const go = (index: number) => { const next = (index + tabs.length) % tabs.length; setActive(next); buttons.current[next]?.focus() }
+  if (presentation === 'slides') return <Slides {...props} />
+  const accordion = presentation === 'accordion'
+  const control = (tab: Panel, index: number) => <button key={index} ref={node => { buttons.current[index] = node }}
+    type="button" id={`${id}-t${index}`} aria-controls={`${id}-p${index}`} className={active === index ? 'is-on' : ''}
+    {...(accordion ? { 'aria-expanded': active === index } : { role: 'tab', 'aria-selected': active === index, tabIndex: active === index ? 0 : -1 })}
+    onClick={() => setActive(accordion && active === index ? -1 : index)}
+    onKeyDown={event => {
+      const key = event.key
+      let next = index
+      if (key === 'Home') next = 0
+      else if (key === 'End') next = tabs.length - 1
+      else if (accordion && (key === 'ArrowUp' || key === 'ArrowDown')) next += key === 'ArrowUp' ? -1 : 1
+      else if (!accordion && (key === 'ArrowLeft' || key === 'ArrowRight')) next += direction(event.currentTarget, key)
+      else return
+      event.preventDefault()
+      next = (next + tabs.length) % tabs.length
+      if (!accordion) setActive(next)
+      buttons.current[next]?.focus()
+    }}>{tab.title}{accordion && <span aria-hidden="true">{active === index ? '−' : '+'}</span>}</button>
+  const panelProps = (tab: Panel, index: number) => ({
+    id: `${id}-p${index}`, 'aria-labelledby': `${id}-t${index}`, hidden: active !== index, tabIndex: 0, className: panelClass(tab),
+  })
+  if (accordion) return <div className="br-tabs br-fold" role="group" aria-label={label || (fa ? 'آکاردئون محتوا' : 'Content accordion')}>
+    {tabs.map((tab, index) => <div className="br-fold-item" key={index}>
+      {control(tab, index)}
+      <div role="group" {...panelProps(tab, index)}>{panelBody(tab)}</div>
+    </div>)}
+  </div>
   return <div className="br-tabs">
-    <div className="br-tabs-list" role="tablist">
-      {tabs.map((tab, index) => <button key={index} ref={(node) => { buttons.current[index] = node }} type="button" role="tab" id={`${id}-t${index}`} aria-controls={`${id}-p${index}`} aria-selected={active === index} tabIndex={active === index ? 0 : -1} className={active === index ? 'is-on' : ''}
-        onClick={() => setActive(index)}
-        onKeyDown={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'; go(index + ((event.key === 'ArrowLeft') === rtl ? 1 : -1)) } else if (event.key === 'Home') { event.preventDefault(); go(0) } else if (event.key === 'End') { event.preventDefault(); go(tabs.length - 1) } }}>{tab.title}</button>)}
-    </div>
-    {tabs.map((tab, index) => <div key={index} role="tabpanel" id={`${id}-p${index}`} aria-labelledby={`${id}-t${index}`} hidden={active !== index} tabIndex={0} className="br-tabs-panel br-rich" dangerouslySetInnerHTML={{ __html: tab.html }} />)}
+    <div className="br-tabs-list" role="tablist" aria-label={label || (fa ? 'زبانه‌های محتوا' : 'Content tabs')}>{tabs.map(control)}</div>
+    {tabs.map((tab, index) => <div key={index} role="tabpanel" {...panelProps(tab, index)}>{panelBody(tab)}</div>)}
   </div>
 }
 

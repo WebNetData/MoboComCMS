@@ -221,12 +221,66 @@ async function main(){
     assert.equal(safe.status,200)
     await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
     assert.equal((await paste(pageId,safe.body.reference)).status,422,'recheck linked template after a protected slot was added')
+    await db.setting.update({where:{key:templateKey},data:{value}})
+    const tabDoc=structuredClone(d2)
+    const tabs=domain.createWidget('tabs')
+    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback'}])
+    tabDoc.sections[0].columns[0].widgets.push(tabs)
+    const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
+    const tabCopy=await copy(pageId,tabVersion,all)
+    assert.equal(tabCopy.status,200)
+    const indirect=structuredClone(d2)
+    const linkToCode=domain.createWidget('template')
+    linkToCode.props.templateId=stamp+'-child'
+    indirect.sections[0].columns[0].widgets.push(linkToCode)
+    const poisoned=JSON.stringify([...JSON.parse(withLink(indirect)),{id:stamp+'-child',name:stamp+' child',doc:injected}])
+    await db.setting.update({where:{key:templateKey},data:{value:poisoned}})
+    viewer=editor
+    const beforeTabs=await builder.readBuilderState(pageId)
+    assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:tabDoc,expectedRevision:beforeTabs.revision})).status,422)
+    assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:tabDoc})).status,422)
+    assert.equal((await builder.readBuilderState(pageId)).revision,beforeTabs.revision)
+    viewer=owner
+    assert.equal((await paste(pageId,tabCopy.body.reference)).status,422,'recheck indirect tab links on paste')
+    await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
+    assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:tabDoc})).status,422,'an owner slot cannot render in a tab')
   } finally {
     if (previous) await db.setting.update({where:{key:templateKey},data:{value:previous.value}})
     else await db.setting.deleteMany({where:{key:templateKey}})
   }
   await builder.clearBuilderDraft(pageId,undefined,owner.id)
   assert.equal((await builder.readBuilderState(pageId)).revision,source.revision,'copy and paste never publish')
+  // Change a shared definition while leaving the persisted instance untouched.
+  const componentKey='site.components.v1'
+  const library=load('src/modules/site/server/components.ts')
+  const {componentValues,renderComponentHtml}=load('src/modules/site/domain/components.ts')
+  const savedLibrary=await db.setting.findUnique({where:{key:componentKey}})
+  const componentId='cc-'+Date.now().toString(36)
+  const shared=structuredClone(d2)
+  const block=domain.createWidget('component')
+  block.props={componentId,values:JSON.stringify({title:'Mine',suffix:''})}
+  shared.sections[0].columns[0].widgets.push(block)
+  const definition=(title,body)=>JSON.stringify({components:[{id:componentId,name:stamp,
+    html:'<h3>{{field.title}}</h3><p>{{field.body}}</p>{{field.suffix}}',
+    fields:[{key:'title',type:'text',default:title},{key:'body',type:'text',default:body},{key:'suffix',type:'text',default:'!'}]}]})
+  try {
+    const value=definition('Mine','Before')
+    await db.setting.upsert({where:{key:componentKey},create:{key:componentKey,value},update:{value}})
+    await builder.saveBuilderDraft(pageId,shared,owner.id,source.revision)
+    const render=async()=>{
+      const current=(await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1)
+      const def=(await library.componentRegistry('fa')).components.get(current.props.componentId)
+      assert.ok(def)
+      return renderComponentHtml(def,componentValues(def,current.props.values),{brand:'',locale:'fa'})
+    }
+    assert.equal(await render(),'<h3>Mine</h3><p>Before</p>')
+    await db.setting.update({where:{key:componentKey},data:{value:definition('Changed','After')}})
+    assert.equal(await render(),'<h3>Mine</h3><p>After</p>')
+  } finally {
+    await builder.clearBuilderDraft(pageId,undefined,owner.id)
+    if(savedLibrary)await db.setting.update({where:{key:componentKey},data:{value:savedLibrary.value}})
+    else await db.setting.deleteMany({where:{key:componentKey}})
+  }
   const post=await call(themeApi.POST,'POST','/api/admin/theme-templates',{type:'single-post',name:stamp,preset:''});assert.equal(post.status,200);templateIds.push(post.body.template.id);assert.equal(post.body.template.generation,1)
   await builder.saveBuilderDoc(post.body.template.id,d1)
   const pub=await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:post.body.template.id,status:'published',expectedUpdatedAt:post.body.template.updatedAt});assert.equal(pub.status,200)

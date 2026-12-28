@@ -60,11 +60,17 @@ export function fieldValue(field: ComponentField, value: unknown): string {
   }
 }
 
-export function componentValues(def: ComponentDef, raw: unknown): Record<string, string> {
+/** Only explicitly stored fields override the live definition, including empty strings. */
+export function componentOverrides(def: ComponentDef, raw: unknown): Record<string, string> {
   let parsed: unknown = raw
   if (typeof raw === 'string') { try { parsed = JSON.parse(raw) } catch { parsed = {} } }
   const given = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {}
-  return Object.fromEntries(def.fields.map(f => [f.key, Object.hasOwn(given, f.key) ? fieldValue(f, given[f.key]) : f.default]))
+  return Object.fromEntries(def.fields.filter(f => Object.hasOwn(given, f.key)).map(f => [f.key, fieldValue(f, given[f.key])]))
+}
+
+export function componentValues(def: ComponentDef, raw: unknown): Record<string, string> {
+  const overrides = componentOverrides(def, raw)
+  return Object.fromEntries(def.fields.map(f => [f.key, Object.hasOwn(overrides, f.key) ? overrides[f.key] : f.default]))
 }
 
 const escape = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')

@@ -1,3 +1,4 @@
+import { retiredTemplates } from '@/modules/site/domain/builder-embeds'
 import { db } from '@/platform/database/prisma'
 import { plainText } from '@/shared/text/plain'
 import { validatePageLayout } from './page-layout'
@@ -24,7 +25,9 @@ export async function pagePublicationChecklist(now = new Date(), filter = { quer
   const layouts = await db.setting.findMany({ where: { key: { in: selected.map(page => `page.layout.${page.id}`) } }, select: { key: true, value: true } })
   const byKey = new Map(layouts.map(setting => [setting.key, setting.value]))
   const modules = await getModuleStates()
-  const templates = new Map([...BUNDLED_TEMPLATES, ...(modules['page-builder'] ? await listUserTemplates() : [])].map(entry => [entry.id, entry.doc]))
+  const saved = modules['page-builder'] ? await listUserTemplates() : []
+  const retired = retiredTemplates(saved)
+  const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
   const prepared = await Promise.all(selected.map(async page => {
     let layout = validatePageLayout({})
     try { layout = validatePageLayout(JSON.parse(byKey.get(`page.layout.${page.id}`) ?? '{}')) } catch { /* use the public fallback */ }
@@ -37,7 +40,7 @@ export async function pagePublicationChecklist(now = new Date(), filter = { quer
     const image = Array.isArray(meta.openGraph?.images) ? meta.openGraph.images[0] : undefined
     const canonical = String(meta.alternates?.canonical ?? '')
     const imageUrl = String(image && typeof image === 'object' && 'url' in image ? image.url : image ?? '')
-    const content = [pageBlocksHtml(page) ?? page.content, design && builderPublicationHtml(design, modules, templates)].filter(Boolean).join('\n')
+    const content = [pageBlocksHtml(page) ?? page.content, design && builderPublicationHtml(design, modules, templates, retired)].filter(Boolean).join('\n')
     return { id: page.id, title: page.title, path, kind: 'page' as const, cover: layout.cover, excerpt: plainText(page.content, 160), content, publishedAt: now,
       builderDraft: !!draft?.present, share: { title: page.title, description: meta.description ?? '', canonical, image: imageUrl,
         previewImage: publicationPreviewImage(imageUrl, canonical) } }

@@ -151,9 +151,27 @@
 .br-iconbox-copy span { opacity: .78; line-height: 1.9; font-size: .93rem; }
 .br-align-center .br-iconbox.is-top { justify-items: center; text-align: center; }
 
+.br-tabs, .br-tabs-panel { min-inline-size: 0; max-inline-size: 100%; }
+.br-tabs-panel[hidden] { display: none; }
+.br-tabs-panel.br-tabs-design { padding-inline: 0; line-height: inherit; }
+.br-tabs-design .br-container { max-inline-size: 100%; }
+.br-tabs-design .br-cards { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.br-fold { display: grid; gap: .55rem; }
+.br-fold-item, .br-deck-nav { min-inline-size: 0; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 14px; }
+.br-fold-item > button, .br-deck-nav > button { display: flex; align-items: center; justify-content: center; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; min-block-size: 44px; }
+.br-fold-item > button { inline-size: 100%; padding: .8rem 1rem; text-align: start; font-weight: 650; justify-content: space-between; gap: .75rem; overflow-wrap: anywhere; border-radius: inherit; }
+.br-fold-item > button > span, .br-deck-nav > button { font-size: 1.3rem; line-height: 1; }
+.br-fold-item > button.is-on, .br-deck-nav > button:hover { background: color-mix(in srgb, var(--primary) 11%, transparent); }
+.br-fold-item > .br-tabs-panel { padding: .85rem 1rem; }
+.br-deck-nav { display: flex; align-items: center; gap: .5rem; padding: 5px; }
+.br-deck-nav > button { flex: 0 0 44px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.br-deck-nav > button:dir(rtl) span { transform: scaleX(-1); }
+.br-deck-nav > div { flex: 1; min-inline-size: 0; display: grid; gap: .1rem; text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
+.br-deck-nav bdi { font-size: .82em; font-variant-numeric: tabular-nums; }
+.br-fold-item > button:focus-visible, .br-deck-nav > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .br-tabs-list { display: flex; gap: 6px; padding: 5px; overflow-x: auto; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 14px; background: color-mix(in srgb, currentColor 5%, transparent); scrollbar-width: none; }
-.br-tabs-list button { flex: 1 0 auto; min-height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 600; opacity: .7; cursor: pointer; transition: background .18s ease, opacity .18s ease; }
-.br-tabs-list button.is-on { background: var(--primary); color: #fff; opacity: 1; box-shadow: 0 8px 22px color-mix(in srgb, var(--primary) 35%, transparent); }
+.br-tabs-list button { flex: 1 0 auto; min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 600; opacity: .8; cursor: pointer; transition: box-shadow .18s ease; }
+.br-tabs-list button.is-on { background: color-mix(in srgb, var(--primary) 76%, #000); color: #fff; opacity: 1; box-shadow: 0 8px 22px color-mix(in srgb, var(--primary) 35%, transparent); }
 .br-tabs-list button:focus-visible, .br-carousel:focus-visible, .br-social a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .br-tabs-panel { padding: 1.4rem .3rem .4rem; line-height: 2; text-align: start; }
 

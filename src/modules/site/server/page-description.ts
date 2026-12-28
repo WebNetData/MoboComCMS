@@ -1,3 +1,4 @@
+import { retiredTemplates } from '@/modules/site/domain/builder-embeds'
 import { linkedTemplates } from '@/modules/site/domain/builder-content'
 import { plainText } from '@/shared/text/plain'
 import { pageBlocksHtml } from '@/modules/editor/server/documents'
@@ -20,7 +21,7 @@ export async function pageDescription(page: PageContent, locale: 'fa' | 'en', te
     const needsTemplates = doc.sections.some(section => section.columns.some(column => column.widgets.some(widget => linkedTemplates(widget).length > 0)))
     const [modules, saved] = await Promise.all([getModuleStates(), needsTemplates ? listUserTemplates() : Promise.resolve([])])
     const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
-    design = builderContentText(doc, locale, templates, modules)
+    design = builderContentText(doc, locale, templates, modules, retiredTemplates(saved))
   }
   const parts = template === 'none' ? [design, body] : [body, design]
   const text = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()

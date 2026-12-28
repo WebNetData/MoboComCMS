@@ -34,7 +34,8 @@ import { AlbumCard, GameCard, PosterCard, SoftwareCard } from '@/components/medi
 import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
-import { builderMediaModule as mediaModule, builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
+import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
+import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates } from '@/modules/site/domain/builder-content'
 import { advancedCss, pointerClass, styleClass, type AdvancedStyle } from '@/modules/site/domain/builder-style'
 import Icon from '@/components/site/Icon'
 import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/content/builder/BuilderInteractive'
@@ -60,6 +61,7 @@ type Ctx = {
   locale: BuilderLocale
   landing: BuilderLanding | null
   templates: Map<string, BuilderDoc> | null
+  resolveTab: TabResolver
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
   components?: Map<string, ComponentDef>
@@ -85,13 +87,16 @@ type Ctx = {
 const DYNAMIC = new Set(['plans', 'network', 'form'])
 const SLOT_TYPES = new Set<string>(['post-header', 'post-cover', 'content', 'post-footer', 'product-hero', 'product-gallery', 'product-info', 'product-purchase', 'product-usp', 'product-tabs', 'surface-content'])
 /** All widgets of a document, including those inside saved templates it embeds. */
-function collectWidgets(doc: BuilderDoc, templates: Map<string, BuilderDoc> | null, depth = 0): BuilderWidget[] {
+function collectWidgets(doc: BuilderDoc, templates: Map<string, BuilderDoc> | null, resolveTab: TabResolver, depth = 0): BuilderWidget[] {
   const own = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
   if (!templates || depth >= 3) return own
-  const ids = new Set(own.flatMap(linkedTemplates))
+  const ids = new Set(own.flatMap(widget => {
+    const links = linkedTemplates(widget)
+    return widget.type === 'tabs' ? links.filter(id => resolveTab(id, depth)) : links
+  }))
   return own.concat([...ids].flatMap(id => {
     const child = templates.get(id)
-    return child ? collectWidgets(child, templates, depth + 1) : []
+    return child ? collectWidgets(child, templates, resolveTab, depth + 1) : []
   }))
 }
 const LEVELS = new Set(['h1', 'h2', 'h3', 'h4', 'p'])
@@ -284,8 +289,21 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         : <div className={`br-iconbox is-${props.layout === 'side' ? 'side' : 'top'}`} style={radius}>{body}</div>)
     }
     case 'tabs': {
-      const tabs = itemsOf(props.items).map((item) => ({ title: pick(locale, item.title, item.titleEn), html: cleanWidgetHtml(escapeText(pick(locale, item.text, item.textEn))) })).filter((tab) => tab.title)
-      return tabs.length ? frame(widget, ctx, <BuilderTabs tabs={tabs} />) : null
+      const tabs = tabRows(props.items).map(row => {
+        const design = ctx.resolveTab(row.templateId, ctx.depth)
+        const title = pick(locale, row.title, row.titleEn)
+        if (!design) return {
+          title, initial: row.initial, template: '', html: cleanWidgetHtml(escapeText(pick(locale, row.text, row.textEn))),
+        }
+        const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
+          gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
+        return { title, initial: row.initial, template: row.templateId,
+          content: design.sections.map(section => renderSection(section, child, section.id, true)) }
+      })
+      const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
+      const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])
+      return tabs.length ? frame(widget, ctx, <BuilderTabs key={key} tabs={tabs} initial={initial}
+        presentation={props.presentation} fa={locale === 'fa'} label={pick(locale, props.label, props.labelEn)} />) : null
     }
     case 'testimonials': {
       const title = pick(locale, props.title, props.titleEn)
@@ -660,7 +678,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const kit = kitCss(await getBuilderKit(!!preview))
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
-  const { templates, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible)
+  const { templates, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
 
   const [landing, navPages, theme, postResults, productResults, mediaResults] = await Promise.all([
     data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
@@ -672,7 +690,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   ])
 
   const ctx: Ctx = {
-    locale, landing, templates, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
+    locale, landing, templates, resolveTab, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
     posts: new Map(postResults), products: new Map(productResults), media: new Map(mediaResults), theme: String(theme || 'dark'), modules,
   }
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
@@ -680,17 +698,20 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   return <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
 }
 
-async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext, visible: (design: BuilderDoc) => BuilderDoc) {
+async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext, visible: (design: BuilderDoc) => BuilderDoc, modules: Record<string, boolean>) {
   const ownWidgets = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
   const needsTemplates = ownWidgets.some(widget => linkedTemplates(widget).length > 0 || widget.props.cardId || widget.props.alternateCardId)
   const userTemplates = needsTemplates ? await listUserTemplates() : null
-  const templates = needsTemplates
-    ? new Map<string, BuilderDoc>([
-        ...BUNDLED_TEMPLATES.map((entry) => [entry.id, visible(entry.doc)] as const),
-        ...(await withCanonicalContentLinks(userTemplates || [])).map((entry) => [entry.id, visible(entry.doc)] as const),
-      ])
-    : null
-  const widgets = collectWidgets(doc, templates)
+  const registry = needsTemplates ? new Map([...BUNDLED_TEMPLATES, ...await withCanonicalContentLinks(userTemplates || [])]
+    .map(entry => [entry.id, entry.doc] as const)) : null
+  const templates = registry ? new Map([...registry].map(([id, entry]) => [id, visible(entry)] as const)) : null
+  const eligible = tabResolver(registry, retiredTemplates(userTemplates || []), doc)
+  const resolveTab: TabResolver = (id, depth) => {
+    if (!eligible(id, depth)) return
+    const design = templates?.get(id)
+    return hasTabContent(design, modules, ref => templates?.get(ref), depth + 1) ? design : undefined
+  }
+  const widgets = collectWidgets(doc, templates, resolveTab)
   const [components, brand] = widgets.some((widget) => widget.type === 'component')
     ? await Promise.all([
       componentRegistry(locale).then(registry => registry.components),
@@ -711,5 +732,5 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }
 
-  return { templates, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
+  return { templates, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
 }
