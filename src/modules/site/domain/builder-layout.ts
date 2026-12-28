@@ -1,11 +1,19 @@
 import type { BuilderColumn, BuilderWidget } from './builder'
+import { readWidths, type TrackWidths } from './builder-tracks'
 
 export const COLUMN_ALIGNS = ['start', 'center', 'end', 'stretch'] as const
 export const COLUMN_DIRS = ['column', 'row', 'grid'] as const
 export const COLUMN_JUSTIFY = ['start', 'center', 'end', 'between'] as const
 export const COLUMN_GAPS = ['md', 'none', 'sm', 'lg', 'xl'] as const
 export type Tracks = { desktop: number; tablet: number; mobile: number }
-export type GridSpan = Tracks & { rows: number }
+export type GridStart = { row?: number; column?: number }
+export type GridSpan = Tracks & {
+  rows: number; rowsT?: number; rowsM?: number
+  start?: Partial<Record<keyof Tracks, GridStart>>
+}
+export const GRID_LIMITS = { desktop: 12, tablet: 8, mobile: 4 } as const
+export const MAX_GRID_START = 24
+export const MAX_ROW_SPAN = 6
 export type ColumnLayout = {
   dir: typeof COLUMN_DIRS[number]
   gap: typeof COLUMN_GAPS[number]
@@ -13,6 +21,7 @@ export type ColumnLayout = {
   align: typeof COLUMN_ALIGNS[number]
   wrap: boolean
   tracks?: Tracks
+  widths?: TrackWidths
 }
 export const CONTAINER_TONES = ['none', 'outline', 'soft', 'accent'] as const
 export type LayoutContainer = {
@@ -37,21 +46,73 @@ const size = (n: unknown, max: number, fallback: number, min = 1) =>
   typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback
 const tracks = (value: unknown, defaults: Tracks) => {
   const x = row(value)
-  return { desktop: size(x.desktop, 12, defaults.desktop), tablet: size(x.tablet, 8, defaults.tablet), mobile: size(x.mobile, 4, defaults.mobile) }
+  return { desktop: size(x.desktop, GRID_LIMITS.desktop, defaults.desktop), tablet: size(x.tablet, GRID_LIMITS.tablet, defaults.tablet), mobile: size(x.mobile, GRID_LIMITS.mobile, defaults.mobile) }
 }
 
 export function readSpan(value: unknown): { span?: GridSpan } {
   if (!value || typeof value !== 'object') return {}
-  return { span: { ...tracks(value, DEFAULT_SPAN), rows: size(row(value).rows, 6, 1) } }
+  const raw = row(value)
+  const span: GridSpan = { ...tracks(raw, DEFAULT_SPAN), rows: size(raw.rows, MAX_ROW_SPAN, 1) }
+  for (const key of ['rowsT', 'rowsM'] as const) {
+    const height = size(raw[key], MAX_ROW_SPAN, 0, 0)
+    if (height) span[key] = height
+  }
+  const start = row(raw.start)
+  for (const device of ['desktop', 'tablet', 'mobile'] as const) {
+    const point = row(start[device])
+    const line = size(point.row, MAX_GRID_START, 0, 0)
+    const column = size(point.column, GRID_LIMITS[device], 0, 0)
+    if (line || column) {
+      span.start ??= {}
+      span.start[device] = { ...(line && { row: line }), ...(column && { column }) }
+    }
+  }
+  return { span }
+}
+
+export function gridRows(span: GridSpan, device: keyof Tracks) {
+  if (device === 'mobile') return span.rowsM ?? span.rows
+  if (device === 'tablet') return span.rowsT ?? span.rows
+  return span.rows
+}
+
+export type GridPlacement = { row: number; column: number; rows: number; width: number }
+
+/** Place only pinned siblings. The browser fills the rest in normal reading order. */
+export function planGrid(spans: (GridSpan | undefined)[], tracks: Tracks, device: keyof Tracks) {
+  const columns = tracks[device]
+  // Up to 12 occupied tracks per row, scoped to this grid and breakpoint.
+  const occupied: number[] = []
+  return spans.map((span): GridPlacement | undefined => {
+    const start = span?.start?.[device]
+    if (!span || !start || (!start.row && !start.column)) return
+    const width = Math.min(span[device], columns)
+    const rows = gridRows(span, device)
+    const last = columns - width + 1
+    const fixed = start.column && Math.min(start.column, last)
+    const limit = Math.max(start.row || 1, occupied.length)
+    for (let line = start.row || 1; line <= limit; line++) {
+      let taken = 0
+      for (let y = line; y < line + rows; y++) taken |= occupied[y] || 0
+      for (let column = fixed || 1; column <= (fixed || last); column++) {
+        const mask = ((1 << width) - 1) << (column - 1)
+        if (taken & mask) continue
+        for (let y = line; y < line + rows; y++) occupied[y] = (occupied[y] || 0) | mask
+        return { row: line, column, width, rows }
+      }
+    }
+  })
 }
 
 export function readLayout(value: unknown): ColumnLayout {
   const x = row(value)
   const dir = choice(x.dir, COLUMN_DIRS, 'column')
+  const counts = dir === 'grid' ? tracks(x.tracks, DEFAULT_TRACKS) : undefined
+  const widths = counts && readWidths(x.widths, counts)
   return {
     dir, gap: choice(x.gap, COLUMN_GAPS, 'md'), justify: choice(x.justify, COLUMN_JUSTIFY, 'start'),
     align: choice(x.align, COLUMN_ALIGNS, 'stretch'), wrap: x.wrap === true,
-    ...(dir === 'grid' ? { tracks: tracks(x.tracks, DEFAULT_TRACKS) } : {}),
+    ...(counts && { tracks: counts }), ...(widths && { widths }),
   }
 }
 
@@ -92,6 +153,8 @@ export function canNest(type: string) {
 }
 
 export type LayoutItem = { widget: BuilderWidget } | { group: LayoutContainer; children: LayoutItem[] }
+
+export const gridItem = (item: LayoutItem) => 'widget' in item ? item.widget : item.group
 
 /** Preserve reading order within each parent. A group occupies the position of its first member. */
 export function layoutItems(column: BuilderColumn): LayoutItem[] {

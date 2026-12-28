@@ -1,15 +1,31 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-slide-effects-1748, based on 801a4bd6.
-Active ced177345147d35ef31ab0efcd0e6a10487feccf35770d0f9c62033d33c36304. No pending candidate.
-Next implement explicit grid starting rows and responsive row spans for blocks
-and nested containers. Check branch state before editing.
-Run `git grep -n -E "GridSpan|spanStyle|bl-rows|span.rows" -- src/app/admin/builder src/components/content/builder src/modules/site/domain/builder-layout.ts`.
-Expected var/studio-grid-rows-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-grid-placement-1748 (#682).
+Active 7ad49f8925eceb7da8813e28a9deea9cbfafa613a8d879244fced2a47ffa5a9f. No pending candidate.
+Next allow a sample search term and section/category choice in archive and
+search template previews. Keep public routes, owner rules and assignments intact.
+Check PR state first. Run `git grep -n -E "templateTypeOf|meta.type|previewUrl|frameSrc" -- src/app/builder-preview src/app/admin/builder/editor.tsx src/modules/site/server/builder-preview-admin.ts`.
+Expected var/studio-preview-samples-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Grid widths by device — 2026-12-28
+
+See var/studio-grid-tracks-browser.json and VISUAL_SITE_STUDIO.md.
+Passed authenticated drag, device synchronization, cancellation, nested
+sizing and six widths. 75 focused cases, PostgreSQL visual-studio and
+builder-history, TypeScript, architecture, security and diff passed. Doctor
+12 advisories and no errors. Only generated tsconfig.json differed.
+
+## Grid placement by device — 2026-12-28
+
+See var/studio-grid-rows-browser.json and VISUAL_SITE_STUDIO.md.
+Passed controls, collision resolution and focus, nested grids, RTL preview
+and six widths. 71 focused cases, PostgreSQL visual-studio and builder-history,
+TypeScript, architecture, security and React Doctor passed. Only generated
+tsconfig.json differed from the local source. No published assignments changed.
 
 ## Sticky edges by device — 2026-12-28
 

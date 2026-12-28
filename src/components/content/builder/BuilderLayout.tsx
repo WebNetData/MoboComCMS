@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
-import { DEFAULT_TRACKS, DEFAULT_SPAN, type ColumnLayout, type LayoutItem } from '@/modules/site/domain/builder-layout'
+import { trackTemplate } from '@/modules/site/domain/builder-tracks'
+import { DEFAULT_TRACKS, DEFAULT_SPAN, gridItem, gridRows, planGrid, type ColumnLayout, type LayoutItem } from '@/modules/site/domain/builder-layout'
 import './builder-layout.css'
 
 export function flowClass(layout?: ColumnLayout) {
@@ -10,33 +11,45 @@ export function flowClass(layout?: ColumnLayout) {
 export function trackStyle(layout?: ColumnLayout): CSSProperties | undefined {
   if (layout?.dir !== 'grid') return
   const tracks = layout.tracks || DEFAULT_TRACKS
-  return { '--bl-d': tracks.desktop, '--bl-t': tracks.tablet, '--bl-m': tracks.mobile } as CSSProperties
+  return {
+    '--bl-d': trackTemplate(tracks.desktop, layout.widths?.desktop),
+    '--bl-t': trackTemplate(tracks.tablet, layout.widths?.tablet),
+    '--bl-m': trackTemplate(tracks.mobile, layout.widths?.mobile),
+  } as CSSProperties
 }
 
-function spanStyle(layout?: ColumnLayout, span = DEFAULT_SPAN): CSSProperties | undefined {
-  if (layout?.dir !== 'grid') return
+function gridStyles(items: LayoutItem[], layout?: ColumnLayout) {
+  if (layout?.dir !== 'grid') return []
   const tracks = layout.tracks || DEFAULT_TRACKS
-  return {
-    '--bl-span-d': Math.min(span.desktop, tracks.desktop),
-    '--bl-span-t': Math.min(span.tablet, tracks.tablet),
-    '--bl-span-m': Math.min(span.mobile, tracks.mobile),
-    '--bl-rows': span.rows,
-  } as CSSProperties
+  const spans = items.map(item => gridItem(item).span)
+  const styles: Record<string, string>[] = items.map(() => ({}))
+  for (const [device, suffix] of [['desktop', 'd'], ['tablet', 't'], ['mobile', 'm']] as const) {
+    const cells = planGrid(spans, tracks, device)
+    spans.forEach((span = DEFAULT_SPAN, index) => {
+      const cell = cells[index]
+      const width = Math.min(span[device], tracks[device])
+      // Always set both axes. A nested group otherwise inherits its parent's placement.
+      styles[index]['--bl-column-' + suffix] = (cell?.column ?? 'auto') + ' / span ' + width
+      styles[index]['--bl-row-' + suffix] = (cell?.row ?? 'auto') + ' / span ' + gridRows(span, device)
+    })
+  }
+  return styles as CSSProperties[]
 }
 
 type RenderWidget = (widget: BuilderWidget) => { className: string; content: ReactNode }
 
 export function renderLayoutItems(items: LayoutItem[], layout: ColumnLayout | undefined, editable: boolean, render: RenderWidget): ReactNode {
-  return items.map(item => {
+  const styles = gridStyles(items, layout)
+  return items.map((item, index) => {
     if ('widget' in item) {
       const { widget } = item
       const { className, content } = render(widget)
       return <div key={widget.id} className={'br-cell' + className} data-layout-item={editable ? widget.id : undefined}
-        style={spanStyle(layout, widget.span)}>{content}</div>
+        style={styles[index]}>{content}</div>
     }
     const { group, children } = item
     const style = {
-      ...spanStyle(layout, group.span), ...trackStyle(group.layout),
+      ...styles[index], ...trackStyle(group.layout),
       padding: group.inset, borderRadius: group.radius,
     }
     return <div key={'group:' + group.id} data-layout-parent={editable ? group.id : undefined} className={'br-group br-group-' + group.tone + flowClass(group.layout)} style={style}>

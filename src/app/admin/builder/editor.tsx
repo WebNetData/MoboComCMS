@@ -13,6 +13,7 @@ import {
 import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
+import { GridPreviewContext, type TrackPreview } from './grid-preview'
 import LayerTransfer from './LayerTransfer'
 import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
@@ -302,6 +303,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       L('Draft kept. Review it before saving.', 'پیش‌نویس شما حفظ شد. پیش از ذخیره آن را بررسی کنید.'))
     if (!draftPushed.current && useSaved) refreshPreview()
   }
+
+  const trackPreview = useMemo<TrackPreview>(() => ({
+    device, switchDevice: setDevice,
+    resize(groupId, widths, commit = false) {
+      const current = selRef.current
+      if (widths && (!current || current.kind === 'section')) return
+      iframeRef.current?.contentWindow?.postMessage({
+        source: 'happ-builder-editor', type: 'grid-preview', pageId, device, widths, commit,
+        sectionId: current?.sectionId, columnId: current && current.kind !== 'section' ? current.columnId : undefined, groupId,
+      }, window.location.origin)
+    },
+  }), [pageId, device])
 
   const sendMotion = useCallback((replay = false) => {
     iframeRef.current?.contentWindow?.postMessage({
@@ -790,14 +803,14 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
       {bulk.active ? <BulkToolbar doc={doc} count={bulk.selected.size} L={L}
-        onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <Inspector
+        onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}
         onBusy={setUploading}
         onChange={onChange}
         onDuplicate={duplicateSelection}
         onRemove={removeSelection}
-      />}
+      /></GridPreviewContext.Provider>}
     </div>
     <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={(text) => { setMessage(text); refreshPreview() }} />
     <TemplatesPanel

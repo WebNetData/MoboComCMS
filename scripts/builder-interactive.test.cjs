@@ -90,6 +90,162 @@ test('loop templates allow a visible linked title but never execute embedded wid
   assert.equal(saved([w('products',{paging:'raw'})]).sections[0].columns[0].widgets[0].props.paging,'local')
 })
 
+test('grid pins normalize responsive starts and row spans through document validation', () => {
+  const { readSpan } = load('src/modules/site/domain/builder-layout')
+  const raw = {
+    desktop: 4, tablet: 3, mobile: 2, rows: 2, rowsT: 6, rowsM: 1,
+    start: {
+      desktop: { row: 24, column: 12 },
+      tablet: { column: 8 },
+      mobile: { row: 1, column: 4 },
+    },
+  }
+  assert.deepEqual(readSpan(raw).span, raw)
+  const bounded = readSpan({
+    ...raw, rowsT: 12, rowsM: -1,
+    start: {
+      desktop: { row: 25, column: 20 },
+      tablet: { row: -3, column: 9 },
+      mobile: { row: 1.8, column: 5 },
+      unknown: { row: 2, column: 2 },
+    },
+  }).span
+  assert.deepEqual(bounded.start, {
+    desktop: { row: 24, column: 12 },
+    tablet: { column: 8 },
+    mobile: { row: 2, column: 4 },
+  })
+  assert.equal(bounded.rowsT, 6)
+  assert.equal(bounded.rowsM, undefined)
+  const legacy = { desktop: 2, tablet: 1, mobile: 1, rows: 3 }
+  assert.deepEqual(readSpan(legacy).span, legacy)
+  const widget = w('text', { html: '<p>Card</p>' })
+  widget.span = raw
+  const design = validateBuilderDoc(doc([sec([col([widget])])]))
+  assert.deepEqual(design.sections[0].columns[0].widgets[0].span, raw)
+})
+
+test('grid pins reserve both axes, move colliding items down and leave flow items unpinned', () => {
+  const { DEFAULT_SPAN, planGrid } = load('src/modules/site/domain/builder-layout')
+  const tracks = { desktop: 4, tablet: 3, mobile: 2 }
+  const spans = [
+    { ...DEFAULT_SPAN, desktop: 2, rows: 2, start: { desktop: { row: 1, column: 1 } } },
+    { ...DEFAULT_SPAN, desktop: 2, start: { desktop: { row: 1, column: 2 } } },
+    { ...DEFAULT_SPAN, desktop: 2, start: { desktop: { row: 1 } } },
+    { ...DEFAULT_SPAN, rows: 2, start: { desktop: { column: 3 } } },
+    undefined,
+  ]
+  const placement = planGrid(spans, tracks, 'desktop')
+  assert.deepEqual(placement, [
+    { row: 1, column: 1, rows: 2, width: 2 },
+    { row: 3, column: 2, rows: 1, width: 2 },
+    { row: 1, column: 3, rows: 1, width: 2 },
+    { row: 4, column: 3, rows: 2, width: 1 },
+    undefined,
+  ])
+  const occupied = new Set()
+  for (const cell of placement.filter(Boolean)) {
+    assert(cell.column >= 1 && cell.column + cell.width - 1 <= tracks.desktop)
+    for (let row = cell.row; row < cell.row + cell.rows; row++) {
+      for (let column = cell.column; column < cell.column + cell.width; column++) {
+        const key = row + ':' + column
+        assert(!occupied.has(key), 'pinned cells must not overlap')
+        occupied.add(key)
+      }
+    }
+  }
+})
+
+test('grid pin rows, columns and heights are resolved independently on each screen', () => {
+  const { DEFAULT_SPAN, planGrid } = load('src/modules/site/domain/builder-layout')
+  const tracks = { desktop: 4, tablet: 3, mobile: 2 }
+  const spans = [
+    { desktop: 2, tablet: 1, mobile: 2, rows: 3, rowsT: 1, rowsM: 2,
+      start: { desktop: { row: 2, column: 2 }, tablet: { row: 1, column: 3 }, mobile: { row: 4 } } },
+    { ...DEFAULT_SPAN, start: { tablet: { row: 1, column: 3 } } },
+    { ...DEFAULT_SPAN, start: { mobile: { column: 2 } } },
+  ]
+  assert.deepEqual(planGrid(spans, tracks, 'desktop'), [{ row: 2, column: 2, rows: 3, width: 2 }, undefined, undefined])
+  assert.deepEqual(planGrid(spans, tracks, 'tablet'), [
+    { row: 1, column: 3, rows: 1, width: 1 },
+    { row: 2, column: 3, rows: 1, width: 1 },
+    undefined,
+  ])
+  assert.deepEqual(planGrid(spans, tracks, 'mobile'), [
+    { row: 4, column: 1, rows: 2, width: 2 },
+    undefined,
+    { row: 1, column: 2, rows: 1, width: 1 },
+  ])
+})
+
+test('grid track widths survive validation in a column and its nested grid', () => {
+  const { readLayout } = load('src/modules/site/domain/builder-layout')
+  const trackLayout = {
+    dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 2 },
+    widths: { desktop: [375, 250, 375], tablet: [420, 580], mobile: [550, 450] },
+  }
+  const nestedLayout = {
+    dir: 'grid', tracks: { desktop: 2, tablet: 2, mobile: 1 },
+    widths: { desktop: [300, 700], tablet: [650, 350] },
+  }
+  const widget = w('text', { html: '<p>Nested card</p>' })
+  widget.containerId = 'grid-nested'
+  const column = col([widget])
+  column.layout = trackLayout
+  column.containers = [{ id: 'grid-nested', layout: nestedLayout }]
+  const design = validateBuilderDoc(doc([sec([column])]))
+  const saved = design.sections[0].columns[0]
+  assert.deepEqual(saved.layout, readLayout(trackLayout))
+  assert.deepEqual(saved.layout.widths, trackLayout.widths)
+  assert.deepEqual(saved.containers[0].layout, readLayout(nestedLayout))
+  assert.deepEqual(saved.containers[0].layout.widths, nestedLayout.widths)
+  assert.equal(saved.widgets[0].containerId, 'grid-nested')
+  assert.deepEqual(validateBuilderDoc(JSON.parse(JSON.stringify(design))), design)
+})
+
+test('grid track widths reject unsafe values per device and omit equal defaults', () => {
+  const { readLayout } = load('src/modules/site/domain/builder-layout')
+  const { equalWidths } = load('src/modules/site/domain/builder-tracks')
+  const layout = { dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 2 } }
+  const mobile = [520, 480]
+  for (const invalid of [[500, 500], [400, 400, 199], [39, 460, 501], [333.5, 333, 333.5], ['333', 333, 334], [NaN, 500, 500]]) {
+    assert.deepEqual(readLayout({ ...layout, widths: { desktop: invalid, tablet: equalWidths(2), mobile } }).widths, { mobile })
+  }
+  assert.equal(readLayout({ ...layout, widths: { desktop: equalWidths(3), tablet: equalWidths(2) } }).widths, undefined)
+  assert.equal(readLayout({ ...layout, tracks: { ...layout.tracks, mobile: 1 }, widths: { mobile: [1000] } }).widths, undefined)
+  assert.equal(readLayout({ ...layout, dir: 'row', widths: { mobile } }).widths, undefined)
+})
+
+test('grid track dividers resize only adjacent tracks and clamp to the minimum', () => {
+  const { equalWidths, moveDivider } = load('src/modules/site/domain/builder-tracks')
+  for (const count of [2, 3, 7, 12]) {
+    const equal = equalWidths(count)
+    assert.equal(equal.length, count)
+    assert.equal(equal.reduce((sum, width) => sum + width, 0), 1000)
+    assert.equal(Math.max(...equal) - Math.min(...equal) <= 1, true)
+    assert(equal.every(width => Number.isInteger(width) && width >= 50))
+  }
+  const widths = [350, 200, 300, 150]
+  assert.deepEqual(moveDivider(widths, 1, 80), [350, 280, 220, 150])
+  assert.deepEqual(moveDivider(widths, 1, 1000), [350, 450, 50, 150])
+  assert.deepEqual(moveDivider(widths, 1, -1000), [350, 50, 450, 150])
+  assert.deepEqual(widths, [350, 200, 300, 150])
+})
+
+test('grid track numeric sizing keeps requested values with bounded redistribution', () => {
+  const { setTrackWidth } = load('src/modules/site/domain/builder-tracks')
+  const widths = [50, 400, 200, 350]
+  for (const [index, raw, expected] of [[1, 450, 450], [0, 147, 147], [3, 49, 50], [2, 900, 850]]) {
+    const result = setTrackWidth(widths, index, raw)
+    assert.equal(result.length, widths.length)
+    assert.equal(result[index], expected)
+    assert.equal(result.reduce((sum, width) => sum + width, 0), 1000)
+    assert(result.every(width => Number.isInteger(width) && width >= 50))
+  }
+  assert.deepEqual(setTrackWidth(widths, 2, 900), [50, 50, 850, 50])
+  assert.deepEqual(widths, [50, 400, 200, 350])
+})
+
 test('grid navigation isolates instances and native route filters and clamps untrusted requests', () => {
   const {gridHeader,gridRequest,gridLocation,nativeFilterKeys,alternateCard}=load('src/modules/site/domain/builder-grid')
   assert.deepEqual([0,1,2,3,4,5,6].filter(index=>alternateCard(index,'3')),[0,3,6])

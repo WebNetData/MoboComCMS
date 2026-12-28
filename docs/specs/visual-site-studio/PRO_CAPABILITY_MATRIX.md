@@ -49,7 +49,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
@@ -237,12 +237,40 @@ appearance until the editor chooses which fields to reset.
    previews only the saved design. Independent tab previews, offline
    recovery, comments, and merging individual fields remain open.
 
+## Resize grid columns
+
+1. Select the parent column in Layers. Choose **Grid** for the block direction.
+   For a nested grid, select a child and open the named container instead.
+2. Choose a device in **Column widths**. This switches the live preview too.
+   With two or more tracks, drag a divider to redistribute space between its
+   neighbors. Escape cancels the drag. Release commits a single undo step.
+   Use arrows for one percentage point, Shift with an arrow for five, and
+   Home or End to reach the limits. Left and Right follow reading direction.
+3. For precise sizing, enter a percentage and press Enter or leave the field.
+   The remaining columns share the difference. Percentages use one decimal
+   place and exclude grid gaps. Each column keeps at least five percent.
+4. **Equal widths on this device** resets only that device. Changing the
+   number of tracks also resets widths for the affected device. Child grids
+   keep their own ratios. Check long content and controls in narrow tracks.
+
 ## Nested layouts and batch edits
 
 1. In Structure, choose a column and set Direction to Grid. Set the number of
    tracks independently for desktop, tablet and phone (up to 12, 8 and 4).
    Select a block to set its width in tracks and height in rows. A block never
    spans more tracks than the parent provides at that width.
+   In **Grid position**, choose a device. Select a starting cell or set just
+   one axis. The other axis uses the first available space. The picker shows
+   four rows at a time. Use **Start row** to reach any of the first 24 rows.
+   With keyboard focus on the map, use arrows and Enter to pin a cell.
+   **Unpin** restores automatic placement for this device and keeps sizing.
+   Tablet and phone row spans can inherit the desktop value or use 1–6 rows.
+   Coordinates are specific to each device. Column 1 is on the right in RTL.
+   When pins collide, the earlier layer keeps its place. The next one uses
+   the first free row at its column. The inspector reports the final cell.
+   The map shows pinned siblings. Automatic blocks fill the remaining cells.
+   Layers determine reading and keyboard order. Check that the visual order
+   still makes sense when navigating with Tab.
 2. Use Multi-select to group sibling blocks, align them, paste advanced style,
    duplicate or move to the end of a chosen column. Each operation has one undo
    step. Owner-rendered slots and member dashboard parts stay outside batches.

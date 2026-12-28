@@ -2,19 +2,20 @@
 
 import type { BuilderColumn, BuilderWidget } from '@/modules/site/domain/builder'
 import {
-  COLUMN_GAPS, CONTAINER_TONES, DEFAULT_LAYOUT, DEFAULT_SPAN, DEFAULT_TRACKS, MAX_CONTAINERS, MAX_DEPTH,
-  canNest, containerChain, type ColumnLayout, type GridSpan, type LayoutContainer, type Tracks,
+  COLUMN_GAPS, CONTAINER_TONES, DEFAULT_LAYOUT, DEFAULT_SPAN, DEFAULT_TRACKS, GRID_LIMITS, MAX_CONTAINERS, MAX_DEPTH,
+  canNest, containerChain, readLayout, type ColumnLayout, type GridSpan, type LayoutContainer, type Tracks,
 } from '@/modules/site/domain/builder-layout'
 import { assignContainer, editContainer, unwrapContainer, wrapWidget } from './container-edits'
+import GridTrackFields from './GridTrackFields'
+import GridPlacementFields from './GridPlacementFields'
 import './layout-inspector.css'
 
 type Translate = (en: string, fa: string) => string
 type Change = (column: BuilderColumn, history?: boolean) => void
 const devices = ['desktop', 'tablet', 'mobile'] as const
-const limits = { desktop: 12, tablet: 8, mobile: 4 }
 const numbers = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
-function TrackFields({ L, tracks, max = limits, title, change }: {
+function TrackFields({ L, tracks, max = GRID_LIMITS, title, change }: {
   L: Translate; tracks: Tracks; max?: Tracks; title: string; change: (tracks: Tracks) => void
 }) {
   const names = { desktop: L('Desktop', 'دسکتاپ'), tablet: L('Tablet', 'تبلت'), mobile: L('Mobile', 'موبایل') }
@@ -33,24 +34,25 @@ function TrackFields({ L, tracks, max = limits, title, change }: {
   </fieldset>
 }
 
-export function ColumnTracks({ layout, L, change }: { layout: ColumnLayout; L: Translate; change: (layout: ColumnLayout) => void }) {
+export function ColumnTracks({ layout, L, change, groupId }: { layout: ColumnLayout; groupId?: string; L: Translate; change: (layout: ColumnLayout) => void }) {
   if (layout.dir !== 'grid') return null
-  return <TrackFields L={L} title={L('Grid columns', 'ستون‌های شبکه')} tracks={layout.tracks || DEFAULT_TRACKS}
-    change={tracks => change({ ...layout, tracks })} />
+  return <>
+    <TrackFields L={L} title={L('Grid columns', 'ستون‌های شبکه')} tracks={layout.tracks || DEFAULT_TRACKS}
+      change={tracks => change(readLayout({ ...layout, tracks }))} />
+    <GridTrackFields layout={layout} groupId={groupId} L={L} change={change} />
+  </>
 }
 
-function Spans({ parent, value = DEFAULT_SPAN, L, change }: {
-  parent?: ColumnLayout; value?: GridSpan; L: Translate; change: (span: GridSpan) => void
+function Spans({ parent, target, column, L, change }: {
+  target: BuilderWidget | LayoutContainer; column: BuilderColumn
+  parent?: ColumnLayout; L: Translate; change: (span: GridSpan) => void
 }) {
   if (parent?.dir !== 'grid') return null
+  const value = target.span || DEFAULT_SPAN
   return <>
     <TrackFields L={L} title={L('Column span', 'پهنای بلوک به ستون')} tracks={value}
       max={parent.tracks || DEFAULT_TRACKS} change={tracks => change({ ...value, ...tracks })} />
-    <label className="bld-field"><span>{L('Row span', 'ارتفاع به ردیف')}</span>
-      <select className="select" value={value.rows} onChange={e => change({ ...value, rows: Number(e.target.value) })}>
-        {numbers(6).map(n => <option value={n} key={n}>{n}</option>)}
-      </select>
-    </label>
+    <GridPlacementFields column={column} target={target} tracks={parent.tracks || DEFAULT_TRACKS} L={L} change={change} />
   </>
 }
 
@@ -80,7 +82,7 @@ function ContainerFields({ column, group, L, change }: { column: BuilderColumn; 
         <option value="grid">{L('Grid','شبکه')}</option>
       </select>
     </label>
-    <ColumnTracks layout={layout} L={L} change={layout => set({ layout })} />
+    <ColumnTracks layout={layout} groupId={group.id} L={L} change={layout => set({ layout })} />
     {layout.dir === 'row' && <label className="sa-check">
       <input type="checkbox" checked={layout.wrap} onChange={e => flow({ wrap: e.target.checked })} />
       {L('Wrap blocks','رفتن به خط بعد')}
@@ -99,7 +101,7 @@ function ContainerFields({ column, group, L, change }: { column: BuilderColumn; 
       <span>{key === 'inset' ? L('Padding','فاصله از لبه') : L('Corner radius','گردی گوشه‌ها')} · {group[key]}px</span>
       <input type="range" min={0} max={key === 'inset' ? 96 : 64} value={group[key]} onChange={e => set({ [key]: Number(e.target.value) }, false)} />
     </label>)}
-    <Spans parent={parent} value={group.span} L={L} change={span => set({ span })} />
+    <Spans parent={parent} target={group} column={column} L={L} change={span => set({ span })} />
     <button className="btn btn-ghost btn-sm" type="button" onClick={() => change(unwrapContainer(column, group.id), true)}>
       {L('Ungroup and keep blocks','باز کردن گروه با حفظ بلوک‌ها')}
     </button>
@@ -117,7 +119,7 @@ export default function LayoutInspector({ column, widget, change, L }: {
   const setSpan = (span: GridSpan) => change({ ...column, widgets: column.widgets.map(w => w === widget ? { ...w, span } : w) }, true)
   const name = L('Container ', 'کانتینر ') + (groups.length + 1)
   return <div className="bld-layout-tools">
-    <Spans parent={parent} value={widget.span} L={L} change={setSpan} />
+    <Spans parent={parent} target={widget} column={column} L={L} change={setSpan} />
     {allowed && <>
       {groups.length > 0 && <label className="bld-field"><span>{L('Move block into','جایگاه بلوک')}</span>
         <select className="select" value={widget.containerId || ''} onChange={e => change(assignContainer(column, widget.id, e.target.value || undefined), true)}>
