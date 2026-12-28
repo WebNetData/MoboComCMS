@@ -185,6 +185,15 @@ test('tabs share title-bearing template links, fallback and multilingual extract
   assert.throws(()=>validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(Array(11).fill(rows[1]))})])])])),/Invalid items list/)
 })
 
+test('slide options round-trip across presentations and reject counts outside device limits', () => {
+  const clean = options => validateBuilderDoc(doc([sec([col([w('tabs', { presentation: 'slides', ...options })])])])).sections[0].columns[0].widgets[0].props
+  const options = ({ slidesD, slidesT, slidesM, swipe }) => [slidesD, slidesT, slidesM, swipe]
+  assert.deepEqual(options(clean({})), ['1','1','1','on'])
+  assert.deepEqual(options(clean({slidesD:'5',slidesT:'4',slidesM:'3',swipe:'true'})), ['1','1','1','on'])
+  const saved = clean({slidesD:'4',slidesT:'3',slidesM:'2',swipe:'off'})
+  assert.deepEqual(options(clean({...saved,presentation:'accordion'})), ['4','3','2','off'])
+})
+
 test('tab resolver rejects indirect code, slots, cycles, retired and oversized graphs, and allows repeated siblings', () => {
   const {tabResolver}=load('src/modules/site/domain/builder-embeds')
   const wrap=widgets=>validateBuilderDoc(doc([sec([col(widgets)])]))

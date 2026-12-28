@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Responsive nested slides — 2026-12-28
+
+The tabs registry accepts slidesD, slidesT, slidesM and swipe. Existing designs
+show one item with manual navigation, now with directional touch enabled.
+The inspector exposes the settings only for slides. Each edit is undoable.
+A panel keeps its identity as the active index wraps. CSS selects how many
+panels are visible using the 767 and 1024 layout breakpoints. Native controls,
+forms, nested carousels and horizontal scroll regions keep their own gestures.
+No global listener or autoplay was added.
+
+Verified 49 builder and interactive cases, PostgreSQL visual-studio and
+builder-history, container TypeScript, architecture, security and diff checks.
+React Doctor reviewed three components with 12 warnings, no errors and no
+skipped checks. Authenticated Chromium on mobocom-app:3000 saved a private
+draft after switching presentations and exercising undo/redo. Verified the
+visible order across wrap and counts 3/2/2/1/1 at 1440/1024/768/767/390 px,
+a linked design, scoped axe and zero horizontal overflow. Chromium touch
+emulation covered RTL, LTR, vertical movement and opt-out. Physical devices
+and other browser engines still need verification. Removed the test records.
+Revert the slice for previous single-panel behavior. Older editors can omit
+the new optional settings on resave. No migration.
+
 ## Keyboard moves for entire groups and selections — 2026-12-28
 
 Structure uses the existing layout tree. Alt + Shift + Up or Down moves the

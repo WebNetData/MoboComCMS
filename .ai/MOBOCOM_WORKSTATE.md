@@ -1,15 +1,23 @@
 ## Visual studio continuation — 2026-12-28
 
 Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748 (#680).
-Active source 1c0a5ffc025f387a980756f65c28ea2ee626390868aa70233acba2d940ebf836. No pending candidate.
-Next add swipe and responsive visible slide counts to nested panels using
-the existing tabs registry, renderer and controls. Verify PR before branching.
-Start with `git grep -n -E "br-deck|BuilderTabs|TAB_PRESENTATIONS" -- src/app/admin/builder src/components/content/builder src/app/builder-render.css`.
-Expected var/studio-slide-deck-browser.json on the retained port 3000 app.
+Active source e44fe4b77682183487d9a56b6855914f74c109b0176369b6b4859021bcfd24a5. No pending candidate.
+Next extend nested slide layouts with configurable gap, optional transitions,
+and position navigation using the existing registry, preview and motion guards.
+First confirm PR state then run `git grep -n -E "br-deck|BuilderTabs|slidesD|data-br-reduce" -- src/app/admin/builder src/components/content/builder src/app/builder-render.css src/modules/site/domain/builder.ts`.
+Expected var/studio-slide-effects-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Nested slides by device — 2026-12-28
+
+Backup /tmp/studio-pro-VD4yCh. Only generated tsconfig.json differed across
+6,291 files. See var/studio-slide-deck-browser.json and var/studio-slide-deck-doctor.json.
+49 focused builder tests, connected visual-studio and builder-history, Docker
+TypeScript, architecture, security and authenticated Chromium passed. The browser
+used touch emulation with private drafts. No public defaults changed.
 
 ## Layer keyboard moves — 2026-12-28
 

@@ -304,6 +304,9 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
       const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])
       return tabs.length ? frame(widget, ctx, <BuilderTabs key={key} tabs={tabs} initial={initial}
+        deck={props.presentation === 'slides' ? {
+          desktop: Number(props.slidesD) || 1, tablet: Number(props.slidesT) || 1, mobile: Number(props.slidesM) || 1, swipe: props.swipe !== 'off',
+        } : undefined}
         presentation={props.presentation} fa={locale === 'fa'} label={pick(locale, props.label, props.labelEn)} />) : null
     }
     case 'testimonials': {

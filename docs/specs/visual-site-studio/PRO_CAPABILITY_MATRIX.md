@@ -52,7 +52,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. | Dynamic point content, separate hover interactions, inline nested editing, swipe, multiple visible slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides have directional swipe and per-device visible counts. | Dynamic point content, separate hover interactions, inline nested editing, per-slide transitions, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
@@ -107,6 +107,12 @@ appearance until the editor chooses which fields to reset.
    reading direction. Home and End reach the limits. In an accordion, Up
    and Down move focus. Enter or Space opens or closes the focused item.
    Slide controls wrap. Slides do not advance automatically.
+   Choose how many panels appear together on desktop (1–4), tablet (1–3)
+   and phone (1–2). The active panel appears first, followed by the next
+   entries in reading order. An entry never appears twice in one window.
+   A horizontal swipe on the panel advances one item in reading direction.
+   Disable swipe to keep navigation on the buttons and keyboard only.
+   Forms, links, media controls and nested scrolling regions keep their input.
 4. Links to removed designs fall back to authored text. Code, components,
    page slots, post layouts, cycles and incompatible descendants are excluded.
    Public rendering also checks visibility and limits repeated content.
