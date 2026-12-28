@@ -142,8 +142,8 @@ async function main(){try{
    data: { email: id + '-reference@example.invalid', passwordHash: 'owned builder reference fixture', role: 'ADMIN' },
  });
  try {
-   for (const key of [builderKey(designId), draftKey(designId)]) {
-     const value = JSON.stringify(orphanDoc);
+   for (const key of [builderKey(designId), draftKey(designId), draftKey(designId, referenceReviewer.id)]) {
+     const value = JSON.stringify(key === draftKey(designId, referenceReviewer.id) ? { ...orphanDoc, baseRevision: '0'.repeat(64) } : orphanDoc);
      await prisma.setting.create({ data: { key, value } });
      await assert.rejects(installFirst(), /unowned saved design reference/);
      await assert.rejects(libraryOwner.saveComponentLibrary({ components: [...originalComponents, custom] }), error => error.status === 409);
@@ -179,7 +179,7 @@ async function main(){try{
    await prisma.contentRevision.delete({ where: { id: archived.id } });
    assert.equal((await upload(firstComponent, '?preview=1', undefined, componentFiles, referenceReviewer)).status, 200);
  } finally {
-   await prisma.setting.deleteMany({ where: { key: { in: [builderKey(designId), draftKey(designId)] } } });
+   await prisma.setting.deleteMany({ where: { key: { in: [builderKey(designId), draftKey(designId), draftKey(designId, referenceReviewer.id)] } } });
    await prisma.contentRevision.deleteMany({ where: { id: { in: revisionIds } } });
    if (templateBefore) await prisma.setting.upsert({ where: { key: USER_TEMPLATES_KEY },
      create: { key: USER_TEMPLATES_KEY, value: templateBefore.value }, update: { value: templateBefore.value } });

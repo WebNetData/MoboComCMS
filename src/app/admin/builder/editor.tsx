@@ -13,6 +13,7 @@ import {
 import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
+import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
 import LivePreviewFrame from './LivePreviewFrame'
@@ -23,8 +24,11 @@ import { useBuilderLivePreview } from './use-live-preview'
 import './studio.css'
 import { ensureTemplateForms } from './template-forms'
 import LayerTools from './LayerTools'
-import { layerShortcut, selectedLayer } from './productivity'
+import { layerShortcut, readStyleClipboard, selectedLayer, STYLE_CLIPBOARD_KEY } from './productivity'
 import { useLayerTools } from './use-layer-tools'
+import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-context'
+import { applyBulkAction, type BulkAction } from './bulk-operations'
+import { BulkToolbar } from './bulk-toolbar'
 
 type Meta = { title: string; titleEn: string; path: string; status?: string }
 
@@ -88,12 +92,16 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     return () => query.removeEventListener('change', collapse)
   }, [])
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
+  const [tabConflict, setTabConflict] = useState(false)
+  const frameSrc = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
   const [device, setDevice] = useState<Device>('desktop')
   const draftPushed = useRef(false)
+  const draftVersion = useRef('')
+  const [conflict, setConflict] = useState<{ doc: BuilderDoc; revision: string } | null>(null)
   const lastEdit = useRef<{ key: string; at: number }>({ key: '', at: 0 })
   const [postTpl, setPostTpl] = useState<PostTemplateState | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const previewReady = useRef(false), refreshPending = useRef(true)
+  const previewReady = useRef(false), refreshPending = useRef(false)
   const selRef = useRef<Sel | null>(null)
   useEffect(() => { selRef.current = sel }, [sel])
 
@@ -113,7 +121,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       if (previewReady.current) { frame.contentWindow.postMessage({ source: 'happ-builder-editor', type: 'refresh', pageId }, window.location.origin); refreshPending.current = false }
     } else { previewReady.current = false; setPreviewSrc(previewUrl(pageId, Date.now())) }
   }, [pageId])
-  useEffect(() => { previewReady.current = false; refreshPending.current = true }, [pageId, view, doc?.mode, previewSrc])
+  // A new frame already requests current state. Only replay writes queued during its load.
+  useEffect(() => { previewReady.current = false; refreshPending.current = false }, [pageId, view, doc?.mode, frameSrc])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -125,14 +134,17 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const restored = !!draftDoc && JSON.stringify(draftDoc) !== JSON.stringify(stored)
       const next = restored && draftDoc ? draftDoc : stored
       draftPushed.current = !!data.draft
+      draftVersion.current = data.draft?.version ?? ''
+      const stale = restored && data.draft.baseRevision !== data.revision
+      setConflict(stale ? { doc: stored, revision: data.revision } : null)
       docRef.current = next
-      setDoc(next); setMeta(data.meta); setRevision(data.revision); setSaved(JSON.stringify(stored)); setPast([]); setFuture([])
+      setDoc(next); setMeta(data.meta); setRevision(stale ? data.draft.baseRevision ?? undefined : data.revision); setSaved(JSON.stringify(stored)); setPast([]); setFuture([])
       setSel(next.sections[0] ? { kind: 'section', sectionId: next.sections[0].id } : null)
-      setMessage(restored ? L('Unsaved draft restored.', 'پیش‌نویس ذخیره‌نشده بازیابی شد.') : '')
+      setMessage(restored && !stale ? L('Unsaved draft restored.', 'پیش‌نویس ذخیره‌نشده بازیابی شد.') : '')
       refreshPreview()
       // Opened from «＋ صفحه با صفحه‌ساز» with a whole-page template: an empty page starts from it (once; the address is cleaned).
       const asked = new URLSearchParams(window.location.search).get('template')
-      if (asked && !next.sections.length) {
+      if (asked && !restored && !next.sections.length) {
         const url = new URL(window.location.href); url.searchParams.delete('template'); window.history.replaceState(null, '', url)
         const listed = await fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
         const template = (listed?.pageBundled || []).find((entry: { id: string }) => entry.id === asked) as { doc: BuilderDoc; fa: string } | undefined
@@ -175,6 +187,42 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const layerTools = useLayerTools({ docRef, selRef, onChange, notice: setMessage, L })
   const runLayerCommand = layerTools.run
   const layer = selectedLayer(doc, sel)
+  const startBulkEditing = useCallback(() => {
+    setDrag(null)
+    const narrow = window.matchMedia('(max-width: 900px)').matches
+    setPanels({ left: true, right: !narrow })
+  }, [])
+  const { context: bulk, setSelected: setBulkSelected } = useBulkSelectionState(doc, startBulkEditing)
+
+  function applyBatch(action: BulkAction) {
+    if (!docRef.current || !bulk.active) return
+    const result = applyBulkAction(docRef.current, bulk.selected, action)
+    if ('error' in result) {
+      const notice = {
+        empty: L('Select one or more blocks first.', 'ابتدا یک یا چند بلوک را انتخاب کنید.'),
+        stale: L('The selected blocks have changed. Select them again.', 'بلوک‌های انتخاب‌شده تغییر کرده‌اند. دوباره انتخاب کنید.'),
+        parent: L('Select blocks in the same column and container.', 'بلوک‌ها را از یک ستون و یک کانتینر انتخاب کنید.'),
+        target: L('Choose an existing destination column.', 'یکی از ستون‌های موجود را برای مقصد انتخاب کنید.'),
+        limits: L('The edit would exceed this document’s limits.', 'این ویرایش از محدودیت‌های سند بیشتر می‌شود.'),
+      }
+      setMessage(notice[result.error])
+      return
+    }
+    if (result.doc === docRef.current) {
+      setMessage(L('The selected blocks already match.', 'بلوک‌های انتخاب‌شده از قبل این تنظیم را دارند.'))
+      return
+    }
+    onChange(result.doc, undefined, true)
+    setBulkSelected(result.selection)
+    setMessage(L('Batch edit applied.', 'ویرایش گروهی انجام شد.'))
+  }
+
+  function readBatchStyle() {
+    let style
+    try { style = readStyleClipboard(window.localStorage.getItem(STYLE_CLIPBOARD_KEY)) } catch {}
+    if (!style) setMessage(L('Copy an advanced style first.', 'ابتدا یک استایل پیشرفته کپی کنید.'))
+    return style
+  }
 
   const undo = useCallback(() => {
     const previous = past[past.length - 1]
@@ -200,20 +248,51 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     setSel(current => selectedLayer(next, current) ? current : null)
   }, [future])
 
+  const live = useBuilderLivePreview({
+    doc, saved, pageId, draftPushed, draftVersion, revision,
+    loading: loading || busy || tabConflict, setTabConflict, refresh: refreshPreview,
+  })
+  const beforeSave = live.beforeSave
   const save = useCallback(async () => {
-    if (!doc || busy || uploading) return
+    if (!doc || busy || uploading || conflict || !revision) return
     setBusy(true); setMessage('')
+    await beforeSave()
     const response = await fetch('/api/admin/page-builder', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pageId, doc, expectedRevision: revision }),
+      body: JSON.stringify({ pageId, doc, expectedRevision: revision, draftVersion: draftVersion.current }),
     }).catch(() => null)
     const data = await response?.json().catch(() => null)
-    if (response?.ok) { const stored: BuilderDoc = data.doc || doc; setRevision(data.revision); if (docRef.current === doc) { docRef.current = stored; setDoc(stored) } draftPushed.current = false; setSaved(JSON.stringify(stored)); setMessage(L('Saved.', 'ذخیره شد.')); refreshPreview() }
-    else setMessage(data?.error || L('Save failed.', 'ذخیره انجام نشد.'))
+    if (response?.ok && data?.revision) {
+      const stored: BuilderDoc = data.doc || doc
+      setRevision(data.revision)
+      if (docRef.current === doc) { docRef.current = stored; setDoc(stored) }
+      if (data.cleared) { draftPushed.current = false; draftVersion.current = '' }
+      else setTabConflict(true)
+      setSaved(JSON.stringify(stored))
+      setMessage(data.cleared ? L('Saved.', 'ذخیره شد.') : L('Saved. A separate draft from another window remains.', 'ذخیره شد. پیش‌نویس پنجرهٔ دیگر هم حفظ شد.'))
+      if (data.cleared) refreshPreview()
+    } else if (response?.status === 409) {
+      const latest = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+      if (latest?.revision && latest.doc) {
+        // Keep the original revision on any private autosave until the author resolves the conflict.
+        setConflict({ doc: latest.doc, revision: latest.revision })
+        setMeta(latest.meta)
+      } else setMessage(data?.error || L('Unable to compare versions.', 'مقایسهٔ نسخه‌ها انجام نشد.'))
+    } else setMessage(data?.error || L('Save failed.', 'ذخیره انجام نشد.'))
     setBusy(false)
-  }, [doc, pageId, busy, uploading, L, refreshPreview, revision])
+  }, [doc, pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
 
-  const live = useBuilderLivePreview({ doc, saved, loading, pageId, draftPushed, refresh: refreshPreview })
+  function resolveConflict(useSaved: boolean) {
+    if (!conflict) return
+    if (useSaved) onChange(conflict.doc, null)
+    setSaved(JSON.stringify(conflict.doc))
+    setRevision(conflict.revision)
+    setConflict(null)
+    setMessage(useSaved ? L('Saved version opened. Undo restores your edits.', 'نسخهٔ ذخیره‌شده باز شد. با بازگردانی می‌توانید ویرایش‌های خود را برگردانید.') :
+      L('Draft kept. Review it before saving.', 'پیش‌نویس شما حفظ شد. پیش از ذخیره آن را بررسی کنید.'))
+    if (!draftPushed.current && useSaved) refreshPreview()
+  }
 
   const sendSelection = useCallback(() => {
     const current = selRef.current
@@ -234,11 +313,23 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       if (event.origin !== window.location.origin || event.source !== iframeRef.current?.contentWindow) return
       const data = event.data as {
         pageId?: string; source?: string; type?: string; sectionId?: string | null; columnId?: string | null; widgetId?: string | null
-        fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number
+        fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number; parent?: string | null
         widgetType?: string; columns?: number; key?: string; shift?: boolean
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
-      if (data.type === 'ready') { previewReady.current = true; if (refreshPending.current) refreshPreview(); sendSelection(); return }
+      if (data.type === 'ready') {
+        if (refreshPending.current) {
+          // A write overtook the streamed HTML. Start a fresh document instead of
+          // patching the router tree while the original frame is still hydrating.
+          refreshPending.current = false
+          previewReady.current = false
+          setPreviewSrc(previewUrl(pageId, Date.now()))
+        } else {
+          previewReady.current = true
+          sendSelection()
+        }
+        return
+      }
       if (data.type === 'key') {
         if (data.key === 's') void saveRef.current()
         else if (data.key === 'z' && !data.shift) undoRef.current()
@@ -248,12 +339,13 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const current = docRef.current
       if (!current) return
       const index = typeof data.index === 'number' && Number.isFinite(data.index) ? data.index : undefined
+      const parent = typeof data.parent === 'string' || data.parent === null ? data.parent : undefined
       if (data.type === 'move-widget') {
         const { widgetId, sectionId, columnId } = data
         if (!widgetId || !sectionId || !columnId) return
         const source = locateWidget(current, widgetId)
         if (!source) return
-        const result = moveWidget(current, source, { sectionId, columnId, index })
+        const result = moveWidget(current, source, { sectionId, columnId, index, parent })
         onChange(result.doc, result.sel)
         return
       }
@@ -261,7 +353,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         const type = WIDGET_TYPES.find((entry) => entry === data.widgetType)
         if (!type) return
         if (data.sectionId && data.columnId && current.sections.some((section) => section.id === data.sectionId)) {
-          const result = addWidget(current, data.sectionId, data.columnId, type, index)
+          const result = addWidget(current, data.sectionId, data.columnId, type, index, parent)
           onChange(result.doc, result.sel)
         } else {
           const created = addSectionOp(current, 1)
@@ -292,7 +384,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [sendSelection, onChange, pageId, refreshPreview])
+  }, [sendSelection, onChange, pageId])
 
   // Tell the preview iframe that a palette item is being dragged from the editor.
   const setDragBridged = useCallback((next: DragState) => {
@@ -372,7 +464,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
       if (!isTyping(event.target)) {
-        const command = layerShortcut(event)
+        const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
         if (event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.isComposing
           && !event.repeat && event.code === 'KeyF' && docRef.current?.mode === 'builder') {
@@ -391,7 +483,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [save, undo, redo, showTemplates, showKit, runLayerCommand, findLayer])
+  }, [save, undo, redo, showTemplates, showKit, runLayerCommand, findLayer, bulk.active])
 
   useEffect(() => {
     const onBefore = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = '' } }
@@ -472,7 +564,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }
 
   const title = fa ? meta?.title : meta?.titleEn
-  const setMode = (mode: BuilderDoc['mode']) => { if (mode !== doc.mode) onChange({ ...doc, mode }, sel) }
+  const setMode = (mode: BuilderDoc['mode']) => {
+    if (mode === doc.mode) return
+    if (mode === 'code') bulk.setActive(false)
+    onChange({ ...doc, mode }, sel)
+  }
   const setChrome = (part: 'header' | 'footer', value: string) => {
     const layout = { ...doc.layout, header: doc.layout?.header ?? 'default', footer: doc.layout?.footer ?? 'default', [part]: value }
     onChange({ ...doc, layout: layout as BuilderDoc['layout'] }, sel)
@@ -490,7 +586,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     onChange({ ...doc, layout: { header: rest.header ?? 'default', footer: rest.footer ?? 'default', ...(value ? { postStyle: value } : {}) } }, sel)
   }
 
-  return <div className="builder-workspace">
+  return <BulkSelectionContext.Provider value={bulk}><div className="builder-workspace">
     <header className="builder-head">
       <div>
         <Link href={back.href} className="muted text-sm">← {L(...back.label)}</Link>
@@ -501,8 +597,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           {dirty && <span className="bld-dirty">{L(' · unsaved changes', ' · تغییرات ذخیره‌نشده')}</span>}
         </p>
       </div>
-      <div className="builder-head-actions"><span className={`bld-sync is-${live.state}`} role="status">{live.state === 'syncing' ? 'همگام‌سازی پیش‌نمایش…' : live.state === 'error' ? 'پیش‌نمایش همگام نیست' : 'پیش‌نمایش همگام است'}</span>
-        <button type="button" className="btn btn-ghost" aria-pressed={showAi} onClick={() => setShowAi(value => !value)}>دستیار طراحی</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || uploading || !dirty}>
+      <div className="builder-head-actions"><span className={`bld-sync is-${live.state}`} role="status">{tabConflict ? L('Previewing the saved version', 'نمایش نسخهٔ ذخیره‌شده') : conflict && !revision ? L('Review the draft before previewing it.', 'برای پیش‌نمایش، نسخه را انتخاب کنید.') : live.state === 'syncing' ? 'همگام‌سازی پیش‌نمایش…' : live.state === 'error' ? 'پیش‌نمایش همگام نیست' : 'پیش‌نمایش همگام است'}</span>
+        <button type="button" className="btn btn-ghost" aria-pressed={showAi} onClick={() => setShowAi(value => !value)}>دستیار طراحی</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || uploading || !!conflict || !dirty}>
           {busy ? L('Saving…', 'در حال ذخیره…') : uploading ? L('Uploading…', 'در حال بارگذاری…') : dirty ? meta?.status === 'DRAFT' ? L('Save draft', 'ذخیره پیش‌نویس') : L('Save', 'ذخیره') : L('Saved ✓', 'ذخیره شد ✓')}
         </button><details className="bld-tool-menu"><summary>ابزارها و تنظیمات</summary><div className="bld-tool-content">
         <div className="bld-modes" role="tablist">
@@ -520,7 +616,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.left ? '' : ' is-on'}`}
           aria-label={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
           title={L('Toggle blocks panel', 'نمایش/مخفی‌کردن پنل بلوک‌ها')}
-          onClick={() => setPanels((previous) => ({ ...previous, left: !previous.left }))}
+          onClick={() => setPanels(previous => ({
+            ...previous,
+            left: !previous.left,
+            ...(bulk.active && !previous.left && window.matchMedia('(max-width: 900px)').matches ? { right: false } : {}),
+          }))}
         >{L('◦ Blocks', '◦ بلوک‌ها')}</button>
         {doc.mode === 'builder' && <button type="button" className="btn btn-ghost btn-sm"
           aria-keyshortcuts="Alt+Shift+F" title="Alt+Shift+F" onClick={findLayer}>
@@ -531,8 +631,16 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           className={`btn btn-ghost${panels.right ? '' : ' is-on'}`}
           aria-label={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
           title={L('Toggle settings panel', 'نمایش/مخفی‌کردن پنل تنظیمات')}
-          onClick={() => setPanels((previous) => ({ ...previous, right: !previous.right }))}
+          onClick={() => setPanels(previous => ({
+            ...previous,
+            right: !previous.right,
+            ...(bulk.active && !previous.right && window.matchMedia('(max-width: 900px)').matches ? { left: false } : {}),
+          }))}
         >{L('◧ Settings', '◧ تنظیمات')}</button>
+        {bulk.active && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={panels.right}
+          onClick={() => setPanels(current => ({ left: window.matchMedia('(max-width: 900px)').matches ? false : current.left, right: true }))}>
+          {L('Open batch actions', 'اقدام‌های ویرایش گروهی')}
+        </button>}
         {templateKind === 'post' && doc.mode === 'builder' && postStyles.length > 0 && (
           <label className="bld-post-tpl" title={L('The magazine page style this article template wears', 'استایل صفحهٔ نوشته‌ای که این قالب می‌پوشد')}>
             <span>{L('Article style', 'استایل نوشته')}</span>
@@ -569,17 +677,24 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         <button type="button" className="btn btn-ghost" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z">{L('Redo', 'دوباره')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowTemplates(true)}>{L('Templates', 'قالب‌ها')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowKit(true)}>{L('Global kit', 'کیت سراسری')}</button>
-        {meta?.path && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? previewSrc : meta.path} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
+        {meta?.path && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? frameSrc : meta.path} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
         {meta?.status && /^\d+$/.test(pageId) && <Link className="btn btn-ghost" href={`/admin/pages?edit=${pageId}`}>{L('Publication & page settings', 'انتشار و تنظیمات صفحه')}</Link>}
         <Link className="btn btn-ghost" href={`/admin/history?type=${encodeURIComponent(`builder:${pageId}`)}&id=1`} title={L('Every saved version of this design; an earlier one can be put back', 'هر نسخهٔ ذخیره‌شدهٔ این طرح؛ می‌توانید نسخهٔ قبلی را برگردانید')}>{L('History', 'تاریخچه')}</Link>
-        {layer && sel && <LayerTools {...layerTools}
+        {layer && sel && !bulk.active && <LayerTools {...layerTools}
           layer={sel.kind === 'section' ? L('Section', 'بخش') : sel.kind === 'column' ? L('Column', 'ستون') : L('Block', 'بلوک')}
           L={L} canCopy={!!layer.advanced} canDuplicate={layer.canDuplicate !== false} visibility={layer.visibility} />}
 
       </div></details></div>
     </header>
+    {conflict && <DraftRecovery local={doc} remote={conflict.doc} busy={busy || uploading} L={L}
+      onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
     {message && <p role="status" className="builder-status">{message}</p>}
-    {live.error && <p className="builder-status" role="alert">{live.error} <button type="button" className="btn btn-ghost btn-sm" onClick={live.retry}>تلاش دوبارهٔ پیش‌نمایش</button></p>}
+    {tabConflict && <p className="builder-status" role="alert">
+      {L('Another window changed your draft. Preview shows only the saved design. Automatic updates are paused to protect the other draft.',
+        'پیش‌نویس شما در پنجرهٔ دیگری تغییر کرد. پیش‌نمایش فقط طرح ذخیره‌شده را نشان می‌دهد. برای حفظ پیش‌نویس دیگر، همگام‌سازی خودکار متوقف شد.')}
+      {!dirty && <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>{L('Review draft', 'بررسی پیش‌نویس')}</button>}
+    </p>}
+    {!tabConflict && live.error && <p className="builder-status" role="alert">{live.error} <button type="button" className="btn btn-ghost btn-sm" onClick={live.retry}>تلاش دوبارهٔ پیش‌نمایش</button></p>}
     {showAi && <AiDesignPanel key={aiBrief?.expires || 'manual'} initialInstruction={aiBrief ? workspaceInstruction(aiBrief.instruction, aiBrief.source) : ''} pageId={pageId} doc={doc} close={() => setShowAi(false)} apply={next => onChange(next, null)} />}
     {meta?.status === 'DRAFT' && <p className="builder-status">{templateKind ? <>این قالب پیش‌نویس است؛ ذخیرهٔ طرح آن را منتشر نمی‌کند. <Link href="/admin/theme-builder">انتشار و شرط‌های نمایش</Link></> : L('This page is private. Saving the design keeps it a draft; review and publish it in Publication & page settings.', 'این صفحه پیش‌نویس است و عمومی نیست. ذخیرهٔ طرح آن را منتشر نمی‌کند؛ انتشار نهایی از «انتشار و تنظیمات صفحه» انجام می‌شود.')}</p>}
     {(meta?.status === 'PUBLISHED' || !!entry || pageId === 'home' || pageId === 'blog') && <p className="builder-status">ذخیرهٔ طرحِ محتوای منتشرشده، نمایش آن را به‌روز می‌کند. برای بررسی جداگانه ابتدا یک قالب پیش‌نویس بسازید.</p>}
@@ -623,7 +738,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                     <button type="button" className="btn btn-ghost btn-sm" onClick={refreshPreview}>{L('Refresh', 'تازه‌سازی')}</button>
                   </div>
                 </div>
-                <LivePreviewFrame device={device} src={previewSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
+                <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
               </div>
             )
             : (
@@ -638,14 +753,15 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           )
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
-      <Inspector
+      {bulk.active ? <BulkToolbar doc={doc} count={bulk.selected.size} L={L}
+        onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}
         onBusy={setUploading}
         onChange={onChange}
         onDuplicate={duplicateSelection}
         onRemove={removeSelection}
-      />
+      />}
     </div>
     <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={(text) => { setMessage(text); refreshPreview() }} />
     <TemplatesPanel
@@ -659,5 +775,5 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       onInsert={(sections) => { const result = insertSections(doc, sections); onChange(result.doc, result.sel) }}
       onNotice={setMessage}
     />
-  </div>
+  </div></BulkSelectionContext.Provider>
 }

@@ -59,7 +59,7 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 .bp-note{max-width:42rem;margin:4rem auto;padding:1.5rem;border:1px solid #29445f;border-radius:16px;background:#0d1d2e;color:#cfe4f7;font:15px/1.8 system-ui,sans-serif;text-align:center}
 `
 
-export default async function BuilderPreviewRoute({ params }: { params: Promise<{ pageId: string }> }) {
+export default async function BuilderPreviewRoute({ params, searchParams }: { params: Promise<{ pageId: string }>; searchParams: Promise<{ savedOnly?: string }> }) {
   const [{ pageId }, session] = await Promise.all([params, getServerSession(authOptions)])
   const userId = Number((session?.user as { id?: string | number } | undefined)?.id)
   const allowed = validPreviewPageId(pageId) && await canPreviewBuilder(pageId, userId)
@@ -68,7 +68,7 @@ export default async function BuilderPreviewRoute({ params }: { params: Promise<
   if (!allowed) {
     body = <div className="bp-note">پیش‌نمایش در دسترس نیست — با حساب مدیر مجاز وارد شوید.<br />Preview unavailable — sign in with an authorized admin account.</div>
   } else {
-    body = await renderPreview(pageId)
+    body = await renderPreview(pageId, userId, (await searchParams).savedOnly === '1')
   }
 
   return (
@@ -80,9 +80,9 @@ export default async function BuilderPreviewRoute({ params }: { params: Promise<
   )
 }
 
-async function renderPreview(pageId: string) {
+async function renderPreview(pageId: string, userId: number, savedOnly: boolean) {
   let body
-  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId), resolvePreviewTarget(pageId)])
+  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, savedOnly), resolvePreviewTarget(pageId)])
   const preview: BuilderPreview = { pageId, doc }
   switch (target.kind) {
     case 'template': return renderTemplate(pageId, doc, target)

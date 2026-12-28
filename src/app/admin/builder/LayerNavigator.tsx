@@ -6,7 +6,9 @@ import type { Sel } from './state'
 import type { DragState } from './canvas'
 import { BuilderDiscovery } from './builder-discovery'
 import { discoveryTerms, matchesDiscovery } from './discovery-search'
+import { useBulkSelection } from './bulk-selection-context'
 import './builder-layer-navigator.css'
+import './bulk-layer-selection.css'
 
 type Props = {
   doc: BuilderDoc
@@ -45,7 +47,7 @@ function layerKey(sel: Sel) {
     : sel.kind === 'column' ? [sel.sectionId, sel.columnId] : [sel.sectionId, sel.columnId, sel.widgetId])
 }
 
-type Layer = { target: Sel; en: string; fa: string; path: string; anchor?: string; texts: string[] }
+type Layer = { target: Sel; en: string; fa: string; path: string; anchor?: string; group?: string; texts: string[] }
 
 function collectLayers(sections: BuilderDoc['sections']) {
   const layers: Layer[] = []
@@ -57,10 +59,12 @@ function collectLayers(sections: BuilderDoc['sections']) {
     section.columns.forEach((column, ci) => {
       const columnId = column.id
       const columnPath = `${path}.${ci + 1}`
+      const groups = new Map(column.containers?.map(container => [container.id, container.name]))
       layers.push({ target: { kind: 'column', sectionId, columnId }, en: 'Column', fa: 'ستون', path: columnPath, anchor, texts: [] })
       column.widgets.forEach((widget, wi) => layers.push({
         target: { kind: 'widget', sectionId, columnId, widgetId: widget.id },
-        ...WIDGET_LABELS[widget.type], path: `${columnPath}.${wi + 1}`, anchor, texts: widgetText(widget),
+        ...WIDGET_LABELS[widget.type], path: `${columnPath}.${wi + 1}`, anchor,
+        group: widget.containerId ? groups.get(widget.containerId) : undefined, texts: widgetText(widget),
       }))
     })
   })
@@ -79,27 +83,55 @@ function LayerMatches({ matches, sel, L, onReach }: {
         aria-current={sel && layerKey(sel) === layerKey(layer.target) ? true : undefined}
         onClick={() => onReach(layer.target)}>
         <span>{L(layer.en, layer.fa)}{context && <> · <bdi>{excerpt(context, 70)}</bdi></>}</span>
-        <small>{L('Path', 'مسیر')} <bdi dir="ltr">{layer.path}</bdi>{layer.anchor && <> · <bdi>#{layer.anchor}</bdi></>}</small>
+        <small>{L('Path', 'مسیر')} <bdi dir="ltr">{layer.path}</bdi>{layer.anchor && <> · <bdi>#{layer.anchor}</bdi></>}
+          {layer.group && <> · {L('Group', 'گروه')} <bdi>{layer.group}</bdi></>}</small>
       </button>
     </li>)}
   </ul>
 }
 
 
+function BulkLayerControls({ bulk, L, canSelectAny, stopDrag }: {
+  bulk: NonNullable<ReturnType<typeof useBulkSelection>>
+  L: Props['L']
+  canSelectAny: boolean
+  stopDrag: () => void
+}) {
+  const count = bulk.selected.size.toLocaleString(L('en-US', 'fa-IR'))
+  return <div className="bld-bulk-layers">
+    <button type="button" className="btn btn-ghost btn-sm" aria-pressed={bulk.active}
+      onClick={() => {
+        if (!bulk.active) stopDrag()
+        bulk.setActive(!bulk.active)
+      }}>{L('Multi-select', 'انتخاب گروهی')}</button>
+    {bulk.active && <div className="bld-bulk-layers-actions">
+      <span className="muted text-sm" role="status">{L(`${count} selected`, `${count} انتخاب‌شده`)}</span>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={bulk.selectAll} disabled={!canSelectAny}>
+        {L('Select all blocks', 'انتخاب همهٔ بلوک‌ها')}
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={bulk.clear} disabled={!bulk.selected.size}>
+        {L('Clear selection', 'پاک‌کردن انتخاب')}
+      </button>
+    </div>}
+  </div>
+}
+
 export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, onDropWidget, onDropSection }: Props) {
+  const bulk = useBulkSelection()
+  const bulkActive = bulk?.active === true
   const [folded, setFolded] = useState<Record<string, boolean>>({})
   const [query, setQuery] = useState('')
-  const buttons = useRef(new Map<string, HTMLButtonElement>())
+  const layerControls = useRef(new Map<string, HTMLElement>())
   const layerIndex = useMemo(() => new Map(collectLayers(doc.sections).map(layer => [layerKey(layer.target), layer])), [doc.sections])
   const terms = discoveryTerms(query)
   const matches = terms.length ? [...layerIndex.values()]
-    .filter(layer => matchesDiscovery(terms, layer.en, layer.fa, layer.anchor, layer.path, ...layer.texts))
+    .filter(layer => matchesDiscovery(terms, layer.en, layer.fa, layer.anchor, layer.path, layer.group, ...layer.texts))
     .map(layer => ({ layer, context: layer.texts.find(text => matchesDiscovery(terms, text)) ?? layer.texts[0] })) : []
 
   function remember(key: string) {
-    return (button: HTMLButtonElement | null) => {
-      if (button) buttons.current.set(key, button)
-      else buttons.current.delete(key)
+    return (control: HTMLElement | null) => {
+      if (control) layerControls.current.set(key, control)
+      else layerControls.current.delete(key)
     }
   }
 
@@ -108,10 +140,12 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
       setFolded(now => ({ ...now, [target.sectionId]: false }))
     }
     onSelect(target)
-    requestAnimationFrame(() => buttons.current.get(layerKey(target))?.focus())
+    requestAnimationFrame(() => layerControls.current.get(layerKey(target))?.focus())
   }
   return <>
     <h2>{L('Structure', 'ساختار صفحه')}</h2>
+    {bulk && <BulkLayerControls bulk={bulk} L={L} stopDrag={() => setDrag(null)}
+      canSelectAny={[...layerIndex.values()].some(({ target }) => target.kind === 'widget' && bulk.canSelect(target.widgetId))} />}
     <div data-layer-search="">
       <BuilderDiscovery label={L('Find a layer', 'یافتن لایه')} query={query} onQuery={setQuery}
         count={terms.length ? matches.length : layerIndex.size} L={L} />
@@ -123,11 +157,11 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
         return <div className="bld-tree-section" key={section.id}>
           <div
             className={`bld-tree-row ${sectionSel ? 'is-selected' : ''}`}
-            draggable
-            onDragStart={() => setDrag({ kind: 'section', sectionId: section.id })}
-            onDragEnd={() => setDrag(null)}
-            onDragOver={(event) => { if (drag) event.preventDefault() }}
-            onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'section' || drag?.kind === 'palette-section') onDropSection(section.id) }}
+            draggable={!bulkActive}
+            onDragStart={bulkActive ? undefined : () => setDrag({ kind: 'section', sectionId: section.id })}
+            onDragEnd={bulkActive ? undefined : () => setDrag(null)}
+            onDragOver={bulkActive ? undefined : (event) => { if (drag) event.preventDefault() }}
+            onDrop={bulkActive ? undefined : (event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'section' || drag?.kind === 'palette-section') onDropSection(section.id) }}
           >
             <button type="button" className="bld-tree-fold" aria-expanded={!folded[section.id]} aria-label={folded[section.id] ? L('Show what is inside', 'نمایش محتوا') : L('Fold', 'جمع کردن')} onClick={() => setFolded((now) => ({ ...now, [section.id]: !now[section.id] }))}>{folded[section.id] ? '▸' : '▾'}</button>
             <button type="button" ref={remember(layerKey({ kind: 'section', sectionId: section.id }))}
@@ -146,25 +180,38 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
             </div>
             {column.widgets.map((widget, widgetIndex) => {
               const target = { kind: 'widget' as const, sectionId: section.id, columnId: column.id, widgetId: widget.id }
-              const snippet = layerIndex.get(layerKey(target))?.texts[0]
+              const key = layerKey(target)
+              const layer = layerIndex.get(key)
+              const snippet = layer?.texts[0]
+              const protectedLayer = bulkActive && !bulk.canSelect(widget.id)
+              const name = L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)
+              const text = <span>{name}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}
+                {layer?.group && <small className="bld-layer-group">{L('Group', 'گروه')} <bdi>{excerpt(layer.group, 32)}</bdi></small>}
+                {widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
               return <div
               className={`bld-tree-row is-widget ${sel?.kind === 'widget' && sel.widgetId === widget.id ? 'is-selected' : ''}`}
               key={widget.id}
-              draggable
-              onDragStart={() => setDrag({ kind: 'widget', ref: { sectionId: section.id, columnId: column.id, widgetId: widget.id } })}
-              onDragEnd={() => setDrag(null)}
-              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
-              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: widgetIndex }) }}
+              draggable={!bulkActive}
+              onDragStart={bulkActive ? undefined : () => setDrag({ kind: 'widget', ref: { sectionId: section.id, columnId: column.id, widgetId: widget.id } })}
+              onDragEnd={bulkActive ? undefined : () => setDrag(null)}
+              onDragOver={bulkActive ? undefined : (event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
+              onDrop={bulkActive ? undefined : (event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: widgetIndex }) }}
             >
-              <button type="button" ref={remember(layerKey(target))} onClick={() => onSelect(target)}>
+              {bulkActive ? <label className="bld-bulk-layer-choice"
+                tabIndex={protectedLayer ? -1 : undefined} ref={protectedLayer ? remember(key) : undefined}>
+                <input type="checkbox" ref={protectedLayer ? undefined : remember(key)} disabled={protectedLayer}
+                  checked={!protectedLayer && bulk.selected.has(widget.id)} onChange={() => bulk.toggle(widget.id)} />
+                {text}
+                {protectedLayer && <small>{L('Protected', 'محافظت‌شده')}</small>}
+              </label> : <button type="button" ref={remember(key)} onClick={() => onSelect(target)}>
                 <small>·</small>
-                <span>{L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}{widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
-              </button>
+                {text}
+              </button>}
             </div>})}
             {!column.widgets.length && <div
               className="bld-tree-row is-empty"
-              onDragOver={(event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
-              onDrop={(event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: 0 }) }}
+              onDragOver={bulkActive ? undefined : (event) => { if (drag?.kind === 'widget' || drag?.kind === 'palette') event.preventDefault() }}
+              onDrop={bulkActive ? undefined : (event) => { event.preventDefault(); event.stopPropagation(); if (drag?.kind === 'widget' || drag?.kind === 'palette') onDropWidget({ sectionId: section.id, columnId: column.id, index: 0 }) }}
             ><span>{L('empty — drop a block here', 'خالی — بلوک را اینجا رها کنید')}</span></div>}
           </div>)}
         </div>

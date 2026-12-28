@@ -1,3 +1,8 @@
+import {
+  COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
+  type LayoutContainer, type ColumnLayout, type GridSpan,
+} from './builder-layout'
+export { COLUMN_ALIGNS, COLUMN_GAPS, COLUMN_DIRS, COLUMN_JUSTIFY, type ColumnLayout } from './builder-layout'
 import { displayFields, type DisplayRule } from './builder-visibility'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import { validatePageBlocks, type PageBlock } from './page-blocks'
@@ -46,16 +51,10 @@ export type WidgetStyle = {
 export type VisibilityRule = 'none' | 'mobile' | 'desktop'
 export const VISIBILITY_RULES = ['none', 'mobile', 'desktop'] as const
 export const SECTION_WIDTHS = ['boxed', 'narrow', 'full'] as const
-export const COLUMN_ALIGNS = ['start', 'center', 'end', 'stretch'] as const
 /** `adv`: the advanced style (spacing, typography, background, border, shadow, hover, motion…); absent when nothing is set. */
-export type BuilderWidget = { id: string; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle; display?: DisplayRule }
-export const COLUMN_DIRS = ['column', 'row'] as const
-export const COLUMN_JUSTIFY = ['start', 'center', 'end', 'between'] as const
-export const COLUMN_GAPS = ['md', 'none', 'sm', 'lg', 'xl'] as const
-/** How a column lays out its blocks: one under another (the default) or side by side, with gap and alignment. */
-export type ColumnLayout = { dir: typeof COLUMN_DIRS[number]; gap: typeof COLUMN_GAPS[number]; justify: typeof COLUMN_JUSTIFY[number]; align: typeof COLUMN_ALIGNS[number]; wrap: boolean }
+export type BuilderWidget = { id: string; containerId?: string; span?: GridSpan; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle; display?: DisplayRule }
 /** `layout` and `adv` are absent while nothing is set, so older documents are unchanged. */
-export type BuilderColumn = { id: string; width: number; widgets: BuilderWidget[]; layout?: ColumnLayout; adv?: AdvancedStyle; display?: DisplayRule }
+export type BuilderColumn = { id: string; width: number; widgets: BuilderWidget[]; containers?: LayoutContainer[]; layout?: ColumnLayout; adv?: AdvancedStyle; display?: DisplayRule }
 export type BuilderSectionStyle = {
   bg: string
   bgImage: string
@@ -494,10 +493,11 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
       if (widgetsRaw.length > 12) throw new Error('Too many widgets in a column')
       widgetCount += widgetsRaw.length
       if (widgetCount > 200) throw new Error('Too many widgets')
-      const lay = (col.layout && typeof col.layout === 'object' ? col.layout : null) as Record<string, unknown> | null
-      const layout: ColumnLayout | null = lay ? { dir: enumOf(lay.dir, COLUMN_DIRS, 'column'), gap: enumOf(lay.gap, COLUMN_GAPS, 'md'), justify: enumOf(lay.justify, COLUMN_JUSTIFY, 'start'), align: enumOf(lay.align, COLUMN_ALIGNS, 'stretch'), wrap: lay.wrap === true } : null
+      const groups = readContainers(col.containers)
+      const layout = col.layout && typeof col.layout === 'object' ? readLayout(col.layout) : null
       const colAdv = validateAdvancedStyle(col.adv)
-      return {
+      return compactContainers({
+        ...(groups.length ? { containers: groups } : {}),
         ...displayFields(col.display),
         ...(layout ? { layout } : {}),
         ...(colAdv ? { adv: colAdv } : {}),
@@ -507,9 +507,15 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
           const w = (wRaw && typeof wRaw === 'object' ? wRaw : {}) as Record<string, unknown>
           const type = enumOf(w.type, WIDGET_TYPES, 'heading')
           const adv = validateAdvancedStyle(w.adv)
-          return { ...displayFields(w.display), id: takeId(w.id), type, props: validateProps(type, w.props), style: validateWidgetStyle(w.style), ...(adv ? { adv } : {}) }
+          const containerId = w.containerId
+          if (containerId !== undefined && (typeof containerId !== 'string' || !canNest(type) || !groups.some(g => g.id === containerId))) throw new Error('Invalid container member')
+          return {
+            ...displayFields(w.display), id: takeId(w.id), type, props: validateProps(type, w.props),
+            style: validateWidgetStyle(w.style), ...(adv ? { adv } : {}), ...readSpan(w.span),
+            ...(containerId ? { containerId } : {}),
+          }
         }),
-      }
+      })
     })
     if (!columns.length) columns.push({ id: takeId(newId('c')), width: 100, widgets: [] })
     return {

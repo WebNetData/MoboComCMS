@@ -10,7 +10,7 @@ import {
 import type { BuilderSurface } from '../domain/builder-surfaces'
 import { emptyDoc, parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
 import {
-  builderKey, clearBuilderDraft, getBuilderDoc, getEntityTemplateId, saveBuilderDoc,
+  builderKey, allBuilderDrafts, getBuilderDoc, getEntityTemplateId, saveBuilderDoc,
 } from '@/modules/site/server/builder'
 import { PRODUCT_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -80,9 +80,8 @@ export async function deleteThemeTemplate(id: string, commit?: (tx: Prisma.Trans
     const at = list.findIndex(entry => entry.id === id)
     if (at < 0) return false
     await commit?.(tx, list[at])
-    list.splice(at, 1); await tx.setting.deleteMany({ where: { key: builderKey(id) } }); return true
+    list.splice(at, 1); await tx.setting.deleteMany({ where: { OR: [{ key: builderKey(id) }, ...allBuilderDrafts(id)] } }); return true
   })
-  if (removed) await clearBuilderDraft(id)
   return removed
 }
 

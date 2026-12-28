@@ -1,0 +1,45 @@
+.bld-bulk-layers {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  margin-block: .5rem;
+}
+
+.bld-bulk-layers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem;
+}
+
+.bld-bulk-layer-choice {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: 1;
+  min-inline-size: 0;
+  padding: .375rem .5rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.bld-bulk-layer-choice input {
+  margin: 0;
+  flex: none;
+  accent-color: var(--primary);
+}
+
+.bld-bulk-layer-choice:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.bld-bulk-layer-choice:has(:checked) {
+  box-shadow: inset 0 0 0 1px var(--primary);
+  border-radius: .375rem;
+}
+
+.bld-tree-row .bld-layer-group {
+  display: block;
+  color: var(--muted);
+}

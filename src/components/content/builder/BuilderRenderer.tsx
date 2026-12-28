@@ -1,3 +1,5 @@
+import { flowClass, trackStyle, renderLayoutItems } from './BuilderLayout'
+import { layoutItems } from '@/modules/site/domain/builder-layout'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -616,9 +618,13 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
     {styleTag(section.id, section.adv)}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>
       <div className={`br-cols br-valign-${valign}${section.style.gap ? ` br-gap-${section.style.gap}` : ''}${section.style.stackM === 'keep' ? ' br-keep-m' : ''}${section.style.reverseM ? ' br-rev-m' : ''}`}>
-        {section.columns.map((column) => <div className={`br-col${column.layout ? ` br-flow-${column.layout.dir} br-cgap-${column.layout.gap} br-cjust-${column.layout.justify} br-calign-${column.layout.align}${column.layout.wrap ? ' br-cwrap' : ''}` : ''}${advClass(column.id, column.adv)}`} style={{ flex: `${column.width} 1 0%` }} data-cid={nested ? undefined : column.id} key={column.id}>
+        {section.columns.map(column => <div className={`br-col${flowClass(column.layout)}${advClass(column.id, column.adv)}`}
+          style={{ flex: `${column.width} 1 0%`, ...trackStyle(column.layout) }} data-cid={nested ? undefined : column.id} key={column.id}>
           {styleTag(column.id, column.adv)}
-          {column.widgets.map((widget) => <div className={`br-cell${advClass(widget.id, widget.adv)}`} key={widget.id}>{styleTag(widget.id, widget.adv)}{renderWidget(widget, ctx)}</div>)}
+          {renderLayoutItems(layoutItems(column), column.layout, !nested && !!ctx.preview, widget => ({
+            className: advClass(widget.id, widget.adv),
+            content: <>{styleTag(widget.id, widget.adv)}{renderWidget(widget, ctx)}</>,
+          }))}
         </div>)}
       </div>
     </div>

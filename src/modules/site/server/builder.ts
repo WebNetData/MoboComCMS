@@ -24,8 +24,8 @@ export function builderKey(pageId: string) {
   return `page.builder.${pageId}`
 }
 
-export function draftKey(pageId: string) {
-  return `page.builder.draft.${pageId}`
+export function draftKey(pageId: string, editorId?: number) {
+  return `page.builder.draft.${pageId}${editorId === undefined ? '' : `.${editorId}`}`
 }
 
 /** Admin-authored JavaScript (advanced code) runs for every visitor — it needs a stronger permission. */
@@ -96,25 +96,58 @@ export async function getBuilderDoc(pageId: string): Promise<BuilderDoc | null> 
   return (await readBuilderState(pageId)).doc
 }
 
-/**
- * Unsaved editor draft — only consumed by the live-preview route.
- * `present` distinguishes "user cleared the page" from "no draft saved".
- */
-export async function getBuilderDraft(pageId: string): Promise<{ present: boolean; doc: BuilderDoc | null }> {
-  if (!BUILDER_PAGE_ID.test(pageId)) return { present: false, doc: null }
-  const row = await db.setting.findUnique({ where: { key: draftKey(pageId) } })
-  if (!row) return { present: false, doc: null }
-  return { present: true, doc: parseMeaningful(row.value) }
+/** Old drafts had no author. Keep them recoverable until each editor has chosen a version. */
+type Draft = { present: boolean; doc: BuilderDoc | null; baseRevision?: string; legacy?: boolean; version?: string }
+export async function getBuilderDraft(pageId: string, editorId?: number): Promise<Draft> {
+  const absent = { present: false, doc: null }
+  if (!BUILDER_PAGE_ID.test(pageId)) return absent
+  const key = draftKey(pageId, editorId)
+  const legacy = draftKey(pageId)
+  const rows = await db.setting.findMany({ where: { key: { in: [key, legacy] } }, select: { key: true, value: true } })
+  const row = rows.find(item => item.key === key) ?? rows[0]
+  if (!row || row.value === 'null') return absent
+  try {
+    const raw = JSON.parse(row.value)
+    return { present: true, doc: parseBuilderDoc(raw), baseRevision: raw.baseRevision, legacy: row.key === legacy, version: row.key === legacy ? '' : builderRevision(row.value) }
+  } catch { return absent }
 }
 
-export async function saveBuilderDraft(pageId: string, doc: BuilderDoc): Promise<void> {
-  const key = draftKey(pageId)
-  const value = JSON.stringify(doc)
-  await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
+export async function saveBuilderDraft(pageId: string, doc: BuilderDoc, editorId?: number, baseRevision?: string, expected?: string): Promise<string | null> {
+  const key = draftKey(pageId, editorId)
+  const value = JSON.stringify({ ...doc, baseRevision })
+  if (expected !== undefined) {
+    const row = await db.setting.findUnique({ where: { key }, select: { value: true } })
+    if (expected !== (row && row.value !== 'null' ? builderRevision(row.value) : '')) return null
+    const result = row
+      ? await db.setting.updateMany({ where: { key, value: row.value }, data: { value } })
+      : await db.setting.createMany({ data: [{ key, value }], skipDuplicates: true })
+    if (!result.count) return null
+  } else await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } })
+  return builderRevision(value)
 }
 
-export async function clearBuilderDraft(pageId: string, expected?: BuilderDoc): Promise<void> {
-  await db.setting.deleteMany({ where: { key: draftKey(pageId), ...(expected ? { value: JSON.stringify(expected) } : {}) } })
+export async function clearBuilderDraft(pageId: string, expected?: BuilderDoc, editorId?: number, client: Prisma.TransactionClient = db, version?: string): Promise<boolean> {
+  const key = draftKey(pageId, editorId)
+  const current = await client.setting.findUnique({ where: { key }, select: { value: true } })
+  if (version !== undefined && version !== (current && current.value !== 'null' ? builderRevision(current.value) : '')) return false
+  if (expected && version === undefined && current && current.value !== 'null') {
+    const stored = JSON.parse(current.value)
+    delete stored.baseRevision
+    if (JSON.stringify(stored) !== JSON.stringify(expected)) return false
+  }
+  const legacy = editorId !== undefined && await client.setting.findUnique({ where: { key: draftKey(pageId) }, select: { key: true } })
+  if (legacy) {
+    // A personal dismissal must neither erase a shared legacy design nor resurrect it on the next visit.
+    const dismissed = current
+      ? await client.setting.updateMany({ where: { key, value: current.value }, data: { value: 'null' } })
+      : await client.setting.createMany({ data: [{ key, value: 'null' }], skipDuplicates: true })
+    return !!dismissed.count
+  }
+  return !current || !!(await client.setting.deleteMany({ where: { key, value: current.value } })).count
+}
+
+export function allBuilderDrafts(pageId: string) {
+  return [{ key: draftKey(pageId) }, { key: { startsWith: draftKey(pageId) + '.' } }]
 }
 
 export const builderRevision = (value: string | null | undefined) => createHash('sha256').update(value || '').digest('hex')
@@ -165,7 +198,8 @@ export async function referencedBuilderComponentIds(reader: Pick<Prisma.Transact
       continue
     }
     const prefix = key.startsWith(draftKey('')) ? draftKey('') : builderKey('')
-    if (BUILDER_PAGE_ID.test(key.slice(prefix.length))) collect(JSON.parse(value))
+    const id = key.slice(prefix.length)
+    if (BUILDER_PAGE_ID.test(id) || (prefix === draftKey('') && /^[a-zA-Z0-9-]{1,40}\.\d+$/.test(id))) collect(JSON.parse(value))
   }
   for (const { snapshot } of revisions) {
     const stored: Snapshot = JSON.parse(snapshot)
@@ -216,7 +250,7 @@ export function builderHistoryOwner(pageId: string) {
         const previous = await tx.setting.findUnique({ where: { key }, select: { value: true } })
         const before = builderSnapshot(previous ? parseMeaningful(previous.value) : null) ?? {}
         await tx.setting.upsert({ where: { key }, create: { key, value: JSON.stringify(doc) }, update: { value: JSON.stringify(doc) } })
-        // An unsaved editor draft of the replaced state would preview the wrong thing: it goes too.
+        // Legacy drafts lack a base revision. Personal drafts retain their base for explicit recovery.
         await tx.setting.deleteMany({ where: { key: draftKey(pageId) } })
         const after = builderSnapshot(doc)!
         await commit(tx, before, after)

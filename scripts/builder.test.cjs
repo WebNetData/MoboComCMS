@@ -480,7 +480,9 @@ test('layout: a column lays its blocks in a row or a column with its own style, 
   assert.deepEqual(['layout' in plain.columns[0], 'adv' in plain.columns[0], 'gap' in plain.style, 'stackM' in plain.style, 'reverseM' in plain.style], [false, false, false, false, false])
   // Drawn with classes from the lists and the column's own style beside it.
   const renderer = fs.readFileSync(path.resolve(__dirname, '../src/components/content/builder/BuilderRenderer.tsx'), 'utf8')
-  assert.ok(renderer.includes('{styleTag(column.id, column.adv)}') && renderer.includes('br-flow-${column.layout.dir}'))
+  assert.ok(renderer.includes('{styleTag(column.id, column.adv)}') && renderer.includes('flowClass(column.layout)'))
+  const layout = load('src/components/content/builder/BuilderLayout.tsx', { './builder-layout.css': {} })
+  assert.equal(layout.flowClass(saved.columns[0].layout), ' br-flow-row br-cgap-lg br-cjust-between br-calign-center br-cwrap')
   // The accordion: one open at a time through the native details group, words as text.
   assert.ok(renderer.includes("const group = props.single === '0' ? undefined : `acc-${widget.id}`"))
   assert.ok(renderer.includes('<div className="br-acc-body">{keyedItems(String(item.text || \'\').split(') && renderer.includes('<p key={key}>{line}</p>'), 'the accordion draws its words as text')

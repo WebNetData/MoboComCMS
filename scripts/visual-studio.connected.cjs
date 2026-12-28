@@ -97,9 +97,27 @@ async function main(){
   const role=await db.role.create({data:{name:stamp,nameFa:'pages only',permissions:'dashboard.view,cms.pages'}})
   const editor=await db.user.create({data:{email:stamp+'-editor@invalid.test',role:'ADMIN',roleId:role.id,passwordHash:'unused'}});ids.push(editor.id)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
+  const nested = d1.sections[0].columns[0]
+  nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1}}},{id:'inner',parentId:'outer'}]
+  nested.widgets[0].containerId='inner'
+  nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:d1,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
+  const stored = (await builder.readBuilderState(pageId)).doc.sections[0].columns[0]
+  assert.equal(stored.containers[0].layout.tracks.desktop,4)
+  assert.equal(stored.widgets[0].containerId,'inner')
+  assert.equal(stored.containers[1].parentId,'outer')
+  viewer=editor
+  const injected=structuredClone(d1)
+  const code=domain.createWidget('html')
+  code.containerId='inner'
+  code.props={advanced:'1',js:'window.unsafe = true'}
+  injected.sections[0].columns[0].widgets.push(code)
+  assert.equal((await call(draftApi.PUT,'PUT','/api/admin/builder/draft',{pageId,doc:injected})).status,403)
+  assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:injected,expectedRevision:saved.body.revision})).status,403)
+  assert.equal((await builder.readBuilderState(pageId)).revision,saved.body.revision)
+  viewer=owner
   const stale=await call(api.PUT,'PUT',path,{pageId,doc:d2,expectedRevision:initial.body.revision});assert.equal(stale.status,409)
   const concurrent=await Promise.all([d2,doc('competing')].map(doc=>call(api.PUT,'PUT',path,{pageId,doc,expectedRevision:saved.body.revision})))
   assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409],'one exact-revision claim wins')
@@ -108,6 +126,43 @@ async function main(){
   assert.equal((await builder.readBuilderState(pageId)).revision,before.revision);assert.equal(await db.contentRevision.count({where:{entityType:builder.builderHistoryType(pageId)}}),count)
   await builder.saveBuilderDraft(pageId,d3);await builder.clearBuilderDraft(pageId,d2);assert.equal((await builder.getBuilderDraft(pageId)).present,true,'a newer draft survives another save')
   await builder.clearBuilderDraft(pageId,d3);assert.equal((await builder.getBuilderDraft(pageId)).present,false)
+  const draftPath='/api/admin/builder/draft',read=async()=> (await call(api.GET,'GET',path+'?pageId='+pageId)).body
+  const preview=load('src/modules/site/server/builder-preview-admin.ts')
+  const own=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d3,baseRevision:before.revision,draftVersion:'',editorId:editor.id})
+  assert.equal(own.status,200)
+  viewer=editor
+  assert.equal((await read()).draft,null,'caller cannot select another editor via request body')
+  const blank=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:domain.emptyDoc(),draftVersion:''})
+  assert.equal(blank.status,200)
+  assert.equal((await read()).draft.doc.sections.length,0,'intentionally empty design is a draft')
+  assert.equal((await preview.resolvePreviewDoc(pageId,editor.id)).sections.length,0)
+  assert.equal((await preview.resolvePreviewDoc(pageId,owner.id)).sections[0].columns[0].widgets[0].props.text,'newer draft')
+  const update=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d1,draftVersion:blank.body.version})
+  assert.equal(update.status,200)
+  assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+blank.body.version)).status,409)
+  assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d2,draftVersion:blank.body.version})).status,409)
+  assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d2})).status,409)
+  assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId)).status,409)
+  assert.equal((await read()).draft.version,update.body.version)
+  const otherTab=await call(api.PUT,'PUT',path,{pageId,doc:d2,expectedRevision:before.revision,draftVersion:blank.body.version})
+  assert.equal(otherTab.status,200);assert.equal(otherTab.body.cleared,false)
+  assert.equal((await preview.resolvePreviewDoc(pageId,editor.id,true)).sections[0].columns[0].widgets[0].props.text,'second')
+  assert.equal((await read()).draft.version,update.body.version)
+  const savedEdit=await call(api.PUT,'PUT',path,{pageId,doc:d1,expectedRevision:otherTab.body.revision,draftVersion:update.body.version})
+  assert.equal(savedEdit.status,200);assert.equal((await read()).draft,null)
+  viewer=owner
+  const staleDraft=await read()
+  assert.equal(staleDraft.draft.baseRevision,before.revision)
+  assert.notEqual(staleDraft.draft.baseRevision,staleDraft.revision)
+  assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+own.body.version)).status,200)
+  await builder.saveBuilderDraft(pageId,d2)
+  assert.equal((await read()).draft.baseRevision,null,'legacy requires review')
+  viewer=editor
+  assert.equal((await read()).draft,null,'unattributed drafts require settings permission')
+  viewer=owner
+  assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion=')).status,200)
+  assert.equal((await read()).draft,null)
+  assert.equal((await builder.getBuilderDraft(pageId)).present,true,'personal dismissal preserves legacy data')
   const post=await call(themeApi.POST,'POST','/api/admin/theme-templates',{type:'single-post',name:stamp,preset:''});assert.equal(post.status,200);templateIds.push(post.body.template.id);assert.equal(post.body.template.generation,1)
   await builder.saveBuilderDoc(post.body.template.id,d1)
   const pub=await call(themeApi.PATCH,'PATCH','/api/admin/theme-templates',{id:post.body.template.id,status:'published',expectedUpdatedAt:post.body.template.updatedAt});assert.equal(pub.status,200)
@@ -150,4 +205,4 @@ async function main(){
   assert.equal((await call(draftApi.PUT,'PUT','/api/admin/builder/draft',{pageId,doc:d2})).status,404);assert.equal((await call(aiApi.POST,'POST',aiPath,input)).status,404)
   console.log('Visual studio PostgreSQL: exact-revision concurrent claims, strict audit rollback, history, conditional draft clearing, new/archived post opt-in, scoped surface conditions/duplicate, module-off preservation, exact permissions/Origin and proposal-only AI passed.')
 }
-main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{try{for(const id of templateIds)await themes.deleteThemeTemplate(id);await db.setting.deleteMany({where:{key:{in:[builder.builderKey(stamp),builder.draftKey(stamp)]}}});await db.contentRevision.deleteMany({where:{OR:[{entityType:builder.builderHistoryType(stamp)},...templateIds.map(id=>({entityType:builder.builderHistoryType(id)}))]}});await db.auditLog.deleteMany({where:{actorEmail:{startsWith:stamp}}});await db.user.deleteMany({where:{id:{in:ids}}});await db.role.deleteMany({where:{name:stamp}})}finally{await db.$disconnect()}})
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{try{for(const id of templateIds)await themes.deleteThemeTemplate(id);await db.setting.deleteMany({where:{OR:[{key:builder.builderKey(stamp)},...builder.allBuilderDrafts(stamp)]}});await db.contentRevision.deleteMany({where:{OR:[{entityType:builder.builderHistoryType(stamp)},...templateIds.map(id=>({entityType:builder.builderHistoryType(id)}))]}});await db.auditLog.deleteMany({where:{actorEmail:{startsWith:stamp}}});await db.user.deleteMany({where:{id:{in:ids}}});await db.role.deleteMany({where:{name:stamp}})}finally{await db.$disconnect()}})

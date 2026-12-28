@@ -137,9 +137,16 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       doc.body.classList.remove('bld-dragging')
     }
 
-    const cellsOf = (column: Element) => Array.from(column.children).filter((cell) => cell !== line && !(dragEl && cell.contains(dragEl)))
-    const dropIndex = (column: Element, y: number) => {
+    const cellsOf = (column: Element) => Array.from(column.querySelectorAll('[data-layout-item]'))
+      .filter(cell => cell.closest('[data-cid]') === column && !(dragEl && cell.contains(dragEl)))
+    const dropIndex = (column: Element, y: number, x: number) => {
       const cells = cellsOf(column)
+      const hovered = doc.elementFromPoint(x, y)?.closest('[data-layout-item]')
+      const hit = hovered ? cells.indexOf(hovered) : -1
+      if (hit >= 0) {
+        const rect = cells[hit].getBoundingClientRect()
+        return hit + Number(y >= rect.top + rect.height / 2)
+      }
       for (let i = 0; i < cells.length; i++) {
         const rect = cells[i].getBoundingClientRect()
         if (y < rect.top + rect.height / 2) return i
@@ -196,7 +203,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         }
         event.preventDefault()
         try { if (event.dataTransfer) event.dataTransfer.dropEffect = kind === 'widget' ? 'move' : 'copy' } catch { /* ignore */ }
-        showLine(column, dropIndex(column, event.clientY))
+        showLine(column, dropIndex(column, event.clientY, event.clientX))
         return
       }
       const target = sectionAt(node)
@@ -225,11 +232,13 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         event.preventDefault(); event.stopPropagation()
         const section = column.closest('[data-sid]')
         // The dragged block is excluded from the cells, matching the model (remove, then insert).
-        const index = dropIndex(column, event.clientY)
+        if (dragEl && node && dragEl.contains(node)) { clearDrag(); return }
+        const index = dropIndex(column, event.clientY, event.clientX)
+        const parent = node?.closest('[data-layout-parent]')?.getAttribute('data-layout-parent') || null
         if (kind === 'widget' && dragEl) {
-          post({ type: 'move-widget', widgetId: dragEl.getAttribute('data-bid'), sectionId: section?.getAttribute('data-sid') || null, columnId: column.getAttribute('data-cid'), index })
+          post({ type: 'move-widget', widgetId: dragEl.getAttribute('data-bid'), sectionId: section?.getAttribute('data-sid') || null, columnId: column.getAttribute('data-cid'), index, parent })
         } else {
-          post({ type: 'insert-widget', widgetType: paletteType, sectionId: section?.getAttribute('data-sid') || null, columnId: column.getAttribute('data-cid'), index })
+          post({ type: 'insert-widget', widgetType: paletteType, sectionId: section?.getAttribute('data-sid') || null, columnId: column.getAttribute('data-cid'), index, parent })
         }
         clearDrag()
         return
@@ -290,9 +299,15 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     doc.addEventListener('keydown', onKey, true)
     window.addEventListener('message', onMessage)
     markDraggable()
-    post({ type: 'ready' })
+    // The bridge can mount before streamed preview content has finished loading.
+    let readyFrame = 0
+    const announce = () => { readyFrame = requestAnimationFrame(() => post({ type: 'ready' })) }
+    if (doc.readyState === 'complete') announce()
+    else window.addEventListener('load', announce, { once: true })
 
     return () => {
+      window.removeEventListener('load', announce)
+      cancelAnimationFrame(readyFrame)
       observer.disconnect()
       clearTimeout(scrollTimer)
       window.removeEventListener('scroll', onScroll)

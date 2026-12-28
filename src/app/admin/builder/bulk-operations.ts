@@ -1,0 +1,130 @@
+import { wrapWidget } from './container-edits'
+import { cloneSections, isSlotWidget, validateBuilderDoc, type BuilderColumn, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
+import { compactContainers } from '@/modules/site/domain/builder-layout'
+import { transferableStyle, validateAdvancedStyle, type AdvancedStyle } from '@/modules/site/domain/builder-style'
+
+export type BulkDestination = { sectionId: string; columnId: string }
+export type BulkAction =
+  | { kind: 'duplicate' }
+  | { kind: 'group'; name: string }
+  | { kind: 'align'; align: BuilderWidget['style']['align'] }
+  | { kind: 'style'; style: AdvancedStyle }
+  | { kind: 'move'; target: BulkDestination }
+
+export function bulkWidgetIds(doc: BuilderDoc | null) {
+  const ids = new Set<string>()
+  if (doc?.mode !== 'builder') return ids
+  for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
+    if (widget.type !== 'dashboard-part' && !isSlotWidget(widget.type)) ids.add(widget.id)
+  }
+  return ids
+}
+
+/** Preserve unchanged branches so the editor can ignore no-op batches. */
+function mapColumns(doc: BuilderDoc, change: (column: BuilderColumn, sectionId: string) => BuilderColumn) {
+  const sections = doc.sections.map(section => {
+    const columns = section.columns.map(column => change(column, section.id))
+    return columns.some((column, i) => column !== section.columns[i]) ? { ...section, columns } : section
+  })
+  return sections.some((section, i) => section !== doc.sections[i]) ? { ...doc, sections } : doc
+}
+
+function mapWidgets(doc: BuilderDoc, selected: ReadonlySet<string>, change: (widget: BuilderWidget) => BuilderWidget) {
+  return mapColumns(doc, column => {
+    const widgets = column.widgets.map(widget => selected.has(widget.id) ? change(widget) : widget)
+    return widgets.some((widget, i) => widget !== column.widgets[i]) ? { ...column, widgets } : column
+  })
+}
+
+type BulkResult = { doc: BuilderDoc; selection: ReadonlySet<string> }
+type BulkError = { error: 'empty' | 'stale' | 'target' | 'limits' | 'parent' }
+
+export function applyBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, action: BulkAction): BulkResult | BulkError {
+  if (!selection.size) return { error: 'empty' }
+  const eligible = bulkWidgetIds(doc)
+  if ([...selection].some(id => !eligible.has(id))) return { error: 'stale' }
+  return performBulkAction(doc, selection, action)
+}
+
+function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, action: BulkAction): BulkResult | BulkError {
+  switch (action.kind) {
+    case 'align':
+      return {
+        selection,
+        doc: mapWidgets(doc, selection, widget => widget.style.align === action.align ? widget : { ...widget, style: { ...widget.style, align: action.align } }),
+      }
+    case 'style':
+      return {
+        selection,
+        doc: mapWidgets(doc, selection, widget => {
+          const adv = transferableStyle(action.style, widget.adv)
+          return !adv || JSON.stringify(adv) === JSON.stringify(validateAdvancedStyle(widget.adv)) ? widget : { ...widget, adv }
+        }),
+      }
+    case 'group': {
+      const owner = doc.sections.flatMap(section => section.columns).find(col => col.widgets.some(w => selection.has(w.id)))
+      const members = owner?.widgets.filter(w => selection.has(w.id)) || []
+      if (!owner || members.length !== selection.size || members.some(w => w.containerId !== members[0].containerId)) return { error: 'parent' }
+      const wrapped = wrapWidget(owner, members[0], action.name)
+      if (wrapped === owner) return { error: 'limits' }
+      const containerId = wrapped.widgets.find(w => w.id === members[0].id)!.containerId
+      const widgets = wrapped.widgets.map(w => selection.has(w.id) ? { ...w, containerId } : w)
+      const next = mapColumns(doc, col => col === owner ? compactContainers({ ...wrapped, widgets }) : col)
+      return validatedBatch(next, selection)
+    }
+    case 'duplicate':
+      return duplicateWidgets(doc, selection)
+    case 'move':
+      return moveWidgets(doc, selection, action.target)
+  }
+}
+
+function duplicateWidgets(doc: BuilderDoc, selection: ReadonlySet<string>): BulkResult | BulkError {
+  const copied = new Set<string>()
+  const next = mapColumns(doc, (column, sectionId) => {
+    const widgets = column.widgets.filter(widget => selection.has(widget.id))
+    if (!widgets.length) return column
+    const section = doc.sections.find(item => item.id === sectionId)!
+    const [cloned] = cloneSections([{ ...section, columns: [{ ...column, widgets }] }])
+    const copies = cloned.columns[0].widgets
+    const byId = new Map(widgets.map((widget, i) => [widget.id, copies[i]]))
+    return {
+      ...column,
+      widgets: column.widgets.flatMap(widget => {
+        const copy = byId.get(widget.id)
+        if (!copy) return [widget]
+        copied.add(copy.id)
+        return [widget, copy]
+      }),
+    }
+  })
+  return validatedBatch(next, copied)
+}
+
+function moveWidgets(doc: BuilderDoc, selection: ReadonlySet<string>, target: BulkDestination): BulkResult | BulkError {
+  const destination = doc.sections.find(section => section.id === target.sectionId)?.columns.find(column => column.id === target.columnId)
+  if (!destination) return { error: 'target' }
+  const ordered = doc.sections.flatMap(section => section.columns.flatMap(column => column.widgets
+    .filter(widget => selection.has(widget.id))
+    .map(widget => {
+      if (column === destination || !widget.containerId) return widget
+      const { containerId: _sourceContainer, ...moved } = widget
+      return moved
+    })))
+  const next = mapColumns(doc, column => {
+    const kept = column.widgets.filter(widget => !selection.has(widget.id))
+    const widgets = column === destination ? [...kept, ...ordered] : kept
+    return widgets.length === column.widgets.length && widgets.every((widget, i) => widget === column.widgets[i])
+      ? column : compactContainers({ ...column, widgets })
+  })
+  return validatedBatch(next, selection)
+}
+
+function validatedBatch(doc: BuilderDoc, selection: ReadonlySet<string>): BulkResult | BulkError {
+  try {
+    validateBuilderDoc(doc)
+    return { doc, selection }
+  } catch {
+    return { error: 'limits' }
+  }
+}

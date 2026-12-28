@@ -1226,6 +1226,15 @@ Architecture/skill adoption is documentation completion only. Maturity progresse
 
 The existing Site builder/theme registry owns the fullscreen visual studio and typed specialist/account/member-home presentation. Account/content owners retain queries, gates, private values and actions; closed slots never become an arbitrary data/execution engine. Public route adapters exclude internal preview props. Current-entry bindings, explicitly new generation1 article templates and optional proposal-only AI extend the same documents/index/history/audit. No new settings/identity/theme runtime or migration. Existing public designs remain until explicit publication/direct save; archived article templates remain inactive. [Ownership, exact evidence and rollback](handoffs/VISUAL_SITE_STUDIO.md).
 
+Builder previews use the canonical authenticated user ID and the existing
+Settings store. Each private document records its saved base revision.
+Versioned writes and clears compare the editor's last observed draft, and
+the normal save transaction claims the live revision and clears the matching
+personal draft alongside history and audit. Older unattributed drafts remain
+separate for explicit recovery by a page editor with settings permission.
+Public rendering never reads these keys. Package reference checks and page
+or template deletion include personal keys within the exact page namespace.
+
 Developer Studio uses the Packages aggregate for text files and revision history.
 File and history fingerprints bind editor mutations to the data the operator saw.
 The existing serializable package transaction checks permission and the fingerprint
