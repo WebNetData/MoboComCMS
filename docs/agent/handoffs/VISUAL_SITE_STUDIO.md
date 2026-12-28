@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Manual slide transitions and navigation — 2026-12-28
+
+The existing tabs block now has validated gap, duration, effect, step, loop and
+pager options. Each entry can override the effect on becoming the first panel.
+The deck owns its focus and keyboard state. The preview allows its position
+buttons alongside its arrows. Only an explicit navigation animates a panel.
+Both system and preview motion suppression cancel an active transition.
+
+50 focused cases passed. Connected visual-studio and builder-history passed
+before the last rendering changes. TypeScript, architecture, security and
+diff checks passed. React Doctor reviewed five components with 13 advisories
+and no errors or skips. Next dev reloaded the editor during warm-up. After
+reselecting the widget, authenticated Chromium on mobocom-app:3000 verified
+undo/redo, mode switch, persistence, frame controls, per-item animation,
+motion suppression, finite boundaries and focus recovery on resize. Nested
+card copy picked up a muted rule and failed contrast. Scoped its color and
+opacity and reran the flow. Scoped axe passed on controls and both preview
+sizes. No overflow at 1440/1024/768/767/390. Emulated touch covered RTL,
+LTR, vertical scroll and opt-out. The temporary account and draft were
+removed. No publishing or defaults changed. See var/studio-slide-effects-browser.json.
+Physical devices and other engines remain open.
+
+Rollback by reverting the slide controls. Old editors can drop these optional
+fields on save. Preserve document revisions before editing with an older build.
+
 ## Responsive nested slides — 2026-12-28
 
 The tabs registry accepts slidesD, slidesT, slidesM and swipe. Existing designs

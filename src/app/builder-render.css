@@ -156,6 +156,7 @@
 .br-tabs-panel.br-tabs-design { padding-inline: 0; line-height: inherit; }
 .br-tabs-design .br-container { max-inline-size: 100%; }
 .br-tabs-design .br-cards { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.br-tabs-design .br-card > p { color: inherit; opacity: 1; }
 .br-fold { display: grid; gap: .55rem; }
 .br-fold-item, .br-deck-nav { min-inline-size: 0; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 14px; }
 .br-fold-item > button, .br-deck-nav > button { display: flex; align-items: center; justify-content: center; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; min-block-size: 44px; }
@@ -172,6 +173,19 @@
 .br-deck-nav > button { flex: 0 0 44px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); }
 .br-deck-nav > button:dir(rtl) span { transform: scaleX(-1); }
 .br-deck-nav > div { flex: 1; min-inline-size: 0; display: grid; gap: .1rem; text-align: center; line-height: 1.5; overflow-wrap: anywhere; }
+.br-deck-nav > button[aria-disabled="true"] { opacity: .48; cursor: default; background: transparent; }
+.br-deck-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .25rem; margin-block-start: .5rem; }
+.br-deck-pager > button {
+  display: inline-grid; place-items: center; flex: none; min-inline-size: 2.25rem; min-block-size: 2.25rem;
+  padding: .25rem; border: 1px solid transparent; border-radius: 50%; color: inherit;
+  background: transparent; font: inherit; font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.br-deck-pager > button:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.br-deck-pager > button[aria-current] { border-color: currentColor; background: color-mix(in srgb, currentColor 10%, transparent); font-weight: 700; }
+.br-deck-pager > button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.br-deck-pager > button > span { inline-size: .625rem; block-size: .625rem; border: 1px solid currentColor; border-radius: 50%; }
+.br-deck-pager > button[aria-current] > span { background: currentColor; }
+@media (pointer: coarse) { .br-deck-pager > button { min-inline-size: 44px; min-block-size: 44px; } }
 .br-deck-nav bdi { font-size: .82em; font-variant-numeric: tabular-nums; }
 .br-fold-item > button:focus-visible, .br-deck-nav > button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .br-tabs-list { display: flex; gap: 6px; padding: 5px; overflow-x: auto; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 14px; background: color-mix(in srgb, currentColor 5%, transparent); scrollbar-width: none; }

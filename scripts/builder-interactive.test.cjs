@@ -194,6 +194,34 @@ test('slide options round-trip across presentations and reject counts outside de
   assert.deepEqual(options(clean({...saved,presentation:'accordion'})), ['4','3','2','off'])
 })
 
+test('slide controls preserve overrides, constrain settings and stop on a full final window', () => {
+  const { deckOptions, deckWindow } = load('src/modules/site/domain/builder-deck')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const raw={presentation:'slides',slideEffect:'fade',slideDuration:'450',slideGap:'0',slidePager:'numbers',slideStep:'4',slideLoop:'off',
+    items:JSON.stringify([{title:'one',slideEffect:'none'},{title:'two',slideEffect:'slide'},{title:'three',slideEffect:'bad'}])}
+  const props=validateBuilderDoc(doc([sec([col([w('tabs',raw)])])])).sections[0].columns[0].widgets[0].props
+  assert.deepEqual(tabRows(props.items).map(row=>row.effect),['none','slide',undefined])
+  assert.equal(JSON.parse(props.items)[2].slideEffect,undefined)
+  const options=deckOptions(props)
+  assert.deepEqual([options.loop,options.pager,options.effect,options.duration,options.gap,options.step],[false,'numbers','fade',450,0,4])
+  assert.deepEqual(deckOptions({slideLoop:'bad',slideEffect:'bad',slideGap:'-9',slideStep:'90',slideDuration:'5000',slidePager:'bad'}),deckOptions({}))
+  assert.deepEqual(deckWindow(5,4,3,options),{active:2,last:2,previous:0,next:2})
+  assert.deepEqual(deckWindow(5,0,1,options),{active:0,last:4,previous:0,next:1})
+  assert.deepEqual(deckWindow(2,1,4,options),{active:0,last:0,previous:0,next:0})
+  assert.deepEqual(deckWindow(5,4,2,{...options,loop:true}),{active:4,last:4,previous:2,next:1})
+  for(const loop of [true,false])for(let n=1;n<=10;n++)for(let visible=1;visible<=4;visible++){
+    const seen=new Set()
+    let current=0
+    for(let i=0;i<n;i++){
+      const window=deckWindow(n,current,visible,{...options,loop})
+      for(let j=0;j<Math.min(n,visible);j++)seen.add((window.active+j)%n)
+      if(!loop)assert(window.active+Math.min(n,visible)<=n)
+      current=window.next
+    }
+    assert.equal(seen.size,n)
+  }
+})
+
 test('tab resolver rejects indirect code, slots, cycles, retired and oversized graphs, and allows repeated siblings', () => {
   const {tabResolver}=load('src/modules/site/domain/builder-embeds')
   const wrap=widgets=>validateBuilderDoc(doc([sec([col(widgets)])]))

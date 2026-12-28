@@ -1,4 +1,5 @@
 import { flowClass, trackStyle, renderLayoutItems } from './BuilderLayout'
+import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { layoutItems } from '@/modules/site/domain/builder-layout'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
@@ -294,19 +295,17 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const design = ctx.resolveTab(row.templateId, ctx.depth)
         const title = pick(locale, row.title, row.titleEn)
         if (!design) return {
-          title, initial: row.initial, template: '', html: cleanWidgetHtml(escapeText(pick(locale, row.text, row.textEn))),
+          title, effect: row.effect, initial: row.initial, template: '', html: cleanWidgetHtml(escapeText(pick(locale, row.text, row.textEn))),
         }
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
           gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
-        return { title, initial: row.initial, template: row.templateId,
+        return { title, effect: row.effect, initial: row.initial, template: row.templateId,
           content: design.sections.map(section => renderSection(section, child, section.id, true)) }
       })
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
       const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])
       return tabs.length ? frame(widget, ctx, <BuilderTabs key={key} tabs={tabs} initial={initial}
-        deck={props.presentation === 'slides' ? {
-          desktop: Number(props.slidesD) || 1, tablet: Number(props.slidesT) || 1, mobile: Number(props.slidesM) || 1, swipe: props.swipe !== 'off',
-        } : undefined}
+        deck={props.presentation === 'slides' ? deckOptions(props) : undefined}
         presentation={props.presentation} fa={locale === 'fa'} label={pick(locale, props.label, props.labelEn)} />) : null
     }
     case 'testimonials': {

@@ -1,3 +1,4 @@
+import { slideEffect } from './builder-deck'
 import { TAB_LIMIT, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
 import { portableWidget } from './builder-transfer'
 
@@ -12,7 +13,7 @@ export function tabRows(raw: string | undefined) {
     const title = field('title'), titleEn = field('titleEn')
     if (!title && !titleEn) return []
     const templateId = /^[a-zA-Z0-9_-]{1,80}$/.test(field('templateId')) ? field('templateId') : ''
-    return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, index, initial: row.initial === '1' }]
+    return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, index, effect: slideEffect(field('slideEffect')), initial: row.initial === '1' }]
   })
 }
 

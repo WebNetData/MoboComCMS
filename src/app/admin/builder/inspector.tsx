@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS, DYNAMIC_LABELS } from '@/modules/site/domain/builder-surfaces'
 import { BOX_ICONS, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import {
@@ -22,11 +23,10 @@ type Field = {
   key: string
   en: string
   fa: string
-  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category'
+  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings'
   hint?: [string, string]
   ltr?: boolean
   rows?: number
-  slidesOnly?: boolean
   options?: { value: string; en: string; fa: string }[]
 }
 
@@ -55,8 +55,56 @@ function tabPresentation(value: string | undefined) {
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
 const feedLimits = [...limitOptions, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '9', en: '9 items', fa: '۹ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }]
 
-const countOptions = (values: string[]) => values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))
+const countOptions = (values: readonly string[]) => values.map(value => ({ value, fa: Number(value).toLocaleString('fa-IR'), en: value }))
 const gridSizes = (values: string[]) => [{ value: '', en: 'Auto', fa: 'خودکار' }, ...countOptions(values)]
+
+type SlideOption = Pick<Field, 'en' | 'fa' | 'hint' | 'ltr'> & {
+  key: keyof typeof deckFields
+  options: NonNullable<Field['options']>
+}
+
+const SLIDE_EFFECT_LABELS: Record<SlideEffect, [string, string]> = {
+  none: ['None', 'بدون افکت'],
+  fade: ['Fade', 'محو شدن'],
+  slide: ['Slide', 'لغزیدن'],
+  zoom: ['Zoom', 'بزرگ‌نمایی'],
+}
+const SLIDE_EFFECT_OPTIONS = deckFields.slideEffect.enum.map(value => {
+  const [en, fa] = SLIDE_EFFECT_LABELS[value]
+  return { value, en, fa }
+})
+
+const ON_OFF_OPTIONS = [
+  { value: 'on', en: 'Enabled', fa: 'فعال' },
+  { value: 'off', en: 'Disabled', fa: 'غیرفعال' },
+]
+
+const BASIC_SLIDE_OPTIONS: SlideOption[] = [
+  { key: 'slidesD', en: 'Visible slides on desktop', fa: 'تعداد اسلاید در دسکتاپ', ltr: true, options: countOptions(deckFields.slidesD.enum) },
+  { key: 'slidesT', en: 'Visible slides on tablet', fa: 'تعداد اسلاید در تبلت', ltr: true, options: countOptions(deckFields.slidesT.enum) },
+  { key: 'slidesM', en: 'Visible slides on phone', fa: 'تعداد اسلاید در موبایل', ltr: true, options: countOptions(deckFields.slidesM.enum) },
+  { key: 'swipe', en: 'Swipe navigation', fa: 'حرکت با کشیدن انگشت', options: ON_OFF_OPTIONS },
+]
+
+const SLIDE_PAGER_LABELS = {
+  none: ['None', 'بدون نشانگر'],
+  dots: ['Dots', 'نقطه‌ای'],
+  numbers: ['Numbers', 'شماره‌دار'],
+} as const
+
+const ADVANCED_SLIDE_OPTIONS: SlideOption[] = [
+  { key: 'slideGap', en: 'Gap between slides (px)', fa: 'فاصلهٔ اسلایدها (پیکسل)', options: deckFields.slideGap.enum.map(value =>
+    value ? { value, en: value, fa: Number(value).toLocaleString('fa-IR') } : { value, en: 'Theme default', fa: 'پیش‌فرض پوسته' }) },
+  { key: 'slideEffect', en: 'Transition effect', fa: 'افکت جابه‌جایی', options: SLIDE_EFFECT_OPTIONS },
+  { key: 'slideDuration', en: 'Transition duration (ms)', fa: 'مدت جابه‌جایی (میلی‌ثانیه)', ltr: true, options: countOptions(deckFields.slideDuration.enum) },
+  { key: 'slidePager', en: 'Page indicators', fa: 'نشانگر صفحه‌ها', options: deckFields.slidePager.enum.map(value => {
+    const [en, fa] = SLIDE_PAGER_LABELS[value]
+    return { value, en, fa }
+  }) },
+  { key: 'slideStep', en: 'Slides per move', fa: 'تعداد اسلاید در هر حرکت', ltr: true, options: countOptions(deckFields.slideStep.enum),
+    hint: ['Each move advances at most the visible slide count.', 'در هر حرکت، حداکثر به تعداد اسلایدهای قابل مشاهده جلو می‌روید.'] },
+  { key: 'slideLoop', en: 'Wrap at the ends', fa: 'ادامه از ابتدا یا انتها', options: ON_OFF_OPTIONS },
+]
 
 const gridFields: Field[] = [
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
@@ -106,13 +154,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   tabs: [
     { key: 'presentation', en: 'Presentation', fa: 'شیوهٔ نمایش', kind: 'select',
       options: Object.entries(TAB_PRESENTATIONS).map(([value, { name: [en, fa] }]) => ({ value, en, fa })) },
-    { key: 'slidesD', en: 'Visible slides on desktop', fa: 'تعداد اسلاید در دسکتاپ', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2', '3', '4']) },
-    { key: 'slidesT', en: 'Visible slides on tablet', fa: 'تعداد اسلاید در تبلت', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2', '3']) },
-    { key: 'slidesM', en: 'Visible slides on phone', fa: 'تعداد اسلاید در موبایل', kind: 'select', slidesOnly: true, ltr: true, options: countOptions(['1', '2']) },
-    { key: 'swipe', en: 'Swipe navigation', fa: 'حرکت با کشیدن انگشت', kind: 'select', slidesOnly: true, options: [
-      { value: 'on', en: 'Enabled', fa: 'فعال' },
-      { value: 'off', en: 'Disabled', fa: 'غیرفعال' },
-    ] },
+    { key: 'slide-settings', en: 'Slide settings', fa: 'تنظیمات اسلاید', kind: 'slide-settings' },
     { key: 'label', en: 'Group label (FA, optional)', fa: 'نام گروه (فارسی، اختیاری)', kind: 'text',
       hint: ['Assistive technology uses this name to identify the group.', 'فناوری کمکی گروه را با این نام معرفی می‌کند.'] },
     { key: 'labelEn', en: 'Group label (EN, optional)', fa: 'نام گروه (انگلیسی، اختیاری)', kind: 'text', ltr: true },
@@ -534,7 +576,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
   } catch { broken = true }
   const tabs = widgetType === 'tabs'
   const listing = useTabListing(tabs && items.length ? pageId : null)
-  const names = TAB_PRESENTATIONS[tabPresentation(presentation)]
+  const mode = tabPresentation(presentation)
+  const names = TAB_PRESENTATIONS[mode]
   const keys = ITEM_KEYS[widgetType] || ITEM_KEYS.list
   const emit = (next: Record<string, string>[], history = widgetType === 'tabs') => onChange(JSON.stringify(next), history)
   if (broken) {
@@ -601,6 +644,20 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
           : tabs && key.key === 'titleEn'
           ? L(`${names.title[0]} (EN)`, `${names.title[1]} (انگلیسی)`)
           : L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>)}
+      {tabs && mode === 'slides' && <label className="bld-item-row">
+        <span>{L('Transition for this slide', 'افکت این اسلاید')}</span>
+        <select className="select" data-slide-item-effect value={slideEffect(item.slideEffect) ?? ''}
+          aria-label={L(`Transition for slide ${index + 1}`, `افکت اسلاید ${(index + 1).toLocaleString('fa-IR')}`)}
+          onChange={event => {
+            const next = { ...item }
+            if (event.target.value) next.slideEffect = event.target.value
+            else delete next.slideEffect
+            emit(items.map((entry, i) => i === index ? next : entry), true)
+          }}>
+          <option value="">{L('Use carousel effect', 'افکت اسلایدر')}</option>
+          {SLIDE_EFFECT_OPTIONS.map(option => <option key={option.value} value={option.value}>{L(option.en, option.fa)}</option>)}
+        </select>
+      </label>}
     </div>)}
   </div>
 }
@@ -732,6 +789,32 @@ function TemplatePicker({ pageId, ...props }: Omit<TemplateSelectProps, 'listing
   return <TemplateSelect listing={listing} {...props} />
 }
 
+function SlideSettings({ props, L, onProp }: {
+  props: BuilderWidget['props']
+  L: L
+  onProp: (key: string, value: string, history: boolean) => void
+}) {
+  const hintId = useId()
+  const render = (field: SlideOption) => {
+    const value = field.options.find(option => option.value === props[field.key])?.value ?? field.options[0].value
+    const description = field.hint ? `${hintId}-${field.key}` : undefined
+    return <Row key={field.key} label={L(field.en, field.fa)} ltr={field.ltr}>
+      <select className="select" value={value} data-slide-option={field.key} aria-describedby={description}
+        onChange={event => onProp(field.key, event.target.value, true)}>
+        {field.options.map(option => <option key={option.value} value={option.value}>{L(option.en, option.fa)}</option>)}
+      </select>
+      {field.hint && <small className="muted text-sm" id={description} dir="auto">{L(field.hint[0], field.hint[1])}</small>}
+    </Row>
+  }
+  return <>
+    {BASIC_SLIDE_OPTIONS.map(render)}
+    <details className="bld-style bld-slide-settings" data-slide-settings>
+      <summary>{L('Advanced slide settings', 'تنظیمات پیشرفتهٔ اسلاید')}</summary>
+      {ADVANCED_SLIDE_OPTIONS.map(render)}
+    </details>
+  </>
+}
+
 function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const fields = FIELDS[widget.type] || []
   if (widget.type === 'component') return null
@@ -740,9 +823,10 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
     if (isServerList && field.key === 'pageSize') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    if (field.slidesOnly && widget.props.presentation !== 'slides') return null
-    const fallback = field.slidesOnly ? field.options?.[0]?.value || '' : field.key === 'paging' ? 'local' : ''
-    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || fallback
+    if (field.kind === 'slide-settings') return widget.props.presentation === 'slides'
+      ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} />
+      : null
+    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
@@ -766,10 +850,9 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
     if (field.kind === 'select') return <Row key={field.key}
-      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.slidesOnly ? field.ltr : field.key !== 'presentation'}>
+      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
       <select className="select" value={value} data-tab-presentation={field.key === 'presentation' ? '' : undefined}
-        data-slide-option={field.slidesOnly ? field.key : undefined}
-        onChange={(event) => onProp(field.key, event.target.value, field.slidesOnly || field.key === 'presentation')}>
+        onChange={(event) => onProp(field.key, event.target.value, field.key === 'presentation')}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>
       {hint}

@@ -1,15 +1,22 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748 (#680).
-Active source e44fe4b77682183487d9a56b6855914f74c109b0176369b6b4859021bcfd24a5. No pending candidate.
-Next extend nested slide layouts with configurable gap, optional transitions,
-and position navigation using the existing registry, preview and motion guards.
-First confirm PR state then run `git grep -n -E "br-deck|BuilderTabs|slidesD|data-br-reduce" -- src/app/admin/builder src/components/content/builder src/app/builder-render.css src/modules/site/domain/builder.ts`.
-Expected var/studio-slide-effects-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-slide-effects-1748, based on 801a4bd6.
+Active 21b0511836c5b0ed9f8c09876d4d2f1986b195c1d21c6492c952fedcf11008ce. No pending candidate.
+Next implement independent tablet and phone sticky edges and offsets.
+Run `git grep -n -E "stickyOffset|adv.sticky|style.sticky" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
+Expected var/studio-responsive-sticky-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Slide transitions and navigation — 2026-12-28
+
+See var/studio-slide-effects-browser.json and VISUAL_SITE_STUDIO.md.
+Passed scoped Chromium interaction, focus, axe, responsive and motion checks.
+PostgreSQL visual-studio and builder-history, 50 targeted cases, container
+TypeScript, architecture, security and diff passed. Doctor reported 13
+advisories and zero errors. Only Next-generated tsconfig.json differed.
 
 ## Nested slides by device — 2026-12-28
 
