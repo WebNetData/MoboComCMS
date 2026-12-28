@@ -23,7 +23,7 @@ import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
 import LowDataEmbed from '@/components/media/LowDataEmbed'
 import { getModuleStates } from '@/extensions/server/modules'
-import { SOCIAL_NETWORKS, toEmbedUrl, type BuilderCode, type BuilderDoc, type BuilderSection, type BuilderWidget, type SlotWidgetType } from '@/modules/site/domain/builder'
+import { safeSrc, SOCIAL_NETWORKS, toEmbedUrl, type BuilderCode, type BuilderDoc, type BuilderSection, type BuilderWidget, type SlotWidgetType } from '@/modules/site/domain/builder'
 import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { listUserTemplates } from '@/modules/site/server/builder'
 import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
@@ -113,8 +113,6 @@ const safeHref = (raw: string | undefined) => {
   } catch { return '#' }
 }
 
-/** A picture address a block may show: a path on this site or an https address — nothing else. */
-const safeSrc = (raw: string | undefined) => { const value = String(raw || '').trim(); return /^\/(?!\/)[^\s<>"'\\]*$/.test(value) || /^https:\/\/[^\s<>"'\\]+$/.test(value) ? value : '' }
 /** Plain words typed for a tab become paragraphs; nothing in them is read as markup. */
 // Numbers typed with Persian or Arabic digits count like any other.
 const latinDigits = (text: string) => text.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))

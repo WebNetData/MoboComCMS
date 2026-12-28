@@ -562,7 +562,8 @@ test('showcase blocks: each is a real block of the document, offered in the pale
   const icons = read('src/components/site/Icon.tsx')
   for (const name of builder.BOX_ICONS) assert.ok(new RegExp('\\n  ' + name + ': ').test(icons), 'icon ' + name)
   // Addresses typed into a list of items are checked where they are drawn: pictures by safeSrc, links by safeHref; a tab's words are text.
-  assert.match(renderer, /const safeSrc = \(raw: string \| undefined\) => \{[^\n]*\/\^https:\\\/\\\/\[\^\\s<>"'\\\\\]\+\$\/\.test\(value\) \? value : ''/)
+  assert.match(renderer, /import \{ safeSrc, .*from '@\/modules\/site\/domain\/builder'/)
+  assert.match(read('src/modules/site/domain/builder.ts'), /const safeSrc = \(raw: string \| undefined\) => \{[^\n]*\/\^https:\\\/\\\/\[\^\\s<>"'\\\\\]\+\$\/\.test\(value\) \? value : ''/)
   for (const use of ['safeSrc(item.avatar)', 'src: safeSrc(item.src)', 'href={safeHref(item.href)}', 'href={safeHref(href)}', 'cleanWidgetHtml(escapeText(']) assert.ok(renderer.includes(use), use)
   assert.doesNotMatch(renderer.slice(renderer.indexOf("case 'icon-box'"), renderer.indexOf("case 'html':")), /dangerouslySetInnerHTML|src=\{item\.|href=\{item\./, 'no raw item value reaches an attribute or the markup')
   // The three that need the browser are one client file, readable without script and still under reduced motion.

@@ -1,0 +1,98 @@
+.bld-pin-field, .bld-pin-canvas {
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .625rem;
+}
+.bld-pin-field { margin-block: 1rem; }
+.builder-workspace .bld-pin-field .btn.btn-ghost:is(:hover, :focus-visible, :active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, var(--panel, var(--card)));
+}
+.bld-pin-field :is(.bld-field, .bld-item-row) { display: grid; min-inline-size: 0; gap: .25rem; margin: 0; }
+.bld-pin-field :is(input, select, textarea) { min-inline-size: 0; inline-size: 100%; }
+.bld-pin-header, .bld-pin-actions, .bld-pin-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .375rem;
+}
+.bld-pin-field .bld-pin-header h3 { margin: 0; color: var(--text); font-size: 1rem; }
+.bld-pin-header bdi, .bld-pin-readout output { font-variant-numeric: tabular-nums; }
+.bld-pin-field small, .bld-pin-readout, .bld-pin-header bdi {
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.7;
+  font-weight: 400;
+}
+.bld-pin-readout output { color: var(--text); }
+.bld-pin-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.bld-pin-image {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  margin-inline: auto;
+  user-select: none;
+}
+.bld-pin-image > img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: .625rem;
+  pointer-events: none;
+}
+.bld-pin-image > button {
+  position: absolute;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.bld-pin-image > .bld-pin-plane { inset: 0; inline-size: 100%; block-size: 100%; cursor: crosshair; }
+.bld-pin-image > .bld-image-pin {
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  inline-size: 44px;
+  block-size: 44px;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 700;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+}
+.bld-image-pin::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: -1;
+  background: var(--panel, var(--card));
+  border-radius: inherit;
+  border: 2px solid var(--text);
+  box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+}
+.bld-pin-image > .bld-image-pin[aria-pressed=true] { z-index: 1; color: var(--panel, var(--card)); }
+.bld-image-pin[aria-pressed=true]::before { inset: 4px; background: var(--text); border-color: var(--panel, var(--card)); }
+.bld-pin-image > .bld-image-pin:active { cursor: grabbing; }
+.bld-pin-image > button:focus-visible { z-index: 2; outline: 3px solid var(--primary); box-shadow: 0 0 0 5px var(--panel); }
+.bld-pin-dialog {
+  box-sizing: border-box;
+  inline-size: min(94vw, 64rem);
+  max-block-size: 92dvh;
+  margin: auto;
+  padding: 1rem;
+  background: var(--panel, var(--card));
+  color: var(--text);
+  border: 1px solid var(--line, var(--border));
+  border-radius: .875rem;
+  overscroll-behavior: contain;
+}
+.bld-pin-dialog::backdrop { background: rgb(0 0 0 / .6); }
+.bld-pin-dialog[open] { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+.bld-pin-dialog .bld-pin-image { inline-size: fit-content; max-inline-size: 100%; }
+.bld-pin-dialog .bld-pin-image > img { inline-size: auto; max-inline-size: 100%; max-block-size: 60dvh; }
+@media (pointer: coarse) {
+  .bld-pin-field .btn { min-block-size: 44px; }
+}
