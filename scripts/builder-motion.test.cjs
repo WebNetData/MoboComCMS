@@ -45,7 +45,7 @@ test('cubic paths accept bounded geometry only and keep easing and device filter
   assert.match(css, /animation-range: cover 0% cover 100%/)
   assert.match(css, /prefers-reduced-motion: no-preference/)
   assert.match(css, /data-br-reduce/)
-  assert.match(css, /min-width: 768px/)
+  assert.match(css, /768px <= width < 1025px/)
   const muted = validate({ motionPath:path, timing:{ disabled:['mobile','desktop','tablet'] } })
   assert.equal(advancedCss('safe', muted), '')
   const other = advancedCss('safe', validate({ motionPath:path }))
@@ -65,6 +65,49 @@ test('path composition and focus follow the actual tracks across load and scroll
   const view = advancedCss('mixed', validate({ motion:'fade', motionPath:{ ...path, trigger:'view', range:[15,80] }, timing:{trigger:'load'} }))
   assert.match(view, /animation-range: normal, cover 15% cover 80%/)
   assert.match(view, /animation-delay: -3s, 0s; animation-name: br-in-fade, none;/)
+})
+
+test('per-effect device filters retain hidden choices, omit stale effects and preserve static paint', () => {
+  const all = ['desktop','tablet','mobile']
+  const timing = { disabled:['tablet'], disabledByEffect:{
+    motion:['mobile','tablet','mobile','print'], pointer:['desktop'], hover:all,
+    surface:all, textFx:all, loop:'mobile', parallax:[], forged:all, scrollFx:all,
+  }}
+  const style = validate({ motion:'up', pointer:'tilt', hover:'lift', loop:'pulse', surface:'aurora', textFx:'shimmer', timing })
+  assert.deepEqual(style.timing, { disabled:['tablet'], disabledByEffect:{
+    motion:['tablet','mobile'], pointer:['desktop'], hover:all, surface:all, textFx:all,
+  }})
+  assert.deepEqual(validate(style), style)
+  assert.equal(pointerClass(style), 'br-ptr br-ptr-off-desktop br-ptr-off-tablet')
+  const css = advancedCss('check', style, true)
+  assert.match(css, /radial-gradient/)
+  assert.match(css, /background-clip: text/)
+  assert.doesNotMatch(css, /br-aurora|br-shimmer|box-shadow|768px <= width/)
+  assert.match(css, /@media \(width < 768px\) \{ @media \(hover: hover\) and \(pointer: fine\)/)
+  assert.deepEqual(validate({surface:'mesh', textFx:'outline', timing}), {surface:'mesh', textFx:'outline'})
+  assert.equal(validate({motion:'fade', timing:{ disabledByEffect:{motion:[], loop:all} }}).timing, undefined)
+  assert.equal(advancedCss('a',validate({motion:'up', timing:{disabled:['tablet'], disabledByEffect:{motion:['desktop','mobile']}}})), '')
+})
+
+test('each device has a coherent ordered animation list and reuses path frames and equal variants', () => {
+  const motionPath = {trigger:'load', points:[[-20,0],[-45,70],[12,24]]}
+  const style = validate({ motionPath, loop:'float', parallax:12, motion:'up', scrollFx:'rotate',
+    timing:{disabledByEffect:{motion:['tablet','mobile'], loop:['mobile','tablet'], parallax:['tablet','mobile'], scrollFx:['desktop']}} })
+  const css = advancedCss('check',style,true)
+  assert.equal(css.match(/@keyframes br-path-/g).length,1)
+  const [desktop, small] = css.split('@media (768px <= width < 1025px), (width < 768px)')
+  assert.ok(small)
+  assert.match(desktop,/animation-timeline: view\(\), view\(\), auto, auto;/)
+  assert.match(desktop,/animation-composition: replace, replace, add, add;/)
+  assert.doesNotMatch(desktop,/br-out-rotate/)
+  assert.match(small,/animation: br-out-rotate linear forwards, br-path-/)
+  assert.match(small,/animation-timeline: view\(\), auto;/)
+  assert.match(small,/animation-delay: 0s, -3s;/)
+  assert.doesNotMatch(small,/br-parallax|br-loop-float|br-in-up|animation-composition/)
+  const noPath = advancedCss('check',validate({ motionPath, motion:'fade', timing:{
+    disabled:['desktop'], disabledByEffect:{ motionPath:['mobile','tablet'] } } }))
+  assert.doesNotMatch(noPath,/br-path-|@keyframes/)
+  assert.match(noPath,/br-in-fade/)
 })
 
 test('disabling motion retains static paint, sticky positioning and owner CSS', () => {

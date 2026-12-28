@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { MOTION_WIDTH } from '@/modules/site/domain/builder-motion'
 
 let mounted = 0
 
@@ -11,12 +12,14 @@ let mounted = 0
  */
 function install() {
   const media = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+  const desktop = matchMedia(MOTION_WIDTH.desktop)
+  const tablet = matchMedia(MOTION_WIDTH.tablet)
   let frame = 0, active: HTMLElement | null = null, x = 0, y = 0
   const reset = (el: HTMLElement) => { el.style.setProperty('--mx', '.5'); el.style.setProperty('--my', '.5'); el.style.setProperty('--ptr-on', '0') }
   const paint = () => {
     frame = 0
     if (!active) return
-    const device = window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1025 ? 'tablet' : 'desktop'
+    const device = desktop.matches ? 'desktop' : tablet.matches ? 'tablet' : 'mobile'
     if (document.documentElement.hasAttribute('data-br-reduce') || active.classList.contains('br-ptr-off-' + device)) {
       leave()
       return

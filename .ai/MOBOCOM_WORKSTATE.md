@@ -1,18 +1,37 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-path-1748 based on 5f5b2f85.
-Active 44d72c73a426c1f078e6568f5338535ac76e79832dcfdf87a83c09b93e4a005d. No pending candidate.
-Next add per-effect device targeting to Advanced motion without duplicating
-the existing element-wide control. Inspect the motion path PR state then run
-`git grep -n -E "DeviceTargets|onMotionDevices|pointerClass|trackSet" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
-Keep the global disable and reduced motion higher priority than effect
-preferences. Verify a mixed path, entrance, parallax and loop in preview.
-Expected var/studio-motion-devices-browser.json on mobocom-app port 3000.
-Use `node --test scripts/builder-motion.test.cjs` as independent preflight.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-devices-1748 based on f063f2bc.
+Active 99de6d2e3d9356b988a96e132626b0c2c24087c4022cc680d25d3ecbf4c015a2. No pending candidate.
+Next check the device PR state, then reuse saved designs as query presets.
+Run `git grep -n -E "gridFields|WidgetFields|listUserTemplates|FEED_CONTROLS" -- src/app/admin/builder src/modules/site`.
+Let an editor choose a compatible posts or products feed from the library.
+Copy only validated query fields in one undo step. Keep the target title,
+card designs, layout and style. No new settings store or public query API.
+Expected var/studio-feed-presets-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-feed-presets.test.cjs` after adding the fixture.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Device choices by effect — 2026-12-29
+
+Nine motion effects use reversible per-device settings on sections,
+columns and widgets. Device-wide and reduced motion settings win.
+20 focused motion, bulk and style tests passed in mobocom-app. Connected
+PostgreSQL visual-studio and builder-history passed. TypeScript and
+architecture checks passed. React Doctor checked three components with
+no findings or skipped checks. Of 6318 runtime paths only Next's generated
+tsconfig.json differed. Authenticated Chromium on mobocom-app port 3000 exercised all nine effects on
+one heading at widths 1440, 820 and 390. Observed five, three and two tracks
+respectively, with separate hover, mouse, surface and text behavior. Verified
+reversible global switches, grid reset and undo, editor and OS reduced
+motion, draft save and reload, unchanged kit, and no panel overflow. No page
+errors or scoped axe violations on the device controls. Temporary user and
+draft removed.
+See var/studio-motion-devices-browser.json. Other engines and physical
+touch remain open. The scoped axe result does not cover the authored
+canvas. Check shimmer contrast on pale surfaces before publishing.
 
 ## Editable motion paths — 2026-12-29
 

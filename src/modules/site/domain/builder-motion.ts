@@ -2,8 +2,11 @@ import { pathFrames, readMotionPath } from './builder-motion-path'
 import type { AdvancedStyle } from './builder-style'
 
 export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const
-const DEVICES = ['desktop', 'tablet', 'mobile'] as const
+export const DEVICES = ['desktop', 'tablet', 'mobile'] as const
 type Device = typeof DEVICES[number]
+const TRACKS = ['motion', 'motionPath', 'parallax', 'scrollFx', 'loop'] as const
+const EFFECTS = [...TRACKS, 'hover', 'pointer', 'surface', 'textFx'] as const
+export type MotionEffect = typeof EFFECTS[number]
 type Interval = [number, number]
 export type MotionTiming = {
   trigger?: 'load' | 'view'
@@ -18,13 +21,14 @@ export type MotionTiming = {
   iterations?: number
   hoverDuration?: number
   disabled?: Device[]
+  disabledByEffect?: Partial<Record<MotionEffect, Device[]>>
 }
 
 export const LOOP_MS = { float: 6000, pulse: 2400, breathe: 3000, spin: 14000, wiggle: 3500, gradient: 8000 } satisfies Record<NonNullable<AdvancedStyle['loop']>, number>
-const WIDTH: Record<Device, string> = {
+export const MOTION_WIDTH: Record<Device, string> = {
   desktop: '(min-width: 1025px)',
-  tablet: '(min-width: 768px) and (max-width: 1024.98px)',
-  mobile: '(max-width: 767.98px)',
+  tablet: '(768px <= width < 1025px)',
+  mobile: '(width < 768px)',
 }
 
 function bounded(value: unknown, min: number, max: number, fallback?: number) {
@@ -38,6 +42,37 @@ function interval(input: unknown, end = 100): Interval | undefined {
   const start = bounded(input[0], 0, 100), stop = bounded(input[1], 0, 100)
   if (start === undefined || stop === undefined || start >= stop || (start === 0 && stop === end)) return
   return [start, stop]
+}
+
+/** Only animated paint participates. Static gradients and text stay visible. */
+export function motionEffects(style: AdvancedStyle) {
+  return EFFECTS.filter(effect => {
+    if (effect === 'surface') return style.surface === 'aurora' || style.surface === 'beam'
+    if (effect === 'textFx') return style.textFx === 'shimmer'
+    return !!style[effect]
+  })
+}
+
+function devices(input: unknown) {
+  return Array.isArray(input) ? DEVICES.filter(device => input.includes(device)) : []
+}
+
+function readTargets(raw: Record<string, unknown>, style: AdvancedStyle, out: MotionTiming) {
+  const effects = motionEffects(style)
+  if (!effects.length) return
+  const disabled = devices(raw.disabled)
+  if (disabled.length) out.disabled = disabled
+  const overrides = raw.disabledByEffect
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) return
+  // Global suppression is reversible. Keep independent choices under a disabled column.
+  for (const effect of effects) {
+    if (!Object.hasOwn(overrides, effect)) continue
+    const off = devices((overrides as Record<string, unknown>)[effect])
+    if (off.length) {
+      out.disabledByEffect ??= {}
+      out.disabledByEffect[effect] = off
+    }
+  }
 }
 
 /** Keep only overrides for effects present on the same element. */
@@ -61,19 +96,23 @@ export function readTiming(input: unknown, style: AdvancedStyle): MotionTiming |
     out.iterations = bounded(raw.iterations, 1, 20)
   }
   if (style.hover) out.hoverDuration = bounded(raw.hoverDuration, 0, 1200, 250)
-  if (animated || style.hover || style.pointer || style.textFx === 'shimmer' || style.surface === 'aurora' || style.surface === 'beam') {
-    const devices = Array.isArray(raw.disabled) ? raw.disabled : []
-    const disabled = DEVICES.filter(device => devices.includes(device))
-    if (disabled.length) out.disabled = disabled
-  }
+  readTargets(raw, style, out)
   for (const key of Object.keys(out) as (keyof MotionTiming)[]) if (out[key] === undefined) delete out[key]
   return Object.keys(out).length ? out : undefined
 }
 
-export function onMotionDevices(css: string, timing: MotionTiming | undefined) {
-  if (!timing?.disabled?.length) return css
-  const widths = DEVICES.filter(d => !timing.disabled?.includes(d)).map(d => WIDTH[d])
-  return widths.length ? `@media ${widths.join(', ')} { ${css} }` : ''
+export function disabledDevices(timing: MotionTiming | undefined, effect: MotionEffect) {
+  return DEVICES.filter(device => timing?.disabled?.includes(device) || timing?.disabledByEffect?.[effect]?.includes(device))
+}
+
+function atWidths(css: string, enabled: Device[]) {
+  if (!css || !enabled.length) return ''
+  return enabled.length === DEVICES.length ? css : `@media ${enabled.map(d => MOTION_WIDTH[d]).join(', ')} { ${css} }`
+}
+
+export function onMotionDevices(css: string, timing: MotionTiming | undefined, effect: MotionEffect) {
+  const off = disabledDevices(timing, effect)
+  return off.length ? atWidths(css, DEVICES.filter(device => !off.includes(device))) : css
 }
 
 function range(phase: 'entry' | 'exit' | 'cover', bounds: Interval = [0, 100]) {
@@ -127,7 +166,7 @@ function trackSet(sel: string, tracks: Track[], adv: AdvancedStyle) {
   return css
 }
 
-export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTiming = {}) {
+function animationsFor(sel: string, adv: AdvancedStyle, timing: MotionTiming, pathName?: string) {
   const tracks: Track[] = []
   const ease = timing.easing || 'linear'
   if (adv.motion) {
@@ -142,20 +181,48 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
       adv.scrollFx === 'rotate' && (adv.loop === 'spin' || adv.loop === 'wiggle')
     tracks.push({ name: loopAnimation(adv.loop, timing), add: overlap })
   }
-  const path = readMotionPath(adv.motionPath)
-  if (!tracks.length && !path) return ''
-  let css = ''
-  if (path) {
-    const frames = pathFrames(path, timing.easing ?? (path.trigger === 'load' ? 'ease-out' : 'linear'))
+  const path = adv.motionPath
+  if (path && pathName) {
     const overlap = !!adv.parallax || adv.loop === 'float'
     const track: Track = path.trigger === 'load'
-      ? { name: `${frames.name} ${path.duration}ms linear ${path.delay}ms backwards`, focus: 'finish', add: overlap }
-      : { name: `${frames.name} linear both`, range: range('cover', path.range), focus: 'skip', add: overlap }
+      ? { name: `${pathName} ${path.duration}ms linear ${path.delay}ms backwards`, focus: 'finish', add: overlap }
+      : { name: `${pathName} linear both`, range: range('cover', path.range), focus: 'skip', add: overlap }
     const combined = trackSet(sel, [...tracks, track], adv)
     // Older engines must not let a path replace an existing translation.
-    css = frames.css + (overlap
+    return overlap
       ? trackSet(sel, tracks, adv) + ` @supports (animation-composition: add) { ${combined} }`
-      : combined)
-  } else css = trackSet(sel, tracks, adv)
-  return onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${css} }`, timing)
+      : combined
+  }
+  return trackSet(sel, tracks, adv)
+}
+
+/** Rebuild the parallel CSS lists for each distinct set of enabled tracks.
+ * Share both matching device variants and the sampled path keyframes. */
+export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTiming = {}) {
+  if (!TRACKS.some(effect => adv[effect])) return ''
+  const enabled = DEVICES.filter(device => !timing.disabled?.includes(device))
+  if (!enabled.length) return ''
+  const path = readMotionPath(adv.motionPath)
+  const frames = path && enabled.some(device => !timing.disabledByEffect?.motionPath?.includes(device))
+    ? pathFrames(path, timing.easing ?? (path.trigger === 'load' ? 'ease-out' : 'linear')) : undefined
+  const source = adv.motionPath ? { ...adv, motionPath: path } : adv
+  if (!timing.disabledByEffect) {
+    const css = animationsFor(sel, source, timing, frames?.name)
+    return css ? atWidths(`@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }`, enabled) : ''
+  }
+  const groups = new Map<string, { style: AdvancedStyle; devices: Device[] }>()
+  for (const device of enabled) {
+    const off = TRACKS.filter(effect => timing.disabledByEffect?.[effect]?.includes(device))
+    const key = off.join(',')
+    const group = groups.get(key)
+    if (group) group.devices.push(device)
+    else {
+      const style = { ...source }
+      for (const effect of off) delete style[effect]
+      groups.set(key, { style, devices: [device] })
+    }
+  }
+  const css = [...groups.values()].map(group =>
+    atWidths(animationsFor(sel, group.style, timing, frames?.name), group.devices)).join('')
+  return css ? `@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }` : ''
 }

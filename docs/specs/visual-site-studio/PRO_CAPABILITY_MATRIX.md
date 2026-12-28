@@ -50,7 +50,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 28 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
-| Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
+| Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, custom breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -246,6 +246,21 @@ appearance until the editor chooses which fields to reset.
 Open scenarios include a shared scroll trigger across distant layers,
 multi-segment paths, effect-specific device targeting and comparative measurements.
 
+## Device choices by effect
+
+Open **Advanced → Devices by effect** in the motion controls. A section,
+column or widget lists just its active effects. Keep entrance on a phone
+while turning off the path and parallax, for example. The grid supports
+entrance, path, parallax, exit, loop, hover, pointer, animated surfaces and
+shimmer text at the three existing widths. A device switch above the grid
+temporarily pauses the entire column. Reset clears just the grid choices.
+Removing an effect also removes its overrides when saving.
+
+The renderer rebuilds animation order, composition and scroll ranges for
+each distinct combination and shares the path keyframes. Reduced motion
+takes priority. Static text and background colors remain. Pointer effects
+still need a mouse and a fine pointer that supports hover.
+
 ## Editable motion paths
 
 Open **Advanced → Motion path** on a section, column or block. Start from
@@ -257,7 +272,8 @@ path leaves unrelated effects intact.
 
 Choose 100–3000 ms duration and 0–3000 ms delay on load, or set a
 percentage window across the layer's viewport pass. The timing curve and
-device filters are shared with other motion. The renderer samples the
+global device switches are shared. The path has its own device row.
+The renderer samples the
 curve into CSS keyframes, keeps focused controls in their resting path
 position and respects reduced motion. In engines without additive support,
 competing parallax or float translations take priority. Account actions
