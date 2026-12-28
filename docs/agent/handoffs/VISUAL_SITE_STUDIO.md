@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Dynamic heading, image and button fields — 2026-12-29
+
+The editor links individual properties to the owner's existing public
+BuilderValues. Heading text, image descriptions, captions and both button
+labels can include plain text before and after the value. Only a cover
+may supply an image and only the entry address may supply a link. Accept
+local paths and HTTPS using the image policy plus parsed host validation.
+The renderer resolves per request without modifying the stored manual
+values, locale fallbacks, owner slots or template settings. It makes no
+additional content query. The schema discards unknown, incompatible and
+orphan fields. A fully visible title-bound heading qualifies a loop card,
+while author bindings, images and buttons remain outside the card rules.
+
+The usual static publication projections still use the authored fallback.
+Sample selection and testing the actual owner surface remain important.
+Rollback by reverting the patch. No migration. An older editor can drop
+bindings on save and a card relying on a bound heading alone falls back
+to the built-in card on an older renderer. Back up designs before rollback.
+
+27 focused interactive and transfer tests, connected PostgreSQL
+visual-studio and builder-history, TypeScript and architecture passed.
+React Doctor checked three TSX files without skips. Seven warnings remain
+in inspector.tsx for labels, complexity, array keys and fetching in an
+effect. Of 6326 runtime paths only Next's tsconfig differed. Evidence in
+var/studio-dynamic-fields-browser.json.
+Authenticated Chromium on mobocom-app port 3000 verified two article samples
+and reused the saved section on a product. Checked heading affixes, undo
+after clearing, linked buttons, image src and alt attributes, static price
+fallback, unchanged manual data, original slots and kit, and no panel
+overflow on desktop or 390px mobile. Scoped axe passed after fixing reset
+hover contrast. No page exceptions on the final run. Asset requests were
+blocked, so actual image delivery remains unverified. Temporary user and
+drafts removed.
+The browser suspended development reloads during edits. One earlier
+attempt lost its session request on a Next development memory restart.
+
 ## Interrupted save recovery — 2026-12-29
 
 A development save failed at the strict audit write after 5604 ms. The

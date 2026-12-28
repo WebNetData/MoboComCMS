@@ -72,6 +72,45 @@ test('device settings constrain layout values and keep breakpoints independent',
   assert.match(css,/gap:0px/)
 })
 
+test('dynamic bindings are sparse, typed per field and replace only available localized values', () => {
+  const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const parse = widget => doc([sec([col([widget])])]).sections[0].columns[0].widgets[0]
+  const legacy = w('heading',{text:'متن',textEn:'Manual'})
+  assert.deepEqual(parse(legacy).props,legacy.props)
+  const bound = parse(w('heading',{...legacy.props,textSource:'title',textBefore:'Read ',textAfter:'!'.repeat(100),hrefSource:'url'}))
+  assert.equal(bound.props.hrefSource,undefined)
+  assert.equal(bound.props.textAfter.length,80)
+  assert.equal(resolveBindings(bound,{title:'  '},safeSrc),bound.props)
+  const text = resolveBindings(bound,{title:'Localized'},safeSrc)
+  assert.equal(text.text,'Read Localized'+'!'.repeat(80))
+  assert.equal(text.textEn,text.text)
+  assert.deepEqual(setBinding(bound,'text',''),legacy.props)
+  assert.deepEqual(parse(w('heading',{...legacy.props,textSource:'url',textBefore:'stale'})).props,legacy.props)
+  const button = parse(w('button',{labelSource:'price',hrefSource:'url',secondaryLabelSource:'kind',
+    secondaryHrefSource:'url',secondaryLabelAfter:' »',href:'/fallback',label:'Manual',labelBefore:'قیمت '}))
+  const links = resolveBindings(button,{price:'۰',kind:'فیلم',url:'/movies/one'},safeSrc)
+  assert.deepEqual([links.label,links.secondaryLabel,links.href,links.secondaryHref],['قیمت ۰','فیلم »','/movies/one','/movies/one'])
+  assert.equal(button.props.href,'/fallback')
+})
+
+test('image and link bindings reject incompatible sources and fall back independently', () => {
+  const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const image = doc([sec([col([w('image',{src:'/still.jpg',srcSource:'cover',srcBefore:'ignored',
+    alt:'manual',altSource:'title',href:'/index',hrefSource:'url',labelSource:'excerpt',labelBefore:'See '})])])]).sections[0].columns[0].widgets[0]
+  assert.equal(image.props.srcBefore,undefined)
+  for(const value of ['javascript:bad','//host/path','data:text/html,test','http://example.test/a','/a b','https://:','https://%','https://user@example.test/a']) {
+    const result = resolveBindings(image,{cover:value,url:value,title:'Title'},safeSrc)
+    assert.deepEqual([result.src,result.href,result.alt],['/still.jpg','/index','Title'])
+  }
+  const result = resolveBindings(image,{cover:'https://example.test/a.jpg',url:'/article',excerpt:'more'},safeSrc)
+  assert.deepEqual([result.src,result.href,result.label,result.alt],['https://example.test/a.jpg','/article','See more','manual'])
+  assert.equal(resolveBindings(image,undefined,safeSrc),image.props)
+  const forged = resolveBindings({...image,props:{...image.props,hrefSource:'title',srcSource:'url'}},{title:'/a',url:'/b'},safeSrc)
+  assert.deepEqual([forged.src,forged.href],['/still.jpg','/index'])
+})
+
 test('loop templates allow a visible linked title but never execute embedded widgets or nested links', () => {
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
   const { BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates')
@@ -80,6 +119,11 @@ test('loop templates allow a visible linked title but never execute embedded wid
   for(const entry of cards) assert.equal(isLoopTemplate(validateBuilderDoc(entry.doc)),true)
   const title = w('dynamic-value',{field:'title'})
   const saved = blocks => doc([sec([col(blocks)])])
+  const boundTitle = w('heading',{textSource:'title'})
+  assert.equal(isLoopTemplate(saved([boundTitle])),true)
+  assert.equal(isLoopTemplate(saved([{...boundTitle,adv:{hiddenT:true}}])),false)
+  assert.equal(isLoopTemplate(saved([boundTitle,w('heading',{textSource:'author'})])),false)
+  assert.equal(isLoopTemplate(saved([boundTitle,w('button',{hrefSource:'url'})])),false)
   assert.equal(isLoopTemplate(saved([w('dynamic-value',{field:'date'})])),false)
   for(const injected of [w('dynamic-value',{field:'url'}),w('posts',{}),w('component',{}),w('html',{}),w('form',{})])
     assert.equal(isLoopTemplate(saved([title,injected])),false)

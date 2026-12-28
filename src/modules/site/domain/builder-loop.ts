@@ -18,11 +18,11 @@ export function isLoopTemplate(doc: BuilderDoc): boolean {
     for (const block of column.widgets) {
       count++
       if (count > 10 || block.adv?.customCss) return false
-      if (block.type !== 'dynamic-value') {
+      if (block.type !== 'dynamic-value' && !(block.type === 'heading' && block.props.textSource)) {
         if (!CARD_BLOCKS.has(block.type)) return false
         continue
       }
-      const field = block.props.field || 'title'
+      const field = block.type === 'heading' ? block.props.textSource : block.props.field || 'title'
       if (!CARD_FIELDS.has(field)) return false
       if (field === 'title' && fullyVisible(section) && fullyVisible(column) && fullyVisible(block)) visibleTitle = true
     }
