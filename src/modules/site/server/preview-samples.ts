@@ -1,8 +1,9 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { archiveSamples, type ArchiveOption } from '@/modules/site/domain/preview-samples'
+import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
+import { surfaceExamples } from './builder-surfaces'
 import { closedSectionPlugins } from './maintenance'
 import { getPostCategoryOptions, getProductCategoryOptions } from './theme-templates'
 
@@ -26,4 +27,24 @@ export async function availableArchives(meta: ThemeTemplateMeta) {
 
 export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOption[]> {
   return (await availableArchives(meta)).map(({ key, section, fa, en }) => ({ key, section, fa, en }))
+}
+
+export async function availableDetails(meta: ThemeTemplateMeta) {
+  const { surface } = meta
+  if (meta.type !== 'surface' || !surface || surface === 'account' || surface === 'dashboard') return []
+  const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+  if (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin)) return []
+
+  // Preserve include order for explicit examples, even outside the newest sixteen.
+  const { exact, general, excluded } = detailSampleRules(meta.conditions)
+  const [specific, recent] = await Promise.all([
+    exact.length ? surfaceExamples(surface, exact) : [],
+    general ? surfaceExamples(surface, undefined, [...excluded, ...exact]) : [],
+  ])
+  const byId = new Map(specific.map(item => [item.id, item]))
+  return [...exact.flatMap(id => byId.get(id) ?? []), ...recent]
+}
+
+export async function detailOptions(meta: ThemeTemplateMeta) {
+  return (await availableDetails(meta)).map(({ id, title }) => ({ key: 'entry:' + id, title }))
 }

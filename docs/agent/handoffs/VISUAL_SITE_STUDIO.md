@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Private detail samples — 2026-12-28
+
+The authenticated editor and preview share the media sample resolver. Movie,
+series, track, album, game and software designs list eligible explicit entries
+in rule order followed by up to 16 recent choices when allowed. Exclusions
+apply before pagination. Module, maintenance, section visibility and live
+audience checks run again in the preview. A stale selection keeps the design
+editable. Only the key and title reach the picker. Account and dashboard
+editing remain separate. No migration or public assignment changes.
+Revert this follow-up to remove the detail selector.
+
+Seven visual studio cases, architecture, security, container TypeScript,
+PostgreSQL visual-studio and builder-history passed. The connected fixture
+checks kind, exclusions, private and unpublished entries. React Doctor
+checked three files, with 12 editor warnings and no errors or skips.
+Runtime parity differed only on generated tsconfig.json out of 6304 paths.
+Authenticated Chromium on mobocom-app:3000 read all six catalogs and checked
+that account and dashboard returned no catalog. The movie editor changed
+and reset a real title, kept the document, draft and revision unchanged
+with zero Admin writes, and rejected the previous choice after a display
+rule excluded it. Scoped axe and overflow checks passed on desktop and at
+390px. Each of the five other editors displayed the initial title and changed
+its heading to the selected record with unchanged drafts, revisions and
+documents and no Admin writes. After a Next dev reload interrupted the first
+series run, the follow-up warmed frames and blocked image and media requests.
+It does not establish media playback or image delivery. The integrated
+archive and search scenarios passed again with the same controls. Temporary
+fixtures removed. See var/studio-detail-samples-browser.json and
+var/studio-detail-extra-browser.json.
+
 ## Private archive and search samples — 2026-12-28
 
 The authorized builder GET includes eligible archive labels and opaque keys

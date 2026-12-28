@@ -95,7 +95,7 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
 
 async function renderPreview(pageId: string, userId: number, params: PreviewParams) {
   let body
-  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, params.savedOnly === '1'), resolvePreviewTarget(pageId)])
+  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, params.savedOnly === '1'), resolvePreviewTarget(pageId, params.sample)])
   const preview: BuilderPreview = { pageId, doc }
   switch (target.kind) {
     case 'template': return renderTemplate(pageId, doc, target, params.sample)
@@ -145,7 +145,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     const locale = await getServerLocale()
     const title = THEME_TYPE_LABELS[meta.type][locale]
     const content = missingEntry
-      ? none('نمونهٔ عمومی در دسترس نیست. پس از انتشار محتوا، اطلاعات همین بخش اینجا نمایش داده می‌شود.', 'No public sample is available. Published content will appear here.')
+      ? none('نمونه‌ای با شرایط این قالب در دسترس نیست. انتخاب نمونه، شرط‌های نمایش و وضعیت انتشار را بررسی کنید.', 'No public sample matches this design. Check your selection, display rules and publication status.')
       : none('در حال حاضر نمونه‌ای از این بخش برای نمایش در دسترس نیست.', 'No public listing is currently available for this design.')
     if (!doc) return content
     const design = ownerSurfaceDoc(doc)

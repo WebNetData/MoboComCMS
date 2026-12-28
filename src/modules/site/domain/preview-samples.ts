@@ -1,3 +1,4 @@
+import { surfaceCondition } from './builder-surfaces'
 import { conditionsScore, type ConditionRule } from './theme-templates'
 
 export type ArchiveSection = 'blog' | 'shop'
@@ -38,4 +39,24 @@ export function previewQuery(value: unknown) {
 export function selectArchive(samples: ArchiveSample[], key: unknown) {
   if (key === undefined || key === '') return samples[0]
   return typeof key === 'string' ? samples.find(item => item.key === key) : undefined
+}
+
+export type DetailOption = { key: string; title: string }
+
+export function detailSampleRules(rules: ConditionRule[]) {
+  const allowed = (entryId?: number) => conditionsScore(rules, { route: 'surface', entryId }) > 0
+  const exact = new Set<number>()
+  const excluded = new Set<number>()
+  for (const rule of rules) {
+    if (rule.target === 'all' || !surfaceCondition(rule.target)) continue
+    const id = Number(rule.target.slice(6))
+    if (allowed(id)) exact.add(id)
+    else excluded.add(id)
+  }
+  return { general: allowed(), exact: [...exact], excluded: [...excluded] }
+}
+
+export function selectDetail<T extends { id: number }>(samples: T[], key: unknown) {
+  if (key === undefined || key === '') return samples[0]
+  return typeof key === 'string' ? samples.find(item => key === 'entry:' + item.id) : undefined
 }

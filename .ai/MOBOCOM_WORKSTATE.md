@@ -1,16 +1,27 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-preview-samples-1748, based on 3c0a96d9.
-Active 76984a36366189d9c541093864954b224aba6698e35d41ae7a77674f8528824c. No pending candidate.
-Next offer eligible published entry selection inside six media detail template previews.
-Reuse exactSurfaceExample, surfaceExamples and the condition scorer. Preserve
-module and maintenance checks and account/dashboard isolation.
-Check PR state first. Run `git grep -n -E "surfaceExamples|exactSurfaceExample|currentSurfaceScore|sampleEntry" -- src/modules/site src/modules/media/server/queries/page-builder-feed.ts`.
-Expected var/studio-detail-samples-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-preview-samples-1748. Verify #683 state.
+Active 3862c7ff5888880211e17e108f477b9efdaebe964829d6ec2912f11f2eb953f6. No pending candidate.
+Next offer eligible published journal and product template examples. Preserve the
+private editor for individual documents, post generation and access boundaries.
+Run `git grep -n -E "livePostWhere|publicProductWhere|sampleEntry|postContext|productContext|categoryMembership" -- src/modules/site/server`.
+Reuse live predicates, all post categories, product kinds and ancestor exclusions.
+Avoid the old fallback to unrelated drafts or inactive products. Confirm the
+no-sample state still edits the template. Expected var/studio-single-samples-browser.json.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Eligible media samples — 2026-12-28
+
+Seven cases, connected visual-studio and builder-history, TypeScript, architecture,
+security and diff passed. React Doctor 12 warnings, no errors. Only generated
+tsconfig.json differed. Chromium verified all six editors, account isolation,
+exclusions and unchanged drafts. Scoped movie control axe and overflow passed.
+See var/studio-detail-samples-browser.json and var/studio-detail-extra-browser.json.
+After a development reload, the extra run excluded media and image requests.
+Archive and search passed again. No public assignments changed.
 
 ## Private archive and search samples — 2026-12-28
 

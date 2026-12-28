@@ -14,7 +14,7 @@ import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewSampleFields from './PreviewSampleFields'
-import type { ArchiveOption } from '@/modules/site/domain/preview-samples'
+import type { ArchiveOption, DetailOption } from '@/modules/site/domain/preview-samples'
 import { templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
 import LayerTransfer from './LayerTransfer'
@@ -35,7 +35,7 @@ import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-co
 import { applyBulkAction, type BulkAction } from './bulk-operations'
 import { BulkToolbar } from './bulk-toolbar'
 
-type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[] }
+type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; detailOptions?: DetailOption[] }
 
 const HISTORY_LIMIT = 80
 /** Typing into one field within this window is one undo step. */
@@ -794,6 +794,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                 </div>
                 {(templateKind === 'archive' || templateKind === 'search') && <PreviewSampleFields
                   type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
+                {templateKind === 'surface' && meta?.detailOptions && <PreviewSampleFields
+                  type="surface" options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
                 <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
               </div>
             )

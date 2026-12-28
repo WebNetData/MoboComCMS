@@ -12,16 +12,28 @@ export type BuilderMediaFeed =
   | { kind: 'games'; items: GameCard[] }
   | { kind: 'software'; items: SoftwareCard[] }
 
-/** Minimal public identity for an exact designer sample; never a media source or private group entry. */
-export async function getBuilderMediaExample(source: string, id: number): Promise<{ id: number; slug: string; title: string } | null> {
+/** Project only public sample identities. Apply exclusions before taking a page. */
+export async function getBuilderMediaExamples(source: string, ids?: number[], exclude: number[] = []) {
+  const id = { ...(ids && { in: ids }), notIn: exclude }
+  const options = {
+    select: { id: true, slug: true, title: true } as const,
+    orderBy: [{ publishedAt: 'desc' as const }, { id: 'desc' as const }],
+    take: ids ? Math.min(ids.length, 40) : 16,
+  }
+  const where = { id, ...live() }
+  if (source === 'music-new') return db.musicTrack.findMany({ ...options, where: { id, ...liveTrack() } })
+  if (source === 'music-albums') return db.musicAlbum.findMany({ ...options, where })
+  if (source === 'cinema-movies' || source === 'cinema-series') return db.cinemaTitle.findMany({
+    ...options, where: { ...where, kind: source === 'cinema-series' ? 'SERIES' : 'MOVIE' },
+  })
+  if (source === 'games-new') return db.gameTitle.findMany({ ...options, where })
+  if (source === 'software-new') return db.softwareTitle.findMany({ ...options, where })
+  return []
+}
+
+export async function getBuilderMediaExample(source: string, id: number) {
   if (!Number.isSafeInteger(id) || id <= 0) return null
-  const select = { id: true, slug: true, title: true } as const
-  if (source === 'music-new') return db.musicTrack.findFirst({ where: { id, ...liveTrack() }, select })
-  if (source === 'music-albums') return db.musicAlbum.findFirst({ where: { id, ...live() }, select })
-  if (source === 'cinema-movies' || source === 'cinema-series') return db.cinemaTitle.findFirst({ where: { id, ...live(), kind: source === 'cinema-series' ? 'SERIES' : 'MOVIE' }, select })
-  if (source === 'games-new') return db.gameTitle.findFirst({ where: { id, ...live() }, select })
-  if (source === 'software-new') return db.softwareTitle.findFirst({ where: { id, ...live() }, select })
-  return null
+  return (await getBuilderMediaExamples(source, [id]))[0] ?? null
 }
 
 /** Data for the page-builder `media` widget. */

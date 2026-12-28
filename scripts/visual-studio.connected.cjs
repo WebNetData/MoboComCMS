@@ -315,7 +315,12 @@ async function main(){
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})
     assert.equal(await surface.exactSurfaceExample('series',sample.id),null)
+    assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[{id:sample.id,slug:stamp,title:sample.title}])
+    assert.deepEqual(await surface.surfaceExamples('movie',[sample.id],[sample.id]),[])
+    assert.deepEqual(await surface.surfaceExamples('series',[sample.id]),[])
+    assert.deepEqual(await surface.surfaceExamples('account',[sample.id]),[])
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'["private-group"]'}})
+    assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[])
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'private audience cannot become a public sample')
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'',status:'DRAFT'}})
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'unpublished media cannot become a public sample')

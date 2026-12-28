@@ -2,6 +2,19 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), R
 const load = require('./connected-source-loader.cjs')()
 const builder = load('src/modules/site/domain/builder.ts'), themes = load('src/modules/site/domain/theme-templates.ts'), ai = load('src/modules/site/domain/builder-design.ts')
 function doc(type = 'heading') { const d = builder.emptyDoc(), s = builder.createSection(1); s.columns[0].widgets.push(builder.createWidget(type)); d.sections.push(s); return d }
+test('detail samples apply exclusions before paging and never broaden a stale selection', () => {
+  const {detailSampleRules,selectDetail}=load('src/modules/site/domain/preview-samples')
+  const include = target => ({ mode:'include', target })
+  const exclude = target => ({ mode:'exclude', target })
+  const rules = [include('entry:83'), include('entry:4'), exclude('entry:83'), exclude('entry:2')]
+  assert.deepEqual(detailSampleRules(rules),{general:false,exact:[4],excluded:[83,2]})
+  assert.deepEqual(detailSampleRules([...rules,include('all')]),{general:true,exact:[4],excluded:[83,2]})
+  assert.deepEqual(detailSampleRules([...rules,include('all'),exclude('all')]).exact,[])
+  const options = [{ id:4 },{ id:1 }]
+  assert.equal(selectDetail(options,'').id,4)
+  assert.equal(selectDetail(options,'entry:1').id,1)
+  for(const key of ['entry:83','entry:01','entry:-1','movie:4',['entry:4']]) assert.equal(selectDetail(options,key),undefined)
+})
 test('archive preview obeys section and ancestor rules and never broadens an invalid choice', () => {
   const { archiveSamples, selectArchive } = load('src/modules/site/domain/preview-samples')
   const categories = [
