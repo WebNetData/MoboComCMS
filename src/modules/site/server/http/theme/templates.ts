@@ -77,14 +77,27 @@ export async function POST(req: NextRequest) {
   const admin = await requirePerm(req, TYPE_PERMISSION(type))
   if (!admin) return err('forbidden', 403)
   if (type === 'surface' && !isBuilderSurface(body?.surface)) return err('نوع بخش را انتخاب کنید')
+  const archiveTarget = body?.archiveTarget
+  if (archiveTarget !== undefined && (type !== 'archive' || (archiveTarget !== 'blog' && archiveTarget !== 'shop'))) {
+    return err('مقصد آرشیو معتبر نیست', 400)
+  }
+  const ownerPermission = archiveTarget === 'blog' ? 'cms.posts' : archiveTarget === 'shop' ? 'cms.products' : null
+  if (ownerPermission && !await requirePerm(req, ownerPermission)) return err('forbidden', 403)
   const blank = type === 'surface' && body?.preset === 'surface-blank'
   const presetId = blank ? '' : String(body?.preset || (type === 'surface' ? surfacePreset(body.surface) : ''))
   const preset = presetId ? presetsFor(type).find((entry) => entry.id === presetId) : null
   if (presetId && !preset) return err('Preset not found', 404)
   try {
-    const meta = await createThemeTemplate({ type, name: String(body?.name || ''), nameEn: String(body?.nameEn || ''), doc: preset?.doc || null, solution: preset?.module, surface: isBuilderSurface(body?.surface) ? body.surface : undefined }, { id: admin.id, email: admin.email }, async (tx, created) => { await auditAdminStrict({ req, actor: admin, action: 'theme.template.create', targetType: 'Setting', targetId: created.id, metadata: { type, preset: presetId || 'blank' } }, tx) })
+    const meta = await createThemeTemplate({
+      type, conditions: archiveTarget ? [{ mode: 'include', target: archiveTarget }] : undefined,
+      name: String(body?.name || ''), nameEn: String(body?.nameEn || ''), doc: preset?.doc || null, solution: preset?.module, surface: isBuilderSurface(body?.surface) ? body.surface : undefined }, { id: admin.id, email: admin.email }, async (tx, created) => {
+      await checkWrite(req, tx, created)
+      if (ownerPermission && !await requirePerm(req, ownerPermission, tx)) throw new ThemeIndexError('forbidden', 403)
+      await auditAdminStrict({ req, actor: admin, action: 'theme.template.create', targetType: 'Setting', targetId: created.id, metadata: { type, preset: presetId || 'blank', archiveTarget } }, tx)
+    })
     return ok({ template: meta })
   } catch (e) {
+    if (e instanceof ThemeIndexError) return err(e.message, e.status)
     return err(e instanceof Error ? e.message : 'Could not create the template')
   }
 }

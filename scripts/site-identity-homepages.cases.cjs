@@ -1,11 +1,25 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),load=require('./connected-source-loader.cjs')()
 const identity=load('src/modules/site/domain/site-identity.ts'),builder=load('src/modules/site/domain/builder.ts')
+test('shared, journal and shop defaults coexist while duplicate simple archive scopes conflict',()=>{
+ const {DESIGN_DESTINATIONS,atDestination,destinationPermissions}=load('src/modules/site/domain/page-destinations.ts')
+ const {placementConflict}=load('src/modules/site/domain/theme-templates.ts')
+ const entries=['all','blog','shop'].map(target=>({type:'archive',id:target,status:'published',conditions:[{mode:'include',target}]}))
+ for(const item of entries){
+  const destination=DESIGN_DESTINATIONS.find(d=>d.ownerFrame==='archive'&&(d.archiveTarget??'all')===item.id)
+  assert.deepEqual(entries.filter(t=>atDestination(t,destination)),[item])
+  assert.deepEqual(destinationPermissions(destination),item.id==='all'?['cms.posts','cms.products']:[item.id==='blog'?'cms.posts':'cms.products'])
+  assert.equal(placementConflict(entries.filter(t=>t!==item),item),null)
+  assert.equal(placementConflict(entries,{...item,id:'another'}),item)
+  assert.equal(placementConflict(entries,{...item,id:'exact',conditions:[{mode:'include',target:'post-category:17'}]}),null)
+ }
+ assert.equal(placementConflict(entries,{...entries[2],conditions:entries[1].conditions}),entries[1])
+})
 test('surface defaults are isolated from landing slugs and keep one usable owner slot',()=>{
  const {DESIGN_DESTINATIONS,PAGE_DESTINATIONS,atDestination,destinationPlacement}=load('src/modules/site/domain/page-destinations.ts')
  const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')
  const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
  const {BUILTIN_SECTIONS}=load('src/modules/site/domain/theme-templates.ts')
- assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+5)
+ assert.equal(new Set(DESIGN_DESTINATIONS.map(d=>d.id)).size,PAGE_DESTINATIONS.length+BUILDER_SURFACES.length+7)
  for(const type of ['single-post','single-product']){
   const target=DESIGN_DESTINATIONS.find(d=>d.ownerFrame===type)
   const base={type,generation:1,conditions:[{mode:'include',target:type==='single-post'?'posts':'products'}]}

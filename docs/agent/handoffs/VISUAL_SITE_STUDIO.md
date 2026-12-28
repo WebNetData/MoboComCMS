@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Independent archive defaults — 2026-12-29
+
+The destination manager now offers 30 destinations. The existing shared
+archive keeps its two permissions. Journal and Shop use their own section
+permissions on top of manager access. A scoped draft starts with one blog
+or shop include. The index rejects a second simple default in the same scope.
+Advanced mixed rules stay in Theme Builder and block ambiguous changes.
+Archive ranking stays category, section, shared, native. An unavailable
+winner falls through to the next eligible design. No migration or public
+URL change. Rollback by clearing the scoped defaults before reverting if
+the previous public design is desired. Old versions understand these rules.
+
+Focused destination and archive tests passed (5), as did connected
+site-identity-homepages and visual-studio, TypeScript and architecture.
+React Doctor checked the affected component with no skips or errors and
+two warnings for DefaultDesign complexity and fetching in an effect.
+Chromium on mobocom-app:3000 initially stalled switching destinations.
+Local history navigation fixed the switch. Verified Back and Forward,
+draft creation, scoped samples (7 Journal, 5 Shop), real owner listings
+(23 posts, 21 products), and the shared view. No scoped axe findings,
+overflow or uncaught errors at tested widths 1440 and 390. Asset downloads
+were blocked in the fixture. The browser left current defaults unchanged
+and removed its drafts and actor. Publication and reset ran in an isolated
+PostgreSQL fixture. Receipt var/studio-archive-defaults-browser.json.
+
 ## Dynamic heading, image and button fields — 2026-12-29
 
 The editor links individual properties to the owner's existing public

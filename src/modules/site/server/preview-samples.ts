@@ -1,6 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
+import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import { singleSamples } from './single-preview-samples'
@@ -10,11 +11,12 @@ import { getPostCategoryOptions, getProductCategoryOptions } from './theme-templ
 
 export async function availableArchives(meta: ThemeTemplateMeta) {
   if (meta.type !== 'archive') return []
+  const scope = surfaceDefaultScope(meta)
   const closed = await closedSectionPlugins()
   const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id)
   const [blog, shop] = await Promise.all([
-    available('journal'),
-    available('store').then(enabled => enabled && isStoreEnabled()),
+    scope !== 'shop' && available('journal'),
+    scope !== 'blog' && available('store').then(enabled => enabled && isStoreEnabled()),
   ])
   const [posts, products] = await Promise.all([
     blog ? getPostCategoryOptions() : [], shop ? getProductCategoryOptions() : [],
