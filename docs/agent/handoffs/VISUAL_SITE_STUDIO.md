@@ -1,5 +1,28 @@
 # Visual site studio — 2026-11-07
 
+## Keyboard moves for entire groups and selections — 2026-12-28
+
+Structure uses the existing layout tree. Alt + Shift + Up or Down moves the
+immediate parent of a focused widget. Alt + Up or Down on checked blocks
+moves selected runs one sibling per parent. A fully checked group travels
+as one unit, including its descendant groups and responsive grid spans.
+Protected descendants, stale IDs or a blocked run prevent the entire change.
+The editor records one undo entry. Text input undo remains native. Buttons
+offer the same moves and the grouped row describes both shortcuts.
+
+Verified 17 tests in builder-layer-moves and builder-bulk, connected
+visual-studio and builder-history, architecture, Docker TypeScript and diff.
+React Doctor reviewed three components with 12 existing editor advisories
+and zero errors. Independent review prompted the grouped row description.
+Authenticated Chromium on mobocom-app:3000 verified focus, a partial group,
+a whole group, atomic rejection across columns, keyboard undo and redo,
+native search-field undo, autosaved draft, save and reload. The first run
+hit a development reload. The final run waited for the canvas and isolated
+the dev reload socket. After fixing number contrast, scoped axe and overflow
+checks passed at 390 and 1440 px. Removed temporary records. Browser evidence
+for protected slots and hardware screen readers is still open. Revert the
+editor changes to remove these shortcuts. Saved documents keep their order.
+
 ## Archive, search and missing page defaults — 2026-12-28
 
 The manager now spans 26 destinations. A shared archive requires both journal

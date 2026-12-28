@@ -510,7 +510,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const key = event.key.toLowerCase()
       if (key === 's') { event.preventDefault(); void save(); return }
       // Inside text fields Ctrl+Z is the field's own undo.
-      if (isTyping(event.target)) return
+      const layerCheckbox = bulk.active && event.target instanceof HTMLInputElement
+        && event.target.matches('.bld-bulk-layer-choice input[type="checkbox"]')
+      if (!layerCheckbox && isTyping(event.target)) return
       if (key === 'z' && !event.shiftKey) { event.preventDefault(); undo() }
       else if (key === 'y' || (key === 'z' && event.shiftKey)) { event.preventDefault(); redo() }
     }

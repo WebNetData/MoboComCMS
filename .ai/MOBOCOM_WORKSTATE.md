@@ -1,15 +1,24 @@
 ## Visual studio continuation — 2026-12-28
 
 Work in .mobocom/perf-platform-1748, feat/studio-destinations-1748 (#680).
-Active source a7d5615f85c040929bacf1111df478ca16ec1d4b74624d1ead6beff6018390c9. No pending candidate.
-Next support keyboard moves of the entire selection, preserving nesting,
-relative order, live owner slots and one-step undo. Confirm PR state first.
-Start with `git grep -n -E "moveSelection|moveSibling|ArrowUp|ArrowDown" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
-Expected var/studio-group-keyboard-browser.json on the retained port 3000 app.
+Active source 1c0a5ffc025f387a980756f65c28ea2ee626390868aa70233acba2d940ebf836. No pending candidate.
+Next add swipe and responsive visible slide counts to nested panels using
+the existing tabs registry, renderer and controls. Verify PR before branching.
+Start with `git grep -n -E "br-deck|BuilderTabs|TAB_PRESENTATIONS" -- src/app/admin/builder src/components/content/builder src/app/builder-render.css`.
+Expected var/studio-slide-deck-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Layer keyboard moves — 2026-12-28
+
+Synced six files with incremental backups listed in var/studio-destinations-sync.log.
+Only generated tsconfig.json differed across 6,291 files. See var/studio-group-keyboard-browser.json
+and var/studio-group-keyboard-doctor.json. 17 tests, PostgreSQL visual-studio and
+builder-history, container TypeScript, architecture and authenticated Chromium passed.
+Final browser used a private page draft and waited for the preview canvas before
+testing keyboard moves. No public defaults changed.
 
 ## Archive, search and missing page frames — 2026-12-28
 

@@ -7,7 +7,10 @@
   font-size: .75rem;
   line-height: 1.65;
 }
-.bld-layer-moves p { margin: 0; }
+.builder-workspace .bld-tree-row > button > small {
+  color: var(--admin-accent-text, var(--text));
+}
+.bld-layer-moves p { margin: 0; overflow-wrap: anywhere; }
 .bld-layer-moves [role="status"]:empty { display: none; }
 .bld-layer-moves kbd {
   display: inline-block;
@@ -20,6 +23,7 @@
 }
 .bld-layer-move-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
 .bld-layer-move-actions button { min-block-size: 32px; white-space: normal; }
+.bld-bulk-layer-choice:has(input:focus-visible),
 .builder-workspace .bld-tree-row button:focus-visible, .bld-layer-move-actions button:focus-visible {
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: -2px;

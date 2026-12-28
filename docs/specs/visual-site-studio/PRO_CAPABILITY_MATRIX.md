@@ -48,7 +48,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, moving whole groups with the keyboard, field-level comparison and selective merging. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
@@ -171,6 +171,13 @@ appearance until the editor chooses which fields to reset.
    move within the current parent. The two move buttons provide the same
    action without a shortcut. Focus follows the layer. The status reports
    its new position or a boundary, including a protected slot.
+   On a grouped block use Alt + Shift + Up or Down to move its immediate
+   parent with all descendants. The group buttons do the same.
+   In Multi-select mode, focus a checked block and use Alt + Up or Down.
+   Each selected run moves one sibling in its parent. Selecting a whole
+   group moves the outermost fully selected group, even for one member.
+   A boundary or protected neighbor cancels the entire operation, including
+   moves in other columns. Ctrl/Cmd + Z undoes one move from the checkbox.
 2. Select a layer and expand **Copy between pages** in the Blocks panel.
    Copy a section, column, widget, immediate parent group or all sections.
    Wait for preview sync when using an unsaved design.

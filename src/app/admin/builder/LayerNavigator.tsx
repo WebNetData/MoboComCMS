@@ -7,10 +7,27 @@ import type { DragState } from './canvas'
 import { BuilderDiscovery } from './builder-discovery'
 import { discoveryTerms, matchesDiscovery } from './discovery-search'
 import { useBulkSelection } from './bulk-selection-context'
-import { moveLayer } from './layer-moves'
+import { moveLayer, moveParentGroup, moveSelectedLayers } from './layer-moves'
+import LayerMoveControls from './LayerMoveControls'
 import './builder-layer-navigator.css'
 import './bulk-layer-selection.css'
 import './layer-moves.css'
+
+function layerMoveKeys(helpId: string, allowParent: boolean, move: (delta: -1 | 1, parent: boolean) => void) {
+  const keys = 'Alt+ArrowUp Alt+ArrowDown'
+  return {
+    'aria-describedby': allowParent ? `${helpId} ${helpId}-parent` : helpId,
+    'aria-keyshortcuts': allowParent ? keys + ' Alt+Shift+ArrowUp Alt+Shift+ArrowDown' : keys,
+    onKeyDown(event: KeyboardEvent<HTMLButtonElement | HTMLInputElement>) {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return
+      if (event.shiftKey && !allowParent) return
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat) move(event.key === 'ArrowUp' ? -1 : 1, event.shiftKey)
+    },
+  }
+}
 
 type Props = {
   doc: BuilderDoc
@@ -127,7 +144,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
   const layerControls = useRef(new Map<string, HTMLElement>())
   const keyboardHelp = useId()
   const focusAfterMove = useRef<string | null>(null)
-  const [feedback, setFeedback] = useState('')
+  const [notice, setNotice] = useState<{ text: string; doc: BuilderDoc; bulk: boolean; sequence: number } | null>(null)
   const layerIndex = useMemo(() => new Map(collectLayers(doc.sections).map(layer => [layerKey(layer.target), layer])), [doc.sections])
   const selected = sel ? layerIndex.get(layerKey(sel)) : undefined
   const terms = discoveryTerms(query)
@@ -153,9 +170,15 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
     }
   }, [doc])
 
-  function reorder(target: Sel, direction: -1 | 1) {
-    if (bulkActive || drag) return
-    const result = moveLayer(doc, target, direction)
+  const checked = bulkActive && bulk.selected.size
+    ? [...layerIndex.values()].find(({ target }) => target.kind === 'widget' && bulk.selected.has(target.widgetId))
+    : undefined
+  const anchor = bulkActive ? checked : selected
+
+  function reorder(target: Sel, direction: -1 | 1, parent: boolean, fromRow: boolean) {
+    if (drag) return
+    const result = bulkActive ? { ...moveSelectedLayers(doc, bulk.selected, direction), batch: true }
+      : parent ? moveParentGroup(doc, target, direction) : moveLayer(doc, target, direction)
     if ('error' in result) {
       const failures = {
         first: L('Already first in this group.', 'این لایه در ابتدای گروه است.'),
@@ -163,33 +186,27 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
         protected: L('This move would reposition a protected layer.', 'این جابه‌جایی جای یک لایهٔ محافظت‌شده را تغییر می‌دهد.'),
         missing: L('Select a layer in the current document.', 'لایه‌ای از سند فعلی را انتخاب کنید.'),
       }
-      setFeedback(failures[result.error])
+      const blocked = bulkActive && (result.error === 'first' || result.error === 'last')
+      const text = blocked ? L('Nothing moved. A selection reached the edge of its group.', 'هیچ بلوکی جابه‌جا نشد. یکی از انتخاب‌ها به مرز گروه رسیده است.') : failures[result.error]
+      setNotice(previous => ({ text, doc, bulk: bulkActive, sequence: (previous?.sequence || 0) + 1 }))
       return
     }
-    if (target.kind !== 'section' && folded[target.sectionId]) {
-      setFolded(current => ({ ...current, [target.sectionId]: false }))
-    }
-    focusAfterMove.current = layerKey(target)
+    if (fromRow) focusAfterMove.current = layerKey(target)
     onLayerMove(result.doc, target, true)
     const name = layerIndex.get(layerKey(target))
-    const label = name ? L(name.en, name.fa) : L('Layer', 'لایه')
-    setFeedback(L(`${label} moved to position ${result.position} of ${result.total}.`,
-      `${label} به جایگاه ${result.position.toLocaleString('fa-IR')} از ${result.total.toLocaleString('fa-IR')} منتقل شد.`))
+    const label = parent ? name?.group || L('Group', 'گروه') : name ? L(name.en, name.fa) : L('Layer', 'لایه')
+    const count = bulk?.selected.size.toLocaleString(L('en-US', 'fa-IR'))
+    const text = 'position' in result
+      ? L(`${label} moved to position ${result.position} of ${result.total}.`,
+          `${label} به جایگاه ${result.position.toLocaleString('fa-IR')} از ${result.total.toLocaleString('fa-IR')} منتقل شد.`)
+      : direction < 0 ? L(`${count} blocks moved up.`, `${count} بلوک بالا رفت.`) : L(`${count} blocks moved down.`, `${count} بلوک پایین رفت.`)
+    setNotice(previous => ({ text, doc: result.doc, bulk: bulkActive, sequence: (previous?.sequence || 0) + 1 }))
   }
 
   function shortcut(target: Sel) {
-    if (bulkActive) return {}
-    return {
-      'aria-describedby': keyboardHelp,
-      'aria-keyshortcuts': 'Alt+ArrowUp Alt+ArrowDown',
-      onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-        if (!event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return
-        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-        event.preventDefault()
-        event.stopPropagation()
-        if (!event.repeat) reorder(target, event.key === 'ArrowUp' ? -1 : 1)
-      },
-    }
+    if (bulkActive && (target.kind !== 'widget' || !bulk.selected.has(target.widgetId))) return {}
+    const grouped = !bulkActive && layerIndex.get(layerKey(target))?.group !== undefined
+    return layerMoveKeys(keyboardHelp, grouped, (direction, parent) => reorder(target, direction, parent, true))
   }
 
   function reach(target: Sel) {
@@ -208,19 +225,11 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
         count={terms.length ? matches.length : layerIndex.size} L={L} />
     </div>
     {matches.length > 0 && <LayerMatches matches={matches} sel={sel} L={L} onReach={reach} />}
-    {!bulkActive && <div className="bld-layer-moves">
-      <p className="muted text-sm" id={keyboardHelp}>
-        {L('Move within the same level', 'جابه‌جایی در همان سطح')} <kbd dir="ltr">Alt + ↑ / ↓</kbd>
-      </p>
-      {selected && <div className="bld-layer-move-actions" role="group"
-        aria-label={L(`Reorder ${selected.en}`, `تغییر ترتیب ${selected.fa}`)}>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={!!drag}
-          onClick={() => reorder(selected.target, -1)}>{L('Move up', 'یک ردیف بالا')}</button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={!!drag}
-          onClick={() => reorder(selected.target, 1)}>{L('Move down', 'یک ردیف پایین')}</button>
-      </div>}
-      <p role="status" aria-atomic="true">{feedback}</p>
-    </div>}
+    <LayerMoveControls L={L} helpId={keyboardHelp} bulk={bulkActive} disabled={!!drag}
+      label={anchor && (bulkActive ? L('Reorder selection', 'تغییر ترتیب انتخاب‌ها') : L(`Reorder ${anchor.en}`, `تغییر ترتیب ${anchor.fa}`))}
+      group={bulkActive ? undefined : selected?.group}
+      move={(direction, parent) => { if (anchor) reorder(anchor.target, direction, parent, false) }}
+      feedback={notice?.doc === doc && notice.bulk === bulkActive ? notice : undefined} />
     <div className="bld-tree">
       {doc.sections.map((section, sectionIndex) => {
         const sectionSel = sel?.kind === 'section' && sel.sectionId === section.id
@@ -271,7 +280,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
             >
               {bulkActive ? <label className="bld-bulk-layer-choice"
                 tabIndex={protectedLayer ? -1 : undefined} ref={protectedLayer ? remember(key) : undefined}>
-                <input type="checkbox" ref={protectedLayer ? undefined : remember(key)} disabled={protectedLayer}
+                <input type="checkbox" {...shortcut(target)} ref={protectedLayer ? undefined : remember(key)} disabled={protectedLayer}
                   checked={!protectedLayer && bulk.selected.has(widget.id)} onChange={() => bulk.toggle(widget.id)} />
                 {text}
                 {protectedLayer && <small>{L('Protected', 'محافظت‌شده')}</small>}
