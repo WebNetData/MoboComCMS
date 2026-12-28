@@ -20,6 +20,7 @@ export const SURFACES = ['glass', 'aurora', 'mesh', 'grid', 'dots', 'beam'] as c
 export const TEXT_EFFECTS = ['gradient', 'shimmer', 'glow', 'outline'] as const
 /** Scroll and pointer effects: sticking, depth while scrolling, a change while leaving the screen, and following the pointer. */
 export const STICKY = ['top', 'bottom'] as const
+const DEVICE_STICKY = [...STICKY, 'off'] as const
 export const SCROLL_FX = ['fade', 'shrink', 'blur', 'rotate'] as const
 export const POINTERS = ['tilt', 'magnet', 'spotlight'] as const
 export const MOBILE_ALIGNS = ['start', 'center', 'end'] as const
@@ -50,6 +51,9 @@ export type AdvancedStyle = {
   sticky?: typeof STICKY[number]
   /** Distance from the screen edge while stuck, in px. */
   stickyOffset?: number
+  /** Tablet and phone inherit independently. Zero overrides the desktop gap. */
+  stickyT?: typeof DEVICE_STICKY[number]; stickyM?: typeof DEVICE_STICKY[number]
+  stickyOffsetT?: number; stickyOffsetM?: number
   /** Depth while scrolling: px the element travels against (negative) or with (positive) the page, −60…60. */
   parallax?: number
   scrollFx?: typeof SCROLL_FX[number]
@@ -115,6 +119,14 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   if (raw.hiddenT === true) out.hiddenT = true
   set('alignM', pick(raw.alignM, MOBILE_ALIGNS))
   set('sticky', pick(raw.sticky, STICKY)); if (out.sticky) set('stickyOffset', int(raw.stickyOffset, 0, 300), 0)
+  for (const suffix of ['T', 'M'] as const) {
+    const edge = pick(raw[`sticky${suffix}`], DEVICE_STICKY)
+    set(`sticky${suffix}`, edge)
+    if (edge !== 'off' && (edge || out.sticky)) {
+      const gap = `stickyOffset${suffix}` as const
+      set(gap, int(raw[gap], 0, 300))
+    }
+  }
   set('parallax', int(raw.parallax, -60, 60), 0); set('scrollFx', pick(raw.scrollFx, SCROLL_FX))
   // The spotlight draws on ::before, which the beam surface already uses.
   set('pointer', pick(raw.pointer, POINTERS)); if (out.pointer === 'spotlight' && out.surface === 'beam') delete out.pointer
@@ -226,7 +238,6 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
     const before = adv.hover === 'shine' ? ` ${motionSel} { position: relative; overflow: clip; } ${motionSel}::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%) no-repeat; background-size: 250% 100%; background-position: 130% 0; transition: background-position ${timing?.hoverDuration === undefined ? '.8s' : duration} ease; } ${motionSel}:hover::after { background-position: -30% 0; }` : adv.hover === 'colorize' ? ` ${motionSel} { filter: grayscale(1); }` : ''
     out.push(onMotionDevices(`@media (hover: hover) { ${motionSel} { transition: transform ${duration} ease, box-shadow ${duration} ease, filter ${duration} ease; } ${motionSel}:hover { ${HOVER_CSS[adv.hover]}; }${before} } @media (prefers-reduced-motion: reduce) { ${motionSel}, ${motionSel}:hover { transition: none; transform: none; }${adv.hover === 'shine' ? ` ${motionSel}::after { transition: none; }` : ''} }`, timing))
   }
-  if (adv.sticky) out.push(`${sel} { position: sticky; ${adv.sticky === 'top' ? 'inset-block-start' : 'inset-block-end'}: ${adv.stickyOffset || 0}px; z-index: ${adv.zIndex || 5}; }`)
   const animations = animationCss(motionSel, adv, timing)
   if (animations) out.push(animations)
   if (adv.pointer) {
@@ -238,9 +249,28 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
         : `${motionSel} { position: relative; } ${motionSel}::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; background: radial-gradient(260px circle at calc(var(--mx, .5) * 100%) calc(var(--my, .5) * 100%), color-mix(in srgb, var(--primary) 24%, transparent), transparent 70%); opacity: var(--ptr-on, 0); transition: opacity .3s ease; }`
     out.push(onMotionDevices(`@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { ${css} }`, timing))
   }
+  // Spotlight and shine also establish positioning. Sticky must win while active.
+  if (adv.sticky || adv.stickyT || adv.stickyM) out.push(stickyCss(sel, adv))
   // Last, so the element's own CSS can override everything above.
   const custom = customCssFor(sel, adv.customCss); if (custom) out.push(custom)
   return out.join('\n')
+}
+
+// Disjoint ranges let an opt-out keep the normal positioning of the element.
+function stickyCss(sel: string, adv: AdvancedStyle) {
+  const rule = (edge: AdvancedStyle['stickyT'] = adv.sticky, gap = adv.stickyOffset ?? 0) => {
+    if (!edge || edge === 'off') return ''
+    const inset = edge === 'top' ? 'inset-block-start' : 'inset-block-end'
+    const align = `${sel}.br-col, .br-flow-row > ${sel}.br-cell { align-self: start; }`
+    return `${sel} { position: sticky; ${inset}: ${gap}px; z-index: ${adv.zIndex || 5}; } ${align}`
+  }
+  const desktop = rule(), tablet = rule(adv.stickyT, adv.stickyOffsetT), phone = rule(adv.stickyM, adv.stickyOffsetM)
+  if (desktop === tablet && tablet === phone) return desktop
+  return [
+    desktop && `@media (width >= 1025px) { ${desktop} }`,
+    tablet && `@media (767px < width < 1025px) { ${tablet} }`,
+    phone && `@media (width <= 767px) { ${phone} }`,
+  ].filter(Boolean).join('\n')
 }
 
 function surfaceCss(sel: string, surface: typeof SURFACES[number], motionSel: string, timing?: MotionTiming): string {

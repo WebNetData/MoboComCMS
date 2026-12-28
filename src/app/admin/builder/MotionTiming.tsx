@@ -184,7 +184,8 @@ export default function MotionTiming({ style, onChange, L }: {
     <small className="bld-motion-note">
       {L('Reduced motion is respected. Scroll effects depend on browser support. Pointer effects need a mouse.',
         'تنظیم «کاهش حرکت» رعایت می‌شود. جلوه‌های پیمایش به پشتیبانی مرورگر و جلوه‌های نشانگر به ماوس نیاز دارند.')}
-      {style.sticky && L(' Sticky positioning keeps working.', ' چسبندگی به لبه فعال می‌ماند.')}
+      {[style.sticky, style.stickyT, style.stickyM].some(edge => edge === 'top' || edge === 'bottom')
+        && L(' Sticky positioning remains active on its configured devices.', ' چسبندگی به لبه در دستگاه‌هایی که فعال است ادامه دارد.')}
     </small>
     <button type="button" className="btn btn-ghost btn-sm" data-motion-field="reset" disabled={!style.timing}
       onClick={() => onChange(undefined, true)}>{L('Reset motion timing', 'بازنشانی زمان‌بندی حرکت')}</button>

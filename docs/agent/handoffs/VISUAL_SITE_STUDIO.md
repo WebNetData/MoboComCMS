@@ -1,5 +1,28 @@
 # Visual site studio — 2026-11-07
 
+## Sticky layout by device — 2026-12-28
+
+AdvancedStyle keeps the desktop edge and distance. Tablet and phone each
+inherit from desktop or select another edge, a 0–300 px distance or Off.
+The renderer emits disjoint rules after generated pointer effects and before
+custom CSS. Active sticky columns and row widgets avoid cross-axis stretch.
+Parent height still determines how far an element can stick.
+
+Ran 58 focused builder, interactive, motion and look tests, PostgreSQL
+visual-studio and builder-history, TypeScript, architecture, security and
+diff checks. React Doctor covered all three affected components with one
+complexity warning, zero errors and no skips. Authenticated Chromium on
+mobocom-app:3000 saved a private design, tested inheritance and undo/redo,
+and passed scoped axe on the tablet controls. Checked computed positioning
+at 1440/1025/1024/768/767/390, including a zero bottom offset. Actual scroll
+held a spotlight widget at 128 px, a stretched row's sidebar at 140 px and
+a phone-only section at 80 px. Each released at its parent boundary.
+Receipt var/studio-responsive-sticky-browser.json. Browser fixtures removed.
+Bottom-edge geometry and other engines remain open.
+
+Rollback by reverting the sticky change. Preserve revisions as older editors
+can drop responsive overrides when resaving. No migration or public assignment.
+
 ## Manual slide transitions and navigation — 2026-12-28
 
 The existing tabs block now has validated gap, duration, effect, step, loop and

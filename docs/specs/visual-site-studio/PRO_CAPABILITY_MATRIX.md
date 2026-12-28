@@ -49,7 +49,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
@@ -158,6 +158,19 @@ appearance until the editor chooses which fields to reset.
 4. Save and reopen. The numbered caption remains the default. Changing
    modes preserves valid labels and icons while only the displayed label
    contributes to extracted text. No raw HTML or remote icon source is used.
+
+## Sticky edges by device
+
+1. Select the section, column or block. Open **Advanced** and choose
+   **Desktop**. Under **Scroll and pointer**, choose a top or bottom edge.
+   Allow enough distance for the site header or toolbar.
+2. Select **Tablet** or **Phone** in the same panel. Each starts with the
+   desktop setting. Choose an edge or **Off** to override it. A blank distance
+   uses the desktop distance. An explicit zero fits the element to the edge.
+   To restore full inheritance, clear the distance and select **Use desktop**.
+3. Scroll the preview. The element stays inside its parent. A short column
+   or group may have no space for movement. Place a bottom-pinned block
+   after the longer content it should accompany.
 
 ## Motion timing
 

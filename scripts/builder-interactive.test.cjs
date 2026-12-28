@@ -42,6 +42,25 @@ test('panels and both switch states project linked content without unbounded rec
   assert.throws(()=>validateBuilderDoc(doc([sec([col([widget])])])))
 })
 
+test('sticky ranges inherit independently and opt out without disturbing surface positioning', () => {
+  const legacy = { sticky:'top', stickyOffset:80 }
+  assert.equal(advancedCss('probe',legacy).includes('@media'),false)
+  const adv=validateAdvancedStyle({...legacy, stickyT:'bottom', stickyOffsetT:0, stickyM:'off', stickyOffsetM:90, pointer:'spotlight'})
+  assert.deepEqual(adv,{...legacy,stickyT:'bottom',stickyOffsetT:0,stickyM:'off',pointer:'spotlight'})
+  const css = advancedCss('probe',adv,true)
+  assert.ok(css.lastIndexOf('position: relative') < css.indexOf('position: sticky'))
+  assert.match(css,/width >= 1025px.*inset-block-start: 80px/)
+  assert.match(css,/767px < width < 1025px.*inset-block-end: 0px/)
+  assert.doesNotMatch(css,/width <= 767px/)
+  assert.equal(validateAdvancedStyle({stickyM:'fixed',stickyOffsetT:20,stickyOffsetM:30}),undefined)
+  const phone=validateAdvancedStyle({stickyM:'top',stickyOffsetM:900})
+  assert.deepEqual(transferableStyle(phone),{stickyM:'top',stickyOffsetM:300})
+  assert.match(advancedCss('probe',phone),/^@media \(width <= 767px\).*inset-block-start: 300px/)
+  const inherited=advancedCss('probe',validateAdvancedStyle({...legacy,stickyOffsetM:0,stickyT:'off'}))
+  assert.match(inherited,/width <= 767px.*inset-block-start: 0px/)
+  assert.doesNotMatch(inherited,/767px < width/)
+})
+
 test('device settings constrain layout values and keep breakpoints independent', () => {
   const adv=validateAdvancedStyle({widthM:150,gapT:0,orderT:-1000,hiddenT:true,minHeightM:88})
   assert.deepEqual(adv,{widthM:100,gapT:0,orderT:-12,hiddenT:true,minHeightM:88})

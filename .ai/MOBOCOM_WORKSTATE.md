@@ -1,14 +1,23 @@
 ## Visual studio continuation — 2026-12-28
 
 Work in .mobocom/perf-platform-1748, feat/studio-slide-effects-1748, based on 801a4bd6.
-Active 21b0511836c5b0ed9f8c09876d4d2f1986b195c1d21c6492c952fedcf11008ce. No pending candidate.
-Next implement independent tablet and phone sticky edges and offsets.
-Run `git grep -n -E "stickyOffset|adv.sticky|style.sticky" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
-Expected var/studio-responsive-sticky-browser.json on the retained port 3000 app.
+Active ced177345147d35ef31ab0efcd0e6a10487feccf35770d0f9c62033d33c36304. No pending candidate.
+Next implement explicit grid starting rows and responsive row spans for blocks
+and nested containers. Check branch state before editing.
+Run `git grep -n -E "GridSpan|spanStyle|bl-rows|span.rows" -- src/app/admin/builder src/components/content/builder src/modules/site/domain/builder-layout.ts`.
+Expected var/studio-grid-rows-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Sticky edges by device — 2026-12-28
+
+See var/studio-responsive-sticky-browser.json and VISUAL_SITE_STUDIO.md.
+Passed authenticated browser, scroll geometry, controls and responsive checks.
+58 cases, PostgreSQL visual-studio and builder-history, container TypeScript,
+architecture and security passed. Doctor one warning and no errors. Of 6294
+files only the Next-generated tsconfig.json differed.
 
 ## Slide transitions and navigation — 2026-12-28
 
