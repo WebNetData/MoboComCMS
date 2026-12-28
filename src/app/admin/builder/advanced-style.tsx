@@ -5,6 +5,7 @@ import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
 import ResponsiveLayout from './ResponsiveLayout'
 import LookRecipes from './LookRecipes'
+import MotionTiming from './MotionTiming'
 import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, STICKY, SURFACES, TEXT_EFFECTS, transferableStyle, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
 
 // The "Advanced" part of the inspector, for a block or a section: spacing per side (with phone values),
@@ -154,8 +155,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       <label className="bld-field"><span>{L('Depth while scrolling (parallax)', 'عمق هنگام اسکرول (پارالاکس)')} · {adv.parallax ? `${adv.parallax}px` : L('off', 'خاموش')}</span><input type="range" min={-60} max={60} step={5} value={adv.parallax || 0} onChange={(event) => number('parallax', event.target.value === '0' ? '' : event.target.value)} /></label>
       {choice('scrollFx', L('While leaving the screen', 'هنگام خارج شدن از صفحه'), SCROLL_FX, { fade: L('Fade out', 'محو شدن'), shrink: L('Shrink', 'کوچک شدن'), blur: L('Blur', 'تار شدن'), rotate: L('Rotate away', 'چرخیدن') })}
       {choice('pointer', L('Follow the pointer', 'دنبال کردن نشانگر'), POINTERS, { tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), magnet: L('Magnet', 'آهنربایی'), spotlight: L('Spotlight', 'نور دنبال‌کننده') })}
-      <small className="muted text-sm">{L('Scroll effects run where the browser supports them; pointer effects only with a mouse. Both stop for visitors who reduce motion.', 'افکت‌های اسکرول در مرورگرهای پشتیبان اجرا می‌شوند و افکت نشانگر فقط با ماوس؛ برای کسی که «کاهش حرکت» را روشن کرده هیچ‌کدام اجرا نمی‌شود.')}</small>
-      <p className="muted text-xs">{L('Motion stops for visitors who ask for less of it.', 'برای بازدیدکنندگانی که حرکت کمتر خواسته‌اند، حرکت‌ها خاموش می‌شود.')}</p>
+      <MotionTiming style={adv} L={L} onChange={(timing, history) => patch({ timing }, history)} />
 
       <h4>{L('Layout', 'چیدمان')}</h4>
       <label className="bld-field"><span>{L('Max width (px)', 'حداکثر عرض (px)')}</span><input className="input num" dir="ltr" type="number" min={0} max={2400} step={10} value={adv.maxWidth || ''} placeholder={L('auto', 'خودکار')} onChange={(event) => number('maxWidth', event.target.value)} /></label>

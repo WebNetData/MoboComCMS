@@ -17,6 +17,7 @@ import { useRouter } from 'next/navigation'
  */
 
 type Incoming =
+  | { source: 'happ-builder-editor'; type: 'motion'; pageId: string; reduced: boolean; replay?: boolean }
   | { source: 'happ-builder-editor'; type: 'refresh'; pageId: string }
   | { source: 'happ-builder-editor'; type: 'select'; sectionId?: string | null; columnId?: string | null; widgetId?: string | null }
   | { source: 'happ-builder-editor'; type: 'palette-drag'; active: boolean; kind?: 'widget' | 'section'; widgetType?: string; columns?: number }
@@ -87,7 +88,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       el.classList.add('is-bld-selected')
       if (scroll) {
         const rect = el.getBoundingClientRect()
-        if (rect.bottom < 0 || rect.top > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        if (rect.bottom < 0 || rect.top > window.innerHeight) el.scrollIntoView({ block: 'center', behavior: doc.documentElement.hasAttribute('data-br-reduce') || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
       }
     }
 
@@ -260,11 +261,23 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
 
     const onDragEnd = () => { if (kind === 'widget' || kind === 'section') clearDrag() }
 
+    // Remove only generated builder motion. A paused entrance could hide its content.
+    let replayFrame = 0
     // ---- messages from the editor ----
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== window.parent) return
       const data = event.data as Incoming | null
       if (!data || data.source !== 'happ-builder-editor') return
+      if (data.type === 'motion') {
+        if (data.pageId !== pageId || typeof data.reduced !== 'boolean') return
+        cancelAnimationFrame(replayFrame)
+        const replay = data.replay === true && !data.reduced && !matchMedia('(prefers-reduced-motion: reduce)').matches
+        doc.documentElement.toggleAttribute('data-br-reduce', data.reduced || replay)
+        if (replay) replayFrame = requestAnimationFrame(() => {
+          replayFrame = requestAnimationFrame(() => doc.documentElement.removeAttribute('data-br-reduce'))
+        })
+        return
+      }
       if (data.type === 'refresh') { if (data.pageId === pageId) router.refresh(); return }
       if (data.type === 'select') {
         selected = { sectionId: safeId(data.sectionId), columnId: safeId(data.columnId), widgetId: safeId(data.widgetId) }
@@ -308,6 +321,8 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     return () => {
       window.removeEventListener('load', announce)
       cancelAnimationFrame(readyFrame)
+      cancelAnimationFrame(replayFrame)
+      doc.documentElement.removeAttribute('data-br-reduce')
       observer.disconnect()
       clearTimeout(scrollTimer)
       window.removeEventListener('scroll', onScroll)

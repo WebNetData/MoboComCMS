@@ -131,6 +131,7 @@
 @keyframes br-loop-gradient { 0%, 100% { background-position: 0% 50% } 50% { background-position: 100% 50% } }
 /* Depth while scrolling (--br-plx px over the whole pass) and changes while leaving the screen; only where scroll timelines exist. */
 @keyframes br-parallax { from { translate: 0 calc(var(--br-plx, 0px) * -1) } to { translate: 0 var(--br-plx, 0px) } }
+@keyframes br-parallax-x { from { translate: calc(var(--br-plx, 0px) * -1) 0 } to { translate: var(--br-plx, 0px) 0 } }
 @keyframes br-out-fade { to { opacity: 0 } }
 @keyframes br-out-shrink { to { scale: .86; opacity: .4 } }
 @keyframes br-out-blur { to { filter: blur(10px); opacity: .5 } }

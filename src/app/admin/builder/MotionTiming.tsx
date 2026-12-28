@@ -1,0 +1,192 @@
+'use client'
+
+import { useId, useState } from 'react'
+import { EASINGS, LOOP_MS, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
+import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
+import './motion-timing.css'
+
+type L = (en: string, fa: string) => string
+type Change = (change: Partial<Timing>, history?: boolean) => void
+type TimingFields = { timing: Timing; change: Change; L: L }
+type Range = 'entry' | 'exit' | 'depth'
+type Device = NonNullable<Timing['disabled']>[number]
+
+type NumericProps = {
+  field: string
+  label: string
+  unit?: string
+  min: number
+  max: number
+  value: number
+  onChange: (value: number) => void
+}
+
+/** Keep partial input local while typing. The document only sees valid, whole numbers. */
+function TimingNumber({ field, label, unit, min, max, value, onChange }: NumericProps) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = (raw: string) => {
+    setDraft(null)
+    if (!raw || !Number.isFinite(Number(raw))) return
+    const next = Math.min(max, Math.max(min, Math.round(Number(raw))))
+    if (next !== value) onChange(next)
+  }
+  return <label className="bld-motion-number">
+    <span>{label}{unit && <> <bdi dir="ltr">({unit})</bdi></>}</span>
+    <input className="input num" type="number" dir="ltr" inputMode="numeric" data-motion-field={field}
+      value={draft ?? value} min={min} max={max} step={1}
+      onChange={event => {
+        const raw = event.currentTarget.value
+        setDraft(raw)
+        const next = event.currentTarget.valueAsNumber
+        if (Number.isInteger(next) && next >= min && next <= max && next !== value) onChange(next)
+      }}
+      onBlur={event => commit(event.currentTarget.value)}
+      onKeyDown={event => {
+        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          event.preventDefault()
+          event.currentTarget.blur()
+        }
+      }} />
+  </label>
+}
+
+function ScrollWindow({ range, label, timing, change, L }: TimingFields & { range: Range; label: string }) {
+  const [start, end] = timing[range] ?? [0, range === 'entry' ? 45 : 100]
+  return <fieldset className="bld-motion-range">
+    <legend>{label}</legend>
+    <div className="bld-motion-pair">
+      <TimingNumber field={`${range}-start`} label={L('Start', 'شروع')} unit="%" min={0} max={end - 1} value={start}
+        onChange={next => change({ [range]: [next, end] })} />
+      <TimingNumber field={`${range}-end`} label={L('End', 'پایان')} unit="%" min={start + 1} max={100} value={end}
+        onChange={next => change({ [range]: [start, next] })} />
+    </div>
+    <span className="bld-motion-line" dir="ltr" aria-hidden="true">
+      <i style={{ insetInlineStart: `${start}%`, inlineSize: `${end - start}%` }} />
+    </span>
+  </fieldset>
+}
+
+function EntranceTiming({ timing, change, L }: TimingFields) {
+  const load = timing.trigger === 'load'
+  return <div className="bld-motion-stack">
+    <label className="bld-field">
+      <span>{L('Start entrance', 'شروع حرکت ورودی')}</span>
+      <select className="select" data-motion-field="trigger" value={timing.trigger ?? 'view'}
+        onChange={event => change({ trigger: event.currentTarget.value === 'load' ? 'load' : 'view' }, true)}>
+        <option value="view">{L('When entering the viewport', 'هنگام ورود به محدودهٔ دید')}</option>
+        <option value="load">{L('On page load', 'هنگام بارگیری صفحه')}</option>
+      </select>
+    </label>
+    {load ? <div className="bld-motion-pair">
+      <TimingNumber field="duration" label={L('Duration', 'مدت ورود')} unit="ms" min={100} max={3000} value={timing.duration ?? 600}
+        onChange={duration => change({ duration })} />
+      <TimingNumber field="delay" label={L('Delay', 'تأخیر')} unit="ms" min={0} max={3000} value={timing.delay ?? 0}
+        onChange={delay => change({ delay })} />
+    </div> : <ScrollWindow range="entry" label={L('Entry range', 'بازهٔ ورود')} timing={timing} change={change} L={L} />}
+  </div>
+}
+
+function LoopTiming({ loop, timing, change, L }: TimingFields & { loop: NonNullable<AdvancedStyle['loop']> }) {
+  return <fieldset className="bld-motion-stack">
+    <legend>{L('Continuous motion', 'حرکت پیوسته')}</legend>
+    <TimingNumber field="loopDuration" label={L('Time per cycle', 'مدت هر دور')} unit="ms"
+      min={500} max={30000} value={timing.loopDuration ?? LOOP_MS[loop]} onChange={loopDuration => change({ loopDuration })} />
+    <label className="bld-motion-check">
+      <input type="checkbox" data-motion-field="infinite" checked={timing.iterations === undefined}
+        onChange={event => change({ iterations: event.currentTarget.checked ? undefined : 1 }, true)} />
+      <span>{L('Repeat continuously', 'تکرار نامحدود')}</span>
+    </label>
+    {timing.iterations !== undefined && <TimingNumber field="iterations" label={L('Number of cycles', 'تعداد دورها')}
+      min={1} max={20} value={timing.iterations} onChange={iterations => change({ iterations })} />}
+  </fieldset>
+}
+
+function DeviceTargets({ timing, change, L }: TimingFields) {
+  const devices = [
+    { id: 'desktop', name: L('Desktop', 'دسکتاپ') },
+    { id: 'tablet', name: L('Tablet', 'تبلت') },
+    { id: 'mobile', name: L('Mobile', 'موبایل') },
+  ] as const
+  const off = new Set(timing.disabled || [])
+  const toggle = (id: Device, enabled: boolean) => {
+    const disabled = devices.map(device => device.id).filter(device => device === id ? !enabled : off.has(device))
+    change({ disabled: disabled.length ? disabled : undefined }, true)
+  }
+  return <fieldset className="bld-motion-targets">
+    <legend>{L('Run effects on', 'اجرای جلوه‌ها در')}</legend>
+    <div>{devices.map(({ id, name }) => <label key={id} className="bld-motion-check">
+      <input type="checkbox" data-motion-field={`disabled-${id}`} checked={!off.has(id)}
+        onChange={event => toggle(id, event.currentTarget.checked)} />
+      <span>{name}</span>
+    </label>)}</div>
+    {off.size === devices.length && <small role="status">{L('Motion is off at every width.', 'حرکت در همهٔ اندازه‌ها خاموش است.')}</small>}
+  </fieldset>
+}
+
+function MotionCurve({ timing, change, L }: TimingFields) {
+  const labels = {
+    linear: L('Constant speed', 'سرعت ثابت'),
+    ease: L('Gentle', 'ملایم'),
+    'ease-in': L('Slow start', 'شروع آهسته'),
+    'ease-out': L('Slow finish', 'پایان آهسته'),
+    'ease-in-out': L('Slow start and finish', 'شروع و پایان آهسته'),
+  }
+  return <label className="bld-field">
+    <span>{L('Easing', 'آهنگ حرکت')}</span>
+    <select className="select" data-motion-field="easing" value={timing.easing ?? ''}
+      onChange={event => change({ easing: EASINGS.find(key => key === event.currentTarget.value) }, true)}>
+      <option value="">{L('Default for each effect', 'پیش‌فرض هر جلوه')}</option>
+      {EASINGS.map(value => <option key={value} value={value}>{labels[value]}</option>)}
+    </select>
+  </label>
+}
+
+function ParallaxTiming(fields: TimingFields) {
+  const { timing, change, L } = fields
+  return <>
+    <label className="bld-field">
+      <span>{L('Parallax direction', 'جهت پارالاکس')}</span>
+      <select className="select" data-motion-field="axis" value={timing.axis ?? 'y'}
+        onChange={event => change({ axis: event.currentTarget.value === 'x' ? 'x' : 'y' }, true)}>
+        <option value="y">{L('Vertical', 'عمودی')}</option>
+        <option value="x">{L('Horizontal', 'افقی')}</option>
+      </select>
+    </label>
+    <ScrollWindow {...fields} range="depth" label={L('Parallax range', 'بازهٔ پارالاکس')} />
+  </>
+}
+
+function hasTimingControls(style: AdvancedStyle) {
+  return style.motion || style.scrollFx || style.parallax || style.loop || style.hover || style.pointer ||
+    style.surface === 'aurora' || style.surface === 'beam' || style.textFx === 'shimmer'
+}
+
+export default function MotionTiming({ style, onChange, L }: {
+  style: AdvancedStyle
+  onChange: (next: Timing | undefined, history: boolean) => void
+  L: L
+}) {
+  const title = useId()
+  if (!hasTimingControls(style)) return null
+  const timing = style.timing ?? {}
+  const change: Change = (values, history = false) => onChange({ ...timing, ...values }, history)
+  const fields = { timing, change, L }
+  return <section className="bld-motion-timing" aria-labelledby={title} data-motion-timing="">
+    <h4 id={title}>{L('Motion timing', 'زمان‌بندی حرکت')}</h4>
+    {style.motion && <EntranceTiming {...fields} />}
+    {style.scrollFx && <ScrollWindow {...fields} range="exit" label={L('Exit range', 'بازهٔ خروج')} />}
+    {!!style.parallax && <ParallaxTiming {...fields} />}
+    {style.loop && <LoopTiming {...fields} loop={style.loop} />}
+    {(style.motion || style.scrollFx || !!style.parallax || style.loop) && <MotionCurve {...fields} />}
+    {style.hover && <TimingNumber field="hoverDuration" label={L('Hover transition', 'زمان تغییر با عبور نشانگر')} unit="ms"
+      min={0} max={1200} value={timing.hoverDuration ?? 250} onChange={hoverDuration => change({ hoverDuration })} />}
+    <DeviceTargets {...fields} />
+    <small className="bld-motion-note">
+      {L('Reduced motion is respected. Scroll effects depend on browser support. Pointer effects need a mouse.',
+        'تنظیم «کاهش حرکت» رعایت می‌شود. جلوه‌های پیمایش به پشتیبانی مرورگر و جلوه‌های نشانگر به ماوس نیاز دارند.')}
+      {style.sticky && L(' Sticky positioning keeps working.', ' چسبندگی به لبه فعال می‌ماند.')}
+    </small>
+    <button type="button" className="btn btn-ghost btn-sm" data-motion-field="reset" disabled={!style.timing}
+      onClick={() => onChange(undefined, true)}>{L('Reset motion timing', 'بازنشانی زمان‌بندی حرکت')}</button>
+  </section>
+}

@@ -9,30 +9,67 @@ let mounted = 0
  * the `.br-ptr` element under a fine pointer; CSS draws tilt, magnet and spotlight from them. Nothing runs for
  * touch screens or reduced motion.
  */
-export default function PointerEffects() {
-  useEffect(() => {
-    if (mounted++ || !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return () => { mounted-- }
-    let frame = 0, active: HTMLElement | null = null, x = 0, y = 0
-    const reset = (el: HTMLElement) => { el.style.setProperty('--mx', '.5'); el.style.setProperty('--my', '.5'); el.style.setProperty('--ptr-on', '0') }
-    const paint = () => {
-      frame = 0
-      if (!active) return
-      const box = active.getBoundingClientRect()
-      active.style.setProperty('--mx', String(Math.min(1, Math.max(0, (x - box.left) / box.width))))
-      active.style.setProperty('--my', String(Math.min(1, Math.max(0, (y - box.top) / box.height))))
-      active.style.setProperty('--ptr-on', '1')
+function install() {
+  const media = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
+  let frame = 0, active: HTMLElement | null = null, x = 0, y = 0
+  const reset = (el: HTMLElement) => { el.style.setProperty('--mx', '.5'); el.style.setProperty('--my', '.5'); el.style.setProperty('--ptr-on', '0') }
+  const paint = () => {
+    frame = 0
+    if (!active) return
+    const device = window.innerWidth < 768 ? 'mobile' : window.innerWidth < 1025 ? 'tablet' : 'desktop'
+    if (document.documentElement.hasAttribute('data-br-reduce') || active.classList.contains('br-ptr-off-' + device)) {
+      leave()
+      return
     }
-    const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return
-      const el = (event.target as Element | null)?.closest?.('.br-ptr') as HTMLElement | null
-      if (active && active !== el) reset(active)
-      active = el; x = event.clientX; y = event.clientY
-      if (el && !frame) frame = requestAnimationFrame(paint)
-    }
-    const leave = () => { if (active) reset(active); active = null }
+    const box = active.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    active.style.setProperty('--mx', String(Math.min(1, Math.max(0, (x - box.left) / box.width))))
+    active.style.setProperty('--my', String(Math.min(1, Math.max(0, (y - box.top) / box.height))))
+    active.style.setProperty('--ptr-on', '1')
+  }
+  const move = (event: PointerEvent) => {
+    if (event.pointerType !== 'mouse') return
+    const el = (event.target as Element | null)?.closest?.('.br-ptr') as HTMLElement | null
+    if (active && active !== el) reset(active)
+    active = el; x = event.clientX; y = event.clientY
+    if (el && !frame) frame = requestAnimationFrame(paint)
+  }
+  const leave = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    if (active) reset(active)
+    active = null
+  }
+  const detach = () => {
+    document.removeEventListener('pointermove', move)
+    document.documentElement.removeEventListener('pointerleave', leave)
+    window.removeEventListener('resize', leave)
+    leave()
+  }
+  const sync = () => {
+    if (!media.matches) return detach()
     document.addEventListener('pointermove', move, { passive: true })
     document.documentElement.addEventListener('pointerleave', leave)
-    return () => { mounted--; cancelAnimationFrame(frame); document.removeEventListener('pointermove', move); document.documentElement.removeEventListener('pointerleave', leave); if (active) reset(active) }
+    window.addEventListener('resize', leave)
+  }
+  media.addEventListener('change', sync)
+  sync()
+  return () => {
+    media.removeEventListener('change', sync)
+    detach()
+  }
+}
+
+let stop: (() => void) | undefined
+export default function PointerEffects() {
+  useEffect(() => {
+    if (mounted++ === 0) stop = install()
+    return () => {
+      if (--mounted === 0) {
+        stop?.()
+        stop = undefined
+      }
+    }
   }, [])
   return null
 }

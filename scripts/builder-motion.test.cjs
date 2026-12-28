@@ -1,0 +1,69 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { validateAdvancedStyle: validate, advancedCss, pointerClass } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-style.ts')
+
+test('timing drops unrelated fields, defaults, forged curves and malformed scroll windows', () => {
+  const timing = { trigger:'load', duration:5000, delay:-6, easing:'ease}</style>', entry:[1, 84], exit:[66, 66],
+    depth:[NaN, 70], axis:'z', loopDuration:0, iterations:Infinity, hoverDuration:0, disabled:['mobile', 'tablet', 'mobile', 'print'] }
+  assert.equal(validate({ timing }), undefined)
+  const style = validate({ motion:'up', loop:'pulse', hover:'lift', parallax:4, scrollFx:'fade', timing })
+  assert.deepEqual(style.timing, { trigger:'load', duration:3000, loopDuration:500, hoverDuration:0, disabled:['tablet','mobile'] })
+  assert.deepEqual(validate(style), style)
+  assert.doesNotMatch(advancedCss('a', { ...style, timing }), /<|print|NaN|Infinity/)
+  assert.equal(validate({ motion:'up', timing:{ entry:[0,45], duration:800 } }).timing, undefined)
+})
+
+test('timed entrance survives missing scroll timeline support and combines with depth and a finite loop', () => {
+  const css = advancedCss('a', validate({ motion:'up', parallax:12, scrollFx:'fade', loop:'float',
+    timing:{ trigger:'load', duration:925, delay:80, easing:'ease-in', axis:'x', depth:[16,81], exit:[14,94], loopDuration:2100, iterations:4 } }))
+  assert.ok(css.split('@supports')[0].includes('animation: br-in-up 925ms ease-in 80ms backwards, br-loop-float 2.1s ease-in 4;'))
+  assert.ok(css.includes('br-parallax-x ease-in both'))
+  assert.ok(css.includes('animation-timeline: auto, view(), view(), auto; animation-range: normal, cover 16% cover 81%, exit 14% exit 94%, normal;'))
+  assert.ok(css.includes('animation-composition: replace, replace, replace, add;'))
+  assert.ok(advancedCss('a', validate({ motion:'up', timing:{ entry:[5,90] } })).includes('entry 5% entry 90%'))
+})
+
+test('disabling motion retains static paint, sticky positioning and owner CSS', () => {
+  const style = validate({ surface:'aurora', textFx:'shimmer', sticky:'top', motion:'up', hover:'shine', pointer:'tilt',
+    customCss:'padding: 5px', timing:{ disabled:['mobile','desktop','tablet'] } })
+  const css = advancedCss('a', style, true)
+  assert.match(css, /radial-gradient/)
+  assert.match(css, /background-clip: text/)
+  assert.match(css, /position: sticky/)
+  assert.match(css, /\.br-x-a \{ padding: 5px \}/)
+  assert.doesNotMatch(css, /animation:|transition:|perspective|data-br-reduce/)
+  assert.equal(pointerClass(style), 'br-ptr br-ptr-off-desktop br-ptr-off-tablet br-ptr-off-mobile')
+})
+
+// A document may render the header, page and footer through separate builder instances.
+test('pointer effects follow live motion preferences until the last instance unmounts', t => {
+  const media = new EventTarget(), root = new EventTarget(), doc = new EventTarget()
+  const listeners = new Set()
+  root.hasAttribute = () => false
+  doc.documentElement = root
+  media.matches = true
+  const setup = { matchMedia: () => media, document: doc, window: new EventTarget(), cancelAnimationFrame() {} }
+  for (const [key, value] of Object.entries(setup)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { configurable:true, value })
+    t.after(() => original ? Object.defineProperty(globalThis, key, original) : delete globalThis[key])
+  }
+  doc.addEventListener = (name, fn) => { if (name === 'pointermove') listeners.add(fn) }
+  doc.removeEventListener = (name, fn) => { if (name === 'pointermove') listeners.delete(fn) }
+  const cleanups = []
+  const render = require('./connected-source-loader.cjs')({ react:{ useEffect: mount => cleanups.push(mount()) } })('src/components/content/builder/PointerEffects.tsx').default
+  render()
+  render()
+  assert.equal(listeners.size, 1)
+  cleanups[0]()
+  assert.equal(listeners.size, 1)
+  media.matches = false
+  media.dispatchEvent(new Event('change'))
+  assert.equal(listeners.size, 0)
+  media.matches = true
+  media.dispatchEvent(new Event('change'))
+  assert.equal(listeners.size, 1)
+  cleanups[1]()
+  media.dispatchEvent(new Event('change'))
+  assert.equal(listeners.size, 0)
+})

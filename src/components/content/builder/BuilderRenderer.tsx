@@ -134,7 +134,7 @@ const SOCIAL_PATH: Record<string, string> = {
 }
 
 /** The element's own rules (advanced style), written next to it. The CSS is made of bounded numbers, listed choices and hex colours only. */
-const styleTag = (id: string, adv: AdvancedStyle | undefined) => { const css = advancedCss(id, adv); return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null }
+const styleTag = (id: string, adv: AdvancedStyle | undefined) => { const css = advancedCss(id, adv, true); return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null }
 const advClass = (id: string, adv: AdvancedStyle | undefined) => (adv ? ` ${[styleClass(id), pointerClass(adv), ...(adv.classes || [])].filter(Boolean).join(' ')}` : '')
 
 function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = '') {

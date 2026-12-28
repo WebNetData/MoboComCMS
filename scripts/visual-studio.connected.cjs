@@ -101,12 +101,14 @@ async function main(){
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
+  nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:d1,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
   const stored = (await builder.readBuilderState(pageId)).doc.sections[0].columns[0]
   assert.equal(stored.containers[0].layout.tracks.desktop,4)
   assert.equal(stored.widgets[0].containerId,'inner')
+  assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.equal(stored.containers[1].parentId,'outer')
   viewer=editor
   const injected=structuredClone(d1)

@@ -368,9 +368,7 @@ test('builder media and VIP widgets validate their props', () => {
 })
 
 test('advanced style: only bounded values are stored, and the CSS written from them holds nothing a writer typed', () => {
-  const fs = require('node:fs'), path = require('node:path'), ts = require('typescript-api')
-  const compile = (file, deps = {}) => { const mod = { exports: {} }; new Function('require', 'module', 'exports', ts.transpileModule(fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)((name) => deps[name] || require(name), mod, mod.exports); return mod.exports }
-  const style = compile('src/modules/site/domain/builder-style.ts', { './builder-kit': compile('src/modules/site/domain/builder-kit.ts') })
+  const style = load('src/modules/site/domain/builder-style.ts')
   // Nothing set stores nothing; defaults are dropped so a document stays small.
   for (const empty of [undefined, null, {}, [], 'x', { margin: { t: 0, r: 0, b: 0, l: 0 }, opacity: 100, fontSize: 0, zIndex: 0 }]) assert.equal(style.validateAdvancedStyle(empty), undefined)
   // Numbers are clamped, choices must be on the list, colours must be hex, unknown keys go.
