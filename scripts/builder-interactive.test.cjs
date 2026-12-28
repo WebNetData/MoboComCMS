@@ -154,3 +154,57 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('right',map,pin,{...card,height:520}),undefined)
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
+
+test('tabs share title-bearing template links, fallback and multilingual extraction with the publication checklist', () => {
+  const {tabRows,linkedTemplates}=load('src/modules/site/domain/builder-embeds')
+  const {builderPublicationHtml}=load('src/modules/site/server/builder-publication')
+  const nested=validateBuilderDoc(doc([sec([col([w('heading',{text:'Nested',textEn:'Nested EN'}),w('button',{label:'More',href:'/journal'})])])]))
+  const rows=[{title:'',templateId:'unused',initial:'1'},{title:'اول',titleEn:'First',templateId:'shared',text:'unused text',initial:'1'},
+    {title:'دوم',titleEn:'Second',templateId:'missing',text:'جایگزین',textEn:'Fallback',initial:'1'},{title:'آخر',templateId:'bad/id'}]
+  const design=validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(rows)})])])]))
+  const widget=design.sections[0].columns[0].widgets[0]
+  assert.deepEqual(linkedTemplates(widget),['shared','missing'])
+  for (const presentation of ['slides','accordion','unknown']) {
+    const alternate=validateBuilderDoc(doc([sec([col([w('tabs',{...widget.props,presentation,label:'راهکارها'})])])]))
+    const block=alternate.sections[0].columns[0].widgets[0]
+    assert.equal(block.props.presentation,presentation==='unknown'?'tabs':presentation)
+    assert.equal(block.props.label,'راهکارها')
+    assert.deepEqual(linkedTemplates(block),['shared','missing'])
+  }
+  assert.deepEqual(tabRows(widget.props.items).map(row=>row.initial),[true,false,false])
+  const templates=new Map([['shared',nested]])
+  assert.match(builderContentText(design,'en',templates),/First Nested EN Second Fallback/)
+  assert.doesNotMatch(builderContentText(design,'fa',templates),/unused text/)
+  assert.match(builderContentText(design,'fa',new Map()),/unused text.*جایگزین/)
+  assert.match(builderPublicationHtml(design,{},templates),/href="\/journal"/)
+  assert.doesNotMatch(builderPublicationHtml(design,{},templates,new Set(['shared'])),/journal/)
+  nested.sections[0].display={locale:'fa'}
+  assert.match(builderContentText(design,'en',templates),/unused text/)
+  const wrapper=validateBuilderDoc(doc([sec([col([w('template',{templateId:'child'})])])]))
+  assert.match(builderContentText(design,'en',new Map([['shared',wrapper],['child',nested]])),/unused text/)
+  assert.throws(()=>validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(Array(11).fill(rows[1]))})])])])),/Invalid items list/)
+})
+
+test('tab resolver rejects indirect code, slots, cycles, retired and oversized graphs, and allows repeated siblings', () => {
+  const {tabResolver}=load('src/modules/site/domain/builder-embeds')
+  const wrap=widgets=>validateBuilderDoc(doc([sec([col(widgets)])]))
+  const link=id=>w('template',{templateId:id})
+  const safe=wrap([w('heading',{text:'Visible'})])
+  const entries=new Map([['safe',safe],['nested',wrap([link('safe'),link('safe')])],['retired',safe],
+    ['code',wrap([w('html',{advanced:'1',js:'untrusted'})])],['slot',wrap([w('surface-content',{})])],
+    ['component',wrap([w('component',{componentId:'example'})])],['cycle',wrap([link('cycle')])],
+    ['indirect',wrap([w('content-switch',{templateId:'safe',otherId:'code'})])]])
+  const many=id=>wrap(Array.from({length:10},()=>link(id)))
+  entries.set('large',wrap(Array.from({length:12},()=>w('heading',{text:'row'}))))
+  entries.set('many',many('large'))
+  entries.set('too-many',many('many'))
+  const repeated=wrap([w('tabs',{items:JSON.stringify(Array(10).fill({title:'Copy',templateId:'many'}))})])
+  assert.ok(tabResolver(entries)('many',0))
+  assert.equal(tabResolver(entries,new Set(),repeated)('many',0),undefined)
+  const resolve=tabResolver(entries,new Set(['retired']))
+  assert.equal(resolve('safe',2),safe)
+  assert.equal(resolve('safe',3),undefined)
+  assert.ok(resolve('nested',1))
+  assert.equal(resolve('nested',2),undefined)
+  for(const id of ['absent','retired','code','slot','component','cycle','indirect','too-many'])assert.equal(resolve(id,0),undefined,id)
+})

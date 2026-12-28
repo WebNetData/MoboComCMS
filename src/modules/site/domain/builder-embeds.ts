@@ -1,0 +1,100 @@
+import { TAB_LIMIT, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
+import { portableWidget } from './builder-transfer'
+
+/** One parser for tab titles, references and fallback text on all read paths. */
+export function tabRows(raw: string | undefined) {
+  let rows: unknown
+  try { rows = JSON.parse(raw || '[]') } catch { return [] }
+  if (!Array.isArray(rows) || rows.length > TAB_LIMIT) return []
+  return rows.flatMap((row: JsonItem, index) => {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) return []
+    const field = (key: string) => typeof row[key] === 'string' ? row[key].trim() : ''
+    const title = field('title'), titleEn = field('titleEn')
+    if (!title && !titleEn) return []
+    const templateId = /^[a-zA-Z0-9_-]{1,80}$/.test(field('templateId')) ? field('templateId') : ''
+    return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, index, initial: row.initial === '1' }]
+  })
+}
+
+export function linkedTemplates(widget: BuilderWidget) {
+  const { type, props } = widget
+  if (type === 'tabs') return tabRows(props.items).map(row => row.templateId).filter(Boolean)
+  if (type === 'content-switch') return [props.templateId, props.otherId].filter(Boolean)
+  return (type === 'template' || type === 'panel') && props.templateId ? [props.templateId] : []
+}
+
+export function canUseTabTemplate(doc: BuilderDoc | undefined): doc is BuilderDoc {
+  if (!doc || doc.mode !== 'builder' || doc.code?.advanced || !doc.sections.length) return false
+  return doc.sections.every(section => section.columns.every(column => column.widgets.every(widget =>
+    widget.type !== 'component' && portableWidget(widget, ''))))
+}
+
+export type TabResolver = (id: string, depth: number) => BuilderDoc | undefined
+
+/** A nested tab is always visual, including through other template widgets.
+ * Count repeated branches separately, reject cycles and keep the existing three-level depth.
+ * The resolver lives for one render/check and never caches across requests. */
+export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, excluded: ReadonlySet<string> = new Set(), page?: BuilderDoc): TabResolver {
+  const cache = new Map<string, BuilderDoc | undefined>()
+  const costs = new Map<string, number>()
+  const resolve: TabResolver = (id, depth) => {
+    if (!id || !templates || depth >= 3) return
+    const key = depth + ':' + id
+    if (cache.has(key)) return cache.get(key)
+    let remaining = 1000
+    const path = new Set<string>()
+    const valid = (ref: string, level: number): boolean => {
+      if (level > 3 || path.has(ref) || excluded.has(ref) || --remaining < 0) return false
+      const doc = templates.get(ref)
+      if (!canUseTabTemplate(doc)) return false
+      path.add(ref)
+      for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
+        if (--remaining < 0) return false
+        for (const child of linkedTemplates(widget)) if (!valid(child, level + 1)) return false
+      }
+      path.delete(ref)
+      return true
+    }
+    const result = valid(id, depth + 1) ? templates.get(id) : undefined
+    if (result) costs.set(key, 1000 - remaining)
+    cache.set(key, result)
+    return result
+  }
+  if (page && templates) {
+    // Charge all occurrences, including repeated legacy wrappers. A nested tab is
+    // already included in its outer design's cost. Decide once before fetching data.
+    let remaining = 1000
+    let level = new Map([[page, 1]])
+    for (let depth = 0; depth < 3 && level.size; depth++) {
+      const next = new Map<BuilderDoc, number>()
+      for (const [doc, count] of level) {
+        for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
+          for (const id of linkedTemplates(widget)) {
+            if (widget.type === 'tabs') {
+              if (!resolve(id, depth)) continue
+              const key = depth + ':' + id
+              const cost = costs.get(key)! * count
+              if (cost > remaining) cache.set(key, undefined)
+              else remaining -= cost
+            } else {
+              const child = templates.get(id)
+              if (child) next.set(child, (next.get(child) || 0) + count)
+            }
+          }
+        }
+      }
+      level = next
+    }
+  }
+  return resolve
+}
+
+/** Only direct tab references introduce this new boundary. Legacy blocks keep their existing behavior. */
+export function tabReferences(doc: BuilderDoc) {
+  return doc.sections.flatMap(section => section.columns.flatMap(column =>
+    column.widgets.flatMap(widget => widget.type === 'tabs' ? linkedTemplates(widget) : [])))
+}
+
+export function retiredTemplates(entries: readonly { id: string; kind?: string }[]) {
+  return new Set(entries.filter(entry => entry.kind === 'post').map(entry => entry.id))
+}

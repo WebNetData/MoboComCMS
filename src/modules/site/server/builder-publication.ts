@@ -1,10 +1,12 @@
+import { tabResolver } from '@/modules/site/domain/builder-embeds'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 
 const attribute = (value: string) => value.slice(0, 2048).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 
 /** Project authored references for the checklist parser. This markup is never served or executed. */
-export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, boolean>, templates: ReadonlyMap<string, BuilderDoc>) {
+export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, boolean>, templates: ReadonlyMap<string, BuilderDoc>, retired?: ReadonlySet<string>) {
+  const resolveTab = tabResolver(templates, retired, doc)
   const parts: string[] = []
   let length = 0
   let visited = 0
@@ -25,7 +27,7 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       if (owner && modules[owner] === false) continue
       const props = widget.props
       if (depth < 3) for (const id of linkedTemplates(widget)) {
-        const nested = templates.get(id)
+        const nested = widget.type === 'tabs' ? resolveTab(id, depth) : templates.get(id)
         if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'html' || widget.type === 'text') add(props.html || '')

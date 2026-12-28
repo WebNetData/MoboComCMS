@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS, DYNAMIC_LABELS } from '@/modules/site/domain/builder-surfaces'
-import { BOX_ICONS, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { BOX_ICONS, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
@@ -15,6 +16,7 @@ import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
+import './tab-items.css'
 
 type Field = {
   key: string
@@ -25,6 +27,28 @@ type Field = {
   ltr?: boolean
   rows?: number
   options?: { value: string; en: string; fa: string }[]
+}
+
+const TAB_PRESENTATIONS = {
+  tabs: {
+    name: ['Tabs', 'زبانه‌ها'], item: ['Tab', 'زبانهٔ'], add: ['Add tab', 'افزودن زبانه'],
+    title: ['Tab', 'عنوان زبانه'], initial: ['Open initially', 'نمایش در آغاز'],
+    template: ['Tab content template', 'الگوی محتوای زبانه'],
+  },
+  accordion: {
+    name: ['Accordion', 'آکاردئون'], item: ['Panel', 'بخش'], add: ['Add panel', 'افزودن بخش'],
+    title: ['Panel heading', 'عنوان بخش'], initial: ['Expand initially', 'باز شدن در آغاز'],
+    template: ['Panel content template', 'الگوی محتوای بخش'],
+  },
+  slides: {
+    name: ['Slides', 'اسلایدها'], item: ['Slide', 'اسلاید'], add: ['Add slide', 'افزودن اسلاید'],
+    title: ['Slide title', 'عنوان اسلاید'], initial: ['Start on this slide', 'شروع از این اسلاید'],
+    template: ['Slide content template', 'الگوی محتوای اسلاید'],
+  },
+} as const
+
+function tabPresentation(value: string | undefined) {
+  return value === 'accordion' || value === 'slides' ? value : 'tabs'
 }
 
 const limitOptions = [{ value: '2', en: '2 items', fa: '۲ مورد' }, { value: '3', en: '3 items', fa: '۳ مورد' }, { value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }]
@@ -78,7 +102,14 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'textEn', en: 'Text (EN)', fa: 'متن (EN)', kind: 'area', rows: 3, ltr: true },
     { key: 'href', en: 'Link (optional)', fa: 'پیوند (اختیاری)', kind: 'url', ltr: true },
   ],
-  tabs: [{ key: 'items', en: 'Tabs', fa: 'تب‌ها', kind: 'items' }],
+  tabs: [
+    { key: 'presentation', en: 'Presentation', fa: 'شیوهٔ نمایش', kind: 'select',
+      options: Object.entries(TAB_PRESENTATIONS).map(([value, { name: [en, fa] }]) => ({ value, en, fa })) },
+    { key: 'label', en: 'Group label (FA, optional)', fa: 'نام گروه (فارسی، اختیاری)', kind: 'text',
+      hint: ['Assistive technology uses this name to identify the group.', 'فناوری کمکی گروه را با این نام معرفی می‌کند.'] },
+    { key: 'labelEn', en: 'Group label (EN, optional)', fa: 'نام گروه (انگلیسی، اختیاری)', kind: 'text', ltr: true },
+    { key: 'items', en: 'Tabs', fa: 'زبانه‌ها', kind: 'items' },
+  ],
   testimonials: [
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
@@ -484,7 +515,8 @@ function Row({ label, children, ltr }: { label: string; children: React.ReactNod
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
 }
 
-function ItemsField({ value, onBusy, onChange, widgetType, image, L }: { image?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
+function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, L }: { image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
+  const initialGroup = useId()
   let items: Record<string, string>[] = []
   let broken = false
   try {
@@ -492,8 +524,11 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, L }: { image?:
     if (Array.isArray(parsed)) items = parsed.map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, string>) : {}))
     else broken = true
   } catch { broken = true }
+  const tabs = widgetType === 'tabs'
+  const listing = useTabListing(tabs && items.length ? pageId : null)
+  const names = TAB_PRESENTATIONS[tabPresentation(presentation)]
   const keys = ITEM_KEYS[widgetType] || ITEM_KEYS.list
-  const emit = (next: Record<string, string>[]) => onChange(JSON.stringify(next))
+  const emit = (next: Record<string, string>[], history = widgetType === 'tabs') => onChange(JSON.stringify(next), history)
   if (broken) {
     return <label className="bld-field is-error"><span>{L('Items (JSON array)', 'موارد (آرایه JSON)')}</span>
       <textarea className="textarea bld-json" dir="ltr" rows={6} value={value} onChange={(event) => onChange(event.target.value)} />
@@ -503,8 +538,28 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, L }: { image?:
   }
   if (widgetType === 'hotspots') return <HotspotField items={items} image={image} L={L}
     onChange={(next, history) => onChange(JSON.stringify(next), history)} />
+  const initial = Math.max(0, items.findIndex(item => item.initial === '1'))
+  const full = tabs && items.length >= TAB_LIMIT
+  const chooseInitial = (index: number) => emit(items.map((item, row) => {
+    if (row === index) return { ...item, initial: '1' }
+    if (item.initial === undefined) return item
+    const next = { ...item }
+    delete next.initial
+    return next
+  }))
+  const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
+    if (row !== index) return item
+    if (templateId) return { ...item, templateId }
+    const next = { ...item }
+    delete next.templateId
+    return next
+  }))
   return <div className="bld-items">
-    <div className="bld-items-head"><span>{L('Items', 'موارد')}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => emit([...items, Object.fromEntries(keys.map((key) => [key.key, '']))])}>＋ {L('Add', 'افزودن')}</button></div>
+    <div className="bld-items-head">
+      <span>{tabs ? L(names.name[0], names.name[1]) : L('Items', 'موارد')} {tabs && <bdi dir="ltr">{items.length} / {TAB_LIMIT}</bdi>}</span>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={full}
+        onClick={() => emit([...items, Object.fromEntries(keys.map((key) => [key.key, '']))])}>＋ {tabs ? L(names.add[0], names.add[1]) : L('Add', 'افزودن')}</button>
+    </div>
     {items.length === 0 && <p className="muted text-sm">{L('No items yet.', 'هنوز موردی نیست.')}</p>}
     {items.map((item, index) => <div className="bld-item" key={index}>
       <div className="bld-item-head">
@@ -515,16 +570,33 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, L }: { image?:
           <button type="button" aria-label={L('Delete', 'حذف')} onClick={() => emit(items.filter((_, i) => i !== index))}>×</button>
         </div>
       </div>
+      {tabs && <div className="bld-tab-fields">
+        <label className="bld-tab-initial">
+          <input type="radio" name={initialGroup} data-tab-initial="" checked={index === initial}
+            aria-label={L(`${names.initial[0]} · ${names.item[0]} ${index + 1}`, `${names.initial[1]} · ${names.item[1]} ${(index + 1).toLocaleString('fa-IR')}`)}
+            onChange={() => chooseInitial(index)} />
+          <span>{L(names.initial[0], names.initial[1])}</span>
+        </label>
+        <label className="bld-item-row">
+          <span>{L(names.template[0], names.template[1])}</span>
+          <TemplateSelect listing={listing} value={item.templateId || ''} L={L} mode="tab"
+            description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
+        </label>
+        <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
+      </div>}
       {keys.map((key) => key.key === 'src' && widgetType === 'filter-gallery'
         ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={item.title || 'gallery'} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
         : key.kind === 'area'
-        ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>
-        : <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)))} /></label>)}
+        ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>
+        : <label key={key.key} className="bld-item-row"><span>{tabs && key.key === 'title'
+          ? L(`${names.title[0]} (FA)`, `${names.title[1]} (فارسی)`)
+          : tabs && key.key === 'titleEn'
+          ? L(`${names.title[0]} (EN)`, `${names.title[1]} (انگلیسی)`)
+          : L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>)}
     </div>)}
   </div>
 }
 
-type TemplateOption = { id: string; label: string; doc?: BuilderDoc }
 type CategoryRow = { id: number; name: string; nameEn: string; slug: string }
 
 let catalogCache: Promise<{ post: CategoryRow[]; product: CategoryRow[] }> | null = null
@@ -548,11 +620,12 @@ function CategoryPicker({ source, value, L, onChange }: { source: 'post' | 'prod
   </select>
 }
 
-// Two card selectors share one in-flight request. Do not retain private templates after it settles.
+// Template selectors on the same page share one in-flight request.
 type TemplateListing = {
   bundled?: { id: string; fa: string; en: string; doc?: BuilderDoc }[]
   mine?: { id: string; name: string; nameEn?: string; kind?: string; doc?: BuilderDoc }[]
 }
+type PageTemplateListing = { pageId: string; data: TemplateListing | null } | null
 const listings = new Map<string, Promise<TemplateListing | null>>()
 function templateListing(pageId: string) {
   const request = listings.get(pageId) || fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
@@ -562,38 +635,93 @@ function templateListing(pageId: string) {
   return request
 }
 
-function TemplatePicker({ pageId, value, L, onChange, cardsOnly = false, alternate = false }: { pageId: string; value: string; L: L; onChange: (next: string) => void; cardsOnly?: boolean; alternate?: boolean }) {
-  const [options, setOptions] = useState<{ bundled: TemplateOption[]; mine: TemplateOption[] } | null>(null)
+function useTemplateListing(pageId: string | null) {
+  const [listing, setListing] = useState<PageTemplateListing>(null)
   useEffect(() => {
+    if (!pageId) return
     let cancelled = false
     void templateListing(pageId)
-      .then((data) => {
-        if (cancelled || !data) return
-        setOptions({
-          bundled: (data.bundled || []).map((entry: { id: string; fa: string; en: string; doc?: BuilderDoc }) => ({
-            id: entry.id, label: L(entry.en, entry.fa), doc: entry.doc,
-          })),
-          mine: (data.mine || []).filter((entry: { kind?: string }) => entry.kind !== 'post').map((entry: { id: string; name: string; nameEn?: string; doc?: BuilderDoc }) => ({
-            id: entry.id, label: L(entry.nameEn || entry.name, entry.name), doc: entry.doc,
-          })),
-        })
-      })
-      .catch(() => undefined)
+      .catch(() => null)
+      .then(data => { if (!cancelled) setListing({ pageId, data }) })
     return () => { cancelled = true }
-  }, [pageId, L])
-  const allowed = (entry: TemplateOption) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc))
-  const mine = options?.mine.filter(allowed) ?? []
-  const bundled = options?.bundled.filter(allowed) ?? []
+  }, [pageId])
+  return listing?.pageId === pageId ? listing : null
+}
+
+function useTabListing(pageId: string | null) {
+  const listing = useTemplateListing(pageId)
+  return useMemo(() => {
+    const data = listing?.data
+    if (!data) return listing
+    const bundled = data.bundled ?? []
+    const mine = data.mine ?? []
+    const templates = new Map<string, BuilderDoc>()
+    for (const entry of [...bundled, ...mine]) {
+      if (entry.doc) templates.set(entry.id, entry.doc)
+    }
+    const resolve = tabResolver(templates, retiredTemplates(mine))
+    const compatible = (entry: { id: string; doc?: BuilderDoc }) => !!entry.doc && !!resolve(entry.id, 0)
+    return { ...listing, data: { bundled: bundled.filter(compatible), mine: mine.filter(compatible) } }
+  }, [listing])
+}
+
+function TabTemplateStatus({ status, empty, L }: { status: 'loading' | 'loaded' | 'error'; empty: boolean; L: L }) {
+  if (status === 'loading') return <option disabled>{L('Loading templates…', 'در حال بارگذاری الگوها…')}</option>
+  if (status === 'error') return <option disabled>{L('Could not load templates', 'الگوها بارگذاری نشدند')}</option>
+  if (empty) return <option disabled>{L('No compatible templates', 'الگوی سازگاری موجود نیست')}</option>
+  return null
+}
+
+function missingTemplateLabel(value: string, L: L, loaded: boolean, tab: boolean, cardsOnly: boolean) {
+  if (!loaded) return value
+  if (tab) return L('Saved selection (unavailable)', 'انتخاب ذخیره‌شده (در دسترس نیست)')
+  return value + (cardsOnly ? L(' (unavailable for cards)', ' (برای کارت در دسترس نیست)') : L(' (missing)', ' (حذف‌شده)'))
+}
+
+const TEMPLATE_PICKER_LABELS = {
+  pattern: { label: ['Pattern', 'انتخاب الگو'], empty: ['— choose a template —', '— انتخاب قالب —'] },
+  card: { label: ['Card template', 'قالب کارت'], empty: ['Default card', 'کارت پیش‌فرض'] },
+  alternate: { label: ['Alternate template', 'قالب کارت شاخص'], empty: ['Off', 'غیرفعال'] },
+  tab: { label: null, empty: ['Text only', 'فقط متن'] },
+} as const
+
+type TemplateSelectProps = {
+  listing: PageTemplateListing
+  value: string
+  L: L
+  onChange: (next: string) => void
+  mode?: keyof typeof TEMPLATE_PICKER_LABELS
+  description?: string
+}
+
+function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', description }: TemplateSelectProps) {
+  const data = listing?.data
+  const tab = mode === 'tab'
+  const cardsOnly = mode === 'card' || mode === 'alternate'
+  const allowed = (entry: { doc?: BuilderDoc }) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc))
+  const mine = (data?.mine ?? []).filter(entry => entry.kind !== 'post' && allowed(entry))
+    .map(entry => ({ id: entry.id, label: L(entry.nameEn || entry.name, entry.name) }))
+  const bundled = (data?.bundled ?? []).filter(allowed)
+    .map(entry => ({ id: entry.id, label: L(entry.en, entry.fa) }))
   const known = !value || [...bundled, ...mine].some(entry => entry.id === value)
-  const initialLabel = alternate ? L('Off', 'غیرفعال') : cardsOnly ? L('Default card', 'کارت پیش‌فرض') : L('— choose a template —', '— انتخاب قالب —')
-  const suggested = options && cardsOnly && !mine.length && !bundled.length
-  return <select aria-label={alternate ? L('Alternate template', 'قالب کارت شاخص') : cardsOnly ? L('Card template', 'قالب کارت') : L('Pattern', 'انتخاب الگو')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
-    <option value="">{options ? initialLabel : L('Loading…', 'در حال بارگذاری…')}</option>
-    {!known && <option value={value}>{value}{options && (cardsOnly ? L(' (unavailable for cards)', ' (برای کارت در دسترس نیست)') : L(' (missing)', ' (حذف‌شده)'))}</option>}
-    {suggested && <option disabled>{L('No compatible card templates yet', 'هنوز قالب کارت سازگاری وجود ندارد')}</option>}
+  const labels = TEMPLATE_PICKER_LABELS[mode]
+  const initialLabel = tab || data ? L(labels.empty[0], labels.empty[1]) : L('Loading…', 'در حال بارگذاری…')
+  const status = data ? 'loaded' : listing ? 'error' : 'loading'
+  const empty = mine.length + bundled.length === 0
+  return <select aria-label={labels.label ? L(labels.label[0], labels.label[1]) : undefined}
+    aria-describedby={description} data-tab-template={tab ? '' : undefined} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+    <option value="">{initialLabel}</option>
+    {!known && <option value={value}>{missingTemplateLabel(value, L, !!data, tab, cardsOnly)}</option>}
+    {tab && <TabTemplateStatus status={status} empty={empty} L={L} />}
+    {data && cardsOnly && empty && <option disabled>{L('No compatible card templates yet', 'هنوز قالب کارت سازگاری وجود ندارد')}</option>}
     {!!mine.length && <optgroup label={L('My templates', 'قالب‌های من')}>{mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
     {!!bundled.length && <optgroup label={L('Built-in', 'آماده')}>{bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
   </select>
+}
+
+function TemplatePicker({ pageId, ...props }: Omit<TemplateSelectProps, 'listing' | 'mode'> & { pageId: string; mode: 'pattern' | 'card' | 'alternate' }) {
+  const listing = useTemplateListing(pageId)
+  return <TemplateSelect listing={listing} {...props} />
 }
 
 function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
@@ -604,7 +732,7 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
     if (isServerList && field.key === 'pageSize') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    const value = widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
+    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
@@ -615,20 +743,22 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       {hint}
     </label>
     if (field.kind === 'template') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
-      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)} cardsOnly={field.key === 'cardId' || field.key === 'alternateCardId'} alternate={field.key === 'alternateCardId'} />
+      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)}
+        mode={field.key === 'alternateCardId' ? 'alternate' : field.key === 'cardId' ? 'card' : 'pattern'} />
       {hint}
     </label>
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type}
-      image={widget.props.src} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
+    if (field.kind === 'items') return <ItemsField key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
+      image={widget.props.src} presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
     if (field.kind === 'select') return <Row key={field.key}
-      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr>
-      <select className="select" value={value} onChange={(event) => onProp(field.key, event.target.value)}>
+      label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
+      <select className="select" value={value} data-tab-presentation={field.key === 'presentation' ? '' : undefined}
+        onChange={(event) => onProp(field.key, event.target.value, field.key === 'presentation')}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>
       {hint}
@@ -808,7 +938,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
           onChange(next, sel, history)
         }}
       />
-      {widget.type === 'component' && <ComponentFields L={L} componentId={widget.props.componentId || ''} values={widget.props.values || '{}'} onChange={(next) => onChange(patchWidget(doc, ref, { props: { ...widget.props, ...next } }), sel, false)} />}
+      {widget.type === 'component' && <ComponentFields L={L} componentId={widget.props.componentId || ''} values={widget.props.values || '{}'} onChange={(next, history) => onChange(patchWidget(doc, ref, { props: { ...widget.props, ...next } }), sel, !!history)} />}
       {widget.type === 'html' && <AiCodePanel target="widget" L={L} current={{ html: widget.props.html || '', css: widget.props.css || '', js: widget.props.js || '' }} onApply={(code) => onChange(patchWidget(doc, ref, { props: { ...widget.props, html: code.html, css: code.css, js: code.js, advanced: code.js.trim() ? '1' : widget.props.advanced } }), sel, false)} />}
       <details className="bld-style" open>
         <summary>{L('Style', 'استایل')}</summary>

@@ -124,7 +124,7 @@ export const WIDGET_LABELS: Record<WidgetType, { fa: string; en: string }> = {
   hosting: { fa: 'پلن‌های میزبانی و سرور (زنده)', en: 'Hosting and server plans (live)' },
   'vip-cta': { fa: 'دعوت به عضویت VIP', en: 'VIP call to action' },
   'icon-box': { fa: 'جعبهٔ آیکن', en: 'Icon box' },
-  tabs: { fa: 'تب‌ها', en: 'Tabs' },
+  tabs: { fa: 'تب‌ها، آکاردئون و اسلاید', en: 'Tabs, accordion & slides' },
   testimonials: { fa: 'نظر مشتریان', en: 'Testimonials' },
   counters: { fa: 'شمارنده‌ها', en: 'Counters' },
   hotspots: { fa: 'نقاط تعاملی تصویر', en: 'Image hotspots' },
@@ -205,6 +205,7 @@ const FEED_CONTROLS = {
   filter: { enum: ['none','category','search','both'] },
 }
 
+export const TAB_LIMIT = 10
 const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   'surface-content': {},
   'dashboard-part': { part: { enum: DASHBOARD_PARTS } },
@@ -257,7 +258,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   media: { source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] } },
   'vip-cta': { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200), label: TEXT(100), labelEn: TEXT(100) },
   'icon-box': { icon: { enum: BOX_ICONS }, title: TEXT(200), titleEn: TEXT(200), text: TEXT(1200), textEn: TEXT(1200), href: { url: 'link' }, layout: { enum: ['top', 'side'] } },
-  tabs: { items: { json: 10 } },
+  tabs: { presentation: { enum: ['tabs', 'accordion', 'slides'] }, label: TEXT(120), labelEn: TEXT(120), items: { json: TAB_LIMIT } },
   testimonials: { title: TEXT(300), titleEn: TEXT(300), items: { json: 12 } },
   counters: { items: { json: 8 } },
   gallery: { items: { json: 24 }, columns: { enum: ['3', '2', '4', '5'] } },
@@ -288,12 +289,18 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '[]') } catch { throw new Error('Invalid items list') }
   if (!Array.isArray(parsed) || parsed.length > rule) throw new Error('Invalid items list')
+  let initialTab = false
   return JSON.stringify(parsed.map((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Invalid items list')
     const out: JsonItem = {}
     for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
       if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
       if (typeof value === 'string') out[key] = value.slice(0, 600)
+    }
+    if (type === 'tabs') {
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
+      if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
+      else initialTab = true
     }
     return type === 'hotspots' ? normalizePoint(out, BOX_ICONS) : out
   }))

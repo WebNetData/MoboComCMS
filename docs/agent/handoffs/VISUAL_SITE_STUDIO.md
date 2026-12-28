@@ -1,5 +1,57 @@
 # Visual site studio — 2026-11-07
 
+## Reusable panels and component defaults — 2026-12-28
+
+The existing tabs block now has three presentations, a localized group name
+and up to ten entries. Each titled entry may select a reusable design, keep
+localized fallback text and open initially. Only one initial choice survives
+validation. The editor shares one template request, supports changing
+presentation without rebuilding entries and lets native controls operate in
+the preview. Links and form submission stay blocked there. Legacy entries
+without presentation or template fields keep their text and open as tabs.
+
+The builder-embeds domain owns entry parsing, links and eligibility. Use
+the raw registry to exclude retired post designs, advanced code, components,
+owner slots, cycles and incompatible descendants. Each path stops at three
+levels. A 1,000-unit expansion limit counts documents and widgets including
+repeated references before preload and render. An exhausted key falls back
+to text. Visibility filtering is separate. Disabled content behind template
+wrappers also falls back. Saving drafts, revisions, templates and transfers
+rechecks references. Ordinary saving preserves a missing direct link for
+fallback. Transfer still requires a complete safe graph. Tabs, accordions
+and slides mount inactive bodies, so their data must be public.
+
+Component instances use the existing registry and field parser. New
+selections start with an empty value object. Only explicit fields are
+saved. Every stored key remains local, even an empty value or one matching
+the definition. Per-field and whole-instance reset remove keys and record
+undo. Existing complete snapshots keep all choices until explicitly reset.
+No library default, placement, published document or schema was changed.
+
+Verification on mobocom-app port 3000 used 50 focused cases, PostgreSQL
+visual-studio and builder-history, TypeScript, architecture and security.
+The database scenario changes a definition under a stored private draft
+and renders its updated inherited body with a pinned title and blank suffix.
+It also rejects unsafe indirect tab references in drafts, saves and paste.
+React Doctor reviewed five affected TSX files with no errors and 14
+advisories covering ordinal keys, control labels, complexity, data loading
+and locale formatting.
+
+Authenticated Chromium saved a private design, changed presentations,
+used undo/redo, repeated a template, switched tabs inside the iframe,
+verified the selected starting entry, missing design text, RTL arrows,
+Home/End, accordion focus and collapse, wrapping slide controls and touch
+emulation. Scoped axe checks covered the inspector and 1440/390 previews.
+A separate editor check used a synthetic picker response because the local
+custom library was empty. Real draft writes, reload, legacy values, reset,
+undo and the scoped component axe check passed. It did not exercise a live
+library edit through the browser. Receipts in var/nested-tabs-browser.json
+and var/component-defaults-browser.json. Both temporary accounts and drafts
+were removed. Physical devices, other engines, swipe, simultaneous visible
+slides, inline nested editing and a comparative benchmark remain open.
+Revert the code batch to remove the controls. Legacy readers still have
+the text fallback. Do not resave new entries through an old editor.
+
 ## Marker appearance and anchored details — 2026-12-28
 
 Each existing hotspot row accepts an optional marker mode, site icon,

@@ -1,0 +1,38 @@
+.bld-component .bld-comp-field {
+  display: grid;
+  min-inline-size: 0;
+  gap: .3rem;
+  padding-block: .6rem;
+  border-block-start: 1px solid var(--border);
+}
+.bld-comp-field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .15rem .5rem;
+  overflow-wrap: anywhere;
+}
+.bld-comp-field-head label { color: var(--text); font-size: .78rem; font-weight: 600; }
+.bld-comp-field-head small { color: var(--muted); font-size: .75rem; }
+.bld-comp-field > :is(input, select, textarea) { min-inline-size: 0; width: 100%; }
+.bld-comp-field > input[type="checkbox"] { width: auto; justify-self: start; accent-color: var(--primary); }
+.bld-comp-color { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; gap: .4rem; }
+.bld-comp-color input { min-inline-size: 0; width: 100%; }
+.bld-component > a, .bld-component .btn:is(.bld-comp-reset, .bld-comp-reset-all) {
+  color: color-mix(in srgb, var(--primary) 55%, var(--text));
+}
+.bld-component :is(.bld-comp-reset, .bld-comp-reset-all) {
+  min-block-size: 32px;
+  justify-self: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bld-component .bld-comp-reset-all { margin-block-end: .6rem; }
+.bld-component :is(.bld-comp-reset, .bld-comp-reset-all, input[type="color"]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-component :is(.bld-comp-reset, .bld-comp-reset-all) { min-block-size: 44px; }
+}

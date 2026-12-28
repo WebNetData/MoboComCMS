@@ -20,6 +20,9 @@ until a published design works under its owning module's real rules.
   [multi-select](https://elementor.com/help/multi-select-feature/) and
   [nested layouts](https://elementor.com/help/identical-elements-nested-containers/)
   as separate authoring tasks.
+- [Tabs](https://elementor.com/help/TABS-WIDGET/) and [Carousel](https://elementor.com/help/carousel-widget/)
+  inform nested content, slide count and navigation scenarios. Track inline
+  authoring and reusable references independently.
 - [Hotspot widget](https://elementor.com/help/hotspot-widget-pro/) informs
   point placement, label, icon, link and tooltip scenarios. Compare each
   display mode separately from its editor.
@@ -45,17 +48,44 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The homepage manager selects nine landings and six frames, with copy, draft, preview and restore. Theme Builder owns chrome, archives, search, missing pages and per-entry rules. | Exercise each route and its fallback in a browser. Expand placement coverage to additional canonical pages and owner-rendered tool regions. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. | Cross-installation transfer, global component instances with controlled overrides, moving whole groups with the keyboard, field-level comparison and selective merging. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, moving whole groups with the keyboard, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. | Dynamic point content, separate hover interactions, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. | Dynamic point content, separate hover interactions, inline nested editing, swipe, multiple visible slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Shared component fields
+
+A new component instance starts with the library defaults. Change only the
+fields that should differ on this page. The inspector identifies each custom
+field. **Use default** removes one local value and **Use all library defaults**
+removes them together. Both actions can be undone. Explicit blanks and a
+disabled toggle remain local choices. An explicit value that matches today's
+default also stays local. Previously saved complete value sets retain their
+appearance until the editor chooses which fields to reset.
+
+## One set of entries, three presentations
+
+1. Insert **Tabs, accordion & slides**. Choose a presentation and give the
+   group a descriptive accessible name. The existing text-only block opens
+   as tabs by default. Changing the presentation preserves the entries.
+2. Enter each title and fallback text. Select an eligible saved or built-in
+   template for the body, or leave **Text only** selected. Change **Open
+   initially** to choose a different starting item, then save and preview.
+3. Use Left and Right in the tab list or on slide controls. They follow
+   reading direction. Home and End reach the limits. In an accordion, Up
+   and Down move focus. Enter or Space opens or closes the focused item.
+   Slide controls wrap. Slides do not advance automatically.
+4. Links to removed designs fall back to authored text. Code, components,
+   page slots, post layouts, cycles and incompatible descendants are excluded.
+   Public rendering also checks visibility and limits repeated content.
+   Items in closed panels can still load data. Visibility is not access control.
 
 ## Image point placement
 

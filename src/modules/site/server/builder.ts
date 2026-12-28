@@ -6,7 +6,8 @@ import { db } from '@/platform/database/prisma'
 import { RevisionError, recordRevision, type RestoreCommit } from '@/modules/content/server/revisions'
 import type { Snapshot } from '@/modules/content/domain/revisions'
 import { BUILDER_PAGE_ID, parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
-import { POST_TEMPLATES } from '@/modules/site/domain/builder-templates'
+import { retiredTemplates, tabReferences, tabResolver } from '../domain/builder-embeds'
+import { BUNDLED_TEMPLATES, POST_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import type { Permission } from '@/modules/identity/rbac'
 import { cleanRichText, cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
 
@@ -113,6 +114,7 @@ export async function getBuilderDraft(pageId: string, editorId?: number): Promis
 }
 
 export async function saveBuilderDraft(pageId: string, doc: BuilderDoc, editorId?: number, baseRevision?: string, expected?: string): Promise<string | null> {
+  await assertTabTemplates(doc)
   const key = draftKey(pageId, editorId)
   const value = JSON.stringify({ ...doc, baseRevision })
   if (expected !== undefined) {
@@ -213,6 +215,7 @@ export async function saveBuilderDoc(pageId: string, doc: BuilderDoc, actor: Act
   const key = builderKey(pageId)
   const value = JSON.stringify(doc)
   const work = async (tx: Prisma.TransactionClient) => {
+    await assertTabTemplates(doc, tx)
     const previous = await tx.setting.findUnique({ where: { key }, select: { value: true } })
     if (expectedRevision !== undefined && expectedRevision !== builderRevision(previous?.value)) throw new RevisionError('این طرح هم‌زمان تغییر کرده است؛ کار شما حفظ شده، نسخهٔ تازه را بررسی کنید', 409)
     if (previous) {
@@ -247,6 +250,7 @@ export function builderHistoryOwner(pageId: string) {
       const doc = versionDoc(snapshot)
       const key = builderKey(pageId)
       return db.$transaction(async (tx) => {
+        await assertTabTemplates(doc, tx)
         const previous = await tx.setting.findUnique({ where: { key }, select: { value: true } })
         const before = builderSnapshot(previous ? parseMeaningful(previous.value) : null) ?? {}
         await tx.setting.upsert({ where: { key }, create: { key, value: JSON.stringify(doc) }, update: { value: JSON.stringify(doc) } })
@@ -296,8 +300,20 @@ export function sanitizeBuilderDoc(doc: BuilderDoc): BuilderDoc {
   }
 }
 
-async function readTemplatesRow(): Promise<UserTemplate[]> {
-  const row = await db.setting.findUnique({ where: { key: USER_TEMPLATES_KEY } })
+async function assertTabTemplates(doc: BuilderDoc, tx?: Prisma.TransactionClient) {
+  const ids = tabReferences(doc)
+  if (!ids.length) return
+  const saved = await readTemplatesRow(tx)
+  const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
+  const resolveTab = tabResolver(templates, retiredTemplates(saved))
+  // A deleted target can keep its authored fallback. Never allow a known unsafe target.
+  if (ids.some(id => templates.has(id) && !resolveTab(id, 0))) {
+    throw new RevisionError('قالب انتخاب‌شده برای نمایش داخل تب مناسب نیست. یک قالب محتوایی دیگر انتخاب کنید.', 422)
+  }
+}
+
+async function readTemplatesRow(tx?: Prisma.TransactionClient): Promise<UserTemplate[]> {
+  const row = await (tx ?? db).setting.findUnique({ where: { key: USER_TEMPLATES_KEY } })
   if (!row) return []
   try {
     const parsed = JSON.parse(row.value)
@@ -332,6 +348,7 @@ export async function listUserTemplates(): Promise<UserTemplate[]> {
 
 export async function addUserTemplate(input: { name: string; nameEn?: string; doc: BuilderDoc; kind?: TemplateKind }): Promise<{ saved: boolean; count: number }> {
   const doc = sanitizeBuilderDoc(input.doc)
+  await assertTabTemplates(doc)
   if (JSON.stringify(doc).length > MAX_TEMPLATE_DOC) throw new Error('Template too large')
   const list = await readTemplatesRow()
   if (list.length >= MAX_USER_TEMPLATES) throw new Error('Template limit reached')

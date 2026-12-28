@@ -1,3 +1,4 @@
+import { RevisionError } from '@/modules/content/server/revisions'
 import { moduleGuard } from '@/extensions/server/modules'
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
@@ -30,7 +31,9 @@ export async function PUT(req: NextRequest) {
   }
   const base = body.baseRevision ?? await currentBuilderRevision(pageId)
   if (typeof base !== 'string' || !/^[a-f0-9]{64}$/.test(base)) return err('Invalid draft revision')
-  const version = await saveBuilderDraft(pageId, doc, admin.id, base, body.draftVersion ?? '')
+  let version
+  try { version = await saveBuilderDraft(pageId, doc, admin.id, base, body.draftVersion ?? '') }
+  catch (error) { if (error instanceof RevisionError) return err(error.message, error.status); throw error }
   if (!version) return err('پیش‌نویس در پنجرهٔ دیگری تغییر کرده است', 409)
   return ok({ saved: true, pageId, version })
 }

@@ -1,16 +1,30 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-point-details-1748
-from e2bb4ff2 (#677 merged). Confirm PR state before branching.
-Active source f3d05e53b71bb8e31a1a525f299604f4ed729f74ded1db68cd206f901961a1d9. No pending candidate.
-Next extend the existing tabs block with reusable nested template content
-and a localized text fallback. Follow the established linkedTemplates
-contract for authorization, publication, transfer, data needs and depth.
-Start with `git grep -n -E "linkedTemplates|content-switch|case 'tabs'|TemplateSwitch" -- src/modules/site src/app/admin/builder src/components/content/builder`.
-Run `node --test scripts/builder-interactive.test.cjs` plus PostgreSQL
-visual-studio and an authenticated template fixture for keyboard access
-and fallback. Expected var/nested-tabs-browser.json. Independent fallback
-review the current reusable component overrides against the matrix.
+Work in .mobocom/perf-platform-1748, feat/studio-nested-designs-1748,
+based on 45a15b77 (#678 merged). Confirm PR state before branching.
+Active source 730829c56f80adb8c9c407336601382b139f6ba4e369e9bca8d3dbf1fcfa2685. No pending candidate.
+Next expand design destinations in the existing homepage manager. Verify
+the actual route coverage of the section defaults, account and dashboard,
+then expose missing owner-supported destinations with their current guards.
+Start with `git grep -n -E "BUILDER_SURFACES|SURFACE_LABELS|builder-surfaces|HomepageManager" -- src/app/admin src/modules/site src/components`.
+Use PostgreSQL visual-studio and a private authenticated design fixture
+on mobocom-app:3000. Expected var/studio-destinations-browser.json.
+Independent fallback implement group keyboard moves using the existing
+selection and transfer owners. See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+
+## Grouped designs and component defaults — 2026-12-28
+
+50 cases passed. Connected visual-studio and builder-history passed.
+TypeScript, architecture, security and source parity passed, except for
+generated tsconfig among 6288 inputs. React Doctor reviewed five files,
+zero errors and 14 advisories. Authenticated Chromium on port 3000 verified
+three presentations, saved initial and fallback, RTL, undo, keyboard, touch,
+card bounds and sparse overrides including legacy values. Four scoped axe
+checks clean. See var/nested-tabs-browser.json, var/component-defaults-browser.json
+and docs/agent/handoffs/VISUAL_SITE_STUDIO.md. Component picker data was
+synthetic in Chromium. A real PostgreSQL registry change was tested separately.
+The preview initially reloaded during cold compilation. Warmed routes and
+waited for hydrated controls. Both temporary accounts and drafts removed.
 
 ## Point details evidence — 2026-12-28
 
