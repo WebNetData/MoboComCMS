@@ -20,6 +20,9 @@ until a published design works under its owning module's real rules.
   [multi-select](https://elementor.com/help/multi-select-feature/) and
   [nested layouts](https://elementor.com/help/identical-elements-nested-containers/)
   as separate authoring tasks.
+- [Hotspot widget](https://elementor.com/help/hotspot-widget-pro/) informs
+  point placement, label, icon, link and tooltip scenarios. Compare each
+  display mode separately from its editor.
 - [Motion effects](https://elementor.com/help/motion-effects/) and
   [horizontal scroll](https://elementor.com/help/scrolling-effects-horizontal-scroll/)
   inform the device targeting, viewport travel and motion preference scenarios.
@@ -46,13 +49,30 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, image points, reusable template switch, modal and off-canvas panels. | Drag image pins, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points, reusable template switch, modal and off-canvas panels. | Configurable pin icons, tooltip placement, dynamic point content, nested tabs and slides, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Versioned linked-library changes, global class inheritance, portable asset/kit packs, permission-scoped overrides and safe rollback. |
 | Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+
+## Image point placement
+
+1. Insert **Image hotspots** and choose a picture. The selected point appears
+   in both the position selector and the image. Use **Add point** for another
+   marker. The list also selects points that overlap. The existing limit is 24.
+2. Drag a marker in either the inspector or its larger dialog. Click or tap a
+   destination to move the selected point. With no points, this creates the
+   first one. Arrow keys move by one percentage point and Shift increases
+   this to five. An entire drag creates one undo step.
+3. Enter physical left and top percentages for precise placement. Both
+   directions use the same picture origin. Persian, Arabic and Latin digits
+   are supported. Values fall within 0–100. The public view keeps a 22px
+   inset for the center of each 44px target, including at the edges.
+4. Save the document, then compare desktop, tablet and phone. Numbered
+   points use the existing localized detail and link. The editor does not
+   add scripts, public overlays or an external image proxy.
 
 ## Motion timing
 

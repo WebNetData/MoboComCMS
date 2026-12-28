@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { pinPosition } from '@/modules/site/domain/builder-hotspots'
 import SiteImage from '@/components/media/SiteImage'
 import './interactive-design.css'
 
@@ -14,7 +15,7 @@ export function ImagePoints({ src, alt, points, fa }: { src: string; alt: string
   return <figure className="bri-map">
     <div className="bri-picture">
       <SiteImage source={src} requestWidth={1280} alt={alt} loading="lazy" decoding="async" />
-      {points.map((item, index) => <button type="button" className="bri-pin" style={{ left: `clamp(22px, ${item.x}%, 100% - 22px)`, top: `clamp(22px, ${item.y}%, 100% - 22px)` }}
+      {points.map((item, index) => <button type="button" className="bri-pin" style={pinPosition(item)}
         key={index} aria-label={item.title} aria-pressed={item === point} aria-controls={detail} onClick={() => setActive(index)}>
         {(index + 1).toLocaleString(fa ? 'fa-IR' : 'en-US')}
       </button>)}

@@ -2,11 +2,7 @@ import type { ReactNode } from 'react'
 import type { JsonItem } from '@/modules/site/domain/builder'
 import { ImagePoints, PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDesign'
 import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
-
-function percentage(text: string) {
-  const value = Number((text || '').replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776)).replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632)))
-  return text?.trim() && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50
-}
+import { percentage } from '@/modules/site/domain/builder-hotspots'
 
 export function renderInteractiveBlock({ type, props, fa, preview, images, safeHref, safeSrc, embedded }: {
   type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'

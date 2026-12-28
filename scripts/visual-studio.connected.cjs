@@ -102,13 +102,19 @@ async function main(){
   nested.widgets[0].containerId='inner'
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
+  const map = domain.createWidget('hotspots')
+  map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal'}])}
+  // Keep the later AI fixture restricted to proposal-safe widgets.
+  const withMap=structuredClone(d1)
+  withMap.sections[0].columns[0].widgets.push(map)
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
-  let saved=await call(api.PUT,'PUT',path,{pageId,doc:d1,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
+  let saved=await call(api.PUT,'PUT',path,{pageId,doc:withMap,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
   const stored = (await builder.readBuilderState(pageId)).doc.sections[0].columns[0]
   assert.equal(stored.containers[0].layout.tracks.desktop,4)
   assert.equal(stored.widgets[0].containerId,'inner')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
+  assert.deepEqual(stored.widgets[1].props,map.props)
   assert.equal(stored.containers[1].parentId,'outer')
   viewer=editor
   const injected=structuredClone(d1)

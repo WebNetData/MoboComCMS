@@ -1,5 +1,45 @@
 # Visual site studio — 2026-11-07
 
+## Image point placement — 2026-12-28
+
+The existing hotspots widget now has an inspector canvas and a larger
+native dialog. Pick a point from the list even when pins overlap. Click
+or tap to place it, drag, use arrows or Shift + arrow, or enter percentages.
+Add, reorder and remove points without losing localized details or links.
+A drag previews locally and writes once on release. The standard editor
+history owns undo and redo. Missing images keep the manual controls usable.
+
+Both canvases and the public view share the site's existing image address
+policy, left/top percentage reader and 22px edge inset. Input accepts
+Latin, Persian and Arabic digits and the decimal separator ٫. The same
+24-row JSON field stores string coordinates. No schema, new route, new
+privilege or change to a default design is involved.
+
+43 focused tests, PostgreSQL visual-studio, TypeScript in mobocom-app,
+architecture, security and diff checks passed. The PostgreSQL fixture
+keeps the points example separate from the restricted AI proposal.
+React Doctor reviewed six files with 11 warnings and no errors. One new
+warning concerns ordinal keys on the stateless numbered markers. Others
+cover existing labels, keys, data fetching and inspector complexity.
+6,281 tracked runtime files compared with only generated tsconfig.json
+differing. See the capability matrix for usage and open comparisons.
+
+Authenticated Chromium on mobocom-app:3000 verified arrow and Shift
+movement, drag to 40% / 65%, undo and redo for both, Escape and focus
+return, adding a third point using touch emulation, and Persian decimal
+input. Saved template data retained link and translated text. Standalone
+preview switched details by click and keyboard and retained the expected
+link target. No external link was followed. Pin centers remained within
+0.02 percentage points at 1440, 820 and 390 for both CSS directions,
+with 44px targets and zero horizontal overflow. Scoped axe found no
+violations in the final inspector, dialog or rendered map. An earlier
+hover contrast failure was corrected. Login and editor startup needed
+retries during automatic Next development restarts. Fixtures were removed.
+
+Other engines, physical devices, theme variations and different tooltip
+or marker designs remain open. Roll back by reverting this slice. The
+existing numeric item editor will continue reading saved point strings.
+
 ## Responsive motion — 2026-12-28
 
 The existing AdvancedStyle contract accepts an optional timing object.

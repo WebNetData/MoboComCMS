@@ -1,3 +1,4 @@
+import { HOTSPOT_LIMIT } from './builder-hotspots'
 import {
   COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
   type LayoutContainer, type ColumnLayout, type GridSpan,
@@ -160,6 +161,9 @@ export const WIDGET_LABELS: Record<WidgetType, { fa: string; en: string }> = {
 const string = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
 const HEX = /^#[0-9a-fA-F]{6}$/
 
+/** A picture address a block may show: a path on this site or an https address — nothing else. */
+export const safeSrc = (raw: string | undefined) => { const value = String(raw || '').trim(); return /^\/(?!\/)[^\s<>"'\\]*$/.test(value) || /^https:\/\/[^\s<>"'\\]+$/.test(value) ? value : '' }
+
 const safeUrl = (value: unknown, max = 2048) => {
   const url = string(value, max)
   if (!url) return ''
@@ -216,7 +220,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   list: { items: { json: 12 }, title: TEXT(300), titleEn: TEXT(300) },
   faq: { items: { json: 24 }, title: TEXT(300), titleEn: TEXT(300) },
   html: { html: TEXT(60000), css: TEXT(40000), js: TEXT(30000), advanced: { enum: ['', '1'] } },
-  hotspots: { src: { url: 'image' }, alt: TEXT(180), items: { json: 24 } },
+  hotspots: { src: { url: 'image' }, alt: TEXT(180), items: { json: HOTSPOT_LIMIT } },
   'filter-gallery': { items: { json: 48 }, columns: { enum: ['3', '2', '4', '5'] }, shape: { enum: ['landscape', 'square', 'portrait'] } },
   'content-switch': { templateId: TEXT(80), otherId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), other: TEXT(90), otherEn: TEXT(90) },
   panel: { templateId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), position: { enum: ['center', 'start', 'end', 'bottom'] }, size: { enum: ['medium', 'compact', 'wide'] } },

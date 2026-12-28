@@ -89,3 +89,27 @@ test('grid navigation isolates instances and native route filters and clamps unt
   assert.equal(clean.size,1)
   assert.deepEqual(gridRequest(clean,'bad','both'),{page:1,term:'x',group:0,facets:true})
 })
+
+test('hotspots share physical percentages, localized coordinates and edge bounds across sizes', () => {
+  const { percentage, pinPosition, imagePosition, nudge } = load('src/modules/site/domain/builder-hotspots')
+  assert.deepEqual(['۳۵٫۵','٢١','-12','120','','NaN',undefined,0].map(percentage), [35.5,21,0,100,50,50,50,50])
+  const p = imagePosition({ left:8, top:24, width:400, height:200 },108,174)
+  assert.deepEqual(p,{x:25,y:75})
+  assert.deepEqual(imagePosition({ left:18, top:14, width:800, height:400 },218,314), p)
+  assert.deepEqual(imagePosition({ left:8, top:24, width:400, height:200 },-1,400), {x:0,y:100})
+  assert.equal(imagePosition({ left:8, top:24, width:0, height:20 },40,90),undefined)
+  assert.deepEqual(nudge(p,'ArrowRight'),{x:26,y:75})
+  assert.deepEqual(nudge(p,'ArrowUp',true),{x:25,y:70})
+  assert.deepEqual(nudge({x:1,y:99},'ArrowLeft',true),{x:0,y:99})
+  assert.deepEqual(pinPosition(p),{left:'clamp(22px, 25%, 100% - 22px)',top:'clamp(22px, 75%, 100% - 22px)'})
+})
+
+test('the editor and renderer share the image policy and 24 point limit without dropping metadata', () => {
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  for (const raw of ['//example.org/file', 'javascript:1', 'data:image/gif;base64,aa', 'http://example.org/a', '/bad"']) assert.equal(safeSrc(raw),'')
+  assert.equal(safeSrc('https://example.org/a.webp'),'https://example.org/a.webp')
+  const rows = Array.from({length:24}, (_,i)=>({x:String(i),y:'۱۰',title:'جایگاه',textEn:'Note',href:'/journal'}))
+  const build = list => validateBuilderDoc(doc([sec([col([w('hotspots',{src:'/images/network-earth.webp',items:JSON.stringify(list)})])])]))
+  assert.deepEqual(JSON.parse(build(rows).sections[0].columns[0].widgets[0].props.items),rows)
+  assert.throws(()=>build([...rows,rows[0]]),/Invalid items list/)
+})

@@ -13,6 +13,7 @@ import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
+import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 
 type Field = {
@@ -377,15 +378,6 @@ const ITEM_KEYS: Record<string, Field[]> = {
     { key: 'label', en: 'Label (FA)', fa: 'برچسب (فا)', kind: 'text' },
     { key: 'labelEn', en: 'Label (EN)', fa: 'برچسب (EN)', kind: 'text', ltr: true },
   ],
-  hotspots: [
-    { key: 'x', en: 'From left (%)', fa: 'درصد از چپ', kind: 'text', ltr: true },
-    { key: 'y', en: 'From top (%)', fa: 'درصد از بالا', kind: 'text', ltr: true },
-    { key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' },
-    { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
-    { key: 'text', en: 'Details', fa: 'توضیح', kind: 'area' },
-    { key: 'textEn', en: 'Details (EN)', fa: 'توضیح (EN)', kind: 'area', ltr: true },
-    { key: 'href', en: 'Link', fa: 'پیوند', kind: 'text', ltr: true },
-  ],
   'filter-gallery': [
     { key: 'src', en: 'Picture address', fa: 'نشانی تصویر', kind: 'text', ltr: true },
     { key: 'alt', en: 'Alternative text', fa: 'متن جایگزین', kind: 'text' },
@@ -492,7 +484,7 @@ function Row({ label, children, ltr }: { label: string; children: React.ReactNod
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
 }
 
-function ItemsField({ value, onBusy, onChange, widgetType, L }: { onBusy: (busy: boolean) => void; value: string; onChange: (next: string) => void; widgetType: WidgetType; L: L }) {
+function ItemsField({ value, onBusy, onChange, widgetType, image, L }: { image?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   let items: Record<string, string>[] = []
   let broken = false
   try {
@@ -509,6 +501,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, L }: { onBusy: (busy:
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => emit([{}])}>{L('Reset', 'بازنشانی')}</button>
     </label>
   }
+  if (widgetType === 'hotspots') return <HotspotField items={items} image={image} L={L}
+    onChange={(next, history) => onChange(JSON.stringify(next), history)} />
   return <div className="bld-items">
     <div className="bld-items-head"><span>{L('Items', 'موارد')}</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => emit([...items, Object.fromEntries(keys.map((key) => [key.key, '']))])}>＋ {L('Add', 'افزودن')}</button></div>
     {items.length === 0 && <p className="muted text-sm">{L('No items yet.', 'هنوز موردی نیست.')}</p>}
@@ -602,7 +596,7 @@ function TemplatePicker({ pageId, value, L, onChange, cardsOnly = false, alterna
   </select>
 }
 
-function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pageId: string; L: L; onProp: (key: string, value: string) => void; onBusy: (busy: boolean) => void }) {
+function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const fields = FIELDS[widget.type] || []
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
@@ -627,7 +621,8 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField key={field.key} onBusy={onBusy} value={value} widgetType={widget.type} L={L} onChange={(next) => onProp(field.key, next)} />
+    if (field.kind === 'items') return <ItemsField key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type}
+      image={widget.props.src} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
@@ -808,9 +803,9 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
         pageId={pageId}
         L={L}
         onBusy={onBusy}
-        onProp={(key, value) => {
+        onProp={(key, value, history = false) => {
           const next = patchWidget(doc, ref, { props: { ...widget.props, [key]: value } })
-          onChange(next, sel, false)
+          onChange(next, sel, history)
         }}
       />
       {widget.type === 'component' && <ComponentFields L={L} componentId={widget.props.componentId || ''} values={widget.props.values || '{}'} onChange={(next) => onChange(patchWidget(doc, ref, { props: { ...widget.props, ...next } }), sel, false)} />}

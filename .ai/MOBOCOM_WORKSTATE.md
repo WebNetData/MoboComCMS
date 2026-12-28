@@ -1,15 +1,24 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-1748 from
-6ad6652c (#675 merged). Confirm PR state before branching.
-Active source 1a304f30ee4fd4dac0f769888415055732c2687e740c9080641a8168bf04ca58. No pending candidate.
-Next extend the existing image hotspot inspector with drag placement,
-keyboard adjustment and a numeric fallback. Start with
-`git grep -n hotspots -- src/app/admin/builder/inspector.tsx src/components/content/builder/InteractiveBlock.tsx src/modules/site/domain/builder.ts`.
-Verify percentage positions after save and resize, RTL keyboard controls and
-undo with `node --test scripts/builder-interactive.test.cjs` and authenticated
-Chromium. Expected receipt var/hotspots-browser.json. Independent fallback
-review linked component overrides and the template permission boundary.
+Work in .mobocom/perf-platform-1748, feat/studio-hotspots-1748 from
+3cc472fd (#676 merged). Confirm PR state before branching.
+Active source 91bf130c8d27814597d0ba44c8ec1f4ce64de26195ace1caba15c88eb7c299f3. No pending candidate.
+Next implement accessible optional pin icons, labels and anchored details
+with a narrow-screen fallback. Preserve the current numbered caption default.
+Start with `git grep -n -E "ImagePoints|bri-detail|BOX_ICONS|HotspotField" -- src/app/admin/builder src/modules/site/domain/builder.ts src/components/content/builder`.
+Run `node --test scripts/builder-interactive.test.cjs` and extend the
+authenticated scenario in var/hotspots-browser.cjs for viewport edges,
+keyboard dismissal and retained links. Expected var/point-details-browser.json.
+Independent fallback review nested template relationships for tabs and slides.
+
+## Image point evidence — 2026-12-28
+
+43 tests, visual-studio PostgreSQL, TypeScript, architecture and security
+passed. React Doctor reviewed six files, zero errors and 11 warnings.
+Authenticated Chromium drag, touch emulation, RTL/LTR position checks,
+keyboard, undo, save, preview and scoped axe passed after a hover contrast fix.
+See var/hotspots-browser.json, var/hotspots-sync.log, var/hotspots-doctor.json
+and VISUAL_SITE_STUDIO.md.
 
 ## Motion evidence — 2026-12-28
 
