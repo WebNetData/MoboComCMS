@@ -404,7 +404,11 @@ test('advanced style: only bounded values are stored, and the CSS written from t
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
   assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /styleTag\(widget\.id, widget\.adv\)\}\{renderWidget\(widget, ctx\)\}/)
   assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /\{styleTag\(section\.id, section\.adv\)\}/)
-  assert.match(read('src/app/admin/builder/advanced-style.tsx'), /onChange\(validateAdvancedStyle\(\{ \.\.\.adv, \.\.\.change \}\), history\)/)
+  assert.match(read('src/app/admin/builder/advanced-style.tsx'), /onChange\(patchLinkedStyle\(value, linked \|\| undefined, change\), history\)/)
+  const { patchLinkedStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles.ts')
+  const unsafePatch = { fontSize: 4000, color: 'url(unsafe)', shadow: 'unknown', linkedStyle: 'bad{}' }
+  assert.deepEqual(patchLinkedStyle(undefined, undefined, unsafePatch), { fontSize: 200 })
+  assert.deepEqual(patchLinkedStyle({ linkedStyle: 'preset_title' }, STARTER_STYLES[1], unsafePatch), { fontSize: 200 })
   for (const motion of style.MOTIONS) assert.match(read('src/app/builder-render.css'), new RegExp('@keyframes br-in-' + motion + ' '))
 })
 
@@ -506,7 +510,8 @@ test('the global kit: an untouched kit writes nothing, a set one writes only lis
   assert.ok(written.includes('background: var(--bk-c2, var(--primary));') && written.includes('color: var(--bk-c1, var(--primary));'), written)
   // Built pages carry the kit; changing it takes the site settings permission and is audited.
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
-  assert.ok(read('src/components/content/builder/BuilderRenderer.tsx').includes('const kit = kitCss(await getBuilderKit(!!preview))'))
+  const renderer = read('src/components/content/builder/BuilderRenderer.tsx')
+  assert.match(renderer, /getBuilderKit\(!!preview\)[\s\S]*styleResolver\(settings.styles[\s\S]*kitCss\(settings\)/)
   const http = read('src/modules/site/server/http/builder/kit.ts')
   assert.match(http, /export async function PUT[\s\S]*requirePerm\(req, 'settings\.manage'\)[\s\S]*auditAdmin/)
 })

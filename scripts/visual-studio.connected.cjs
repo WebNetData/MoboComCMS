@@ -145,11 +145,77 @@ async function liveGrid() {
   }
 }
 
+async function verifyLinkedStyles(owner,editor) {
+  const kit=load('src/modules/site/server/http/builder/kit.ts')
+  const key='page.builder.kit.v1',path='/api/admin/builder/kit'
+  const original=await db.setting.findUnique({where:{key}})
+  const patch=(data,origin=true)=>call(kit.PATCH,'PATCH',path,data,origin)
+  let historyType
+  const sample={action:'create',name:stamp,values:{bg:'#112233',customCss:'display:none',hiddenT:true}}
+  try {
+    viewer=editor
+    assert.equal((await call(kit.GET,'GET',path)).body.canManage,false)
+    assert.equal((await patch(sample)).status,403)
+    viewer=owner
+    assert.equal((await patch(sample,false)).status,403)
+    disabled=true
+    assert.equal((await patch(sample)).status,404)
+    disabled=false
+    const created=await patch(sample)
+    assert.equal(created.status,200)
+    const {id,version,values}=created.body.style
+    historyType='builder-style:'+id
+    const history=(tail='')=>call(kit.GET,'GET',path+'?styleHistory='+id+tail)
+    viewer=editor
+    assert.equal((await history()).status,403)
+    assert.equal((await history('&revision=1')).status,403)
+    assert.equal((await patch({action:'revert',id,version,revision:1})).status,403)
+    viewer=owner
+    assert.deepEqual(values,{bg:'#112233'})
+    const update={...sample,id,version,action:'update'}
+    const results=await Promise.all(['#445566','#abcdef'].map(bg=>patch({...update,values:{bg}})))
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
+    const winner=results.find(r=>r.status===200).body.style
+    assert.equal(winner.version,2)
+    const palette=await call(kit.PUT,'PUT',path,{kit:{colors:[],styles:[]}})
+    assert.deepEqual(palette.body.kit.styles.find(s=>s.id===id),winner)
+    fault=true
+    await assert.rejects(patch({action:'archive',id,version:2}),/owned audit outage/)
+    fault=false
+    const archived=await patch({action:'archive',id,version:2})
+    assert.equal(archived.body.style.archived,true)
+    assert.equal((await patch({action:'restore',id,version:3})).body.style.version,4)
+    const renamed=await patch({action:'rename',name:'Renamed',id,version:4,values:{shadow:'lg'}})
+    assert.equal(renamed.body.style.name,'Renamed')
+    assert.deepEqual(renamed.body.style.values,winner.values)
+    const versions=(await history()).body.history
+    assert.deepEqual(versions.map(v=>v.version),[5,4,3,2,1],'rejected writes never persist a revision')
+    assert.deepEqual(Object.keys(versions[0]).sort(),['at','source','version'])
+    assert.deepEqual((await history('&revision=1')).body.style,created.body.style)
+    const revert={action:'revert',id,version:5,revision:1,values:{shadow:'lg'},name:'ignored'}
+    assert.equal((await patch({...revert,revision:55})).status,404)
+    assert.equal((await patch({...revert,version:4})).status,409)
+    const restored=await patch(revert)
+    assert.equal(restored.status,200)
+    assert.deepEqual(restored.body.style,{id,version:6,name:'Renamed',values})
+    assert.equal((await history()).body.history[0].source,'restore')
+    assert.deepEqual((await history('&revision=5')).body.style.values,winner.values)
+    assert.deepEqual((await patch({...revert,version:6,revision:5})).body.style.values,winner.values)
+    assert.equal((await call(kit.GET,'GET',path)).body.kit.styles.find(s=>s.id===id).archived,undefined)
+  } finally {
+    fault=false;disabled=false;viewer=owner
+    if(historyType) await db.contentRevision.deleteMany({where:{entityType:historyType,entityId:1}})
+    if(original) await db.setting.update({where:{key},data:{value:original.value}})
+    else await db.setting.deleteMany({where:{key}})
+  }
+}
+
 async function main(){
   await liveGrid()
   const owner=await db.user.create({data:{email:stamp+'@invalid.test',name:'Owned designer',role:'ADMIN',passwordHash:'unused'}});ids.push(owner.id);viewer=owner
   const role=await db.role.create({data:{name:stamp,nameFa:'pages only',permissions:'dashboard.view,cms.pages'}})
   const editor=await db.user.create({data:{email:stamp+'-editor@invalid.test',role:'ADMIN',roleId:role.id,passwordHash:'unused'}});ids.push(editor.id)
+  await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1}}},{id:'inner',parentId:'outer'}]

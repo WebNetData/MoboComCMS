@@ -1,3 +1,6 @@
+import { readLinkedStyles, type LinkedStyle } from './builder-linked-styles'
+export { KIT_REF, colorValue } from './builder-color'
+
 // The builder's global kit: the brand colours, type and shapes every built page shares. Set once, read by every block
 // through CSS variables on the page's root, and by advanced style through `kit:cN` colours. As everywhere in the
 // builder, only listed choices and hex colours are stored, so the CSS written from them holds nothing a person typed.
@@ -13,6 +16,7 @@ export const KIT_BUTTONS = ['solid', 'gradient', 'glow', 'outline', 'glass'] as 
 
 export type KitColor = { id: KitColorId; name: string; hex: string }
 export type BuilderKit = {
+  styles?: LinkedStyle[]
   /** c1 is the main colour: it becomes the accent of every block on built pages. */
   colors: KitColor[]
   headingFont: typeof KIT_FONTS[number]; bodyFont: typeof KIT_FONTS[number]; headingWeight: typeof KIT_WEIGHTS[number]
@@ -43,18 +47,15 @@ export function validateKit(input: unknown): BuilderKit {
     const hex = typeof row.hex === 'string' && HEX.test(row.hex) ? row.hex.toLowerCase() : ''
     return [{ id, name: String(row.name ?? '').replace(/[<>{}]/g, '').trim().slice(0, 30), hex }]
   }).slice(0, KIT_COLOR_IDS.length)
+  const styles = readLinkedStyles(raw.styles)
   return {
+    ...(styles.length && { styles }),
     colors,
     headingFont: pick(raw.headingFont, KIT_FONTS, DEFAULT_KIT.headingFont), bodyFont: pick(raw.bodyFont, KIT_FONTS, DEFAULT_KIT.bodyFont),
     headingWeight: pick(typeof raw.headingWeight === 'string' ? Number(raw.headingWeight) : raw.headingWeight, KIT_WEIGHTS, DEFAULT_KIT.headingWeight),
     scale: pick(raw.scale, KIT_SCALES, DEFAULT_KIT.scale), radius: pick(raw.radius, KIT_RADII, DEFAULT_KIT.radius), buttons: pick(raw.buttons, KIT_BUTTONS, DEFAULT_KIT.buttons),
   }
 }
-
-/** A colour advanced style may hold: a hex code or a kit colour. */
-export const KIT_REF = /^kit:c[1-8]$/
-/** The CSS for a stored colour: a kit colour falls back to the accent when its slot is empty. */
-export const colorValue = (value: string) => (KIT_REF.test(value) ? `var(--bk-${value.slice(4)}, var(--primary))` : value)
 
 const FONT_STACK: Record<typeof KIT_FONTS[number], string> = {
   theme: '',

@@ -7,7 +7,7 @@ export type Box = { t: number; r: number; b: number; l: number }
 
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
-import { KIT_REF, colorValue } from './builder-kit'
+import { KIT_REF, colorValue } from './builder-color'
 import { animationCss, readTiming, onMotionDevices, type MotionTiming } from './builder-motion'
 
 export const HOVERS = ['lift', 'zoom', 'glow', 'dim', 'tilt', 'shine', 'ring', 'float', 'press', 'colorize'] as const
@@ -26,7 +26,20 @@ export const POINTERS = ['tilt', 'magnet', 'spotlight'] as const
 export const MOBILE_ALIGNS = ['start', 'center', 'end'] as const
 export const FONT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900] as const
 
+export const LINKED_STYLE_ID = /^(?:ls_[a-f0-9]{24}|preset_(?:card|title|panel))$/
+
+// Each group is one override. A solid local fill must also replace an inherited gradient.
+export const SHARED_GROUPS = [
+  ['bg', 'bg2', 'bgAngle'], ['color'], ['borderWidth', 'borderStyle', 'borderColor'],
+  ['radius'], ['shadow'], ['padding'], ['paddingT'], ['paddingM'],
+  ['fontSize'], ['fontSizeT'], ['fontSizeM'], ['fontWeight'], ['letterSpacing'], ['lineHeight'],
+] as const
+
+export type SharedField = typeof SHARED_GROUPS[number][0]
+
 export type AdvancedStyle = {
+  linkedStyle?: string
+  styleOff?: SharedField[]
   /** Outside and inside spacing in px (margins may be negative to overlap), and their phone values. */
   margin?: Box; padding?: Box; marginM?: Box; paddingM?: Box
   /** Tablet values (768–1024px). */
@@ -97,6 +110,12 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   if (!input || typeof input !== 'object' || Array.isArray(input)) return undefined
   const raw = input as Record<string, unknown>, out: AdvancedStyle = {}
   const set = <K extends keyof AdvancedStyle>(key: K, value: AdvancedStyle[K] | null, skip?: AdvancedStyle[K]) => { if (value !== null && value !== undefined && value !== skip) out[key] = value }
+  if (typeof raw.linkedStyle === 'string' && LINKED_STYLE_ID.test(raw.linkedStyle)) out.linkedStyle = raw.linkedStyle
+  if (out.linkedStyle && Array.isArray(raw.styleOff)) {
+    const off = raw.styleOff
+    const keys = SHARED_GROUPS.map(group => group[0]).filter(key => off.includes(key))
+    if (keys.length) out.styleOff = keys
+  }
   set('margin', box(raw.margin, -300, 400)); set('padding', box(raw.padding, 0, 400))
   set('marginM', box(raw.marginM, -300, 400)); set('paddingM', box(raw.paddingM, 0, 400))
   set('marginT', box(raw.marginT, -300, 400)); set('paddingT', box(raw.paddingT, 0, 400)); set('fontSizeT', size(raw.fontSizeT, 8, 200)); set('alignT', pick(raw.alignT, MOBILE_ALIGNS))
