@@ -178,6 +178,74 @@ test('grid pin rows, columns and heights are resolved independently on each scre
   ])
 })
 
+test('grid track widths survive validation in a column and its nested grid', () => {
+  const { readLayout } = load('src/modules/site/domain/builder-layout')
+  const trackLayout = {
+    dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 2 },
+    widths: { desktop: [375, 250, 375], tablet: [420, 580], mobile: [550, 450] },
+  }
+  const nestedLayout = {
+    dir: 'grid', tracks: { desktop: 2, tablet: 2, mobile: 1 },
+    widths: { desktop: [300, 700], tablet: [650, 350] },
+  }
+  const widget = w('text', { html: '<p>Nested card</p>' })
+  widget.containerId = 'grid-nested'
+  const column = col([widget])
+  column.layout = trackLayout
+  column.containers = [{ id: 'grid-nested', layout: nestedLayout }]
+  const design = validateBuilderDoc(doc([sec([column])]))
+  const saved = design.sections[0].columns[0]
+  assert.deepEqual(saved.layout, readLayout(trackLayout))
+  assert.deepEqual(saved.layout.widths, trackLayout.widths)
+  assert.deepEqual(saved.containers[0].layout, readLayout(nestedLayout))
+  assert.deepEqual(saved.containers[0].layout.widths, nestedLayout.widths)
+  assert.equal(saved.widgets[0].containerId, 'grid-nested')
+  assert.deepEqual(validateBuilderDoc(JSON.parse(JSON.stringify(design))), design)
+})
+
+test('grid track widths reject unsafe values per device and omit equal defaults', () => {
+  const { readLayout } = load('src/modules/site/domain/builder-layout')
+  const { equalWidths } = load('src/modules/site/domain/builder-tracks')
+  const layout = { dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 2 } }
+  const mobile = [520, 480]
+  for (const invalid of [[500, 500], [400, 400, 199], [39, 460, 501], [333.5, 333, 333.5], ['333', 333, 334], [NaN, 500, 500]]) {
+    assert.deepEqual(readLayout({ ...layout, widths: { desktop: invalid, tablet: equalWidths(2), mobile } }).widths, { mobile })
+  }
+  assert.equal(readLayout({ ...layout, widths: { desktop: equalWidths(3), tablet: equalWidths(2) } }).widths, undefined)
+  assert.equal(readLayout({ ...layout, tracks: { ...layout.tracks, mobile: 1 }, widths: { mobile: [1000] } }).widths, undefined)
+  assert.equal(readLayout({ ...layout, dir: 'row', widths: { mobile } }).widths, undefined)
+})
+
+test('grid track dividers resize only adjacent tracks and clamp to the minimum', () => {
+  const { equalWidths, moveDivider } = load('src/modules/site/domain/builder-tracks')
+  for (const count of [2, 3, 7, 12]) {
+    const equal = equalWidths(count)
+    assert.equal(equal.length, count)
+    assert.equal(equal.reduce((sum, width) => sum + width, 0), 1000)
+    assert.equal(Math.max(...equal) - Math.min(...equal) <= 1, true)
+    assert(equal.every(width => Number.isInteger(width) && width >= 50))
+  }
+  const widths = [350, 200, 300, 150]
+  assert.deepEqual(moveDivider(widths, 1, 80), [350, 280, 220, 150])
+  assert.deepEqual(moveDivider(widths, 1, 1000), [350, 450, 50, 150])
+  assert.deepEqual(moveDivider(widths, 1, -1000), [350, 50, 450, 150])
+  assert.deepEqual(widths, [350, 200, 300, 150])
+})
+
+test('grid track numeric sizing keeps requested values with bounded redistribution', () => {
+  const { setTrackWidth } = load('src/modules/site/domain/builder-tracks')
+  const widths = [50, 400, 200, 350]
+  for (const [index, raw, expected] of [[1, 450, 450], [0, 147, 147], [3, 49, 50], [2, 900, 850]]) {
+    const result = setTrackWidth(widths, index, raw)
+    assert.equal(result.length, widths.length)
+    assert.equal(result[index], expected)
+    assert.equal(result.reduce((sum, width) => sum + width, 0), 1000)
+    assert(result.every(width => Number.isInteger(width) && width >= 50))
+  }
+  assert.deepEqual(setTrackWidth(widths, 2, 900), [50, 50, 850, 50])
+  assert.deepEqual(widths, [50, 400, 200, 350])
+})
+
 test('grid navigation isolates instances and native route filters and clamps untrusted requests', () => {
   const {gridHeader,gridRequest,gridLocation,nativeFilterKeys,alternateCard}=load('src/modules/site/domain/builder-grid')
   assert.deepEqual([0,1,2,3,4,5,6].filter(index=>alternateCard(index,'3')),[0,3,6])

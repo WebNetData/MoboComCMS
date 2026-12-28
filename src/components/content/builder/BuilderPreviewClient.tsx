@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { createGridPreview, type GridPreview } from './grid-preview'
 
 /**
  * Runs inside the builder's live-preview iframe (/builder-preview/<pageId>).
@@ -17,6 +18,7 @@ import { useRouter } from 'next/navigation'
  */
 
 type Incoming =
+  | GridPreview
   | { source: 'happ-builder-editor'; type: 'motion'; pageId: string; reduced: boolean; replay?: boolean }
   | { source: 'happ-builder-editor'; type: 'refresh'; pageId: string }
   | { source: 'happ-builder-editor'; type: 'select'; sectionId?: string | null; columnId?: string | null; widgetId?: string | null }
@@ -268,10 +270,16 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     // Remove only generated builder motion. A paused entrance could hide its content.
     let replayFrame = 0
     // ---- messages from the editor ----
+    const sizing = createGridPreview(doc, safeId)
+    window.addEventListener('resize', sizing.clear)
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== window.parent) return
       const data = event.data as Incoming | null
       if (!data || data.source !== 'happ-builder-editor') return
+      if (data.type === 'grid-preview') {
+        if (data.pageId === pageId) sizing.apply(data)
+        return
+      }
       if (data.type === 'motion') {
         if (data.pageId !== pageId || typeof data.reduced !== 'boolean') return
         cancelAnimationFrame(replayFrame)
@@ -282,7 +290,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         })
         return
       }
-      if (data.type === 'refresh') { if (data.pageId === pageId) router.refresh(); return }
+      if (data.type === 'refresh') { if (data.pageId === pageId) { sizing.clear(); router.refresh() } return }
       if (data.type === 'select') {
         selected = { sectionId: safeId(data.sectionId), columnId: safeId(data.columnId), widgetId: safeId(data.widgetId) }
         applySelection(true)
@@ -338,6 +346,8 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       doc.removeEventListener('dragend', onDragEnd, true)
       doc.removeEventListener('keydown', onKey, true)
       window.removeEventListener('message', onMessage)
+      window.removeEventListener('resize', sizing.clear)
+      sizing.clear()
       clearDrag()
     }
   }, [pageId, empty.fa, empty.en, router])

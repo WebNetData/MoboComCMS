@@ -1,14 +1,23 @@
 ## Visual studio continuation — 2026-12-28
 
-Work in .mobocom/perf-platform-1748, feat/studio-grid-placement-1748, based on e5fde0b2 (#681 merged).
-Active 5c51429565cb8319b16ac23fd259fdee71f8377e496317fc22f60b2280c01545. No pending candidate.
-Next add per-device resizable grid tracks for columns and nested groups.
-Check PR state first. Run `git grep -n -E "ColumnTracks|trackStyle|readLayout|bl-d" -- src/app/admin/builder src/components/content/builder src/modules/site/domain/builder-layout.ts`.
-Expected var/studio-grid-tracks-browser.json on the retained port 3000 app.
+Work in .mobocom/perf-platform-1748, feat/studio-grid-placement-1748 (#682).
+Active 7ad49f8925eceb7da8813e28a9deea9cbfafa613a8d879244fced2a47ffa5a9f. No pending candidate.
+Next allow a sample search term and section/category choice in archive and
+search template previews. Keep public routes, owner rules and assignments intact.
+Check PR state first. Run `git grep -n -E "templateTypeOf|meta.type|previewUrl|frameSrc" -- src/app/builder-preview src/app/admin/builder/editor.tsx src/modules/site/server/builder-preview-admin.ts`.
+Expected var/studio-preview-samples-browser.json on the retained port 3000 app.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Grid widths by device — 2026-12-28
+
+See var/studio-grid-tracks-browser.json and VISUAL_SITE_STUDIO.md.
+Passed authenticated drag, device synchronization, cancellation, nested
+sizing and six widths. 75 focused cases, PostgreSQL visual-studio and
+builder-history, TypeScript, architecture, security and diff passed. Doctor
+12 advisories and no errors. Only generated tsconfig.json differed.
 
 ## Grid placement by device — 2026-12-28
 

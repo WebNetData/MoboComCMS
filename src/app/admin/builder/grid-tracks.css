@@ -1,0 +1,51 @@
+.bld-track-sizing {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  min-inline-size: 0;
+  gap: .65rem;
+  margin: 0;
+  padding: .6rem 0 0;
+  border: 0;
+}
+.bld-track-sizing legend { padding: 0; font-weight: 600; }
+.bld-track-sizing small { line-height: 1.8; }
+.bld-track-sizing .bld-adv-device { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0; }
+.bld-track-sizing .bld-adv-device button { color: inherit; text-align: center; }
+.bld-track-sizing .bld-adv-device button.is-on { font-weight: 700; box-shadow: inset 0 0 0 1px var(--primary); }
+.bld-track-scroll { overflow-x: auto; padding-block: 4px; }
+.bld-track-bar {
+  position: relative;
+  display: flex;
+  block-size: 56px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  background: color-mix(in srgb,var(--primary) 8%,transparent);
+  user-select: none;
+  direction: inherit;
+}
+.bld-track-bar > span { display: grid; place-items: center; font-variant-numeric: tabular-nums; min-inline-size: 0; }
+.bld-track-bar > span:nth-child(even) { background: color-mix(in srgb,var(--primary) 10%,transparent); }
+.bld-track-handle {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 28px;
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+.bld-track-handle::before { content: ''; block-size: 100%; inline-size: 2px; background: var(--primary); }
+.bld-track-handle::after {
+  content: '';
+  position: absolute;
+  inline-size: 9px;
+  block-size: 24px;
+  border-radius: 8px;
+  border: 2px solid var(--card);
+  background: currentColor;
+}
+.bld-track-handle:hover::after, .bld-track-handle:focus-visible::after { background: var(--primary); }
+.bld-track-handle:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; border-radius: 8px; }
+.bld-track-inputs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(88px,100%),1fr)); gap: .6rem; }
+.bld-track-inputs label { display: grid; min-inline-size: 0; gap: .25rem; font-size: .85rem; }
+.bld-track-inputs input { inline-size: 100%; min-inline-size: 0; padding-inline: .5rem; }

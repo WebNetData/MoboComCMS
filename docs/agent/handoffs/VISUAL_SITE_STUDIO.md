@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Adjustable grid widths — 2026-12-28
+
+The existing column and group layout accepts per-device widths in tenths
+of a percent. Arrays must match the track count, sum to 1000 and keep every
+track at or above 50. Invalid arrays fall back to equal widths on that device.
+The server emits fractions after gaps. The placement planner still works in
+track units. It is independent of the width ratios.
+
+The active grid device follows the live preview. The editor keeps pointer
+movement local until release. A guarded same-origin preview message carries
+numeric widths and scoped section, column and optional group IDs. The frame
+checks those IDs and the active device and refuses mismatched track counts.
+Transient sizing applies to one grid. Escape, capture loss, resize, refresh,
+teardown and expiry clear the override. Divider edits preserve neighboring
+totals and emit one undo step. Numeric input redistributes the remainder.
+Changing track count drops mismatched ratios for that device only.
+
+75 targeted cases, PostgreSQL visual-studio and builder-history, architecture,
+security, container TypeScript and diff checks passed. React Doctor reviewed
+six files without errors or skips and reported 12 advisories in editor.tsx.
+Of 6300 paths only the Next-generated tsconfig.json differed. Chromium on
+mobocom-app:3000 verified RTL drag in the frame and panel, Escape rollback,
+keyboard changes, undo/redo, percentage input, equalization, parent/child
+isolation, save/reopen, device selection sync and undo after a count change.
+Measured 40/30/30 on desktop, 64.5/35.5 on tablet and 55/45 on mobile at
+six widths, without overflow. Scoped axe passed on sizing controls.
+Receipt var/studio-grid-tracks-browser.json. Temporary data removed.
+Other engines, screen readers and physical touch remain open.
+
+Rollback by reverting the sizing change. Preserve revisions before using
+an older editor because it can drop the optional width arrays. No migration.
+
 ## Grid placement for blocks and groups — 2026-12-28
 
 The existing GridSpan now accepts optional device-specific start coordinates,

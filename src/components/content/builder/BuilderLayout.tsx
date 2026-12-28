@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { trackTemplate } from '@/modules/site/domain/builder-tracks'
 import { DEFAULT_TRACKS, DEFAULT_SPAN, gridItem, gridRows, planGrid, type ColumnLayout, type LayoutItem } from '@/modules/site/domain/builder-layout'
 import './builder-layout.css'
 
@@ -10,7 +11,11 @@ export function flowClass(layout?: ColumnLayout) {
 export function trackStyle(layout?: ColumnLayout): CSSProperties | undefined {
   if (layout?.dir !== 'grid') return
   const tracks = layout.tracks || DEFAULT_TRACKS
-  return { '--bl-d': tracks.desktop, '--bl-t': tracks.tablet, '--bl-m': tracks.mobile } as CSSProperties
+  return {
+    '--bl-d': trackTemplate(tracks.desktop, layout.widths?.desktop),
+    '--bl-t': trackTemplate(tracks.tablet, layout.widths?.tablet),
+    '--bl-m': trackTemplate(tracks.mobile, layout.widths?.mobile),
+  } as CSSProperties
 }
 
 function gridStyles(items: LayoutItem[], layout?: ColumnLayout) {

@@ -3,9 +3,10 @@
 import type { BuilderColumn, BuilderWidget } from '@/modules/site/domain/builder'
 import {
   COLUMN_GAPS, CONTAINER_TONES, DEFAULT_LAYOUT, DEFAULT_SPAN, DEFAULT_TRACKS, GRID_LIMITS, MAX_CONTAINERS, MAX_DEPTH,
-  canNest, containerChain, type ColumnLayout, type GridSpan, type LayoutContainer, type Tracks,
+  canNest, containerChain, readLayout, type ColumnLayout, type GridSpan, type LayoutContainer, type Tracks,
 } from '@/modules/site/domain/builder-layout'
 import { assignContainer, editContainer, unwrapContainer, wrapWidget } from './container-edits'
+import GridTrackFields from './GridTrackFields'
 import GridPlacementFields from './GridPlacementFields'
 import './layout-inspector.css'
 
@@ -33,10 +34,13 @@ function TrackFields({ L, tracks, max = GRID_LIMITS, title, change }: {
   </fieldset>
 }
 
-export function ColumnTracks({ layout, L, change }: { layout: ColumnLayout; L: Translate; change: (layout: ColumnLayout) => void }) {
+export function ColumnTracks({ layout, L, change, groupId }: { layout: ColumnLayout; groupId?: string; L: Translate; change: (layout: ColumnLayout) => void }) {
   if (layout.dir !== 'grid') return null
-  return <TrackFields L={L} title={L('Grid columns', 'ستون‌های شبکه')} tracks={layout.tracks || DEFAULT_TRACKS}
-    change={tracks => change({ ...layout, tracks })} />
+  return <>
+    <TrackFields L={L} title={L('Grid columns', 'ستون‌های شبکه')} tracks={layout.tracks || DEFAULT_TRACKS}
+      change={tracks => change(readLayout({ ...layout, tracks }))} />
+    <GridTrackFields layout={layout} groupId={groupId} L={L} change={change} />
+  </>
 }
 
 function Spans({ parent, target, column, L, change }: {
@@ -78,7 +82,7 @@ function ContainerFields({ column, group, L, change }: { column: BuilderColumn; 
         <option value="grid">{L('Grid','شبکه')}</option>
       </select>
     </label>
-    <ColumnTracks layout={layout} L={L} change={layout => set({ layout })} />
+    <ColumnTracks layout={layout} groupId={group.id} L={L} change={layout => set({ layout })} />
     {layout.dir === 'row' && <label className="sa-check">
       <input type="checkbox" checked={layout.wrap} onChange={e => flow({ wrap: e.target.checked })} />
       {L('Wrap blocks','رفتن به خط بعد')}

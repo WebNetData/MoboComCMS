@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, type KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
+import { useGridDevice } from './grid-preview'
 import type { BuilderColumn, BuilderWidget } from '@/modules/site/domain/builder'
 import {
   DEFAULT_SPAN, MAX_GRID_START, MAX_ROW_SPAN, gridItem, layoutItems, planGrid, readSpan,
@@ -71,7 +72,7 @@ function PositionMap({ columns, cells, index, start, change, L }: {
 export default function GridPlacementFields({ column, target, tracks, L, change }: {
   column: BuilderColumn; target: Target; tracks: Tracks; L: Translate; change: (next: GridSpan) => void
 }) {
-  const [device, setDevice] = useState<Device>('desktop')
+  const { device, setDevice } = useGridDevice()
   const span = target.span ?? DEFAULT_SPAN
   const height = device === 'desktop' ? 'rows' : device === 'tablet' ? 'rowsT' : 'rowsM'
   const start = span.start?.[device]

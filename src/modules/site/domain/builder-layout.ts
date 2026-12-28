@@ -1,4 +1,5 @@
 import type { BuilderColumn, BuilderWidget } from './builder'
+import { readWidths, type TrackWidths } from './builder-tracks'
 
 export const COLUMN_ALIGNS = ['start', 'center', 'end', 'stretch'] as const
 export const COLUMN_DIRS = ['column', 'row', 'grid'] as const
@@ -20,6 +21,7 @@ export type ColumnLayout = {
   align: typeof COLUMN_ALIGNS[number]
   wrap: boolean
   tracks?: Tracks
+  widths?: TrackWidths
 }
 export const CONTAINER_TONES = ['none', 'outline', 'soft', 'accent'] as const
 export type LayoutContainer = {
@@ -105,10 +107,12 @@ export function planGrid(spans: (GridSpan | undefined)[], tracks: Tracks, device
 export function readLayout(value: unknown): ColumnLayout {
   const x = row(value)
   const dir = choice(x.dir, COLUMN_DIRS, 'column')
+  const counts = dir === 'grid' ? tracks(x.tracks, DEFAULT_TRACKS) : undefined
+  const widths = counts && readWidths(x.widths, counts)
   return {
     dir, gap: choice(x.gap, COLUMN_GAPS, 'md'), justify: choice(x.justify, COLUMN_JUSTIFY, 'start'),
     align: choice(x.align, COLUMN_ALIGNS, 'stretch'), wrap: x.wrap === true,
-    ...(dir === 'grid' ? { tracks: tracks(x.tracks, DEFAULT_TRACKS) } : {}),
+    ...(counts && { tracks: counts }), ...(widths && { widths }),
   }
 }
 
