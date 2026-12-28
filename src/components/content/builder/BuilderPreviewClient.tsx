@@ -102,7 +102,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const section = node.closest('[data-sid]')
       if (!widget && !column && !section) return
       // Only grouped content controls can switch panels while selecting its owning block.
-      const tab = node.closest('.br-tabs-list > button[type="button"][role="tab"], .br-fold-item > button[type="button"][aria-expanded], .br-deck-nav > button[type="button"][aria-controls]')
+      const tab = node.closest('.br-tabs-list > button[type="button"][role="tab"], .br-fold-item > button[type="button"][aria-expanded], .br-deck-nav > button[type="button"][aria-controls], .br-deck-pager > button[type="button"][aria-controls][data-deck-position]')
       if (!tab || node.closest('a, form')) {
         event.preventDefault()
         event.stopPropagation()

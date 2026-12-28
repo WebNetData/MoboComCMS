@@ -1,3 +1,4 @@
+import { deckFields, slideEffect } from './builder-deck'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
   COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
@@ -260,8 +261,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   'icon-box': { icon: { enum: BOX_ICONS }, title: TEXT(200), titleEn: TEXT(200), text: TEXT(1200), textEn: TEXT(1200), href: { url: 'link' }, layout: { enum: ['top', 'side'] } },
   tabs: {
     presentation: { enum: ['tabs', 'accordion', 'slides'] }, label: TEXT(120), labelEn: TEXT(120), items: { json: TAB_LIMIT },
-    slidesD: { enum: ['1', '2', '3', '4'] }, slidesT: { enum: ['1', '2', '3'] }, slidesM: { enum: ['1', '2'] },
-    swipe: { enum: ['on', 'off'] },
+    ...deckFields,
   },
   testimonials: { title: TEXT(300), titleEn: TEXT(300), items: { json: 12 } },
   counters: { items: { json: 8 } },
@@ -302,6 +302,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (typeof value === 'string') out[key] = value.slice(0, 600)
     }
     if (type === 'tabs') {
+      if (!slideEffect(out.slideEffect)) delete out.slideEffect
       if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true

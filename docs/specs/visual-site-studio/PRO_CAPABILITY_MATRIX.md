@@ -49,10 +49,10 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The manager supports 26 destinations. Nine landings, six framed sections, six detail types, dashboard, account, a shared archive, search and missing pages. The last three preview actual owner content. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. Offer direct selection of a preview category and a sample search term. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing, device-specific sticky positioning. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups can use a grid with responsive spans. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints, explicit row starts, resizable grid tracks, container-aware sizing. |
 | Motion | Element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-device suppression, live replay and a reduced-motion preview. | Sequence several elements together, motion paths, individually selectable device ranges per effect, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides have directional swipe and per-device visible counts. | Dynamic point content, separate hover interactions, inline nested editing, per-slide transitions, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, persistent query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
@@ -106,14 +106,20 @@ appearance until the editor chooses which fields to reset.
 3. Use Left and Right in the tab list or on slide controls. They follow
    reading direction. Home and End reach the limits. In an accordion, Up
    and Down move focus. Enter or Space opens or closes the focused item.
-   Slide controls wrap. Slides do not advance automatically.
+   Slide controls wrap by default. Slides do not advance automatically.
    Choose how many panels appear together on desktop (1–4), tablet (1–3)
    and phone (1–2). The active panel appears first, followed by the next
    entries in reading order. An entry never appears twice in one window.
-   A horizontal swipe on the panel advances one item in reading direction.
+   A horizontal swipe follows the configured step in reading direction.
    Disable swipe to keep navigation on the buttons and keyboard only.
    Forms, links, media controls and nested scrolling regions keep their input.
-4. Links to removed designs fall back to authored text. Code, components,
+4. Open **Advanced slide settings** to choose spacing, dots or numbers,
+   and a step of one to four. Steps never skip a full visible group. Turn off
+   looping to stop at the last full group. Pick a fade, slide or zoom and
+   a duration (150–900 ms). Each entry can inherit, disable or override the
+   effect when it becomes the leading panel. Initial display and reduced
+   motion stay still. The default adds no animation or position buttons.
+5. Links to removed designs fall back to authored text. Code, components,
    page slots, post layouts, cycles and incompatible descendants are excluded.
    Public rendering also checks visibility and limits repeated content.
    Items in closed panels can still load data. Visibility is not access control.
@@ -152,6 +158,19 @@ appearance until the editor chooses which fields to reset.
 4. Save and reopen. The numbered caption remains the default. Changing
    modes preserves valid labels and icons while only the displayed label
    contributes to extracted text. No raw HTML or remote icon source is used.
+
+## Sticky edges by device
+
+1. Select the section, column or block. Open **Advanced** and choose
+   **Desktop**. Under **Scroll and pointer**, choose a top or bottom edge.
+   Allow enough distance for the site header or toolbar.
+2. Select **Tablet** or **Phone** in the same panel. Each starts with the
+   desktop setting. Choose an edge or **Off** to override it. A blank distance
+   uses the desktop distance. An explicit zero fits the element to the edge.
+   To restore full inheritance, clear the distance and select **Use desktop**.
+3. Scroll the preview. The element stays inside its parent. A short column
+   or group may have no space for movement. Place a bottom-pinned block
+   after the longer content it should accompany.
 
 ## Motion timing
 
