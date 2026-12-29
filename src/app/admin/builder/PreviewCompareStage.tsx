@@ -66,8 +66,8 @@ function Divider({ reveal, change }: { reveal: number; change: (value: number) =
   </>
 }
 
-function CompareAttempt({ savedSrc, draftSrc, width, L, retry }: {
-  savedSrc: string; draftSrc: string; width: number; L: L; retry: () => void
+function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
+  savedSrc: string; draftSrc: string; draftLabel?: string; width: number; L: L; retry: () => void
 }) {
   const [reveal, setReveal] = useState(50)
   const [frameStates, setFrameStates] = useState<Record<Side, FrameState>>({ saved: 'loading', draft: 'loading' })
@@ -146,7 +146,7 @@ function CompareAttempt({ savedSrc, draftSrc, width, L, retry }: {
           {L('Split', 'مقایسه')}
         </button>
         <button type="button" disabled={phase !== 'ready'} onClick={() => setReveal(0)} aria-pressed={reveal === 0}>
-          {L('Draft', 'پیش‌نویس')}
+          {draftLabel ?? L('Draft', 'پیش‌نویس')}
         </button>
       </div>
       <label className="bld-compare-reveal">
@@ -165,7 +165,8 @@ function CompareAttempt({ savedSrc, draftSrc, width, L, retry }: {
         </div>
         <div className="bld-compare-frame-layer" aria-hidden="true" inert style={{ clipPath: `inset(0 0 0 ${reveal}%)` }}>
           <iframe ref={draft} src={allowedSource(draftSrc, 'draft')} style={frameStyle} tabIndex={-1}
-            title={L('Draft preview', 'پیش‌نمایش پیش‌نویس')} data-preview-compare-frame="draft"
+            title={draftLabel ? L(`Preview of ${draftLabel}`, `پیش‌نمایش ${draftLabel}`) : L('Draft preview', 'پیش‌نمایش پیش‌نویس')}
+            data-preview-compare-frame="draft"
             onLoad={event => complete('draft', event.currentTarget)} />
         </div>
         {phase === 'ready' && <>
@@ -191,7 +192,7 @@ function CompareAttempt({ savedSrc, draftSrc, width, L, retry }: {
   </section>
 }
 
-export default function PreviewCompareStage(props: { savedSrc: string; draftSrc: string; width: number; L: L }) {
+export default function PreviewCompareStage(props: { savedSrc: string; draftSrc: string; draftLabel?: string; width: number; L: L }) {
   const [attempt, setAttempt] = useState(0)
   return <CompareAttempt key={attempt} {...props} retry={() => setAttempt(value => value + 1)} />
 }

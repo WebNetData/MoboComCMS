@@ -24,6 +24,7 @@ function countBlocks(section: BuilderSection) {
 type CompareProps = Pick<Props, 'local' | 'remote' | 'L' | 'busy' | 'onMerge' | 'layoutName'>
 type Difference = ReturnType<typeof draftMergeOptions>[number]
 type Field = Difference['fields'][number]
+type Setting = NonNullable<Difference['settings']>[number]
 type L = Props['L']
 const noChoices: DraftChoice[] = []
 const fieldLabels: Record<string, [string, string]> = {
@@ -35,8 +36,21 @@ const fieldLabels: Record<string, [string, string]> = {
   style: ['Base appearance', 'ظاهر پایه'], adv: ['Advanced appearance', 'ظاهر پیشرفته'], display: ['Visibility rules', 'شرط‌های نمایش'],
 }
 
+const settingLabels: Record<string, [string, string]> = {
+  background: ['Background', 'پس‌زمینه'],
+  spacing: ['Spacing and alignment', 'فاصله‌گذاری و ترازبندی'],
+  width: ['Width', 'عرض'],
+  mobile: ['Stacking on mobile', 'ترتیب ستون‌ها در موبایل'],
+  hideOn: ['Device visibility', 'نمایش در دستگاه‌ها'],
+  adv: ['Advanced appearance', 'ظاهر پیشرفته'],
+  display: ['Visibility rules', 'شرط‌های نمایش'],
+  anchor: ['Section anchor', 'لنگر بخش'],
+  layout: ['Block layout', 'چیدمان بلوک‌ها'],
+}
+
 function isChoice(left: DraftChoice, right: DraftChoice) {
-  return left.sectionId === right.sectionId && left.widgetId === right.widgetId && left.key === right.key
+  return left.sectionId === right.sectionId && left.widgetId === right.widgetId &&
+    left.scope === right.scope && left.columnId === right.columnId && left.key === right.key
 }
 
 function fieldLabel({ widgetType, position, key }: Field, L: L) {
@@ -46,6 +60,14 @@ function fieldLabel({ widgetType, position, key }: Field, L: L) {
   return `${reference} ${position.toLocaleString(L('en-US', 'fa-IR'))} · ${field}`
 }
 
+function settingLabel({ scope, position, key }: Setting, L: L) {
+  const label = scope === 'column' && key === 'width' ? L('Relative width', 'عرض نسبی')
+    : Object.hasOwn(settingLabels, key) ? L(...settingLabels[key]) : key
+  const target = scope === 'section' ? L('Section', 'بخش')
+    : `${L('Column', 'ستون')} ${position.toLocaleString(L('en-US', 'fa-IR'))}`
+  return `${target} · ${label}`
+}
+
 function SectionChoices({ change, choices, choose, disabled, L }: {
   change: Difference
   choices: DraftChoice[]
@@ -53,7 +75,8 @@ function SectionChoices({ change, choices, choose, disabled, L }: {
   disabled: boolean
   L: L
 }) {
-  const { section, state, position, fields } = change
+  const { section, state, position, fields, settings } = change
+  const fieldCount = fields.length + (settings?.length ?? 0)
   const labels = {
     local: L('Only in my draft', 'فقط در پیش‌نویس من'),
     remote: L('Only in the saved version', 'فقط در نسخهٔ ذخیره‌شده'),
@@ -80,9 +103,21 @@ function SectionChoices({ change, choices, choose, disabled, L }: {
         onChange={event => choose(whole, event.currentTarget.checked)} />
       <span>{action}</span>
     </label>}
-    {state === 'changed' && fields.length > 0 && <details className="bld-draft-fields">
-      <summary data-draft-merge="fields">{L('Choose individual fields', 'انتخاب فیلدهای جداگانه')} · {format(fields.length)}</summary>
+    {state === 'changed' && fieldCount > 0 && <details className="bld-draft-fields">
+      <summary data-draft-merge="fields">{L('Choose individual fields', 'انتخاب فیلدهای جداگانه')} · {format(fieldCount)}</summary>
       <div>
+        {settings?.map(item => {
+          const choice = { sectionId: section.id, scope: item.scope, columnId: item.columnId, key: item.key }
+          const label = settingLabel(item, L)
+          return <label key={`setting:${item.scope}:${item.columnId ?? ''}:${item.key}`} className="bld-draft-choice">
+            <input type="checkbox" data-draft-merge="setting" data-draft-section={section.id}
+              data-draft-scope={item.scope} data-draft-column={item.columnId} data-draft-key={item.key}
+              checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen}
+              aria-label={`${title}, ${label}`}
+              onChange={event => choose(choice, event.currentTarget.checked)} />
+            <span>{label}</span>
+          </label>
+        })}
         {fields.map(item => {
           const choice = { sectionId: section.id, widgetId: item.widgetId, key: item.key }
           const label = fieldLabel(item, L)
@@ -111,8 +146,9 @@ function useDraftChoices(local: BuilderDoc, remote: BuilderDoc) {
   const merged = useMemo(() => canMerge && (choices.length || layout.length)
     ? mergeBuilderDraft(local, remote, choices, layout) : null, [canMerge, local, remote, choices, layout])
   const choose = (choice: DraftChoice, checked: boolean) => {
+    const whole = isChoice(choice, { sectionId: choice.sectionId })
     const remaining = choices.filter(picked => !isChoice(picked, choice) &&
-      !(checked && !choice.widgetId && picked.sectionId === choice.sectionId))
+      !(checked && whole && picked.sectionId === choice.sectionId))
     setPicked({ local, remote, layout, choices: checked ? [...remaining, choice] : remaining })
   }
   const chooseLayout = (key: DraftLayoutField, checked: boolean) => {

@@ -1,4 +1,5 @@
 import { validateBuilderDoc, type BuilderDoc, type BuilderSection, type BuilderWidget } from './builder'
+import { changedSettings, applySetting } from './builder-merge-settings'
 
 const layoutFields = ['header', 'footer', 'postStyle'] as const
 export type DraftLayoutField = typeof layoutFields[number]
@@ -11,13 +12,14 @@ export function draftLayoutOptions(local: BuilderDoc, remote: BuilderDoc) {
   })
 }
 
-export type DraftChoice = { sectionId: string; widgetId?: string; key?: string }
+export type DraftChoice = { sectionId: string; widgetId?: string; key?: string; scope?: 'section' | 'column'; columnId?: string }
 type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string }
 type Difference = {
   state: 'local' | 'remote' | 'changed' | 'moved'
   section: BuilderSection
   position: number
   fields: Field[]
+  settings?: ReturnType<typeof changedSettings>
 }
 
 // A selected value includes both languages, its dynamic source and its decorations.
@@ -64,7 +66,7 @@ export function draftMergeOptions(local: BuilderDoc, remote: BuilderDoc) {
     const position = index + 1
     if (!saved) return changes.push({ state: 'local', section, position, fields: [] })
     const moved = shared[commonIndex++]?.id !== section.id
-    if (different(section, saved)) changes.push({ state: 'changed', section, position, fields: changedFields(section, saved) })
+    if (different(section, saved)) changes.push({ state: 'changed', section, position, fields: changedFields(section, saved), settings: changedSettings(section, saved, position) })
     else if (moved) changes.push({ state: 'moved', section, position, fields: [] })
   })
   remote.sections.forEach((section, index) => {
@@ -100,11 +102,22 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
   const allowed = new Map(draftMergeOptions(local, remote).map(row => [row.section.id, row]))
   const whole = new Set<string>()
   const fields: DraftChoice[] = []
+  const settings: { sectionId: string; item: ReturnType<typeof changedSettings>[number] }[] = []
+  const seen = new Set<string>()
   for (const choice of choices) {
     const { sectionId, widgetId, key } = choice
     const row = allowed.get(sectionId)
     if (!row || row.state === 'moved') return null
-    if (widgetId === undefined && key === undefined) whole.add(sectionId)
+    const id = JSON.stringify([sectionId, choice.scope, choice.columnId, widgetId, key])
+    if (seen.has(id)) return null
+    seen.add(id)
+    if (choice.scope !== undefined) {
+      const item = row.settings?.find(entry => entry.scope === choice.scope
+        && entry.columnId === choice.columnId && entry.key === key)
+      if (!item || widgetId !== undefined) return null
+      settings.push({ sectionId, item })
+    } else if (choice.columnId !== undefined) return null
+    else if (widgetId === undefined && key === undefined) whole.add(sectionId)
     else if (row.fields.some(field => field.widgetId === widgetId && field.key === key)) fields.push(choice)
     else return null
   }
@@ -122,9 +135,14 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const at = next ? sections.findIndex(s => s.id === next.id) : sections.length
     sections.splice(at, 0, section)
   })
-  const anchors = sections.map(section => section.anchor).filter(Boolean)
-  if (new Set(anchors).size !== anchors.length) return null
   const draft = structuredClone({ ...local, sections })
+  for (const { sectionId, item } of settings) {
+    const from = saved.get(sectionId)
+    const to = draft.sections.find(section => section.id === sectionId)
+    if (!from || !to || whole.has(sectionId) || !applySetting(to, from, item)) return null
+  }
+  const anchors = draft.sections.map(section => section.anchor).filter(Boolean)
+  if (new Set(anchors).size !== anchors.length) return null
   if (layout.length) {
     const settings = draft.layout ?? { header: 'default', footer: 'default' }
     for (const key of layout) {
@@ -148,6 +166,18 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const checked = validateBuilderDoc(draft)
     // Do not accept a malformed reference that validation would silently replace.
     if (layout.some(key => checked.layout?.[key] !== draft.layout?.[key])) return null
+    const checkedSettings = new Map<string, ReturnType<typeof changedSettings>>()
+    for (const { sectionId, item } of settings) {
+      let changes = checkedSettings.get(sectionId)
+      if (!changes) {
+        const before = draft.sections.find(section => section.id === sectionId)
+        const after = checked.sections.find(section => section.id === sectionId)
+        if (!before || !after) return null
+        changes = changedSettings(before, after, item.position)
+        checkedSettings.set(sectionId, changes)
+      }
+      if (changes.some(entry => entry.scope === item.scope && entry.key === item.key && entry.columnId === item.columnId)) return null
+    }
     return draft
   } catch {
     return null

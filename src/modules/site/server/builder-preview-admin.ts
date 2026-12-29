@@ -3,7 +3,11 @@ import { availableDetails } from './preview-samples'
 import { selectDetail } from '../domain/preview-samples'
 import { db } from '@/platform/database/prisma'
 import { parsePermissions, hasPermission } from '@/modules/identity/rbac'
-import { BUILDER_PAGE_ID, getBuilderDoc, getBuilderDraft, readBuilderState, permFor } from '@/modules/site/server/builder'
+import { revisionSnapshot, RevisionError } from '@/modules/content/server/revisions'
+import {
+  BUILDER_PAGE_ID, builderHistoryType, builderVersionDoc, docUsesScripts,
+  getBuilderDoc, getBuilderDraft, readBuilderState, permFor,
+} from '@/modules/site/server/builder'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { templateTypeOf, type ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
@@ -47,10 +51,27 @@ export async function resolvePreviewDoc(pageId: string, editorId: number, savedO
 /** A comparison is tied to both snapshots. Never fall back to another editor's
  * draft, the latest shared revision or an identical saved frame on a mismatch. */
 export async function resolveComparisonDoc(
-  pageId: string, editorId: number, side: unknown, revision: unknown, version: unknown,
+  pageId: string, editorId: number, side: unknown, revision: unknown, version: unknown, historyVersion?: unknown,
 ) {
-  if ((side !== 'saved' && side !== 'draft') || typeof revision !== 'string' || typeof version !== 'string'
-    || !revision || !version || !validPreviewPageId(pageId) || !Number.isSafeInteger(editorId) || editorId <= 0) return null
+  if ((side !== 'saved' && side !== 'draft') || typeof revision !== 'string' || !revision
+    || !validPreviewPageId(pageId) || !Number.isSafeInteger(editorId) || editorId <= 0) return null
+  if (historyVersion !== undefined) {
+    if (version !== undefined || typeof historyVersion !== 'string' || !/^[1-9]\d{0,9}$/.test(historyVersion)
+      || Number(historyVersion) > 2147483647) return null
+    try {
+      const [saved, snapshot] = await Promise.all([
+        readBuilderState(pageId), revisionSnapshot(builderHistoryType(pageId), 1, Number(historyVersion)),
+      ])
+      if (saved.revision !== revision) return null
+      const historical = builderVersionDoc(snapshot)
+      if (docUsesScripts(historical)) return null
+      return { doc: side === 'saved' ? saved.doc : historical, side }
+    } catch (error) {
+      if (error instanceof RevisionError) return null
+      throw error
+    }
+  }
+  if (typeof version !== 'string' || !version) return null
   const [saved, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, editorId)])
   if (!draft.present || draft.legacy || !draft.doc || draft.version !== version
     || saved.revision !== revision || draft.baseRevision !== revision) return null

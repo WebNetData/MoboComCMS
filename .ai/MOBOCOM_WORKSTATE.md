@@ -1,11 +1,50 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-preview-compare-1748 on cfd88cd6.
-Active 140e3221b12bc5f45eb26d7d0ea6ae19db80c8ba59b8e518c9c36693f18ecff8.
-Pending none. Next inspect `git grep -n builderHistory -- src/modules/site src/app/admin/builder`
-for read-only historical comparison. Receipt for the current design
-var/studio-compare-browser.json from `node var/studio-compare-browser.cjs`.
-Independent fallback `node scripts/check-architecture.mjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-history-compare-1748.
+Active b4722477aecf83964c12d3da17eaf422a54f285ba1e0eadf1d6f1a55698408e2.
+Pending none. Next inspect responsive grid behavior with
+`git grep -n planGrid -- src/components/content/builder src/modules/site/domain`
+for optional container-specific breakpoints. Current receipts
+var/studio-history-browser.json and var/studio-settings-browser.json.
+Independent fallback `node --test scripts/builder-merge.test.cjs`.
+
+## Compare earlier layouts and recover individual settings — 2026-12-29
+
+The editor can compare the current saved design with an earlier dated
+layout even when there is no private draft. Selecting history requests
+the existing permission-scoped version list. Choosing a version renders
+two private frames with the same sample. Both check the saved digest,
+page ID and archived revision. No historical layout is restored by this
+action. Current linked styles, templates and dynamic content still apply.
+Layouts with advanced code are unavailable as a historical comparison.
+
+After an edit conflict, choose saved section background, spacing and
+alignment, width, stacking, visibility, advanced styling, display rules
+or anchor. For a matching column, choose its relative width, layout,
+advanced styling or display rules. Stable IDs preserve local order,
+children and unrelated edits. Whole-section replacement clears its
+individual choices. Changes go into the private draft and still require
+an explicit save. Duplicate anchors and invalid selections are rejected.
+
+The nine focused merge tests, connected PostgreSQL visual-studio and
+builder-history, TypeScript and architecture checks passed. React Doctor
+reviewed five files with zero errors and 16 warnings, including frame
+sandboxing, editor effects and component complexity.
+
+On mobocom-app at localhost:3000 Chromium compared two earlier layouts
+and a draft, verified the titles, keyboard and pointer controls, restored
+focus, rejected stale and anonymous requests, retried list and frame
+errors and synchronized scrolling at 1440, 820 and 390 pixels. Scoped
+axe found no issues in dialog controls. Embedded content, native devices
+and other browser engines remain outside this evidence.
+
+Two signed-in editors verified private recovery, combinations of saved
+settings and individual text, whole-section exclusivity, undo, redo, a
+second 409 conflict and an explicit save. At 1440 and 390 pixels the
+recovery panel showed no overflow and scoped axe reported no violations.
+Both temporary templates and test accounts were removed. Revert the
+patch to return to draft-only comparison and previous recovery options.
+No migration, published design or live default was changed.
 
 ## Compare a saved design with a private draft — 2026-12-29
 
