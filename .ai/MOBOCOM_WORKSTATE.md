@@ -1,14 +1,49 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-forum-scopes-1748.
-Active 09a6f265cd833271d9f6ad75582c01fa033a5c126459448e8438f53a08e9bf00.
-Pending none. Next support a specific Forum category or tag design
-alongside its general default, preserving owner visibility, moderation and
-the existing general-only rules for unrelated browse surfaces. Inspect
-`rg -n "isBrowseSurface|surfaceCondition|entryId|قالب فهرست" src/modules/site/domain/theme-templates.ts src/app/admin/theme-builder src/modules/site/server/builder-surfaces.ts`.
-Extend the authorized site-identity-homepages check and reuse
-var/studio-forum-scoped-browser.cjs for var/studio-forum-exact-browser.json.
-Independent fallback add masks to hero, gallery and carousel artwork.
+Active ad497d9d36e8726b4f00947bbbebd70996c2b231a7270ce8251b20e4588569e1.
+Pending none. Next extend the shared mask inspector to hero artwork,
+gallery and carousel images, preserving controls, labels and lightboxes.
+Check the latest merge before choosing the implementation branch. Start
+with `rg -n "MaskFields|imageProps|br-hero-art|br-slide|br-gallery" src/app/admin/builder/inspector.tsx src/components/content/builder/BuilderRenderer.tsx`.
+Reuse var/studio-mask-browser.cjs for var/studio-artwork-browser.json.
+Independent fallback inspect reusable style transfer and mask inheritance.
+
+## Individual Forum category and tag overrides — 2026-12-30
+
+Open **قالب‌ساز → شرط نمایش** for a separate category or tag template.
+Change the general rule to **یک دسته** or **یک برچسب** and choose a public
+match by name. The rule tester accepts the same selection. Explicit
+matches take precedence over the general design. Exclusions keep their
+existing precedence. The public route supplies the stable ID after
+checking public visibility. Forum access checks and personal feeds remain
+with the original owner. Other browse surfaces still reject item rules.
+
+The picker searches up to 40 results at a time, independently of the
+preview sample window. Manager cards resolve up to 200 referenced IDs per
+scope to public names and fall back to IDs. Template search includes those
+names. Public choices are rechecked on rule changes and activation.
+
+- Both focused destination tests and the connected site-identity-homepages
+  PostgreSQL check passed. Covered forbidden publication, general and
+  item-specific selection with lower numeric priority, clearing the
+  general template, restoring it and disabling the override, excluded
+  previews, invalid and stale public targets, and public label removal.
+- Authenticated Chromium on mobocom-app:3000 checked private drafts against
+  15 categories and eight tags. Search, empty results, selection retention,
+  saving and reopening, label chips, template lookup, rule tester selection
+  and reset, matched and mismatched previews passed. No overflow in the
+  rules dialog at 1440 for categories or 390 for tags. Scoped axe passed
+  on the dialog and probe picker. Temporary fixtures were removed.
+  Local receipt var/studio-forum-exact-browser.json.
+- TypeScript and architecture passed. React Doctor completed six files with
+  zero errors and 13 warnings including complexity and dialog handling.
+  Only the existing tsconfig.json differed among 6425 checked runtime files.
+
+No live activation on the shared site, physical devices or other browsers
+tested. No migration. Unpublish the override to use the general design.
+Export scoped templates before reverting the code. Older versions cannot
+read item-specific rules on listing templates.
 
 ## Separate Forum category and tag designs — 2026-12-30
 

@@ -1,7 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { isBrowseSurface, isForumScope } from '../domain/builder-surfaces'
+import { isBrowseSurface, isForumScope, type ForumScope } from '../domain/builder-surfaces'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -33,21 +33,39 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
   return (await availableArchives(meta)).map(({ key, section, fa, en }) => ({ key, section, fa, en }))
 }
 
+/** Use the same guest-visible set for rules, preview and validation. Explicit
+ * IDs are queried separately so they remain selectable beyond the first page. */
+export async function forumScopeSamples(surface: ForumScope, filter: {
+  ids?: number[]; exclude?: number[]; query?: string
+} = {}) {
+  if (!await isModuleEnabled('forum') || (await closedSectionPlugins()).has('forum')) return []
+  const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
+  if (surface === 'browse-forum-tag') {
+    const { publicForumTagRows } = await import('@/modules/forum/server/seo-sources')
+    const query = filter.query?.replace(/^#/, '').toLowerCase()
+    const rows = await publicForumTagRows(0, limit, { ...filter, query })
+    return rows.map(({ id, name }) => ({ id, title: '#' + name, slug: name }))
+  }
+  const { visibleCategories } = await import('@/modules/forum/server/forum')
+  const { GUEST } = await import('@/modules/forum/domain/community')
+  const query = filter.query?.toLowerCase()
+  return (await visibleCategories(GUEST))
+    .filter(row => (!filter.ids || filter.ids.includes(row.id)) && !filter.exclude?.includes(row.id)
+      && (!query || row.title.toLowerCase().includes(query) || row.slug.toLowerCase().includes(query)))
+    .slice(0, limit).map(({ id, title, slug }) => ({ id, title, slug }))
+}
+
 export async function availableDetails(meta: ThemeTemplateMeta) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
-  // Examples use guest visibility, even for staff. Re-query the same bounded
-  // selection on preview so an arbitrary or stale ID cannot select a private list.
   if (meta.type === 'surface' && isForumScope(surface)) {
-    if (!await isModuleEnabled('forum') || (await closedSectionPlugins()).has('forum')) return []
-    if (surface === 'browse-forum-tag') {
-      const { publicForumTagRows } = await import('@/modules/forum/server/seo-sources')
-      const rows = await publicForumTagRows(0, 40)
-      return rows.map(({ id, name }) => ({ id, title: '#' + name, slug: name }))
-    }
-    const { visibleCategories } = await import('@/modules/forum/server/forum')
-    const { GUEST } = await import('@/modules/forum/domain/community')
-    return (await visibleCategories(GUEST)).slice(0, 40).map(({ id, title, slug }) => ({ id, title, slug }))
+    const { exact, general, excluded } = detailSampleRules(meta.conditions)
+    const [specific, remaining] = await Promise.all([
+      exact.length ? forumScopeSamples(surface, { ids: exact }) : [],
+      general ? forumScopeSamples(surface, { exclude: [...excluded, ...exact] }) : [],
+    ])
+    const byId = new Map(specific.map(item => [item.id, item]))
+    return [...exact.flatMap(id => byId.get(id) ?? []), ...remaining].slice(0, 40)
   }
   if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
   const plugin = surface === 'content-page' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]

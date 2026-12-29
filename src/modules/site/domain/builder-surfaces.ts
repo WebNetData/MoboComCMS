@@ -41,7 +41,8 @@ export function isForumBrowse(value: unknown): value is Extract<BrowseSurface, `
   return isBrowseSurface(value) && BROWSE_PAGES[value].section === 'forum'
 }
 
-export function isForumScope(value: unknown): value is 'browse-forum-category' | 'browse-forum-tag' {
+export type ForumScope = 'browse-forum-category' | 'browse-forum-tag'
+export function isForumScope(value: unknown): value is ForumScope {
   return value === 'browse-forum-category' || value === 'browse-forum-tag'
 }
 

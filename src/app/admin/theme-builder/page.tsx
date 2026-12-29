@@ -1,13 +1,15 @@
 'use client'
 
+import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import TemplateProbe from './TemplateProbe'
+import ForumScopePicker from './ForumScopePicker'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, isBrowseSurface, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, isForumScope, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -15,7 +17,7 @@ import {
 
 type Category = { id: number; name: string; nameEn: string; parentId: number | null; slug: string }
 type Preset = { id: string; fa: string; en: string; descFa: string; descEn: string; sections: number }
-type Payload = { templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
+type Payload = { ruleLabels?: Record<string, string>; templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
 type L = (en: string, fa: string) => string
 const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
 
@@ -73,7 +75,7 @@ export default function ThemeBuilderPage() {
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/theme-templates', { cache: 'no-store' })
+    const response = await fetch('/api/admin/theme-templates?forumLabels=1', { cache: 'no-store' })
     const body = await response.json().catch(() => null)
     if (response.ok) { setData(body); setError('') } else setError(body?.error || L('Could not load templates.', 'بارگذاری قالب‌ها ممکن نشد.'))
   }, [L])
@@ -114,8 +116,18 @@ export default function ThemeBuilderPage() {
   }
 
   const templates = (data?.templates || []).filter(entry => entry.type !== 'single-post' || entry.generation === 1)
-  const words = query.trim().toLowerCase().split(/s+/).filter(Boolean)
-  const found = templates.filter((entry) => words.every((word) => [entry.name, entry.nameEn || '', entry.placement.slug].join(' ').toLowerCase().includes(word)) && (!status || entry.status === status))
+  const words = discoveryTerms(query)
+  function targetName(meta: ThemeTemplateMeta, target: string) {
+    if (isForumScope(meta.surface)) {
+      if (target === 'all') return SURFACE_LABELS[meta.surface]
+      const name = data?.ruleLabels?.[meta.surface + ':' + target]
+      if (name) return name
+    }
+    return describeTarget(target, fa, names)
+  }
+  const found = templates.filter(entry => (!status || entry.status === status) && matchesDiscovery(words,
+    entry.name, entry.nameEn, entry.placement.slug, entry.surface && SURFACE_LABELS[entry.surface],
+    ...entry.conditions.map(rule => targetName(entry, rule.target))))
   const shown = filter === 'all' ? found : found.filter((entry) => entry.type === filter)
   const count = (value: number) => value.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const published = (type: ThemeTemplateType) => templates.filter((entry) => entry.type === type && entry.status === 'published')
@@ -197,7 +209,7 @@ export default function ThemeBuilderPage() {
               {meta.type === 'page'
                 ? <span className={`tb-chip${meta.placement.kind === 'none' ? ' is-muted' : ''}`}>{meta.placement.kind === 'none' ? L('Not placed', 'بدون جایگاه') : meta.placement.kind === 'home' ? L('Home page', 'صفحه اصلی') : meta.placement.kind === 'blog' ? L('Journal landing', 'صفحه اصلی مجله') : meta.placement.kind === 'shop' ? L('Shop landing', 'صفحه فروشگاه') : <span dir="ltr">/{meta.placement.slug}</span>}</span>
                 : meta.conditions.length
-                  ? meta.conditions.map((rule) => <span className={`tb-chip${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={rule.mode + rule.target}>{rule.mode === 'exclude' ? '− ' : ''}{describeTarget(rule.target, fa, names)}</span>)
+                  ? meta.conditions.map((rule) => <span className={`tb-chip${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={rule.mode + rule.target}>{rule.mode === 'exclude' ? '− ' : ''}{targetName(meta, rule.target)}</span>)
                   : <span className="tb-chip is-muted">{L('No display rules — never shown automatically', 'بدون شرط — خودکار نمایش داده نمی‌شود')}</span>}
               {meta.sticky && <span className="tb-chip">{L('Sticky', 'چسبان')}</span>}
             </div>
@@ -312,8 +324,10 @@ function fromDraft(rule: RuleDraft): ConditionRule | null {
 }
 
 function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean; meta: ThemeTemplateMeta; data: Payload; onClose: () => void; onSave: (body: Record<string, unknown>) => Promise<void> }) {
-  const browse = meta.type === 'surface' && isBrowseSurface(meta.surface)
+  const scope = isForumScope(meta.surface) ? meta.surface : undefined
+  const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
+  const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !rule.value)
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
@@ -321,6 +335,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
+  if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
@@ -335,6 +350,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
 
   const valueField = (rule: RuleDraft, index: number) => {
     const set = (value: string) => setRules((list) => list.map((entry, i) => (i === index ? { ...entry, value } : entry)))
+    if (scope && rule.kind === 'entry') {
+      return <ForumScopePicker surface={scope} value={rule.value} fa={fa} onChange={set} />
+    }
     if (['entry', 'post-id', 'product-id'].includes(rule.kind)) return <input className="input" aria-label="شناسهٔ مورد" type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
     if (rule.kind === 'post-category') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
       <option value="">{L('Choose a category', 'انتخاب دسته')}</option>
@@ -420,14 +438,17 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{browse
+        <p className="muted text-sm">{scope
+          ? L('Choose one public category or tag to override the general layout. Exclusions take precedence. Subforums have their own rules.',
+            'برای طرح اختصاصی، یک دسته یا برچسب عمومی انتخاب کنید. استثناها اولویت دارند و زیرانجمن‌ها شرط جداگانه دارند.')
+          : browse
           ? L('This rule covers the selected browse page, including its filtered results.', 'این شرط برای کل صفحهٔ مرور انتخاب‌شده و نتایج فیلترشدهٔ آن است.')
           : L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
       </>}
 
       <footer className="tb-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose}>{L('Cancel', 'انصراف')}</button>
-        <button type="button" className="btn btn-primary" disabled={saving || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
       </footer>
     </div>
   </div>

@@ -85,6 +85,15 @@
 .tb-url .input{border:0;border-radius:0;flex:1;min-inline-size:0}
 .tb-note{margin:0;font-size:.82rem;color:#ffd98a}
 .tb-rule-list{display:grid;gap:.5rem}
+.tb-forum-picker{display:grid;min-inline-size:0;gap:.375rem}
+.tb-forum-picker :is(input,select){min-inline-size:0;inline-size:100%;min-block-size:44px}
+.tb-forum-picker small:empty{display:none}
+.tb-rule:has(.tb-forum-picker){grid-template-columns:130px minmax(0,1fr) minmax(0,1.5fr) auto}
+@media(max-width:640px){
+  .tb-rule:has(.tb-forum-picker){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tb-rule .tb-forum-picker{grid-column:1/-1}
+  .tb-rule:has(.tb-forum-picker) .tb-danger{grid-column:2;justify-self:end}
+}
 .tb-rule{display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1fr) auto;gap:.45rem;align-items:center;padding:.5rem;border-radius:14px;border:1px solid var(--border,#29445f);background:var(--bg-soft,#152b43)}
 .tb-rule.is-exclude{border-color:#ff8b8b55}
 @media(max-width:640px){.tb-rule{grid-template-columns:1fr 1fr}.tb-card{grid-template-columns:64px minmax(0,1fr)}}

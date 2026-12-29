@@ -23,7 +23,7 @@ const TITLES: Record<TopicFilter, string> = { latest: 'آخرین موضوع‌�
 const EMPTY: Partial<Record<TopicFilter, string>> = { unread: 'همه‌چیز را خوانده‌اید 🎉', new: 'موضوع تازه‌ای برای شما نیست.', bookmarks: 'هنوز پیامی نشان نکرده‌اید. روی 🔖 زیر هر پیام بزنید.', mine: 'هنوز موضوع یا پاسخی ننوشته‌اید.', unanswered: 'همهٔ موضوع‌ها پاسخ گرفته‌اند.' }
 
 /** Shared page for every topic list: global filters, a category, or a tag. */
-export default async function TopicListPage({ filter = 'latest', categorySlug, tag, period, page, preview }: { filter?: TopicFilter; categorySlug?: string; tag?: string; period?: TopPeriod; page?: number; preview?: BuilderPreview }) {
+export default async function TopicListPage({ filter = 'latest', categorySlug, tag, publicScopeId, period, page, preview }: { filter?: TopicFilter; categorySlug?: string; tag?: string; publicScopeId?: number; period?: TopPeriod; page?: number; preview?: BuilderPreview }) {
   const viewer = await getForumViewer()
   const data = await topicList({ viewer, filter, categorySlug, tag, period, page })
   if (!data) notFound()
@@ -51,8 +51,8 @@ export default async function TopicListPage({ filter = 'latest', categorySlug, t
   const listing = (() => {
     if (filter !== data.filter ||
       (filter !== 'latest' && filter !== 'top' && filter !== 'unanswered' && filter !== 'solved')) return
-    if (category) return browseDesign('browse-forum-category', category.title, preview, base)
-    if (tag) return browseDesign('browse-forum-tag', '#' + tag, preview, base)
+    if (category) return browseDesign('browse-forum-category', category.title, preview, base, publicScopeId === category.id ? category.id : 0)
+    if (tag) return browseDesign('browse-forum-tag', '#' + tag, preview, base, publicScopeId)
     return browseDesign(`browse-forum-${filter}`, TITLES[filter], preview)
   })()
   const navKey: ForumNavKey = category || tag ? '' : (data.filter === 'new' ? 'new' : data.filter)

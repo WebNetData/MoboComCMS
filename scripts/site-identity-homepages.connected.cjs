@@ -140,6 +140,7 @@ try{
  }
  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
  const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
+ const themeApi=load('src/modules/site/server/http/theme/templates.ts')
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)
@@ -161,14 +162,58 @@ try{
    const meta=await templates.getThemeTemplate(id)
    const options=await detailOptions(meta)
    const key='entry:'+(byTag?tags[0].id:forumCategory.id)
+   const optionId=Number(key.slice(6))
+   const lookup=async(query,selected='')=>{
+    const params=new URLSearchParams({forumScope:scope,q:query,selected})
+    const res=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+params))
+    assert.equal(res.status,200)
+    return (await res.json()).options
+   }
+   const ruleLabels=async()=> (await (await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?forumLabels=1'))).json()).ruleLabels
+   assert.deepEqual((await lookup(byTag?'#'+tags[0].name:stamp)).map(row=>row.id),[optionId])
+   assert.deepEqual((await lookup('nomatch'+stamp,String(optionId))).map(row=>row.id),[optionId])
+   const custom=await surfaceDraft(scope)
+   const change=async(body,status=200)=>{
+    const res=await themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+     headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({id:custom,...body})}))
+    assert.equal(res.status,status,await res.clone().text())
+   }
+   const conditions=[{mode:'include',target:key}]
+   await change({status:'published',conditions},403)
+   perms.add('forum.moderate')
+   await select(scope,id)
+   await change({status:'published',conditions,priority:-50})
+   assert.equal((await ruleLabels())[scope+':'+key],byTag?'#'+tags[0].name:stamp)
+   assert.equal((await resolveSurfaceTemplate(scope,optionId)).meta.id,custom)
+   assert.equal((await resolveSurfaceTemplate(scope,0)).meta.id,id)
+   assert.equal((await resolveSurfaceTemplate(scope,optionId+1000)).meta.id,id)
+   assert.deepEqual((await detailOptions(await templates.getThemeTemplate(custom))).map(row=>row.key),[key])
+   await select(scope,null)
+   assert.equal((await resolveSurfaceTemplate(scope,optionId)).meta.id,custom)
+   assert.equal(await resolveSurfaceTemplate(scope,0),null)
+   await select(scope,id)
+   await change({status:'draft'})
+   assert.equal((await resolveSurfaceTemplate(scope,optionId)).meta.id,id)
+   await change({conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]})
+   assert.equal((await resolvePreviewTarget(custom,key)).sample,null)
+   await change({conditions})
+   await select(scope,null)
+   perms.delete('forum.moderate')
    assert(options.some(item=>item.key===key&&item.title===(byTag?'#'+tags[0].name:stamp)))
    assert.equal(options.find(item=>item.key===key).path,byTag?'/forum/tag/'+tags[0].name:'/forum/c/'+forumCategory.slug)
    assert.equal((await resolvePreviewTarget(id,key)).sample,byTag?tags[0].name:forumCategory.slug)
    for(const hidden of byTag?tags.slice(1):[vip]){
+    assert.deepEqual(await lookup('nomatch'+stamp,String(hidden.id)),[])
+    await change({conditions:[{mode:'include',target:'entry:'+hidden.id}]},400)
     assert(!options.some(item=>item.key==='entry:'+hidden.id))
     assert.equal((await resolvePreviewTarget(id,'entry:'+hidden.id)).sample,null)
    }
    await db.forumCategory.update({where:{id:forumCategory.id},data:{access:'MEMBERS'}})
+   assert.deepEqual(await detailOptions(await templates.getThemeTemplate(custom)),[])
+   assert.equal((await ruleLabels())[scope+':'+key],undefined)
+   perms.add('forum.moderate')
+   await change({status:'published'},400)
+   perms.delete('forum.moderate')
    assert.equal((await resolvePreviewTarget(id,key)).sample,null)
    await db.forumCategory.update({where:{id:forumCategory.id},data:{access:'PUBLIC'}})
   }
@@ -292,7 +337,6 @@ try{
  const match=async(type,extra={})=>(await templates.resolveThemeTemplate(type,{route:type,...extra}))?.meta.id
  assert.equal(await match('archive',{archiveOf:'posts',archiveCategoryIds:[17]}),category)
  assert.equal(await match('archive',{archiveOf:'products'}),archive)
- const themeApi=load('src/modules/site/server/http/theme/templates.ts')
  const scopedDraft=async(archiveTarget,status=200)=>{
   const response=await themeApi.POST(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'POST',
    headers:{Origin:'https://owned.test','Content-Type':'application/json'},
