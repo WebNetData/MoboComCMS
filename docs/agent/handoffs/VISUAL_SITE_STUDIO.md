@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Dynamic hotspot content — 2026-12-29
+
+The image and its alternative text now accept entry bindings. Each of up to
+24 markers has a separate title, description and link source, with text
+prefixes and suffixes. The renderer projects only permitted fields, retains
+manual localized values, and rejects unsafe bound addresses. These controls
+do not expand the loop-card allowlist. Accessible names include the ordinal
+so that points bound to the same title remain distinguishable. In live view
+the selected widget's sampled cover travels over the existing same-origin
+frame channel to the placement tool. Sample content is never stored.
+The combined builder suite exposed an extra leading space in the CSS output
+for scroll-only tracks. Removed the redundant separator without changing
+the motion rules or relaxing the assertion.
+
+Passed 66 builder tests, connected visual-studio and builder-history,
+architecture and full container TypeScript including the preceding map
+change. React Doctor reviewed eight files without skips or errors. It
+reported 19 warnings across editor, inspector and image points for
+complexity, effects, fetch handling, labels and index keys.
+
+Authenticated Chromium on mobocom-app:3000 switched two real article
+samples, matched the loaded placement image URLs to the live covers,
+verified independent bindings and undo, then saved and reread the manual
+values, coordinates, marker and original slots. The test permitted local
+media with a fixture fallback. It does not prove external image delivery.
+No scoped axe violations, panel overflow or uncaught errors. An earlier
+run blocked all images and got the unavailable branch. The final run
+required a decoded image. Test account and draft removed. Receipt
+var/studio-hotspot-data-browser.json. To revert content changes, clear
+the point and image bindings. Older readers use the manual fields.
+
 ## Custom page frames — 2026-12-29
 
 The 31st destination frames CMS pages at /p/[slug]. Use the main content

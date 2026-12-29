@@ -803,7 +803,7 @@ function SlideSettings({ props, L, onProp }: {
   </>
 }
 
-function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
+function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const fields = FIELDS[widget.type] || []
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
@@ -833,7 +833,8 @@ function WidgetFields({ widget, pageId, L, onProp, onBusy }: { widget: BuilderWi
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
     if (field.kind === 'items') return <ItemsField key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
-      image={widget.props.src} presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
+      image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
+      presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
@@ -862,6 +863,7 @@ const visibilityOptions = (L: L) => <>
 </>
 
 type InspectorProps = {
+  pinCover?: string
   pageId: string
   doc: BuilderDoc
   sel: Sel | null
@@ -873,7 +875,7 @@ type InspectorProps = {
   onRemove: () => void
 }
 
-export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
+export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
   if (!sel) return <div className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('Select a section, column or block on the canvas.', 'یک بخش یا بلوک را روی بوم انتخاب کنید.')}</p></div>
 
   if (sel.kind === 'section') {
@@ -1015,6 +1017,7 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
       <DynamicFields key={'bindings-' + widget.id} widget={widget} L={L}
         onApply={(props, history = true) => onChange(patchWidget(doc, ref, { props }), sel, history)} />
       <WidgetFields
+        pinCover={pinCover}
         widget={widget}
         pageId={pageId}
         L={L}

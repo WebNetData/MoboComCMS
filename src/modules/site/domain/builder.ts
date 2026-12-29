@@ -1,5 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
-import { readBindings } from './builder-bindings'
+import { readBindings, readPointBindings } from './builder-bindings'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
   COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
@@ -308,7 +308,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true
     }
-    return type === 'hotspots' ? normalizePoint(out, BOX_ICONS) : out
+    return type === 'hotspots' ? normalizePoint(readPointBindings(out), BOX_ICONS) : out
   }))
 }
 

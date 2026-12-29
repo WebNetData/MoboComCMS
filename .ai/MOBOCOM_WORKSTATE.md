@@ -1,21 +1,29 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-content-pages-1748 based on cacad8e3.
-Active 5556f1d7db4db170e78f9729aa9d6534fc304e039c2cdd849c7efda4b10d4bf1. No pending candidate.
-First finish the custom page frame review if the branch is still unpushed.
-Run `git status -sb`, then stage the handoff and this workstate and review
-`git diff --cached --check`. Commit, push feat/studio-content-pages-1748
-and open against main using var/studio-content-pages-pr.md after #692.
-Next extend dynamic fields to the hotspot image, point titles, descriptions
-and links. Reuse typed binding sources and safe URL validation, retain the
-manual localized values, position and appearance when samples change.
-Inspect `git grep -n -E "normalizePoint|HotspotField|bindingTargets|case 'hotspots'" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
-Expected var/studio-hotspot-data-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-hotspot-data-1748 based on 0f49ef9f.
+Active 42c73f6b55d2d3b1a10760dc33f12a02593c9440533beabd820db64045c99693. No pending candidate.
+Next add optional hover and keyboard-focus disclosure for individual
+image hotspots. Keep existing manual activation as the default. Preserve
+touch and click operation, let visitors reach detail links without closing
+the card and support Escape without re-opening on restored focus.
+Inspect `git grep -n -E "PointAppearance|markerFor|function Pin|usePlacement|bri-detail" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
+Expected var/studio-hotspot-interaction-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-interactive.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Dynamic hotspot content — 2026-12-29
+
+Image and point bindings, placement sync and distinct accessible names.
+66 tests, PostgreSQL visual-studio and builder-history, architecture and
+full Docker TypeScript passed including #693. The parent Windows install
+has different Prisma types and missing CodeMirror packages. Doctor finished
+without errors, 19 warnings. Authenticated browser verified two samples,
+matching placement URLs, undo, manual fallback retention and scoped axe.
+See var/studio-hotspot-data-browser.json and VISUAL_SITE_STUDIO.md.
+Parity 6326 files except Next-generated tsconfig.json.
 
 ## Custom page frames — 2026-12-29
 

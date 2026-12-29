@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { WIDGET_TYPES, cloneSections, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
+import { WIDGET_TYPES, cloneSections, safeSrc, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
 import {
   addSection as addSectionOp, addWidget,
   insertSectionAt, insertSectionNear, insertSections, locateWidget, moveSection, moveSectionTo, moveWidget,
@@ -100,6 +100,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
   const [sample, setSample] = useState('')
+  const [pinCover, setPinCover] = useState<{ widgetId: string; sample: string; src: string } | null>(null)
   const templateKind = templateTypeOf(pageId)
   const baseFrame = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
   const frameSrc = sample ? baseFrame + '&' + new URLSearchParams({ sample }) : baseFrame
@@ -364,9 +365,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const data = event.data as {
         pageId?: string; source?: string; type?: string; sectionId?: string | null; columnId?: string | null; widgetId?: string | null
         fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number; parent?: string | null
-        widgetType?: string; columns?: number; key?: string; shift?: boolean
+        widgetType?: string; columns?: number; key?: string; shift?: boolean; sample?: string; cover?: string
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
+      if (data.type === 'pin-cover') {
+        const current = selRef.current
+        if (!data.cover) setPinCover(null)
+        else if (current?.kind === 'widget' && current.widgetId === data.widgetId && typeof data.sample === 'string'
+          && typeof data.cover === 'string' && data.cover.length <= 2048) {
+          setPinCover({ widgetId: current.widgetId, sample: data.sample, src: safeSrc(data.cover) })
+        }
+        return
+      }
       if (data.type === 'ready') {
         if (refreshPending.current) {
           // A write overtook the streamed HTML. Start a fresh document instead of
@@ -837,6 +847,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}
+        pinCover={view === 'live' && sel?.kind === 'widget' && pinCover?.widgetId === sel.widgetId && pinCover.sample === sample ? pinCover.src : undefined}
         onBusy={setUploading}
         onChange={onChange}
         onDuplicate={duplicateSelection}

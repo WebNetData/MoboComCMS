@@ -196,7 +196,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         return design.sections.map(section => renderSection(section, child, section.id, true))
       }
       const node = renderInteractiveBlock({ type: widget.type, props, fa: locale === 'fa', preview: !!ctx.preview,
-        images: itemsOf(props.items), safeHref, safeSrc, embedded })
+        images: itemsOf(props.items), values: ctx.values, safeHref, safeSrc, embedded })
       if (node) return frame(widget, ctx, node)
       return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'از پنل تنظیمات، تصویر یا قالب را انتخاب کنید' : 'Choose images or templates in the inspector'}</div>) : null
     }

@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { safeSrc, type JsonItem } from '@/modules/site/domain/builder'
 import { HOTSPOT_LIMIT, percentage, type Position } from '@/modules/site/domain/builder-hotspots'
+import DynamicFields from './DynamicFields'
 import HotspotCanvas, { type PinControls } from './HotspotCanvas'
 import PointAppearance from './PointAppearance'
 import './hotspot-field.css'
@@ -44,10 +45,15 @@ function Placement({ src, ...controls }: PinControls & { src: string }) {
   </>
 }
 
-function PointDetails({ item, L, patch }: { item: JsonItem; L: Props['L']; patch: (change: JsonItem, history?: boolean) => void }) {
+function PointDetails({ item, L, patch, replace }: {
+  item: JsonItem
+  L: Props['L']
+  patch: (change: JsonItem, history?: boolean) => void
+  replace: (next: JsonItem, history?: boolean) => void
+}) {
   const fields = [
-    ['title', L('Title', 'عنوان')], ['titleEn', L('Title (EN)', 'عنوان (EN)')],
-    ['text', L('Details', 'توضیح')], ['textEn', L('Details (EN)', 'توضیح (EN)')], ['href', L('Link', 'پیوند')],
+    ['title', L('Title (FA)', 'عنوان (فارسی)')], ['titleEn', L('Title (EN)', 'عنوان (انگلیسی)')],
+    ['text', L('Details (FA)', 'توضیح (فارسی)')], ['textEn', L('Details (EN)', 'توضیح (انگلیسی)')], ['href', L('Link', 'پیوند')],
   ]
   return <>
     <div className="bld-pin-pair">
@@ -63,8 +69,9 @@ function PointDetails({ item, L, patch }: { item: JsonItem; L: Props['L']; patch
       </label>)}
     </div>
     <PointAppearance item={item} L={L} patch={patch} />
+    <DynamicFields widget={{ type: 'hotspot-point', props: item }} L={L} onApply={replace} />
     {fields.map(([name, label]) => {
-      const props = { dir: name.endsWith('En') || name === 'href' ? 'ltr' : undefined, value: item[name] ?? '', maxLength: 600 }
+      const props = { 'data-pin-detail': name, dir: name.endsWith('En') || name === 'href' ? 'ltr' : undefined, value: item[name] ?? '', maxLength: 600 }
       return <label key={name} className="bld-item-row"><span>{label}</span>
         {name.startsWith('text')
           ? <textarea {...props} rows={2} onChange={event => patch({ [name]: event.currentTarget.value })} />
@@ -114,8 +121,9 @@ export default function HotspotField({ image, items, onChange, L }: Props) {
     <PointSelector {...controls} />
     <Placement src={safeSrc(image)} {...controls} />
     {item && <>
-      <PointDetails item={item} L={L} patch={(change, history = false) =>
-        onChange(items.map((row, i) => i === active ? { ...row, ...change } : row), history)} />
+      <PointDetails item={item} L={L}
+        patch={(change, history = false) => onChange(items.map((row, i) => i === active ? { ...row, ...change } : row), history)}
+        replace={(next, history = true) => onChange(items.map((row, i) => i === active ? next : row), history)} />
       <div className="bld-pin-actions">
         <button type="button" className="btn btn-ghost btn-sm" disabled={!active} onClick={() => move(-1)}>{L('Earlier', 'بالاتر')}</button>
         <button type="button" className="btn btn-ghost btn-sm" disabled={active === items.length - 1} onClick={() => move(1)}>{L('Later', 'پایین‌تر')}</button>
