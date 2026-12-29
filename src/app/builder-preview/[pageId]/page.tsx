@@ -11,7 +11,7 @@ import type { Metadata } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/modules/identity/auth'
 import {
-  canPreviewBuilder, resolvePreviewDoc, resolvePreviewTarget, validPreviewPageId,
+  canPreviewBuilder, resolveComparisonDoc, resolvePreviewDoc, resolvePreviewTarget, validPreviewPageId,
 } from '@/modules/site/server/builder-preview-admin'
 import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
@@ -71,7 +71,10 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 .bp-note{max-width:42rem;margin:4rem auto;padding:1.5rem;border:1px solid #29445f;border-radius:16px;background:#0d1d2e;color:#cfe4f7;font:15px/1.8 system-ui,sans-serif;text-align:center}
 `
 
-type PreviewParams = { savedOnly?: string; sample?: string | string[] }
+type PreviewParams = {
+  savedOnly?: string; sample?: string | string[]
+  compare?: string; baseRevision?: string; draftVersion?: string
+}
 
 export default async function BuilderPreviewRoute({ params, searchParams }: { params: Promise<{ pageId: string }>; searchParams: Promise<PreviewParams> }) {
   const [{ pageId }, session] = await Promise.all([params, getServerSession(authOptions)])
@@ -82,7 +85,22 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   if (!allowed) {
     body = <div className="bp-note">پیش‌نمایش در دسترس نیست — با حساب مدیر مجاز وارد شوید.<br />Preview unavailable — sign in with an authorized admin account.</div>
   } else {
-    body = await renderPreview(pageId, userId, await searchParams)
+    const query = await searchParams
+    if (query.compare !== undefined) {
+      const snapshot = await resolveComparisonDoc(pageId, userId, query.compare, query.baseRevision, query.draftVersion)
+      if (!snapshot) return <p>نسخه تغییر کرده یا در دسترس نیست. / Version changed or unavailable.</p>
+      const target = await resolvePreviewTarget(pageId, query.sample)
+      if (target.kind === 'missing') return <p>صفحه در دسترس نیست. / Page unavailable.</p>
+      return <>
+        <span hidden data-builder-comparison={snapshot.side} />
+        <style dangerouslySetInnerHTML={{ __html: PREVIEW_CSS }} />
+        {await renderPreview(pageId, snapshot.doc, target, query.sample)}
+      </>
+    }
+    const [doc, target] = await Promise.all([
+      resolvePreviewDoc(pageId, userId, query.savedOnly === '1'), resolvePreviewTarget(pageId, query.sample),
+    ])
+    body = await renderPreview(pageId, doc, target, query.sample)
   }
 
   return (
@@ -94,12 +112,14 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   )
 }
 
-async function renderPreview(pageId: string, userId: number, params: PreviewParams) {
+async function renderPreview(
+  pageId: string, doc: BuilderPreview['doc'], target: Awaited<ReturnType<typeof resolvePreviewTarget>>, sample: PreviewParams['sample'],
+) {
   let body
-  const [doc, target] = await Promise.all([resolvePreviewDoc(pageId, userId, params.savedOnly === '1'), resolvePreviewTarget(pageId, params.sample)])
+
   const preview: BuilderPreview = { pageId, doc }
   switch (target.kind) {
-    case 'template': return renderTemplate(pageId, doc, target, params.sample)
+    case 'template': return renderTemplate(pageId, doc, target, sample)
     case 'home':
       body = <HomeView preview={preview} />
       break
