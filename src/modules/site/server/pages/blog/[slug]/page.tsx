@@ -193,7 +193,9 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
     section: post.category ? (isFa ? post.category.name : post.category.nameEn || post.category.name) : undefined,
   })
   // The path of the article: home, the magazine, the category it is filed under with the categories above it, then the title.
-  const filedUnder = post.category ?? postCategories(post)[0] ?? null
+  const filedUnder = post.category ?? tagList[0] ?? null
+  const categoryName = (item: typeof tagList[number]) => isFa ? item.name : item.nameEn || item.name
+  const readingTime = `${readingMinutes(content)} ${t.minRead}`
   const categoryTrail: { id: number; slug: string; name: string; nameEn: string; parentId: number | null }[] = []
   for (let node: (typeof categoryTrail)[number] | null = filedUnder, depth = 0; node && depth < 4; depth += 1) {
     categoryTrail.unshift(node)
@@ -234,7 +236,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
         </span>
         <span className="jp-facts">
           <span className="jp-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg><time dateTime={post.publishedAt.toISOString()} className="num">{fmt(post.publishedAt)}</time></span>
-          <span className="jp-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>{readingMinutes(content)} {t.minRead}</span>
+          <span className="jp-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>{readingTime}</span>
           <span className="jp-fact"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>{post.views.toLocaleString(isFa ? 'fa-IR' : 'en-US')} {t.views}</span>
         </span>
         <JournalTextSize
@@ -465,7 +467,10 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
           </nav>
         )
         if (designDoc) return <main className="journal-post journal-post-custom" {...dress.attrs} style={Object.keys(dress.vars).length ? dress.vars as CSSProperties : undefined}>
-          {crumb}<BuilderRenderer doc={ensureContentSlot(designDoc)} locale={locale} preview={isPreview(preview)} entryValues={{title,excerpt:lead,cover:coverImage,author:authorName,date:fmt(post.publishedAt || post.createdAt),url:'/blog/'+post.slug}} slots={{ 'post-header':headerSlot,'post-cover':coverSlot,content:contentSlot,'post-footer':footerSlot }} context={builderContext} />
+          {crumb}<BuilderRenderer doc={ensureContentSlot(designDoc)} locale={locale} preview={isPreview(preview)} entryValues={{
+            title, excerpt: lead, cover: coverImage, author: authorName, date: fmt(post.publishedAt || post.createdAt), url: '/blog/'+post.slug,
+            category: filedUnder ? categoryName(filedUnder) : '', tags: tagList.map(categoryName).join(isFa ? '، ' : ', '), readingTime,
+          }} slots={{ 'post-header':headerSlot,'post-cover':coverSlot,content:contentSlot,'post-footer':footerSlot }} context={builderContext} />
         </main>
         return (
           <main className="journal-post journal-post-solo" {...dress.attrs} style={Object.keys(dress.vars).length ? dress.vars as CSSProperties : undefined}>

@@ -1,5 +1,5 @@
 import type { BuilderWidget, JsonItem } from './builder'
-import { DYNAMIC_FIELDS, type BuilderValues, type DynamicField } from './builder-surfaces'
+import { DYNAMIC_FIELDS, entryText, validSpecKey, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 const TARGETS = {
   hero: ['eyebrow', 'title', 'text', 'src', 'alt', 'label', 'href', 'secondaryLabel', 'secondaryHref'],
@@ -39,6 +39,8 @@ export function readBindings(type: BindingOwner['type'], input: Record<string, u
     const field = sourceFor(target, input)
     if (!field) continue
     props[target + 'Source'] = field
+    const key = input[target + 'SpecKey']
+    if (field === 'productSpec' && validSpecKey(key)) props[target + 'SpecKey'] = key
     if (field === 'cover' || field === 'url') continue
     for (const suffix of ['Before', 'After']) {
       const value = input[target + suffix]
@@ -52,7 +54,7 @@ export function readBindings(type: BindingOwner['type'], input: Record<string, u
 export function readPointBindings(point: JsonItem) {
   const clean = { ...point }
   for (const key of Object.keys(clean)) {
-    if (/(?:Source|Before|After)$/.test(key)) delete clean[key]
+    if (/(?:Source|Before|After|SpecKey)$/.test(key)) delete clean[key]
   }
   readBindings('hotspot-point', point, clean)
   return clean
@@ -64,6 +66,7 @@ export function setBinding(widget: BindingOwner, target: BindingTarget, source: 
   const field = bindingSources(target).find(value => value === source)
   if (field) next[target + 'Source'] = field
   else delete next[target + 'Source']
+  if (field !== 'productSpec') delete next[target + 'SpecKey']
   if (!field || field === 'cover' || field === 'url') {
     delete next[target + 'Before']
     delete next[target + 'After']
@@ -92,7 +95,7 @@ export function resolveBindings(widget: BindingOwner, values: BuilderValues | un
   for (const target of bindingTargets(widget.type)) {
     const field = sourceFor(target, props)
     if (!field) continue
-    const value = values[field]?.trim()
+    const value = entryText(values, field, props[target + 'SpecKey'])?.trim()
     if (!value) continue
     const address = field === 'cover' || field === 'url'
     const result = address ? entryAddress(value, safeSrc) : (props[target + 'Before'] || '') + value + (props[target + 'After'] || '')

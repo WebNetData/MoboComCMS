@@ -128,10 +128,24 @@ export const MEDIA_DYNAMIC_FIELDS = [
   'genre', 'duration', 'year', 'originalTitle', 'director', 'producer', 'country', 'language',
   'artist', 'album', 'trackCount', 'developer', 'publisher', 'platforms', 'version',
 ] as const
-export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS] as const
+export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec'] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
-export type BuilderValues = Partial<Record<DynamicField, string>>
-export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان همین محتوا', excerpt: 'توضیح کوتاه', cover: 'تصویر شاخص', url: 'نشانی محتوا', author: 'نویسنده یا سازنده', date: 'تاریخ', price: 'قیمت عمومی', kind: 'نوع محتوا', category: 'دستهٔ کارت',
+export type BuilderValues = Partial<Record<Exclude<DynamicField, 'productSpec'>, string>> & {
+  specifications?: Readonly<Record<string, string>>
+}
+
+export const validSpecKey = (key: unknown): key is string =>
+  typeof key === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(key)
+
+/** A specification key addresses only the public map projected by the product owner. */
+export function entryText(values: BuilderValues | undefined, field: DynamicField, key?: string) {
+  if (field !== 'productSpec') return values?.[field]
+  const specs = values?.specifications
+  return specs && validSpecKey(key) && Object.hasOwn(specs, key) ? specs[key] : undefined
+}
+
+export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان همین محتوا', excerpt: 'توضیح کوتاه', cover: 'تصویر شاخص', url: 'نشانی محتوا', author: 'نویسنده یا سازنده', date: 'تاریخ', price: 'قیمت عمومی', kind: 'نوع محتوا', category: 'دسته‌بندی',
+  brand: 'برند', tags: 'برچسب‌های مجله', readingTime: 'زمان مطالعه', productSpec: 'مشخصهٔ محصول',
   genre: 'ژانر', duration: 'مدت پخش', year: 'سال انتشار', originalTitle: 'عنوان اصلی', director: 'کارگردان',
   producer: 'تهیه‌کننده', country: 'کشور', language: 'زبان', artist: 'هنرمند', album: 'نام آلبوم',
   trackCount: 'تعداد قطعه‌ها', developer: 'سازنده', publisher: 'ناشر', platforms: 'پلتفرم‌ها', version: 'نسخه',

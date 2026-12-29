@@ -156,6 +156,42 @@ test('named queries follow shared defaults, retain local choices and fall back w
   assert.equal(linkQuery(block,next),block.props)
 })
 
+test('public product specification bindings use only configured non-variant values and exact keys', () => {
+  const { publicSpecifications } = load('src/modules/catalog/domain/public-specifications')
+  const { entryText } = load('src/modules/site/domain/builder-surfaces')
+  const { resolveBindings,setBinding } = load('src/modules/site/domain/builder-bindings')
+  const specs = ['screen_size','variant','empty','invalid','constructor','weight'].map(key=>({
+    key,label:'اندازه',labelEn:key==='screen_size'?'Screen':'',variant:key==='variant',
+  }))
+  const items = publicSpecifications(specs,{screen_size:'  6  ',variant:'Blue',old:'Old',empty:'  ',invalid:{},weight:'0'},false)
+  assert.deepEqual(items,[{key:'screen_size',label:'Screen',value:'6'},{key:'weight',label:'اندازه',value:'0'}])
+  const values = {specifications:Object.fromEntries(items.map(({key,value})=>[key,value]))}
+  const raw=doc([sec([col([
+    w('heading',{text:'Manual',textSource:'productSpec',textSpecKey:'screen_size',textAfter:' in'}),
+    w('dynamic-value',{field:'productSpec',specKey:'weight',fallback:'Fallback'}),
+    w('button',{hrefSource:'productSpec',hrefSpecKey:'weight',labelSource:'brand'}),
+  ])])])
+  const [heading,standalone,button]=raw.sections[0].columns[0].widgets
+  assert.equal(resolveBindings(heading,values,String).text,'6 in')
+  assert.equal(resolveBindings(heading,{},String).text,'Manual')
+  assert.equal(setBinding(heading,'text','brand').textSpecKey,undefined)
+  assert.equal(standalone.props.specKey,'weight')
+  assert.equal(button.props.hrefSource,undefined)
+  assert.equal(button.props.hrefSpecKey,undefined)
+  assert.equal(resolveBindings(button,{brand:'Brand'},String).label,'Brand')
+  for(const key of ['constructor','__proto__','weight.value','old','variant','missing'])assert.equal(entryText(values,'productSpec',key),undefined)
+  raw.sections[0].display={entry:{field:'productSpec',specKey:'weight',test:'present'}}
+  const visible=entry=>visibleDesign(validateBuilderDoc(raw),'fa',{},0,entry).sections.length
+  assert.equal(visible(values),1)
+  assert.equal(visible({}),0)
+  raw.sections[0].display.entry.test='missing'
+  assert.equal(visible({}),1)
+  delete raw.sections[0].display.entry.specKey
+  assert.equal(visible({}),0)
+  raw.sections[0].display.entry.specKey='a.b'
+  assert.throws(()=>validateBuilderDoc(raw),/Invalid specification key/)
+})
+
 test('media bindings accept public text only and preserve the manual fallback outside detail views', () => {
   const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')

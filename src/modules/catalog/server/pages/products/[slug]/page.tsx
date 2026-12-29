@@ -28,6 +28,7 @@ import ProductTabs from '@/components/ProductTabs'
 import ProductBundles from '@/components/store/ProductBundles'
 import ProductGallery from '@/components/ProductGallery'
 import DeviceCompatibilityLookup from '@/components/store/DeviceCompatibilityLookup'
+import { publicSpecifications } from '@/modules/catalog/domain/public-specifications'
 import { attributeFieldsForCategory, parseJson } from '@/modules/catalog/server/product-config'
 import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
@@ -299,7 +300,12 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
   const ownLayout = !editingTemplate && !!builderDoc && builderDoc.mode === 'builder' && PRODUCT_SLOT_TYPES.some(type => docHasSlotWidget(builderDoc, type))
   const layoutDoc = ownLayout ? builderDoc : templateDoc && templateDoc.mode === 'builder' ? templateDoc : null
   const chromeDoc = layoutDoc || builderDoc
-  const entryValues = { title: product.name, cover: product.image || '', url: `/products/${product.slug}`, kind: product.kind }
+  const specs = chromeDoc || isPreview(preview) ? publicSpecifications(fields, specificationValues, isFa) : []
+  const productFields = {
+    category: product.category?.name || '', brand: product.brand?.name || '',
+    specifications: Object.fromEntries(specs.map(({ key, value }) => [key, value])),
+  }
+  const entryValues = { title: product.name, cover: product.image || '', url: `/products/${product.slug}`, kind: product.kind, ...productFields }
   const breadcrumbsNode = <Crumbs items={[...trail, { label: name }]} />
   const ldNodes = <>
     {productLd && <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(productLd) }} />}
@@ -310,6 +316,9 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
       {!isPreview(preview) && <ManageBar title="مدیریت محصول" anyOf={['cms.products']} links={[{ href: `/admin/store/products/${product.id}`, label: 'ویرایش محصول' }, { href: '/admin/store/products', label: 'همهٔ محصولات' }]} />}
       <ThemeHeader context={renderContext} choice={chromeDoc?.layout?.header} theme={theme} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
       <SectionBarSlot section="shop" />
+      {isPreview(preview) && specs.length > 0 && <datalist data-bld-specs="">
+        {specs.map(spec => <option key={spec.key} value={spec.key} label={spec.label} />)}
+      </datalist>}
       <StoreThemeScope appearance={theme}>{layoutDoc ? (
         <main className="store-product-page store-product-built">
           <div className="br-container">{breadcrumbsNode}</div>
@@ -323,7 +332,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
             slots={slots}
           />
           {downloads && !docHasSlotWidget(layoutDoc, 'product-tabs') && <div className="br-container">{downloads}</div>}
-          {!ownLayout && builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} entryValues={entryValues} values={{}} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
+          {!ownLayout && builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} entryValues={entryValues} values={productFields} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
         </main>
       ) : (
         <main className="container sx-page sx-product store-product-page">
@@ -335,7 +344,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
           {tabsNode}
           <PromoSlot placement="content-bottom" />
           <ProductRail title="کالاهای مشابه" icon="box" products={related} more={product.category ? `/products?category=${encodeURIComponent(product.category.slug)}` : '/products'} />
-          {builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} entryValues={entryValues} values={{}} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
+          {builderDoc && <div className="store-product-builder"><BuilderRenderer doc={builderDoc} entryValues={entryValues} values={productFields} locale={locale} preview={isPreview(preview)} editable={ownEditable} context={builderContext} /></div>}
         </main>
       )}</StoreThemeScope>
       <ThemeFooter context={renderContext} choice={chromeDoc?.layout?.footer} locale={locale} navPages={navPages} builderContext={builderContext} preview={preview} />
