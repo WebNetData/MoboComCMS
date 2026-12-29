@@ -53,7 +53,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom motion breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
-| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
+| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. | Custom field bindings, taxonomies, multilingual fallback and real examples across the remaining surfaces. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
@@ -303,6 +303,25 @@ appearance until the editor chooses which fields to reset.
 
 Open scenarios include coordinating layers across separate sections and
 comparing motion performance on different devices.
+
+## Use media details in a template
+
+Open a detail template and choose a sample entry. In a supported text
+binding or the dynamic value widget, select a field from a media group.
+For example, bind a heading to Artist and add a prefix. Changing the
+sample updates the text. The prefix is only shown with a value. Supply
+manual text or a widget fallback for missing data.
+
+| Template | Available when present |
+| --- | --- |
+| Film or series | Genre, year, original title, duration, director, producer, country, language |
+| Track | Artist, album, genre, duration, language |
+| Album | Artist, album, genre, year, duration, number of tracks |
+| Game | Developer, publisher, platforms, version, genre |
+| Software | Developer, publisher, platforms, version |
+
+The groups are shared across templates. Fields outside the current entry
+use the fallback. They do not provide links, images or loop card data.
 
 ## Bind fields to the current entry
 

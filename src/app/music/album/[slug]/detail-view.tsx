@@ -58,7 +58,11 @@ export default async function AlbumPage({ params, preview }: Props) {
     image: album.cover || undefined,
   }
   return (
-    <MediaShell design={{ surface: 'album', entryId: album.id, preview, values: { title: name, cover: album.cover || '', excerpt: '', author: album.artist.name, url: designContentPath('album', album.slug, {artist:album.artist.slug}) } }} section="music" active="albums" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
+    <MediaShell design={{ surface: 'album', entryId: album.id, preview, values: {
+      title: name, cover: album.cover || '', excerpt: '', author: album.artist.name, url: designContentPath('album', album.slug, {artist:album.artist.slug}),
+      artist: artistName, album: name, genre: album.genre || '', year: album.year ? yr(album.year, fa) : '',
+      duration: total > 0 ? formatDuration(total) : '', trackCount: tracks.length.toLocaleString(fa ? 'fa-IR' : 'en-US'),
+    } }} section="music" active="albums" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
       <ManageBar title="مدیریت آلبوم" anyOf={['music.manage']} links={[{ href: `/admin/music/library?tab=albums&edit=${album.id}`, label: 'ویرایش آلبوم' }, { href: '/admin/music/library?tab=albums', label: 'همهٔ آلبوم‌ها' }]} />
       {album.access === 'PUBLIC' && !preview && <JsonLd data={structured} />}
       <section className="mu-detail-hero">

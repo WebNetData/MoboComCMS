@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useState } from 'react'
-import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS, DYNAMIC_LABELS } from '@/modules/site/domain/builder-surfaces'
+import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import { BOX_ICONS, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
@@ -25,6 +25,7 @@ import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
 import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queries'
 import DynamicFields from './DynamicFields'
+import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import './tab-items.css'
 
@@ -162,7 +163,11 @@ const gridFields: Field[] = [
   ] },
 ]
 const FIELDS: Partial<Record<WidgetType, Field[]>> = {
-  'dynamic-value': [{ key: 'field', en: 'Current entry value', fa: 'دادهٔ همین محتوا', kind: 'select', options: DYNAMIC_FIELDS.map(value => ({value,en:value,fa:DYNAMIC_LABELS[value]})) }, {key:'as',en:'Text element',fa:'عنصر متن',kind:'select',options:['h1','h2','h3','p'].map(value=>({value,en:value,fa:value}))},{key:'fallback',en:'Fallback text',fa:'متن جایگزین در نبود داده',kind:'text'}],
+  'dynamic-value': [
+    { key: 'field', en: 'Current entry value', fa: 'دادهٔ همین محتوا', kind: 'select' },
+    { key: 'as', en: 'Text element', fa: 'عنصر متن', kind: 'select', options: ['h1', 'h2', 'h3', 'p'].map(value => ({ value, en: value, fa: value })) },
+    { key: 'fallback', en: 'Fallback text', fa: 'متن جایگزین در نبود داده', kind: 'text' },
+  ],
   'dashboard-part': [{ key: 'part', en: 'Dashboard part', fa: 'بخش پیشخوان', kind: 'select', options: DASHBOARD_PARTS.map(value => ({value,en:value,fa:DASHBOARD_LABELS[value]})) }],
   hosting: [{ key: 'title', en: 'Title', fa: 'عنوان', kind: 'text' }, { key: 'group', en: 'Catalogue', fa: 'کاتالوگ', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'hosting', en: 'Hosting', fa: 'میزبانی وب' }, { value: 'servers', en: 'Servers', fa: 'سرورها' }] }],
   'icon-box': [
@@ -937,6 +942,13 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
+    if (widget.type === 'dynamic-value' && field.key === 'field') return <Row key={field.key} label={L(field.en, field.fa)}>
+      <select className="select" value={value || 'title'} data-dynamic-value-field="" aria-label={L(field.en, field.fa)}
+        onChange={event => onProp(field.key, event.currentTarget.value, true)}>
+        <DynamicFieldOptions choices={DYNAMIC_FIELDS} L={L} />
+      </select>
+      <DynamicMediaHint source={value} L={L} />
+    </Row>
     if (field.kind === 'select') return <Row key={field.key}
       label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
       <select className="select" value={value}

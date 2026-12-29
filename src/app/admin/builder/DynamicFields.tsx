@@ -1,7 +1,7 @@
 'use client'
 
 import { bindingSources, bindingTargets, setBinding, type BindingOwner, type BindingTarget } from '@/modules/site/domain/builder-bindings'
-import { DYNAMIC_LABELS, type DynamicField } from '@/modules/site/domain/builder-surfaces'
+import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import './dynamic-fields.css'
 
 type Props = {
@@ -28,11 +28,6 @@ const pointLabels: Partial<Record<BindingTarget, [string, string]>> = {
   href: ['Point link', 'پیوند نقطه'],
 }
 
-const sourceNames: Record<DynamicField, string> = {
-  title: 'Entry title', excerpt: 'Short description', cover: 'Featured image', url: 'Entry address',
-  author: 'Author or creator', date: 'Date', price: 'Public price', kind: 'Content type', category: 'Category',
-}
-
 type FieldProps = Props & { target: BindingTarget }
 
 function BindingField({ widget, target, L, onApply }: FieldProps) {
@@ -54,9 +49,10 @@ function BindingField({ widget, target, L, onApply }: FieldProps) {
         aria-label={L(`${en} source`, `منبع ${fa}`)}
         onChange={event => onApply(setBinding(widget, target, event.currentTarget.value), true)}>
         <option value="">{L('Manual value', 'مقدار دستی')}</option>
-        {choices.map(choice => <option value={choice} key={choice}>{L(sourceNames[choice], DYNAMIC_LABELS[choice])}</option>)}
+        <DynamicFieldOptions choices={choices} L={L} />
       </select>
     </label>
+    <DynamicMediaHint source={source} manual L={L} />
     {text && <div className="bld-binding-affixes">
       <label className="bld-field">
         <span>{L('Prefix', 'متن پیش از مقدار')}</span>

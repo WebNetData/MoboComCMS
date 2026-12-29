@@ -1,7 +1,7 @@
 import type { BuilderDoc } from './builder'
-import { DYNAMIC_FIELDS } from './builder-surfaces'
+import { BASE_DYNAMIC_FIELDS } from './builder-surfaces'
 
-const CARD_FIELDS = new Set<string>(DYNAMIC_FIELDS.filter(field => field !== 'url' && field !== 'author'))
+const CARD_FIELDS = new Set<string>(BASE_DYNAMIC_FIELDS.filter(field => field !== 'url' && field !== 'author'))
 const CARD_BLOCKS = new Set(['heading', 'divider', 'spacer'])
 const fullyVisible = (item: { display?: unknown; adv?: { opacity?: number; hiddenT?: boolean }; style?: { hideOn?: string } }) =>
   !item.display && !item.adv?.hiddenT && item.adv?.opacity !== 0 && (item.style?.hideOn ?? 'none') === 'none'

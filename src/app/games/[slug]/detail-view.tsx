@@ -108,7 +108,11 @@ export default async function GamePage({ params, preview }: Props) {
   }
 
   return (
-    <MediaShell design={{ surface: 'game', entryId: g.id, preview, values: { title: g.title, cover: g.cover || '', excerpt: '', author: '', url: designContentPath('game', g.slug) } }} section="games">
+    <MediaShell design={{ surface: 'game', entryId: g.id, preview, values: {
+      title: g.title, cover: g.cover || '', excerpt: '', author: '', url: designContentPath('game', g.slug),
+      developer: g.developer || '', publisher: g.publisher || '', version: g.version || '',
+      platforms: g.platforms.join('، '), genre: g.genres.join('، '),
+    } }} section="games">
       <ManageBar title="مدیریت بازی" anyOf={['games.manage']} links={[{ href: `/admin/games/${g.id}`, label: 'ویرایش بازی' }, { href: '/admin/games/titles', label: 'همهٔ بازی‌ها' }]} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <section className="gm-detail-hero gv-hero" style={g.backdrop ? { backgroundImage: `url("${g.backdrop.replace(/"/g, '%22')}")` } : undefined}>

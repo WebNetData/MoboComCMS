@@ -132,6 +132,32 @@ test('named queries follow shared defaults, retain local choices and fall back w
   assert.equal(linkQuery(block,next),block.props)
 })
 
+test('media bindings accept public text only and preserve the manual fallback outside detail views', () => {
+  const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const { MEDIA_DYNAMIC_FIELDS } = load('src/modules/site/domain/builder-surfaces')
+  const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
+  for (const field of MEDIA_DYNAMIC_FIELDS) {
+    const layout = doc([sec([col([
+      w('heading', { text:'manual', textEn:'original', textSource:field, textBefore:'[', textAfter:']' }),
+      w('dynamic-value', { field, fallback:'fallback' }),
+      w('button', { labelSource:field, hrefSource:field }),
+      w('image', { srcSource:field, altSource:field }),
+    ])])])
+    const [heading, value, button, image] = layout.sections[0].columns[0].widgets
+    assert.equal(value.props.field,field)
+    assert.equal(button.props.hrefSource,undefined)
+    assert.equal(image.props.srcSource,undefined)
+    assert.equal(image.props.altSource,field)
+    const projected = resolveBindings(heading,{ [field]:' نمونه ' },safeSrc)
+    assert.equal(projected.text,'[نمونه]')
+    assert.equal(projected.textEn,projected.text)
+    assert.equal(resolveBindings(heading,{ [field]:' ' },safeSrc),heading.props)
+    assert.equal(heading.props.text,'manual')
+    assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])])),false)
+  }
+})
+
 test('dynamic bindings are sparse, typed per field and replace only available localized values', () => {
   const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')
