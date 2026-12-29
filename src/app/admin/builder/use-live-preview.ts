@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 
 type Snapshot = { baseRevision: string; doc: BuilderDoc; saved: string; pageId: string }
@@ -12,11 +12,13 @@ export function useBuilderLivePreview({ doc, saved, loading, pageId, draftPushed
   draftPushed: RefObject<boolean>; refresh: () => void
 }) {
   const [state, setState] = useState<'ready' | 'syncing' | 'error'>('ready')
+  const [synced, setSynced] = useState<{ doc: BuilderDoc; pageId: string; revision: string; version: string } | null>(null)
   const [error, setError] = useState(''), [retry, setRetry] = useState(0)
   const queued = useRef<Snapshot | null>(null), running = useRef(false), alive = useRef(true)
   const task = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const latest = useRef({ doc, pageId }); latest.current = { doc, pageId }
+  const latest = useRef({ doc, pageId })
+  useLayoutEffect(() => { latest.current = { doc, pageId } }, [doc, pageId])
   useEffect(() => { alive.current = true; return () => { alive.current = false; queued.current = null } }, [])
   const drain = useCallback(async () => {
     if (running.current) return
@@ -40,6 +42,7 @@ export function useBuilderLivePreview({ doc, saved, loading, pageId, draftPushed
           if (!alive.current || next.pageId !== latest.current.pageId) continue
           draftVersion.current = clean ? '' : (await response.json()).version
           draftPushed.current = !clean
+          setSynced(clean ? null : { doc: next.doc, pageId: next.pageId, revision: next.baseRevision, version: draftVersion.current })
           if (JSON.stringify(next.doc) === JSON.stringify(latest.current.doc)) { refresh(); setError(''); setState('ready') }
         } catch (failure) {
           if (alive.current && next.pageId === latest.current.pageId) { setState('error'); setError(failure instanceof Error ? failure.message : 'ارتباط پیش‌نمایش برقرار نشد') }
@@ -62,5 +65,7 @@ export function useBuilderLivePreview({ doc, saved, loading, pageId, draftPushed
     }, 400)
     return () => { if (timer.current) clearTimeout(timer.current) }
   }, [doc, saved, loading, pageId, retry, drain, revision])
-  return { state, error, beforeSave, retry: () => setRetry(value => value + 1) }
+  const comparisonVersion = state === 'ready' && !loading && synced && synced.pageId === pageId
+    && synced.doc === doc && synced.revision === revision ? synced.version : ''
+  return { state, error, comparisonVersion, beforeSave, retry: () => setRetry(value => value + 1) }
 }

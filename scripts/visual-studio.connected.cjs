@@ -609,6 +609,13 @@ async function main(){
   const preview=load('src/modules/site/server/builder-preview-admin.ts')
   const own=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d3,baseRevision:before.revision,draftVersion:'',editorId:editor.id})
   assert.equal(own.status,200)
+  const compare=(side,id=owner.id,revision=before.revision,version=own.body.version)=>
+    preview.resolveComparisonDoc(pageId,id,side,revision,version)
+  assert.deepEqual((await compare('saved')).doc,before.doc)
+  assert.deepEqual((await compare('draft')).doc,(await builder.getBuilderDraft(pageId,owner.id)).doc)
+  assert.equal(await compare('other'),null)
+  assert.equal(await compare('draft',editor.id),null)
+  assert.equal(await compare('saved',owner.id,before.revision,'wrong'),null)
   viewer=editor
   assert.equal((await read()).draft,null,'caller cannot select another editor via request body')
   const blank=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:domain.emptyDoc(),draftVersion:''})
@@ -625,6 +632,10 @@ async function main(){
   assert.equal((await read()).draft.version,update.body.version)
   const otherTab=await call(api.PUT,'PUT',path,{pageId,doc:d2,expectedRevision:before.revision,draftVersion:blank.body.version})
   assert.equal(otherTab.status,200);assert.equal(otherTab.body.cleared,false)
+  if(otherTab.body.revision!==before.revision){
+    assert.equal(await compare('saved'),null)
+    assert.equal(await compare('draft',owner.id,otherTab.body.revision),null)
+  }
   assert.equal((await preview.resolvePreviewDoc(pageId,editor.id,true)).sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await read()).draft.version,update.body.version)
   // Fail after the document claim, revision and conditional draft cleanup.

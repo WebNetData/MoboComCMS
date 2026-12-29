@@ -21,6 +21,7 @@ import LayerTransfer from './LayerTransfer'
 import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
+import PreviewComparison from './PreviewComparison'
 import LivePreviewFrame from './LivePreviewFrame'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
@@ -551,6 +552,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
+      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog]')) return
       if (!isTyping(event.target)) {
         const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
@@ -842,6 +844,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         onClick={() => setDevice(entry)}
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
+                    <PreviewComparison pageId={pageId} sample={sample} device={device} L={L}
+                      revision={revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="replay" disabled={reduceMotion}

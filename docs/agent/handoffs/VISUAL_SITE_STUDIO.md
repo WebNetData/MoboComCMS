@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Compare a saved design with a private draft — 2026-12-29
+
+Open comparison after a local edit has synced. Drag the divider or use
+the keyboard slider, scroll both views together and switch between desktop,
+tablet and mobile widths. Changing width reuses both frames. Opening the
+dialog requests the two private views on demand. Closing restores focus.
+
+Both views require the existing page permission and a matching saved revision
+and actor-specific draft version. A stale or unavailable pair shows a retry
+action. The comparison excludes editor controls. No schema, published page
+or default changes. Reverting this patch removes the comparison.
+
+Verified in mobocom-app on localhost:3000. PostgreSQL visual-studio and
+builder-history, TypeScript and architecture checks passed. React Doctor
+reviewed six files with zero errors and 15 warnings including frame
+sandboxing and editor complexity. Chromium verified distinct headings,
+synchronized scrolling at 1440, 820 and 390 pixels, two requests across
+the three widths, pointer and keyboard input, focus return, stale and
+anonymous denial, error recovery and fixture cleanup. Scoped axe found
+no violations in the dialog controls. Embedded content and native touch
+devices were outside that check. Older revisions remain a separate step.
+
 ## Curated Journal and product lists — 2026-12-29
 
 In a posts or products block, search the public catalog by name or slug,
