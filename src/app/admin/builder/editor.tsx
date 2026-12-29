@@ -845,7 +845,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
                     <PreviewComparison pageId={pageId} sample={sample} device={device} L={L}
-                      revision={revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
+                      revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="replay" disabled={reduceMotion}

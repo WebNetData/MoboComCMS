@@ -1,47 +1,154 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { PREVIEW_WIDTH } from './preview-width'
 import PreviewCompareStage from './PreviewCompareStage'
 import './preview-comparison.css'
 
 type Device = keyof typeof PREVIEW_WIDTH
+type Mode = 'draft' | 'history'
+type L = (en: string, fa: string) => string
 type Props = {
   pageId: string
   sample: string
   revision?: string
   version: string
   device: Device
-  L: (en: string, fa: string) => string
+  L: L
+}
+type Revision = { version: number; at: string }
+type History = { status: 'idle' | 'loading' | 'error' } | { status: 'ready'; versions: Revision[] }
+
+function readVersions(value: unknown): Revision[] {
+  if (!Array.isArray(value)) throw new Error('Invalid design history')
+  const versions = new Map<number, Revision>()
+  for (const row of value) {
+    if (!row || !Number.isSafeInteger(row.version) || row.version < 1 || typeof row.at !== 'string') continue
+    versions.set(row.version, { version: row.version, at: row.at })
+  }
+  return [...versions.values()].sort((a, b) => b.version - a.version).slice(1)
 }
 
-export default function PreviewComparison({ pageId, sample, revision, version, device, L }: Props) {
+function useComparisonHistory(pageId: string) {
+  const [history, setHistory] = useState<History>({ status: 'idle' })
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+
+  async function load() {
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    const { signal } = controller
+    setHistory({ status: 'loading' })
+    try {
+      const params = new URLSearchParams({ type: 'builder:' + pageId, id: '1' })
+      const response = await fetch('/api/admin/history?' + params, { cache: 'no-store', signal })
+      if (!response.ok) throw new Error('Could not load design history')
+      const data = await response.json()
+      const versions = readVersions(data?.versions)
+      if (!signal.aborted) setHistory({ status: 'ready', versions })
+    } catch {
+      if (!signal.aborted) setHistory({ status: 'error' })
+    }
+  }
+  function reset() {
+    request.current?.abort()
+    setHistory({ status: 'idle' })
+  }
+  return { history, load, reset }
+}
+
+function versionName(number: number, L: L) {
+  const value = number.toLocaleString(L('en-US', 'fa-IR'), { useGrouping: false })
+  return L(`Version ${value}`, `نسخهٔ ${value}`)
+}
+
+function HistoryOption({ history, value, onChange, retry, L }: {
+  history: History
+  value: number | null
+  onChange: (value: number | null) => void
+  retry: () => void
+  L: L
+}) {
+  const dateLabel = (at: string) => {
+    const date = new Date(at)
+    return Number.isFinite(date.getTime()) ? date.toLocaleString(L('en-US', 'fa-IR'), { dateStyle: 'medium', timeStyle: 'short' }) : ''
+  }
+  return <div className="bld-compare-history">
+    {history.status === 'loading' && <p data-preview-compare-history-status="" role="status">
+      {L('Loading saved versions…', 'در حال بارگیری نسخه‌های ذخیره‌شده…')}
+    </p>}
+    {history.status === 'error' && <>
+      <p data-preview-compare-history-status="" role="alert">
+        {L('Saved versions could not be loaded.', 'نسخه‌های ذخیره‌شده بارگیری نشدند.')}
+      </p>
+      <button className="btn btn-ghost btn-sm" type="button" data-preview-compare-history-retry=""
+        onClick={retry}>{L('Retry', 'تلاش دوباره')}</button>
+    </>}
+    {history.status === 'ready' && (history.versions.length ? <label className="bld-compare-option">
+      <span>{L('Earlier saved version', 'نسخهٔ ذخیره‌شدهٔ قبلی')}</span>
+      <select className="select" data-preview-compare-history="" value={value ?? ''}
+        onChange={event => onChange(Number(event.currentTarget.value) || null)}>
+        <option value="">{L('Choose a version', 'یک نسخه انتخاب کنید')}</option>
+        {history.versions.map(item => <option value={item.version} key={item.version}>
+          {[versionName(item.version, L), dateLabel(item.at)].filter(Boolean).join(' · ')}
+        </option>)}
+      </select>
+    </label> : <p data-preview-compare-history-status="" role="status">
+      {L('There are no earlier saved versions.', 'نسخهٔ ذخیره‌شدهٔ قبلی وجود ندارد.')}
+    </p>)}
+  </div>
+}
+
+export default function PreviewComparison(props: Props) {
+  return <ComparisonDialog key={[props.pageId, props.revision].join(':')} {...props} />
+}
+
+function ComparisonDialog({ pageId, sample, revision, version, device, L }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selected, setSelected] = useState<Device | null>(null)
-  const ready = !!version && !!revision
-  const compare = L('Compare', 'مقایسه')
+  const [mode, setMode] = useState<Mode>('draft')
+  const [historyVersion, setHistoryVersion] = useState<number | null>(null)
+  const { history, load, reset } = useComparisonHistory(pageId)
+  const canCompare = !!revision
+  const chosenHistory = mode === 'history' && history.status === 'ready'
+    && history.versions.some(item => item.version === historyVersion) ? historyVersion : null
+  const sourceReady = mode === 'draft' ? !!version : chosenHistory !== null
   const src = (compare: 'saved' | 'draft') => {
-    const query = new URLSearchParams({ compare, baseRevision: revision || '', draftVersion: version })
+    const query = new URLSearchParams({ compare, baseRevision: revision || '' })
+    if (chosenHistory !== null) query.set('historyVersion', String(chosenHistory))
+    else query.set('draftVersion', version)
     if (sample) query.set('sample', sample)
     return '/builder-preview/' + encodeURIComponent(pageId) + '?' + query.toString()
   }
   const labels = {
     desktop: L('Desktop', 'دسکتاپ'), tablet: L('Tablet', 'تبلت'), mobile: L('Mobile', 'موبایل'),
   }
+  const historyLabel = chosenHistory === null ? undefined : versionName(chosenHistory, L)
+  const activeVersion = mode === 'draft' ? version : historyVersion
+
+  function open() {
+    if (!canCompare) return
+    setSelected(device)
+    setMode(version ? 'draft' : 'history')
+    setHistoryVersion(null)
+    if (!version) void load()
+    dialog.current?.showModal()
+  }
+
   return <>
     <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" data-preview-compare-open=""
-      aria-disabled={!ready} title={ready ? L('Compare the draft with the saved design', 'مقایسهٔ پیش‌نویس با طرح ذخیره‌شده')
-        : L('Make a change and wait for preview sync', 'پس از تغییر طرح و همگام‌سازی پیش‌نمایش فعال می‌شود')}
-      onClick={() => {
-        if (!ready) return
-        setSelected(device)
-        dialog.current?.showModal()
-      }}>{compare}</button>
+      aria-disabled={!canCompare} title={canCompare
+        ? L('Compare the saved design with a draft or earlier version', 'مقایسهٔ طرح ذخیره‌شده با پیش‌نویس یا نسخهٔ قبلی')
+        : L('Save the design to make comparison available', 'برای فعال شدن مقایسه، طرح را ذخیره کنید')}
+      onClick={open}>{L('Compare', 'مقایسه')}</button>
     <dialog ref={dialog} className="bld-compare-dialog" aria-labelledby={heading} data-preview-compare-dialog=""
-      onClose={() => setSelected(null)}>
+      onClose={() => { setSelected(null); reset() }}>
       <div className="bld-compare-header">
-        <h2 id={heading}>{L('Saved design and private draft', 'طرح ذخیره‌شده و پیش‌نویس خصوصی')}</h2>
+        <h2 id={heading}>{mode === 'draft'
+          ? L('Saved design and private draft', 'طرح ذخیره‌شده و پیش‌نویس خصوصی')
+          : L('Saved design and earlier version', 'طرح ذخیره‌شده و نسخهٔ قبلی')}</h2>
         <button type="button" className="btn btn-ghost btn-sm" data-preview-compare-close=""
           onClick={() => dialog.current?.close()}>{L('Close', 'بستن')}</button>
         <div role="group" className="bld-modes" aria-label={L('Comparison width', 'عرض مقایسه')}>
@@ -52,9 +159,33 @@ export default function PreviewComparison({ pageId, sample, revision, version, d
           </button>)}
         </div>
       </div>
-      {selected && ready && <PreviewCompareStage key={[pageId, sample, version, revision].join(':')}
-        savedSrc={src('saved')} draftSrc={src('draft')} width={PREVIEW_WIDTH[selected]} L={L} />}
-      {selected && !ready && <p role="alert">{L('Close and wait for the preview to sync.', 'پنجره را ببندید و تا همگام‌سازی پیش‌نمایش صبر کنید.')}</p>}
+      {selected && <div className="bld-compare-options">
+        <label className="bld-compare-option">
+          <span>{L('Compare with', 'مقایسه با')}</span>
+          <select className="select" data-preview-compare-mode="" value={mode} onChange={event => {
+            const next = event.currentTarget.value === 'history' ? 'history' : 'draft'
+            setMode(next)
+            if (next === 'history' && history.status === 'idle') void load()
+          }}>
+            <option value="draft" disabled={!version}>{L('Private draft', 'پیش‌نویس خصوصی')}</option>
+            <option value="history">{L('Earlier saved version', 'نسخهٔ ذخیره‌شدهٔ قبلی')}</option>
+          </select>
+        </label>
+        {mode === 'history' && <>
+          <HistoryOption history={history} value={historyVersion} onChange={setHistoryVersion} retry={() => void load()} L={L} />
+          <p className="bld-compare-options-note muted">{L(
+            'Both previews use current dynamic content and linked styles. Earlier layouts with advanced code cannot be previewed here.',
+            'هر دو پیش‌نمایش از محتوای پویای فعلی و استایل‌های متصل استفاده می‌کنند. نسخه‌های قبلی دارای کد پیشرفته در اینجا نمایش داده نمی‌شوند.',
+          )}</p>
+        </>}
+      </div>}
+      {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, mode, activeVersion, revision].join(':')}
+        savedSrc={src('saved')} draftSrc={src('draft')} width={PREVIEW_WIDTH[selected]} draftLabel={historyLabel} L={L} />}
+      {selected && mode === 'history' && history.status === 'ready' && history.versions.length > 0 && !chosenHistory &&
+        <p className="bld-compare-empty">{L('Choose an earlier version to compare.', 'برای مقایسه، یک نسخهٔ قبلی انتخاب کنید.')}</p>}
+      {selected && mode === 'draft' && !version && <p className="bld-compare-empty" role="status">
+        {L('Wait for the draft to sync or choose an earlier saved version.', 'برای همگام‌سازی پیش‌نویس صبر کنید یا یک نسخهٔ ذخیره‌شدهٔ قبلی انتخاب کنید.')}
+      </p>}
     </dialog>
   </>
 }

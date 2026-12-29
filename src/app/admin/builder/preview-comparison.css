@@ -43,3 +43,62 @@ body:has(.bld-compare-dialog[open]) { overflow: hidden; }
   .bld-compare-header .bld-modes { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
   .bld-compare-header .bld-modes button { min-block-size: 40px; padding-inline: .4rem; }
 }
+@media (max-height: 580px) {
+  .bld-compare-options { max-block-size: 22dvh; overflow: auto; flex-shrink: 0; }
+  .builder-workspace .bld-compare-dialog[open] { overflow-y: auto; }
+  .bld-compare-dialog [data-preview-compare-stage] { min-block-size: 16rem; }
+}
+
+.bld-compare-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .5rem .75rem;
+  min-inline-size: 0;
+  padding: .5rem .75rem;
+  border-block-end: 1px solid var(--line, var(--border));
+  background: var(--panel);
+  color: var(--text);
+  font-size: .75rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.bld-compare-options :is(.bld-compare-option, .bld-compare-history) {
+  display: grid;
+  min-inline-size: 0;
+  gap: .25rem;
+}
+.bld-compare-options > .bld-compare-option { flex: 1 1 12rem; }
+.bld-compare-options .bld-compare-history { flex: 2 1 16rem; }
+.bld-compare-options .bld-compare-option select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.bld-compare-options .bld-compare-options-note { flex: 1 0 100%; min-inline-size: 0; }
+.bld-compare-options :is(p, .bld-compare-options-note) { margin: 0; }
+.bld-compare-options button { justify-self: start; max-inline-size: 100%; white-space: normal; }
+.bld-compare-options :is(select, button):focus-visible,
+.bld-compare-empty button:focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+.bld-compare-empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: .5rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  padding: .75rem;
+  color: var(--text);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.bld-compare-empty p { margin: 0; }
+@media (pointer: coarse) {
+  .bld-compare-options :is(select, button), .bld-compare-empty button { min-block-size: 44px; }
+}

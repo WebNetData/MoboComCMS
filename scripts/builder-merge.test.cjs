@@ -117,3 +117,59 @@ test('ignore incompatible widget types and reject injected keys, overlapping or 
   assert.deepEqual(draftMergeOptions(local, remote)[0].fields, [])
   assert.equal(mergeBuilderDraft(local, remote, [pick(local, 'text')]), null)
 })
+
+test('recover matching section and column settings together without replacing local children or order', () => {
+  const local = doc([sec([col([w('heading', { text: 'mine' })]), col([])])])
+  const first = local.sections[0]
+  first.style.widthPct = 82
+  first.style.reverseM = true
+  first.columns[0].width = 36
+  first.columns[1].width = 64
+  const remote = structuredClone(local)
+  const saved = remote.sections[0]
+  saved.style.bg = '#ddbb55'
+  saved.style.tone = 'accent'
+  saved.style.paddingY = 72
+  saved.style.width = 'narrow'
+  delete saved.style.widthPct
+  delete saved.style.reverseM
+  saved.columns[0].width = 50
+  saved.columns[0].layout = { dir: 'grid', gap: 'md', justify: 'start', align: 'stretch', wrap: false,
+    tracks: { desktop: 2, tablet: 2, mobile: 1 } }
+  block(remote).props.text = 'theirs'
+  saved.columns.reverse()
+  const { settings } = draftMergeOptions(local, remote)[0]
+  const choices = settings.filter(s => s.key !== 'spacing').map(s => ({ ...s, sectionId: first.id }))
+  assert.equal(choices.filter(s => s.scope === 'column' && s.position === 1).length, 2)
+  const result = mergeBuilderDraft(local, remote, choices)
+  assert.deepEqual(result.sections[0].style, { ...saved.style, paddingY: first.style.paddingY })
+  assert.equal(block(result).props.text, 'mine')
+  const [a, b] = result.sections[0].columns
+  assert.equal(a.id, first.columns[0].id)
+  assert.equal(a.width, 50)
+  assert.deepEqual(a.layout, saved.columns[1].layout)
+  assert.deepEqual(b, first.columns[1])
+  a.layout.tracks.desktop = 3
+  assert.equal(saved.columns[1].layout.tracks.desktop, 2)
+  assert.equal(first.style.widthPct, 82)
+  const reset = mergeBuilderDraft(result, local, choices.filter(s => s.key === 'layout'))
+  assert.equal(Object.hasOwn(reset.sections[0].columns[0], 'layout'), false)
+})
+
+test('settings cannot select children, cross columns, duplicate anchors or overlap replacements', () => {
+  const local = doc([section('one'), section('two')])
+  local.sections[1].anchor = 'here'
+  const remote = structuredClone(local)
+  const target = remote.sections[0]
+  target.anchor = 'here'
+  target.columns[0].width = 66
+  const sectionId = target.id
+  const choice = { sectionId, scope: 'column', columnId: target.columns[0].id, key: 'width' }
+  for (const changes of [[choice, choice], [choice, { sectionId }], [{ ...choice, key: 'widgets' }],
+    [{ ...choice, columnId: remote.sections[1].columns[0].id }], [{ ...choice, widgetId: block(local).id }],
+    [{ sectionId, scope: 'section', key: 'anchor' }]]) {
+    assert.equal(mergeBuilderDraft(local, remote, changes), null)
+  }
+  target.columns[0].width = 350
+  assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+})

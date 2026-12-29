@@ -607,6 +607,15 @@ async function main(){
   await builder.clearBuilderDraft(pageId,d3);assert.equal((await builder.getBuilderDraft(pageId)).present,false)
   const draftPath='/api/admin/builder/draft',read=async()=> (await call(api.GET,'GET',path+'?pageId='+pageId)).body
   const preview=load('src/modules/site/server/builder-preview-admin.ts')
+  const historical=(side,v,base=before.revision,draftVersion=undefined)=>
+    preview.resolveComparisonDoc(pageId,owner.id,side,base,draftVersion,v)
+  assert.deepEqual((await historical('saved','1')).doc,before.doc)
+  assert.deepEqual((await historical('draft','1')).doc.sections[0].columns[0],stored)
+  for (const v of ['0','01','-1','1.5','1e0','2147483648',['1'],'999999'])
+    assert.equal(await historical('draft',v),null)
+  assert.equal(await historical('draft','1',saved.body.revision),null)
+  assert.equal(await historical('saved','1',before.revision,'mixed'),null)
+  assert.throws(()=>builder.builderVersionDoc({configurationDocument:'{}'}),/قابل خواندن نیست/)
   const own=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d3,baseRevision:before.revision,draftVersion:'',editorId:editor.id})
   assert.equal(own.status,200)
   const compare=(side,id=owner.id,revision=before.revision,version=own.body.version)=>
@@ -800,6 +809,8 @@ async function main(){
   const scripted=await db.contentRevision.findFirstOrThrow({where:{entityType:builder.builderHistoryType(movieId)},orderBy:{version:'desc'}})
   await builder.saveBuilderDoc(movieId,d1,owner)
   const movieRevision=(await builder.readBuilderState(movieId)).revision
+  for(const side of ['saved','draft']) assert.equal(await preview.resolveComparisonDoc(
+    movieId,owner.id,side,movieRevision,undefined,String(scripted.version)),null,'never render archived scripts')
   // Settings alone can author drafts but cannot alter an active section template.
   await db.role.update({where:{id:role.id},data:{permissions:'dashboard.view,cms.pages,settings.manage'}})
   viewer=editor

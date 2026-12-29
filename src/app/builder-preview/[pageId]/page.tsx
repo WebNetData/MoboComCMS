@@ -73,7 +73,7 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 
 type PreviewParams = {
   savedOnly?: string; sample?: string | string[]
-  compare?: string; baseRevision?: string; draftVersion?: string
+  compare?: string; baseRevision?: string; draftVersion?: string; historyVersion?: string
 }
 
 export default async function BuilderPreviewRoute({ params, searchParams }: { params: Promise<{ pageId: string }>; searchParams: Promise<PreviewParams> }) {
@@ -87,7 +87,7 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   } else {
     const query = await searchParams
     if (query.compare !== undefined) {
-      const snapshot = await resolveComparisonDoc(pageId, userId, query.compare, query.baseRevision, query.draftVersion)
+      const snapshot = await resolveComparisonDoc(pageId, userId, query.compare, query.baseRevision, query.draftVersion, query.historyVersion)
       if (!snapshot) return <p>نسخه تغییر کرده یا در دسترس نیست. / Version changed or unavailable.</p>
       const target = await resolvePreviewTarget(pageId, query.sample)
       if (target.kind === 'missing') return <p>صفحه در دسترس نیست. / Page unavailable.</p>

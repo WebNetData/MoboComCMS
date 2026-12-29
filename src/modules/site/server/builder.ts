@@ -234,27 +234,34 @@ export async function saveBuilderDoc(pageId: string, doc: BuilderDoc, actor: Act
   return db.$transaction(work, { timeout: 10_000 })
 }
 
+export function builderVersionDoc(snapshot: Snapshot): BuilderDoc {
+  try {
+    const raw = JSON.parse(String(snapshot.configurationDocument))
+    if (!Array.isArray(raw?.sections)) throw new Error('Invalid builder snapshot')
+    return sanitizeBuilderDoc(parseBuilderDoc(raw))
+  } catch {
+    throw new RevisionError('این نسخه قابل خواندن نیست', 422)
+  }
+}
+
 /**
  * Who may read and put back a builder document's versions: whoever may edit it. Putting back a version that
  * adds advanced (script-running) code also needs the script permission, as saving it would.
  */
 export function builderHistoryOwner(pageId: string) {
-  const versionDoc = (snapshot: Snapshot) => {
-    try { return sanitizeBuilderDoc(parseBuilderDoc(JSON.parse(String(snapshot.configurationDocument)))) } catch { throw new RevisionError('این نسخه قابل خواندن نیست', 422) }
-  }
   return {
     perms: [permFor(pageId)] as readonly string[],
     module: 'page-builder',
     current: async (id: number) => (id === 1 ? builderSnapshot(await getBuilderDoc(pageId)) ?? {} : null),
     extraPerms: async (snapshot: Snapshot, tx?: Prisma.TransactionClient, before?: Record<string, unknown>): Promise<string[]> => {
-      const doc = versionDoc(snapshot)
+      const doc = builderVersionDoc(snapshot)
       const previous = before?.configurationDocument ? parseMeaningful(String(before.configurationDocument)) : null
       const scripts = tx ? docUsesScripts(doc) && scriptFingerprint(doc) !== scriptFingerprint(previous) : await introducesScripts(pageId, doc)
       return [...await activePagePermissions(pageId, tx), ...(scripts ? [SCRIPT_PERMISSION] : [])]
     },
     restore: async (id: number, snapshot: Snapshot, commit: RestoreCommit) => {
       if (id !== 1) throw new RevisionError('این طرح پیدا نشد', 404)
-      const doc = versionDoc(snapshot)
+      const doc = builderVersionDoc(snapshot)
       const key = builderKey(pageId)
       return db.$transaction(async (tx) => {
         await assertTabTemplates(doc, tx)
