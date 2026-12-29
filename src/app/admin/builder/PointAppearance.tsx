@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import Icon from '@/components/site/Icon'
 import { BOX_ICONS, type JsonItem } from '@/modules/site/domain/builder'
 import './point-appearance.css'
@@ -89,8 +90,10 @@ function IconChoices({ selected, L, onChoose }: {
 }
 
 export default function PointAppearance({ item, L, patch }: Props) {
+  const activationHint = useId()
   const marker = MARKERS.find(([value]) => value === item.marker)?.[0] ?? 'number'
   const detail = DETAILS.find(([value]) => value === item.detail)?.[0] ?? 'caption'
+  const activation = item.activation === 'hover' ? 'hover' : 'manual'
   const icon = BOX_ICONS.find(value => value === item.icon) ?? 'pin'
   return <fieldset className="bld-point-appearance">
     <legend>{L('Point appearance', 'ظاهر نقطه')}</legend>
@@ -107,6 +110,27 @@ export default function PointAppearance({ item, L, patch }: Props) {
           {DETAILS.map(([value, en, fa]) => <option value={value} key={value}>{L(en, fa)}</option>)}
         </select>
       </label>
+      <div className="bld-point-activation">
+        <label className="bld-item-row">
+          <span>{L('Open details with', 'بازشدن جزئیات با')}</span>
+          <select className="select" data-point-field="activation" value={activation} aria-describedby={activationHint}
+            onChange={event => patch({ activation: event.currentTarget.value }, true)}>
+            <option value="manual">{L('Click or tap', 'کلیک یا لمس')}</option>
+            <option value="hover">{L('Hover or keyboard focus', 'عبور نشانگر یا تمرکز صفحه‌کلید')}</option>
+          </select>
+        </label>
+        <small id={activationHint}>
+          {activation === 'hover'
+            ? L('Click, tap or press Enter to keep the card open. Press Escape to close it.',
+                'با کلیک، لمس یا Enter کارت را باز نگه دارید. برای بستن Escape را بزنید.')
+            : detail === 'caption'
+              ? L('The caption stays visible below the image.', 'توضیح زیر تصویر همیشه دیده می‌شود.')
+              : L('Click, tap or press Enter to open. Press Escape to close.', 'با کلیک، لمس یا Enter باز کنید و با Escape ببندید.')}
+          {activation === 'hover' && detail === 'caption' && <> {L(
+            'The card opens below the image.', 'کارت زیر تصویر باز می‌شود.',
+          )}</>}
+        </small>
+      </div>
       {marker === 'icon' && <IconChoices selected={icon} L={L} onChoose={next => patch({ icon: next }, true)} />}
       {marker === 'label' && <div className="bld-point-labels">
         <label className="bld-item-row"><span>{L('Marker label (Persian)', 'برچسب نشانگر (فارسی)')}</span>

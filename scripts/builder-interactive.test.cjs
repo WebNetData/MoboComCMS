@@ -363,10 +363,11 @@ test('point presentation defaults are sparse, validate the icon set and project 
   const { markerFor } = load('src/modules/site/domain/builder-hotspots')
   const rows = [
     {x:'1',y:'0',title:'Plain'},
-    {marker:'url',icon:'<svg onload=1>',detail:'right;display:none',title:'Forged'},
+    {marker:'url',icon:'<svg onload=1>',detail:'right;display:none',activation:'hover;evil',title:'Forged'},
     {marker:'label',label:'  توضیح  ',labelEn:'Z'.repeat(30),detail:'top'},
     {marker:'icon',icon:'invalid',label:'inactive',detail:'auto'},
-    {marker:'icon',icon:'star',detail:'right'},
+    {marker:'icon',icon:'star',detail:'right',activation:'hover'},
+    {title:'Caption',activation:'hover'}, {title:'Manual',activation:'manual'},
   ]
   const design = validateBuilderDoc(doc([sec([col([w('hotspots',{src:'/images/network-earth.webp',items:JSON.stringify(rows)})])])]))
   const items=JSON.parse(design.sections[0].columns[0].widgets[0].props.items)
@@ -376,6 +377,9 @@ test('point presentation defaults are sparse, validate the icon set and project 
   assert.equal(markerFor(items[2],BOX_ICONS,false).label,'Z'.repeat(24))
   assert.deepEqual(markerFor(items[3],BOX_ICONS,true),{icon:'pin',label:undefined,detail:'auto'})
   assert.deepEqual(items[4],rows[4])
+  assert.equal(markerFor(items[4],BOX_ICONS,true).activation,'hover')
+  assert.equal(markerFor(items[5],BOX_ICONS,false).activation,'hover')
+  assert.deepEqual(items[6],{title:'Manual'})
   assert.match(builderContentText(design,'fa'),/توضیح/)
   assert.doesNotMatch(builderContentText(design,'en'),/inactive|pin|star|display:none/)
   assert.deepEqual(validateBuilderDoc(design),design)

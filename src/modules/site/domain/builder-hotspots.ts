@@ -39,7 +39,7 @@ export function nudge({ x, y }: Position, key: string, fast = false): Position |
 const SIDES = ['top', 'bottom', 'left', 'right'] as const
 export type PointSide = typeof SIDES[number]
 export type PointDetail = PointSide | 'auto'
-export type PointMarker = { icon?: string; label?: string; detail?: PointDetail }
+export type PointMarker = { icon?: string; label?: string; detail?: PointDetail; activation?: 'hover' }
 
 export function pointDetail(value: string | undefined): PointDetail | undefined {
   return value === 'auto' ? value : SIDES.find(side => side === value)
@@ -50,7 +50,7 @@ const shortLabel = (value: string | undefined) => typeof value === 'string'
   : ''
 
 export function normalizePoint(row: Record<string, string>, icons: readonly string[]) {
-  const { marker, icon, label, labelEn, detail, ...rest } = row
+  const { marker, icon, label, labelEn, detail, activation, ...rest } = row
   if (marker === 'icon') {
     rest.marker = 'icon'
     rest.icon = icons.includes(icon) ? icon : 'pin'
@@ -63,6 +63,7 @@ export function normalizePoint(row: Record<string, string>, icons: readonly stri
   if (en) rest.labelEn = en
   const side = pointDetail(detail)
   if (side) rest.detail = side
+  if (activation === 'hover') rest.activation = activation
   return rest
 }
 
@@ -73,6 +74,7 @@ export function markerFor(row: Record<string, string>, icons: readonly string[],
     icon: point.marker === 'icon' ? point.icon : undefined,
     label: point.marker === 'label' ? label : undefined,
     detail: pointDetail(point.detail),
+    ...(point.activation === 'hover' && { activation: 'hover' as const }),
   }
 }
 
