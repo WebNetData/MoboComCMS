@@ -68,6 +68,19 @@ const relationshipLabels: Record<string, [string, string]> = {
   article: ['Linked from this article', 'محصولات پیوندشده در این مقاله'],
 }
 
+function selectionRows(props: FeedPreset['props'], L: Props['L'], count: (value: string) => string) {
+  const rows: [string, string][] = []
+  if (props.entries) {
+    const label = props.entryMode === 'exclude' ? L('Excluded items', 'موارد مستثنا') : L('Selected items', 'موارد انتخابی')
+    rows.push([label, props.entries === '@missing' ? L('Unavailable', 'در دسترس نیست')
+      : props.entries.split(',').map(id => '#' + count(id)).join(L(', ', '، '))])
+  }
+  if (Object.hasOwn(relationshipLabels, props.relationship)) {
+    rows.push([L('Relationship', 'ارتباط محتوا'), L(...relationshipLabels[props.relationship])])
+  }
+  return rows
+}
+
 export function Summary({ preset, source, includeNavigation, server, L }: {
   preset: FeedPreset; source: string; includeNavigation: boolean; server: boolean; L: Props['L']
 }) {
@@ -75,15 +88,13 @@ export function Summary({ preset, source, includeNavigation, server, L }: {
   const count = (value: string) => Number(value).toLocaleString(L('en-US', 'fa-IR'))
   const rows: [string, string][] = [
     [L('Source', 'منبع'), source],
-    [L('Order', 'ترتیب'), L(...sortLabels[props.sort])],
+    [L('Order', 'ترتیب'), props.entries && props.entryMode === 'manual' ? L('Manual order', 'ترتیب دستی') : L(...sortLabels[props.sort])],
     [L('Category', 'دسته‌بندی'), props.category === '@section'
       ? L('Current section', 'همین بخش')
       : props.category || L('All categories', 'همهٔ دسته‌ها')],
     [L('Selection', 'انتخاب محتوا'), props.featured === 'only' ? L('Featured only', 'فقط ویژه‌ها') : L('All', 'همه')],
   ]
-  if (Object.hasOwn(relationshipLabels, props.relationship)) {
-    rows.push([L('Relationship', 'ارتباط محتوا'), L(...relationshipLabels[props.relationship])])
-  }
+  rows.push(...selectionRows(props, L, count))
   if (preset.type === 'posts') rows.push(...journalRows(props, L, count))
   if (preset.type === 'products') rows.push([L('Product type', 'نوع محصول'), props.kind === 'VIRTUAL'
     ? L('Digital only', 'فقط مجازی')

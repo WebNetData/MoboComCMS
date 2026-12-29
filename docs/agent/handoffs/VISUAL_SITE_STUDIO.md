@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Curated Journal and product lists — 2026-12-29
+
+In a posts or products block, search the public catalog by name or slug,
+browse additional results, and include or exclude up to 24 entries.
+Manual order supports dragging the title or using the up/down buttons.
+The same query fields travel together through presets, history and local
+overrides. Clear the selection to return to automatic listing.
+
+Selections stay inside the existing listing scope. The server restricts
+explicit picks to public entries, checks article prices and membership
+rules, and filters before ordering and paging. Manual pages read at most
+24 matching rows. The picker requires the page permission and checks
+module, maintenance and storefront availability. It returns only IDs
+and localized titles under private no-store. Existing documents still
+work without these fields. No schema or live default changes.
+
+36 focused tests passed. Connected PostgreSQL visual-studio verified
+permissions, hidden and stale IDs, paid and restricted articles, filters,
+offsets, counts, ordered pages, query revisions and disabled store.
+TypeScript and architecture passed. React Doctor completed five files
+with no errors, eight warnings including the abortable title lookup,
+and no skipped checks. Runtime comparison covered 6,378 files with
+only generated tsconfig.json differing.
+
+Authenticated Chromium on mobocom-app:3000 verified public search,
+clear, adding, drag in both directions, move buttons, selected title
+recovery, saving and reopening the selection. Both 1440 and 390 px
+previews matched the ordered five articles, three products, six
+remaining article cards and server expansion from two to four to five.
+No scoped axe findings or overflow at 264 px. Temporary draft and
+account removed. See var/studio-curated-browser.json. Physical touch,
+other engines and publication remain unverified.
+
 ## Journal tags and related article and product feeds — 2026-12-29
 
 Article tags reuse the exact primary and secondary categories displayed

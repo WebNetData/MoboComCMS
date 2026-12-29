@@ -2,6 +2,8 @@ import type { ItemRef } from '@/modules/content/domain/items'
 import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { feedEntryIds } from '@/modules/site/domain/builder-entries'
+import { unrestrictedPostIds } from './builder-entry-access'
 import { feedTagIds } from '@/modules/site/domain/builder-tags'
 import { feedAuthorIds } from '@/modules/site/domain/builder-authors'
 import { MAX_GRID_PAGE, appendsCards, gridWindow, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
@@ -14,7 +16,10 @@ import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
-type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean; append?: boolean }
+type FeedOptions = {
+  choice?: { ids: number[]; mode: 'include' | 'exclude' | 'manual' }
+  sort?: string; skip?: number; featured?: boolean; numbered?: boolean; append?: boolean
+}
 export type PostQuery = FeedOptions & {
   category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string
   linkedItems?: ItemRef[]
@@ -24,8 +29,25 @@ export type PostQuery = FeedOptions & {
 export type GridPost = LandingPost & { groups?: GridGroup[] }
 export type ProductQuery = FeedOptions & { linkedIds?: number[]; category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}|${q.byline ? (q.byline.exclude ? 'except:' : 'only:') + q.byline.ids.join(',') : ''}|${q.tags ? q.tags.mode + ':' + q.tags.ids.join(',') : ''}|${q.linkedItems?.map(item => item.type + ':' + item.id).join(',') ?? '*'}`
-export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.linkedIds?.join(',') ?? '*'}`
+function feedKey(q: PostQuery | ProductQuery) {
+  const choice = q.choice ? q.choice.mode + ':' + q.choice.ids.join(',') : ''
+  return [q.categoryId ?? '', q.category, q.limit, q.exclude ?? '', q.sort || '', q.skip || 0, q.featured ? 1 : 0, choice]
+}
+
+export const postQueryKey = (q: PostQuery) => [
+  'p', ...feedKey(q), q.facetMode || 'primary',
+  q.byline ? (q.byline.exclude ? 'except:' : 'only:') + q.byline.ids.join(',') : '',
+  q.tags ? q.tags.mode + ':' + q.tags.ids.join(',') : '',
+  q.linkedItems?.map(item => item.type + ':' + item.id).join(',') ?? '*',
+].join('|')
+export const productQueryKey = (q: ProductQuery) => [
+  's', ...feedKey(q), q.kind, q.linkedIds?.join(',') ?? '*',
+].join('|')
+
+function entryChoice({ entries, entryMode }: BuilderWidget['props']): FeedOptions['choice'] {
+  if (!entries) return
+  return { ids: feedEntryIds(entries), mode: entryMode === 'exclude' || entryMode === 'manual' ? entryMode : 'include' }
+}
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
 export type BuilderContext = {
@@ -51,6 +73,7 @@ export function postQueryOf(widget: BuilderWidget, context: BuilderContext): Pos
     : feedTagIds(tags || '')
   const selected = authors === '@current' ? String(context.currentPostAuthorId ?? '') : authors
   return {
+    choice: entryChoice(widget.props),
     ...(widget.props.relationship === 'product' && { linkedItems: context.currentProductId
       ? [{ type: 'product' as const, id: context.currentProductId }] : [] }),
     ...(widget.props.relationship === 'shared' && { linkedItems: context.currentPostItems ?? [] }),
@@ -77,6 +100,7 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
     categoryId: current ? context.productCategoryId ?? null : null,
     numbered: widget.props.paginationStyle === 'numbers',
     append: appendsCards(widget.props.paginationStyle),
+    choice: entryChoice(widget.props),
     ...(widget.props.relationship === 'article' && {
       linkedIds: (context.currentPostItems ?? []).filter(item => item.type === 'product').map(item => item.id),
     }),
@@ -101,15 +125,23 @@ function windowOf(q: PostQuery | ProductQuery, grid?: GridRequest) {
   const { page, offset: start, capacity: size } = gridWindow(grid?.page ?? 1, q.limit, !!q.append && !q.numbered)
   const offset = clampSkip(q.skip)
   const skip = offset + start
-  // The client can request a page but only the saved block can opt in to counting.
-  const countLimit = grid && q.numbered ? offset + size * MAX_GRID_PAGE : 0
-  const finish = <T>(rows: T[], groups: GridGroup[], total?: number): FeedPage<T> => {
+  // Manual lists are bounded by the saved selection. Sort after eligibility,
+  // search and facets, before applying any offset, page or load-more window.
+  const manual = q.choice?.mode === 'manual' ? q.choice.ids : undefined
+  const numbered = grid && q.numbered
+  const countLimit = numbered && !manual ? offset + size * MAX_GRID_PAGE : 0
+  const finish = <T extends { id: number }>(rows: T[], groups: GridGroup[], total?: number): FeedPage<T> => {
+    if (manual) {
+      const byId = new Map(rows.map(row => [row.id, row]))
+      if (numbered) total = rows.length
+      rows = manual.flatMap(id => byId.get(id) ?? []).slice(skip)
+    }
     const result = { rows: rows.slice(0, size), groups }
     if (total === undefined) return { ...result, more: page < MAX_GRID_PAGE && rows.length > size }
     const pages = Math.min(MAX_GRID_PAGE, Math.ceil(Math.max(0, total - offset) / size))
     return { ...result, pages, more: page < pages }
   }
-  return { skip, take: size + (grid && !countLimit ? 1 : 0), countLimit, finish }
+  return { skip: manual ? 0 : skip, take: manual ? manual.length : size + (grid && !countLimit ? 1 : 0), countLimit, finish }
 }
 
 export async function getBuilderPosts(q: PostQuery): Promise<GridPost[]> {
@@ -122,6 +154,13 @@ export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<Fee
 
 async function postPage(q: PostQuery, grid?: GridRequest) {
   let where: Record<string, unknown> = livePostWhere()
+  if (q.choice) {
+    const { ids, mode } = q.choice
+    if (!ids.length) return empty()
+    const selected = mode === 'exclude' ? { id: { notIn: ids } }
+      : { access: 'PUBLIC', id: { in: [...await unrestrictedPostIds(ids)] } }
+    where = { AND: [where, selected] }
+  }
   if (q.linkedItems) {
     if (!q.linkedItems.length) return empty()
     where = { ...where, itemLinks: { some: {
@@ -213,6 +252,12 @@ async function productPage(q: ProductQuery, grid?: GridRequest) {
   const settings = await getSettings()
   if (settings?.storeEnabled !== 'true') return empty()
   let where: Record<string, unknown> = publicProductWhere
+  if (q.choice) {
+    const { ids, mode } = q.choice
+    if (!ids.length) return empty()
+    const selected = mode === 'exclude' ? { id: { notIn: ids } } : { access: 'PUBLIC', id: { in: ids } }
+    where = { AND: [where, selected] }
+  }
   if (q.linkedIds) {
     if (!q.linkedIds.length) return empty()
     where = { AND: [where, { id: { in: q.linkedIds } }] }

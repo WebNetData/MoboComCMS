@@ -465,6 +465,39 @@ test('Journal author scope travels as a pair through presets, linked queries and
   assert.deepEqual([restored.authors,restored.authorMode,restored.queryOverrides],['19','include',undefined])
 })
 
+test('Editorial lists preserve order, validate all IDs and override the selected mode as one field', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {readNamedQuery,linkQuery,editFeedField,resolveQuery,resetQueryOverrides}=load('src/modules/site/domain/builder-queries')
+  const {applyFeedPreset}=load('src/app/admin/builder/feed-presets')
+  const longest=Array.from({length:24},(_,i)=>2147483647-i).join(',')
+  for(const type of ['posts','products']){
+    const values=readFeedQuery(type,{entries:'7,2,7,5',entryMode:'manual'},true)
+    assert.equal(values.entries,'7,2,5')
+    assert.equal(readFeedQuery(type,{entries:longest}).entries,longest)
+    const named={id:'fq_'+'f'.repeat(24),name:'Picks',version:1,type,values}
+    const query=readNamedQuery(named)
+    const legacy={...values}
+    delete legacy.entries
+    delete legacy.entryMode
+    assert.equal(readNamedQuery({...named,values:legacy}).values.entries,'')
+    assert.equal(readNamedQuery({...named,values:{...legacy,entries:'1'}}),undefined)
+    for(const entries of [longest+',1',Array(25).fill(1).join(','),'1,0','2,-7','@current','8,','2147483648',null,1]){
+      assert.equal(readFeedQuery(type,{entries}).entries,'@missing')
+      assert.equal(readNamedQuery({...named,values:{...values,entries}}),undefined)
+    }
+    assert.equal(readFeedQuery(type,{entries:'3',entryMode:'bad'}).entries,'@missing')
+    const widget=w(type,{limit:'6'})
+    assert.equal(applyFeedPreset(widget,{type,props:values}).entries,'7,2,5')
+    widget.props=linkQuery(widget,query)
+    const changed={...query,values:{...values,entries:'1,5',entryMode:'include'}}
+    widget.props=editFeedField(widget,'entryMode','exclude',resolveQuery(widget,changed))
+    const local=resolveQuery(widget,query)
+    assert.deepEqual([local.props.entries,local.props.entryMode],['1,5','exclude'])
+    const restored=resetQueryOverrides(local,query,'entries')
+    assert.deepEqual([restored.entries,restored.entryMode,restored.queryOverrides],['7,2,5','manual',undefined])
+  }
+})
+
 test('Related feed rules belong to their source and earlier queries retain unrestricted scope', () => {
   const {readFeedQuery}=load('src/modules/site/domain/builder')
   const {readNamedQuery}=load('src/modules/site/domain/builder-queries')

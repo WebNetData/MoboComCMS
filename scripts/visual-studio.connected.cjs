@@ -23,7 +23,53 @@ const api=load('src/modules/site/server/http/admin/page-builder/route.ts'),theme
 const request=(path,method='GET',body,origin=true)=>new NextRequest('http://site.invalid'+path,{method,headers:{host:'site.invalid',cookie:'owned-fixture=1',...(origin?{origin:'http://site.invalid'}:{}),'content-type':'application/json'},...(body!==undefined?{body:JSON.stringify(body)}:{})})
 async function call(handler,method,path,body,origin=true){const response=await handler(request(path,method,body,origin));return{status:response.status,body:await response.json()}}
 function doc(text){const d=domain.emptyDoc(),s=domain.createSection(1),w=domain.createWidget('heading');w.props.text=text;s.columns[0].widgets.push(w);d.sections.push(s);return d}
-async function singlePreviewChecks(cat, group) {
+async function curatedFeeds(grid,cat,group) {
+  const picker=load('src/modules/site/server/builder-entries.ts')
+  for(const type of ['posts','products']){
+    const journal=type==='posts'
+    const queryOf=journal?grid.postQueryOf:grid.productQueryOf
+    const key=journal?grid.postQueryKey:grid.productQueryKey
+    const page=journal?grid.getPostPage:grid.getProductPage
+    const list=journal?grid.getBuilderPosts:grid.getBuilderProducts
+    const categoryId=journal?cat.id:group.id
+    const source=await (journal?db.post:db.product).findMany({where:{categoryId},select:{id:true},orderBy:{id:'asc'}})
+    const ids=source.map(row=>row.id)
+    const pick=[9,2,0,3,7,1,8].map(i=>ids[i])
+    const expected=[9,0,7,1,8].map(i=>ids[i])
+    const query=(rows,entryMode='manual',props={},ctx={})=>queryOf({props:{
+      entries:rows.join(','),entryMode,sort:'title',category:stamp,limit:'2',paginationStyle:'numbers',...props,
+    }},ctx)
+    const req={page:1,term:'',group:categoryId,facets:true}
+    const selected=query(pick)
+    assert.notEqual(key(selected),key(query([...pick].reverse())))
+    assert.notEqual(key(selected),key(query(pick,'include')))
+    const local=async q=>(await list(q)).map(row=>row.id)
+    assert.deepEqual(await local(selected),expected.slice(0,2))
+    assert.deepEqual(await local(query(pick,'include')), [ids[1],ids[0]])
+    assert.deepEqual(await local(query(pick,'manual',{skip:'1'},journal?{currentPostId:ids[9]}:{currentProductId:ids[9]})),[ids[7],ids[1]])
+    assert.deepEqual(await local(query([ids[2],ids[3],2147483647])),[])
+    assert.deepEqual(await local(query(['@missing'],'exclude')),[])
+    const numbered=await page(selected,{...req,page:3})
+    assert.deepEqual([numbered.pages,numbered.more,numbered.rows.map(r=>r.id),numbered.groups.map(g=>g.id)],[3,false,[ids[8]],[categoryId]])
+    const appended=await page(query(pick,'manual',{paginationStyle:'more'}),{...req,page:2})
+    assert.deepEqual([appended.more,appended.rows.map(r=>r.id)],[true,expected.slice(0,4)])
+    const search=await page(selected,{...req,term:'Zed'})
+    assert.deepEqual([search.pages,search.rows.map(r=>r.id)],[2,[ids[9],ids[7]]])
+    const omitted=await page(query(pick,'exclude'),req)
+    assert(omitted.rows.length===2&&omitted.rows.every(r=>!pick.includes(r.id)))
+    const get=(after='')=>picker.feedEntries(type,new URLSearchParams({q:stamp,after,selected:pick.join(',')}))
+    const first=await get()
+    assert.deepEqual(first.selected.map(row=>row.id),expected)
+    assert.equal(first.entries.length,16)
+    assert(first.next>0)
+    const next=await get(String(first.next))
+    assert.deepEqual(next.entries.map(row=>row.id),[ids[1],ids[0]])
+    assert.equal(next.next,null)
+    assert.deepEqual(await picker.feedEntries(type,new URLSearchParams({q:stamp+'%'})),{entries:[],selected:[],next:null})
+  }
+}
+
+async function singlePreviewChecks(cat, group, grid) {
   const {singleSamples}=load('src/modules/site/server/single-preview-samples.ts')
   const include=target=>({mode:'include',target}), exclude=target=>({mode:'exclude',target})
   const posts=(...conditions)=>singleSamples({type:'single-post',generation:1,conditions})
@@ -37,6 +83,7 @@ async function singlePreviewChecks(cat, group) {
   try {
     await db.setting.upsert({where:{key:'storeEnabled'},create:{key:'storeEnabled',value:'true'},update:{value:'true'}})
     await db.postCategoryAssignment.create({data:{postId:post.id,categoryId:child.id}})
+    await curatedFeeds(grid,cat,group)
     const parent='post-category:'+root.id
     assert.deepEqual((await posts(include(parent))).map(row=>row.id),[post.id])
     assert.deepEqual(await posts(include(article),exclude(parent)),[])
@@ -67,6 +114,8 @@ async function singlePreviewChecks(cat, group) {
     assert.deepEqual(await posts(include(article)),[])
     await db.setting.update({where:{key:'storeEnabled'},data:{value:'false'}})
     assert.deepEqual(await products(include(item)),[])
+    const off=await load('src/modules/site/server/builder-entries.ts').feedEntries('products',new URLSearchParams({selected:String(product.id)}))
+    assert.deepEqual(off,{entries:[],selected:[],next:null})
   } finally {
     await db.membershipRule.deleteMany({where:{ownerType:'cat:post',ownerId:root.id}})
     await db.paidItem.deleteMany({where:{ownerType:'post',ownerId:post.id}})
@@ -272,7 +321,7 @@ async function liveGrid() {
         assert.deepEqual(exact.rows.map(row=>row[field]), [literal])
       }
     }
-    await singlePreviewChecks(cat,group)
+    await singlePreviewChecks(cat,group,grid)
     // Cross a full set. The next address must continue the same order without dropping any records.
     const extra = Array.from({length:38}, (_,i) => ({slug:stamp+'-extra-'+i,featured:true}))
     await db.post.createMany({data:extra.map((entry,i)=>({...entry,title:label(i+15),categoryId:cat.id,status:'PUBLISHED',publishedAt:new Date(Date.now()-10000),content:stamp}))})
@@ -327,7 +376,7 @@ async function verifyLinkedStyles(owner,editor) {
     historyType='builder-style:'+id
     const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
     const feed={kind:'query',action:'create',type:'posts',name:stamp,
-      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server',authors:'@current',authorMode:'exclude',tags:'@current',tagMode:'all'},true),cardId:'unrelated'}}
+      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server',authors:'@current',authorMode:'exclude',tags:'@current',tagMode:'all',entries:'9,3,1',entryMode:'manual'},true),cardId:'unrelated'}}
     viewer=editor
     assert.equal((await patch(feed)).status,403)
     viewer=owner
@@ -341,6 +390,7 @@ async function verifyLinkedStyles(owner,editor) {
     queryHistory='builder-query:'+query.id
     assert.equal(query.values.cardId,undefined)
     assert.equal(query.values.category,'@section')
+    assert.deepEqual([query.values.entries,query.values.entryMode],['9,3,1','manual'])
     assert.deepEqual([query.values.tags,query.values.tagMode],['@current','all'])
     assert.deepEqual([query.values.authors,query.values.authorMode],['@current','exclude'])
     assert.equal((await patch(feed)).status,409)
@@ -430,15 +480,19 @@ async function journalAuthors(owner,editor){
   const grid=load('src/modules/site/server/builder-data.ts')
   const find=(pageId='blog',selected='',q=stamp)=>call(templates.GET,'GET',
     '/api/admin/builder/templates?'+new URLSearchParams({pageId,options:'journal-authors',q,selected}))
+  const choose=(selected='',type='posts')=>call(templates.GET,'GET',
+    '/api/admin/builder/templates?'+new URLSearchParams({pageId:'blog',options:'feed-entries',type,q:stamp,selected}))
   const writers=[]
   const category=await db.postCategory.create({data:{name:stamp,slug:stamp+'-byline'}})
   let paid,restricted
   try{
     viewer=editor
     assert.equal((await find()).status,403)
+    assert.equal((await choose()).status,403)
     viewer=owner
     disabled=true
     assert.equal((await find()).status,404)
+    assert.equal((await choose()).status,404)
     assert.deepEqual((await load('src/modules/site/server/builder-authors.ts').journalAuthors(new URLSearchParams())).authors,[])
     disabled=false
     for(let i=0;i<8;i++){
@@ -456,6 +510,14 @@ async function journalAuthors(owner,editor){
     restricted=rows[7].id
     await db.paidItem.create({data:{ownerType:'post',ownerId:paid,priceMinor:100n}})
     await db.membershipRule.create({data:{ownerType:'post',ownerId:restricted,minRank:1}})
+    const entries=rows.map(row=>row.id).reverse().join(',')
+    const directory=await choose(entries)
+    assert.equal(directory.status,200)
+    const publicChoices=[9,8,1,0].map(i=>({id:rows[i].id,title:rows[i].title}))
+    assert.deepEqual(directory.body,{entries:publicChoices,selected:publicChoices,next:null})
+    assert.equal((await choose(entries,'unsupported')).status,400)
+    const curated=grid.postQueryOf({props:{entries,entryMode:'manual',limit:'12'}},{})
+    assert.deepEqual((await grid.getBuilderPosts(curated)).map(row=>row.id),publicChoices.map(row=>row.id))
     const found=await find('blog',[writers[1],writers[2],writers[4],writers[6],writers[7]].join(','))
     assert.equal(found.status,200)
     assert.deepEqual(found.body.authors,writers.slice(0,2).map(id=>({id,name:stamp+' Writer'})))

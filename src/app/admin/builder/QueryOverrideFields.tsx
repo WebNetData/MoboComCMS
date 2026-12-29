@@ -8,6 +8,7 @@ const labels: Record<string, [string, string]> = {
   filter: ['List filters', 'فیلترهای فهرست'], paging: ['Pagination', 'روش صفحه‌بندی'],
   pageSize: ['Cards per page', 'تعداد کارت در هر صفحه'],
   facetMode: ['Category matching', 'روش تطبیق دسته‌ها'],
+  entries: ['Selected items and order', 'انتخاب موارد و ترتیب'],
   relationship: ['Content relationship', 'ارتباط محتوا'],
   tags: ['Tags and matching', 'برچسب‌ها و روش تطبیق'],
   authors: ['Authors and matching', 'نویسندگان و روش تطبیق'],

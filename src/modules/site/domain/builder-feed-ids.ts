@@ -1,9 +1,10 @@
 /** Admin-owned query settings only. No user identity comes from grid URLs. */
-export function feedIds(value: string, limit: number): number[] {
+export function feedIds(value: string, limit: number, keepOrder = false): number[] {
   if (value.length > limit * 11 - 1) return []
   const parts = value.split(',')
   if (parts.length > limit || parts.some(id => !/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647)) return []
-  return [...new Set(parts.map(Number))].sort((a, b) => a - b)
+  const ids = [...new Set(parts.map(Number))]
+  return keepOrder ? ids : ids.sort((a, b) => a - b)
 }
 
 export function feedSelection(value: unknown, limit: number) {

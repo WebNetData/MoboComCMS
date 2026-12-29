@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
 import { moduleGuard } from '@/extensions/server/modules'
+import { feedEntries } from '@/modules/site/server/builder-entries'
 import { journalAuthors } from '@/modules/site/server/builder-authors'
 import { auditAdmin } from '@/platform/audit/server'
 import {
@@ -31,10 +32,16 @@ export async function GET(req: NextRequest) {
   const pageId = readPageId(req.nextUrl.searchParams.get('pageId'))
   if (!pageId) return err('Invalid page ID')
   if (!await requirePerm(req, permFor(pageId))) return err('forbidden', 403)
-  if (req.nextUrl.searchParams.get('options') === 'journal-authors') {
+  const options = req.nextUrl.searchParams.get('options')
+  if (options === 'journal-authors' || options === 'feed-entries') {
     const off = await moduleGuard('page-builder')
     if (off) return off
-    const response = ok(await journalAuthors(req.nextUrl.searchParams))
+    const params = req.nextUrl.searchParams
+    const type = params.get('type')
+    if (options === 'feed-entries' && type !== 'posts' && type !== 'products') return err('Invalid feed type')
+    const response = ok(options === 'feed-entries'
+      ? await feedEntries(type === 'posts' ? 'posts' : 'products', params)
+      : await journalAuthors(params))
     response.headers.set('Cache-Control', 'private, no-store')
     return response
   }
