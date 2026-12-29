@@ -6,6 +6,7 @@ import { useBulkSelection } from './bulk-selection-context'
 import { MOTIONS } from '@/modules/site/domain/builder-style'
 import type { BulkAction } from './bulk-operations'
 import { defaultSequence, sequencePlan, sequenceWidgets, type SequenceOptions } from './motion-sequence'
+import { sectionName } from './motion-section-name'
 import './bulk-motion.css'
 
 type Props = {
@@ -108,10 +109,36 @@ function SequenceTimeline({ plan, layers, unit, bySelection, scroll, L }: {
   </section>
 }
 
+function SequenceSource({ doc, value, set, L }: {
+  doc: BuilderDoc; value: string; set: (source: string) => void; L: Props['L']
+}) {
+  return <div className="bld-field">
+    <label className="bld-field">
+      <span>{L('Scroll progress', 'مبنای پیشرفت حرکت')}</span>
+      <select className="select" data-sequence="source" value={value} onChange={event => set(event.currentTarget.value)}>
+        {!value && <option value="" disabled>{L('Missing section', 'بخش در دسترس نیست')}</option>}
+        <option value="keep">{L('Keep each layer’s source', 'حفظ مبنای هر لایه')}</option>
+        <option value="layer">{L('Each layer separately', 'هر لایه جداگانه')}</option>
+        <option value="section">{L('Each layer’s parent section', 'بخش والد هر لایه')}</option>
+        <optgroup label={L('One source for all selected layers', 'یک مبدأ برای همهٔ لایه‌های انتخابی')}>
+          {doc.sections.map((section, index) => <option key={section.id} value={'linked:' + section.id}>
+            {sectionName(section, index + 1, L)}
+          </option>)}
+        </optgroup>
+      </select>
+    </label>
+    {value !== 'keep' && <small>{L(
+      'The source also controls other scroll effects on these layers. A later source can delay visibility.',
+      'این مبدأ روی سایر افکت‌های پیمایشی این لایه‌ها هم اثر دارد. انتخاب بخشی پایین‌تر می‌تواند نمایش لایه‌ها را به تأخیر بیندازد.',
+    )}</small>}
+  </div>
+}
+
 export default function BulkMotion({ doc, L, onAction }: Props) {
   const [options, setOptions] = useState(() => defaultSequence('load'))
   const [input, setInput] = useState<TimingInput>({})
   const current = sequenceValues(options, input)
+  const missing = current.source?.startsWith('linked:') && !doc.sections.some(s => 'linked:' + s.id === current.source)
   const selected = useBulkSelection()?.selected
   const layers = useMemo(() => selected ? sequenceWidgets(doc, selected, current.order) : [], [doc, selected, current.order])
   const count = layers.length
@@ -134,7 +161,7 @@ export default function BulkMotion({ doc, L, onAction }: Props) {
           <select className="select" data-sequence="trigger" value={options.trigger}
             onChange={event => setTrigger(event.currentTarget.value === 'view' ? 'view' : 'load')}>
             <option value="load">{L('When the page loads', 'هنگام بارگیری صفحه')}</option>
-            <option value="view">{L('As each layer enters view', 'هنگام ورود هر لایه به دید')}</option>
+            <option value="view">{L('On scroll', 'هنگام پیمایش')}</option>
           </select>
         </label>
         <label className="bld-field">
@@ -166,13 +193,16 @@ export default function BulkMotion({ doc, L, onAction }: Props) {
           </label>
         })}
       </div>
+      {current.trigger === 'view' && <SequenceSource doc={doc} value={missing ? '' : current.source ?? 'keep'}
+        set={source => patch('source', source)} L={L} />}
+      {missing && <p role="alert">{L('Choose a new source. The previous section is unavailable.', 'بخش قبلی در دسترس نیست. مبدأ تازه‌ای انتخاب کنید.')}</p>}
       {count < 2 && <p role="status">{L(
         'Select two or more layers to set a stagger.',
         'برای اجرای پله‌ای، دست‌کم دو لایه انتخاب کنید.',
       )}</p>}
       {count > 0 && <SequenceTimeline plan={plan} layers={layers} unit={unit} scroll={current.trigger === 'view'} bySelection={options.order === 'selection'} L={L} />}
       <div className="bld-bulk-actions">
-        <button type="button" className="btn btn-primary btn-sm" data-sequence="apply" disabled={!count}
+        <button type="button" className="btn btn-primary btn-sm" data-sequence="apply" disabled={!count || missing}
           onClick={() => onAction({ kind: 'sequence', options: current })}>{L('Apply entrance motion', 'اعمال حرکت ورود')}</button>
         <button type="button" className="btn btn-ghost btn-sm" data-sequence="remove" disabled={!count}
           onClick={() => onAction({ kind: 'remove-entry' })}>{L('Remove entrance motion', 'حذف حرکت ورود')}</button>

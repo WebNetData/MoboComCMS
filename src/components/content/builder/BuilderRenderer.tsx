@@ -39,6 +39,7 @@ import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
 import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
 import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates } from '@/modules/site/domain/builder-content'
+import { sectionClocks } from '@/modules/site/domain/builder-scroll-source'
 import { advancedCss, pointerClass, styleClass, type AdvancedStyle } from '@/modules/site/domain/builder-style'
 import Icon from '@/components/site/Icon'
 import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/content/builder/BuilderInteractive'
@@ -195,7 +196,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const design = ctx.templates?.get(id)
         if (!design || ctx.depth >= 3 || !design.sections.length) return null
         const child: Ctx = { ...ctx, gridPath: JSON.stringify([ctx.gridPath, widget.id, id]), depth: ctx.depth + 1, nested: true, slots: undefined }
-        return design.sections.map(section => renderSection(section, child, section.id, true))
+        return renderNestedSections(design.sections, child)
       }
       const node = renderInteractiveBlock({ type: widget.type, props, fa: locale === 'fa', preview: !!ctx.preview,
         images: itemsOf(props.items), values: ctx.values, safeHref, safeSrc, embedded })
@@ -304,7 +305,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
           gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
         return { title, effect: row.effect, initial: row.initial, template: row.templateId,
-          content: design.sections.map(section => renderSection(section, child, section.id, true)) }
+          content: renderNestedSections(design.sections, child) }
       })
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
       const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])
@@ -478,7 +479,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       if (!doc || ctx.depth >= 3) return ctx.preview ? <div className="br-widget muted" data-bid={ctx.nested ? undefined : widget.id}>{locale === 'fa' ? 'قالب پیدا نشد' : 'Template not found'}</div> : null
       const child: Ctx = { ...ctx, gridPath: JSON.stringify([ctx.gridPath, widget.id]), depth: ctx.depth + 1, nested: true }
       const hide = widget.style.hideOn && widget.style.hideOn !== 'none' ? ` br-hide-${widget.style.hideOn}` : ''
-      return <div className={`br-template${hide}`} data-bid={ctx.nested ? undefined : widget.id}>{doc.sections.map((section, index) => renderSection(section, child, `t${index}`, true))}</div>
+      return <div className={`br-template${hide}`} data-bid={ctx.nested ? undefined : widget.id}>{renderNestedSections(doc.sections, child)}</div>
     }
     case 'hero': {
       const title = pick(locale, props.title, props.titleEn)
@@ -529,8 +530,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const card = id ? ctx.templates?.get(id) : undefined
         if (!card || !isLoopTemplate(card)) return undefined
         const section = card.sections[0]
-        return (values: BuilderValues) => renderSection(section,
-          { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true }, section.id, true)
+        return (values: BuilderValues) => renderNestedSections([section],
+          { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true })
       }
       return frame(widget, ctx, <FeedGrid widget={widget} kind={widget.type} locale={locale}
         path={ctx.gridPath} context={ctx.context} preview={ctx.preview} renderCard={renderer(props.cardId)} alternate={renderer(props.alternateCardId)}
@@ -620,7 +621,13 @@ const WIDGET_NAME_FA: Record<string, string> = {
   'product-purchase': 'باکس خرید', 'product-usp': 'مزایای خرید', 'product-tabs': 'تب‌های محصول',
 }
 
-function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSection = false): ReactNode {
+function renderNestedSections(sections: BuilderSection[], ctx: Ctx) {
+  const clocks = sectionClocks(sections)
+  const items = sections.map(section => renderSection(section, ctx, section.id, true, clocks?.sources.get(section.id)))
+  return clocks ? <div className="br-clock-scope" style={clocks.style}>{items}</div> : items
+}
+
+function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSection = false, clock?: string): ReactNode {
   const nested = nestedSection || !!ctx.nested
   const style: CSSProperties = { paddingBlock: `${section.style.paddingY}px` }
   if (section.style.bg) style.background = section.style.bg
@@ -634,6 +641,10 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   if (section.adv?.timing?.timeline === 'section' || section.columns.some(column =>
     column.adv?.timing?.timeline === 'section' || column.widgets.some(widget => widget.adv?.timing?.timeline === 'section')
   )) classes.push('br-section-clock')
+  if (clock) {
+    const viewTimelineName = classes.includes('br-section-clock') ? '--br-section, ' + clock : clock
+    Object.assign(style, { viewTimelineName })
+  }
   if (section.adv) classes.push(advClass(section.id, section.adv).trim())
   if (section.style.tone !== 'none') classes.push(`br-tone-${section.style.tone}`)
   if (section.style.hideOn && section.style.hideOn !== 'none') classes.push(`br-hide-${section.style.hideOn}`)
@@ -712,7 +723,12 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   }
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
   const pointer = [doc, ...(templates ? [...templates.values()] : [])].some((entry) => JSON.stringify(entry.sections).includes('"pointer":'))
-  const rendered = <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
+  const clocks = sectionClocks(doc.sections)
+  const rendered = <div className={clocks ? 'br-doc br-clock-scope' : 'br-doc'} style={clocks?.style}>
+    {kit && <style>{kit}</style>}
+    {doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index), false, clocks?.sources.get(section.id)))}
+    {pointer && <PointerEffects />}
+  </div>
   return preserveListing && !docHasSlotWidget(doc, 'surface-content')
     ? <>{rendered}{slots?.['surface-content']}</> : rendered
 }

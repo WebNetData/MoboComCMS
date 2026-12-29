@@ -89,6 +89,7 @@
   overflow-wrap: anywhere;
 }
 .bld-motion-timing > button { justify-self: start; min-block-size: 36px; white-space: normal; }
+.bld-motion-timing [data-motion-source-missing] { color: var(--sds-color-text-warning-default, var(--text)); }
 @media (pointer: coarse) {
   .bld-motion-timing :is(input[type="number"], select, button, .bld-motion-check) { min-block-size: 44px; }
 }

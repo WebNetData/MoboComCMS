@@ -4,6 +4,7 @@ import { validateAdvancedStyle, type AdvancedStyle } from '@/modules/site/domain
 
 export type SequenceOptions = {
   trigger: 'load' | 'view'
+  source?: string
   effect: NonNullable<AdvancedStyle['motion']> | 'keep'
   order: 'forward' | 'reverse' | 'center' | 'edges' | 'selection'
   start: number
@@ -59,6 +60,12 @@ export function sequenceWidgets(doc: BuilderDoc, selection: ReadonlySet<string>,
 }
 
 export function sequenceEdits(doc: BuilderDoc, selection: ReadonlySet<string>, options: SequenceOptions) {
+  const choice = options.trigger === 'view' ? options.source : undefined
+  const section = doc.sections.find(item => choice === 'linked:' + item.id)
+  if (choice && choice !== 'keep' && choice !== 'layer' && choice !== 'section' && !section) {
+    return (widget: BuilderWidget) => widget
+  }
+  const members = new Set(section?.columns.flatMap(column => column.widgets.map(widget => widget.id)))
   const widgets = sequenceWidgets(doc, selection, options.order)
   const { tracks } = sequencePlan(widgets.length, options)
   const byId = new Map(widgets.map((widget, i) => [widget.id, tracks[i]]))
@@ -66,9 +73,12 @@ export function sequenceEdits(doc: BuilderDoc, selection: ReadonlySet<string>, o
     const track = byId.get(widget.id)
     if (!track) return widget
     const motion = options.effect === 'keep' ? widget.adv?.motion ?? 'up' : options.effect
+    const source = !choice || choice === 'keep' ? {}
+      : section && !members.has(widget.id) ? { timeline: 'linked', sourceSection: section.id }
+      : { timeline: choice === 'layer' ? undefined : 'section', sourceSection: undefined }
     const timing = options.trigger === 'load'
       ? { ...widget.adv?.timing, trigger: 'load', duration: track.end - track.start, delay: track.start }
-      : { ...widget.adv?.timing, trigger: 'view', entry: [track.start, track.end] }
+      : { ...widget.adv?.timing, ...source, trigger: 'view', entry: [track.start, track.end] }
     return withAppearance(widget, validateAdvancedStyle({ ...widget.adv, motion, timing }))
   }
 }

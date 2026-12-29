@@ -50,7 +50,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section and column settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and nested container properties. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, shared section scroll progress, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom breakpoints, cross-section triggers, cross-engine checks and touch hardware. |
+| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom motion breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -289,7 +289,9 @@ appearance until the editor chooses which fields to reset.
    effective range, including any compression.
 3. On page load, set the initial delay, gap and duration in milliseconds.
    Delays scale proportionally when the last start would exceed 3000 ms.
-   For scrolling, each layer uses its own viewport entry. Windows fit
+   For scrolling, keep the existing sources, reset to individual layers,
+   use each parent section, or choose one source section for the selection.
+   This also changes the source of other scroll effects on those layers. Windows fit
    within 0–100 percent, rounded to integer percentages. A very large
    selection can share a start percentage. This is a relative sequence.
 4. Apply or remove entrances in one undoable edit. Per-layer styles, other
@@ -448,6 +450,19 @@ follow that section’s viewport pass. Give the layers matching windows for
 simultaneous movement, or adjust their windows to stagger them. Timed
 loops and page-load animations keep running on their own clocks. Choose
 **This layer** to restore the individual viewport pass.
+
+For a different source, choose a section by number, heading or anchor
+under **Other sections on this page**. Reordering a section does not
+change the link. A missing source shows a warning. If a source is hidden
+by a device setting or removed, the effect follows its own layer instead.
+The same fallback applies when the browser supports view timelines but
+cannot share them between sections. Use reduced-motion preview to review
+the static layout.
+
+Copying a complete design remaps links between copied sections. A partial
+transfer drops references to sections outside that transfer. Duplicating
+layers within one document keeps their links. The cross-page style
+clipboard never imports a source ID from another page.
 
 ## Motion timing
 

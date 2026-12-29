@@ -12,6 +12,7 @@ export { COLUMN_ALIGNS, COLUMN_GAPS, COLUMN_DIRS, COLUMN_JUSTIFY, type ColumnLay
 import { displayFields, type DisplayRule } from './builder-visibility'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import { validatePageBlocks, type PageBlock } from './page-blocks'
+import { relinkScrollSource } from './builder-scroll-source'
 import { validateAdvancedStyle, type AdvancedStyle } from './builder-style'
 
 /** Numeric pages, core landings, entries and theme template keys. */
@@ -500,14 +501,20 @@ export function ensureProductSlots(doc: BuilderDoc): BuilderDoc {
 }
 
 /** Fresh ids for a copy (templates can be inserted more than once). */
-export function cloneSections(sections: BuilderSection[]): BuilderSection[] {
+export function cloneSections(sections: BuilderSection[], mode: 'template' | 'duplicate' | 'layers' = 'template'): BuilderSection[] {
+  const ids = new Map(sections.map(section => [section.id, newId('s')]))
+  // A layer clone uses a temporary section only as a carrier, never as a new source.
+  const links = (style?: AdvancedStyle) => {
+    if (mode === 'layers' || (mode === 'duplicate' && !ids.has(style?.timing?.sourceSection ?? ''))) return {}
+    return relinkScrollSource(style, ids)
+  }
   return sections.map((section) => ({
-    ...section,
-    id: newId('s'),
+    ...section, ...links(section.adv),
+    id: ids.get(section.id)!,
     columns: section.columns.map((column) => ({
-      ...column,
+      ...column, ...links(column.adv),
       id: newId('c'),
-      widgets: column.widgets.map((widget) => ({ ...widget, id: newId('w') })),
+      widgets: column.widgets.map((widget) => ({ ...widget, ...links(widget.adv), id: newId('w') })),
     })),
   }))
 }

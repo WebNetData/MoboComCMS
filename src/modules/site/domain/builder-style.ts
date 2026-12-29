@@ -324,6 +324,10 @@ export const hasAdvancedStyle = (adv: AdvancedStyle | undefined) => !!adv && Obj
 /** Device visibility belongs to the destination and is independent of pasted visual choices. */
 export function transferableStyle(source: AdvancedStyle, target?: AdvancedStyle) {
   const result = { ...source }
+  // The style clipboard is shared across pages. A section link belongs to its document.
+  if (source.timing?.timeline === 'linked') {
+    result.timing = { ...source.timing, timeline: target?.timing?.timeline, sourceSection: target?.timing?.sourceSection }
+  }
   if (target?.hiddenT) result.hiddenT = true
   else delete result.hiddenT
   return validateAdvancedStyle(result)

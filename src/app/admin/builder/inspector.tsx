@@ -1058,7 +1058,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
           </div>
         </div>
         <DisplayRules key={'display-' + section.id} value={section.display} L={L} onChange={display => onChange(patchSection(doc, section.id, { display }), sel, true)} />
-      <AdvancedStyleFields key={section.id} section value={section.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
+        <AdvancedStyleFields key={section.id} section value={section.adv} L={L}
+          motionContext={{ sectionId: section.id, sections: doc.sections }}
+          onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
       </div>
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" aria-label={L('Move up', 'انتقال به بالا')} disabled={doc.sections[0]?.id === section.id} onClick={() => onChange(nudgeSection(doc, section.id, -1), sel)}>↑</button>
@@ -1097,7 +1099,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         </>
       })()}
       <DisplayRules key={'display-' + column.id} value={column.display} L={L} onChange={display => onChange(patchColumn(doc, section.id, column.id, { display }), sel, true)} />
-      <AdvancedStyleFields key={column.id} section value={column.adv} L={L} onChange={(adv, history) => onChange(patchColumn(doc, section.id, column.id, { adv }), sel, !!history)} />
+      <AdvancedStyleFields key={column.id} section value={column.adv} L={L}
+        motionContext={{ sectionId: section.id, sections: doc.sections }}
+        onChange={(adv, history) => onChange(patchColumn(doc, section.id, column.id, { adv }), sel, !!history)} />
       <div className="bld-actions">
         <button type="button" className="btn btn-ghost btn-sm" disabled={section.columns.length <= 1} onClick={() => onChange(removeColumn(doc, section.id, column.id), { kind: 'section', sectionId: section.id })}>{L('Delete column', 'حذف ستون')}</button>
       </div>
@@ -1172,7 +1176,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         </label>
       </details>
       <DisplayRules key={'display-' + widget.id} value={widget.display} L={L} onChange={display => onChange(patchWidget(doc, ref, { display }), sel, true)} />
-      <AdvancedStyleFields key={widget.id} value={widget.adv} L={L} onChange={(adv, history) => onChange(patchAdvanced(doc, ref, adv), sel, !!history)} />
+      <AdvancedStyleFields key={widget.id} value={widget.adv} L={L}
+        motionContext={{ sectionId: ref.sectionId, sections: doc.sections }}
+        onChange={(adv, history) => onChange(patchAdvanced(doc, ref, adv), sel, !!history)} />
     </div>
     <div className="bld-actions">
       <button type="button" className="btn btn-ghost btn-sm" aria-label={L('Move up', 'انتقال به بالا')} disabled={column?.widgets[0]?.id === widget.id} onClick={() => onChange(nudgeWidget(doc, ref, -1), sel)}>↑</button>

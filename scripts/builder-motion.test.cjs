@@ -88,6 +88,54 @@ test('multi-segment curves preserve legacy trajectories and reach each waypoint 
   }
 })
 
+test('linked scroll sources are document-scoped and never accept raw CSS or load-only effects', () => {
+  const load = require('./connected-source-loader.cjs')()
+  const { sectionClocks } = load('src/modules/site/domain/builder-scroll-source')
+  const { transferableStyle } = load('src/modules/site/domain/builder-style')
+  const { sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const source = sec([col([])])
+  source.id = 'intro_1'
+  source.style.hideOn = 'mobile'
+  source.adv = { hiddenT:true }
+  const target = sec([col([w('heading', { text:'title' })])])
+  const timing = { timeline:'linked', sourceSection:source.id }
+  const linked = validate({ parallax:18, timing })
+  assert.deepEqual(linked.timing, timing)
+  assert.equal(validate({ loop:'float', timing }).timing, undefined)
+  assert.deepEqual(validate({ motion:'fade', timing:{ ...timing, trigger:'load' } }).timing, { trigger:'load' })
+  assert.equal(transferableStyle(linked).timing, undefined)
+  for (const id of ['', 'bad id', 'x}</style>', 'a'.repeat(65), [source.id]]) {
+    const raw = { parallax:14, timing:{ ...timing, sourceSection:id } }
+    assert.equal(validate(raw).timing, undefined)
+    assert.doesNotMatch(advancedCss('safe', raw), /--br-clock-|<|bad id/)
+  }
+  assert.equal(sectionClocks([source,target]), undefined)
+  target.columns[0].widgets[0].adv = linked
+  assert.ok(advancedCss('target', linked).includes('var(--br-clock-intro_1, view())'))
+  const clocks = sectionClocks([target,source])
+  assert.equal(clocks.style.timelineScope, '--br-from-intro_1')
+  assert.match(clocks.style['--br-clock-intro_1'], /--br-guard-tablet.*--br-guard-mobile.*--br-from-intro_1/)
+  assert.deepEqual(sectionClocks([target]).style, { '--br-clock-intro_1':'view()' })
+})
+
+test('copied layouts rebind internal scroll links and isolated fragments do not capture foreign sections', () => {
+  const load = require('./connected-source-loader.cjs')()
+  const { cloneSections } = load('src/modules/site/domain/builder')
+  const { sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const source = sec([col([])]), target = sec([col([w('heading', { text:'copy' })])])
+  const linked = { parallax:18, timing:{ timeline:'linked', sourceSection:source.id } }
+  target.adv = target.columns[0].adv = target.columns[0].widgets[0].adv = linked
+  const [consumer, origin] = cloneSections([target, source])
+  assert.notEqual(origin.id,source.id)
+  for (const layer of [consumer,consumer.columns[0],consumer.columns[0].widgets[0]]) {
+    assert.equal(layer.adv.timing.sourceSection,origin.id)
+  }
+  assert.equal(cloneSections([target])[0].adv.timing,undefined)
+  assert.deepEqual(cloneSections([target], 'duplicate')[0].adv,linked)
+  assert.deepEqual(cloneSections([target,source], 'layers')[0].columns[0].widgets[0].adv,linked)
+  assert.equal(target.adv.timing.sourceSection,source.id)
+})
+
 test('section progress only applies to scroll tracks and respects exclusions and fallbacks', () => {
   const timing = { timeline:'section', trigger:'load', disabledByEffect:{ parallax:['mobile'] } }
   const style = validate({ motion:'fade', parallax:25, loop:'float', timing })
