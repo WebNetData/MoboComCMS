@@ -17,6 +17,7 @@ export default async function DesignSurface({ design, children, locale, slots }:
   const doc = browse ? template.doc : ownerSurfaceDoc(template.doc, design.surface === 'account' || design.surface === 'content-page')
   return <div className={`br-surface br-surface-${design.surface}`}>
     <BuilderRenderer doc={doc} preserveListing={browse} locale={locale} preview={!!design.preview} values={design.values}
+      entryValues={design.entryId > 0 && !browse ? design.values : undefined}
       editable={editableFor(design.preview, template.meta.id)} slots={{ 'surface-content': children, ...slots }} />
     {!browse && design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
   </div>

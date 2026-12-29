@@ -8,10 +8,10 @@ import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { listUserTemplates } from '@/modules/site/server/builder'
 import { resolveBuilderDoc } from '@/modules/site/server/builder-preview'
 
-type PageContent = { id: number; title: string; titleEn: string; content: string; contentEn: string; editorFormat: string; contentDocument: string }
+type PageContent = { id: number; slug: string; title: string; titleEn: string; content: string; contentEn: string; editorFormat: string; contentDocument: string }
 
 /** Reads only live persisted sources. Private preview drafts never enter public metadata. */
-export async function pageDescription(page: PageContent, locale: 'fa' | 'en', template: string): Promise<string> {
+export async function pageDescription(page: PageContent, locale: 'fa' | 'en', template: string, cover = ''): Promise<string> {
   // Match the Page route's canonical renderer without resolving unrelated live catalogue feeds.
   const blocks = pageBlocksHtml(page)
   const doc = await resolveBuilderDoc(undefined, String(page.id))
@@ -21,7 +21,9 @@ export async function pageDescription(page: PageContent, locale: 'fa' | 'en', te
     const needsTemplates = doc.sections.some(section => section.columns.some(column => column.widgets.some(widget => linkedTemplates(widget).length > 0)))
     const [modules, saved] = await Promise.all([getModuleStates(), needsTemplates ? listUserTemplates() : Promise.resolve([])])
     const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
-    design = builderContentText(doc, locale, templates, modules, retiredTemplates(saved))
+    design = builderContentText(doc, locale, templates, modules, retiredTemplates(saved), {
+      title: locale === 'fa' ? page.title : page.titleEn || page.title, url: `/p/${page.slug}`, cover,
+    })
   }
   const parts = template === 'none' ? [design, body] : [body, design]
   const text = parts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()

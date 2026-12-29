@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Show layers when a public entry field is filled or empty — 2026-12-29
+
+In Display conditions choose a field, then Filled or Empty. Supports
+sections, columns and blocks. Real detail entries supply the same public
+fields before fallback. Missing previews and archive headings match
+neither case. The check runs before collecting feed requests and passes
+through linked designs and custom page descriptions. Native slots stay
+available. Card templates with these conditions cannot inherit a host
+entry by accident. The selector accepts only registry keys and two tests.
+No new reads, authorization logic, audience targeting or migrations.
+Remove the condition or restore the prior revision before rollback,
+since older renderers ignore this rule.
+
+Four targeted tests passed for layered conditions, metadata, slots,
+nested content and loop eligibility. PostgreSQL visual-studio verified
+round-trip storage. TypeScript, architecture, whitespace and source parity
+passed with the retained local tsconfig difference. React Doctor completed
+six components with zero errors and 12 warnings around complexity, async
+patterns and anchors. Chromium on mobocom-app at localhost:3000 checked
+two album samples, all three levels, the owner slot exactly once and
+private draft isolation. The first run lost its preview during dev reload.
+After waiting for the frame to settle, switching Filled to Empty hid the
+artist heading, selecting an absent director brought it back, and clearing
+the rule persisted. Superseded preview requests were cancelled during
+refresh. No page errors or scoped axe violations on the final run.
+Temporary account and template removed. Other detail routes, browser
+engines and physical devices were not exercised in this check.
+
 ## Dynamic media text on detail templates — 2026-12-29
 
 Choose a public media field in a text binding or the dynamic value

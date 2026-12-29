@@ -1,9 +1,11 @@
 import type { BuilderDoc } from './builder'
+import { DYNAMIC_FIELDS, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 export const DISPLAY_MODULES = ['journal','store','music','cinema','games','software','forum','community','membership','businesses','prompt-master'] as const
 export type DisplayRule = {
   locale?: 'fa' | 'en'
   module?: typeof DISPLAY_MODULES[number]
+  entry?: { field: DynamicField; test: 'present' | 'missing' }
   startsAt?: string
   endsAt?: string
 }
@@ -12,6 +14,13 @@ export function displayFields(raw: unknown): { display?: DisplayRule } {
   if (raw == null) return {}
   if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid display rule')
   const value = raw as Record<string, unknown>, display: DisplayRule = {}
+  if (value.entry !== undefined) {
+    if (!value.entry || typeof value.entry !== 'object' || Array.isArray(value.entry)) throw new Error('Invalid entry condition')
+    const entry = value.entry as Record<string, unknown>
+    const field = DYNAMIC_FIELDS.find(key => key === entry.field)
+    if (!field || (entry.test !== 'present' && entry.test !== 'missing')) throw new Error('Invalid entry condition')
+    display.entry = { field, test: entry.test }
+  }
   if (value.locale) {
     if (value.locale !== 'fa' && value.locale !== 'en') throw new Error('Invalid display language')
     display.locale = value.locale
@@ -32,8 +41,12 @@ export function displayFields(raw: unknown): { display?: DisplayRule } {
 }
 
 /** Presentation only. Authorization and sensitive data always stay with the feature owner. */
-export function visibleDesign(doc: BuilderDoc, locale: 'fa' | 'en', modules: Record<string, boolean>, now = Date.now()): BuilderDoc {
+export function visibleDesign(doc: BuilderDoc, locale: 'fa' | 'en', modules: Record<string, boolean>, now = Date.now(), entry?: BuilderValues): BuilderDoc {
+  // An archive or an empty preview has no entry. Neither condition applies there.
+  const matches = ({ field, test }: NonNullable<DisplayRule['entry']>) =>
+    !!entry && Boolean(entry[field]?.trim()) === (test === 'present')
   const allows = (rule?: DisplayRule) => !rule || ((!rule.locale || rule.locale === locale)
+    && (!rule.entry || matches(rule.entry))
     && (!rule.module || modules[rule.module] === true)
     && (!rule.startsAt || Date.parse(rule.startsAt) <= now) && (!rule.endsAt || now < Date.parse(rule.endsAt)))
   const protectedWidget = (type: string) => type === 'surface-content' || type === 'content' || type === 'dashboard-part' || type.startsWith('post-') || type.startsWith('product-')

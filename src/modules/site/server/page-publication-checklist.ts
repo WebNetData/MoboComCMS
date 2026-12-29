@@ -35,7 +35,7 @@ export async function pagePublicationChecklist(now = new Date(), filter = { quer
     const candidate = modules['page-builder'] ? await getBuilderDraft(String(page.id), editorId) : null
     const draft = editorId !== undefined && candidate?.legacy ? null : candidate
     const design = draft?.present ? draft.doc : await resolveBuilderDoc(undefined, String(page.id))
-    const description = await pageDescription(page, 'fa', layout.companyPanel)
+    const description = await pageDescription(page, 'fa', layout.companyPanel, layout.cover)
     const meta = await pageMeta({ title: page.title, description, path, locale: 'fa', image: layout.cover || undefined })
     const image = Array.isArray(meta.openGraph?.images) ? meta.openGraph.images[0] : undefined
     const canonical = String(meta.alternates?.canonical ?? '')

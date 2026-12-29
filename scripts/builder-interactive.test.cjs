@@ -31,6 +31,30 @@ test('widget, column and section rules are evaluated before feeds and descriptio
   assert.throws(()=>validateBuilderDoc(source))
 })
 
+test('entry conditions require an owner, trim blanks and preserve native slots and nested text', () => {
+  const source = doc([sec([col([w('heading',{text:'With artwork'}),w('posts',{})])]),sec([col([w('surface-content',{}),w('heading',{text:'Without artwork'})])])])
+  const present = {entry:{field:'cover',test:'present'}}
+  const missing = {entry:{field:'cover',test:'missing'}}
+  source.sections[0].display = {...present,locale:'fa'}
+  source.sections[0].columns[0].widgets[1].display = {entry:{field:'director',test:'present'}}
+  source.sections[1].columns[0].display = missing
+  const design = validateBuilderDoc(source)
+  const blocks = (entry,locale='fa') => visibleDesign(design,locale,{},0,entry).sections.flatMap(s=>s.columns.flatMap(c=>c.widgets.map(w=>w.props.text||w.type)))
+  assert.deepEqual(blocks(),['surface-content'])
+  assert.deepEqual(blocks({cover:'  '}),['surface-content','Without artwork'])
+  assert.deepEqual(blocks({cover:'/art.png'}),['With artwork','surface-content'])
+  assert.deepEqual(blocks({cover:'/art.png',director:'0'}),['With artwork','posts','surface-content'])
+  assert.deepEqual(blocks({cover:'/art.png'},'en'),['surface-content'])
+  const parent=doc([sec([col([w('template',{templateId:'child'})])])])
+  const templates=new Map([['child',design]])
+  assert.equal(builderContentText(parent,'fa',templates),'')
+  assert.equal(builderContentText(parent,'fa',templates,{},undefined,{cover:'art'}),'With artwork')
+  for(const entry of [false,[],null,{field:'private',test:'present'},{field:'title',test:'truthy'}]) {
+    source.sections[0].display = {entry}
+    assert.throws(()=>validateBuilderDoc(source),/Invalid entry condition/)
+  }
+})
+
 test('panels and both switch states project linked content without unbounded recursion', () => {
   const parent=doc([sec([col([w('content-switch',{templateId:'a',otherId:'b'})])])])
   const children=new Map([['a',doc([sec([col([w('heading',{text:'First'})])])])],['b',doc([sec([col([w('heading',{text:'Second'}),w('panel',{templateId:'b'})])])])]])
@@ -259,6 +283,9 @@ test('loop templates allow a visible linked title but never execute embedded wid
   const saved = blocks => doc([sec([col(blocks)])])
   const boundTitle = w('heading',{textSource:'title'})
   assert.equal(isLoopTemplate(saved([boundTitle])),true)
+  const conditional = saved([boundTitle,w('heading',{text:'Extra'})])
+  conditional.sections[0].columns[0].widgets[1].display={entry:{field:'album',test:'present'}}
+  assert.equal(isLoopTemplate(validateBuilderDoc(conditional)),false)
   assert.equal(isLoopTemplate(saved([{...boundTitle,adv:{hiddenT:true}}])),false)
   assert.equal(isLoopTemplate(saved([boundTitle,w('heading',{textSource:'author'})])),false)
   assert.equal(isLoopTemplate(saved([boundTitle,w('button',{hrefSource:'url'})])),false)

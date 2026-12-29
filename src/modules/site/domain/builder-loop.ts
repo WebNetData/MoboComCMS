@@ -10,14 +10,14 @@ const fullyVisible = (item: { display?: unknown; adv?: { opacity?: number; hidde
 export function isLoopTemplate(doc: BuilderDoc): boolean {
   if (doc?.mode !== 'builder' || doc.sections.length !== 1 || doc.code?.advanced || doc.code?.js?.trim() || doc.code?.css?.trim()) return false
   const [section] = doc.sections
-  if (section.columns.length < 1 || section.columns.length > 3 || section.adv?.customCss) return false
+  if (section.columns.length < 1 || section.columns.length > 3 || section.adv?.customCss || section.display?.entry) return false
   let count = 0
   let visibleTitle = false
   for (const column of section.columns) {
-    if (column.adv?.customCss) return false
+    if (column.adv?.customCss || column.display?.entry) return false
     for (const block of column.widgets) {
       count++
-      if (count > 10 || block.adv?.customCss) return false
+      if (count > 10 || block.adv?.customCss || block.display?.entry) return false
       if (block.type !== 'dynamic-value' && !(block.type === 'heading' && block.props.textSource)) {
         if (!CARD_BLOCKS.has(block.type)) return false
         continue

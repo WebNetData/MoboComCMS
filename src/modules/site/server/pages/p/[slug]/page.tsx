@@ -52,7 +52,7 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   return pageMeta({
     languagePaths: publicationAlternates(contentPath('page', page.slug), translations),
     title,
-    description: await pageDescription(page, locale, layout.companyPanel),
+    description: await pageDescription(page, locale, layout.companyPanel, layout.cover),
     path: `/p/${page.slug}`,
     locale,
     image: layout.cover || undefined,
@@ -105,7 +105,7 @@ export default async function CustomPage({ params: paramsPromise, preview, sampl
           {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm} />}
           {template === 'legal' && <LegalTemplate title={title} body={templateBody} updatedAt={page.updatedAt} related={related} />}
           {template !== 'none' ? null : layout.pageTitle === 'show' ? <TitleCover cover={layout.cover} eyebrow={<span>{isFa ? 'راهنما و اطلاعات' : 'Resources & information'}</span>} title={title} /> : <h1 className="sr-only">{title}</h1>}
-          {builderDoc && <BuilderRenderer doc={builderDoc} values={values} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, String(page.id))} />}
+          {builderDoc && <BuilderRenderer doc={builderDoc} entryValues={values} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, String(page.id))} />}
           {template === 'none' && blocks !== null && <div className="mcb-document container page-main" dangerouslySetInnerHTML={{ __html: blocks }} />}
           {hasLegacy && (
             <div className={`container page-main content-surface managed-page managed-page-${layout.pageLayout} covered-page-body`}>
