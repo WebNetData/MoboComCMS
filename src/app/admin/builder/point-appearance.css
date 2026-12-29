@@ -18,8 +18,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   min-inline-size: 0;
 }
-.bld-point-settings > :is(.bld-point-icons, .bld-point-labels) { grid-column: 1 / -1; }
+.bld-point-settings > :is(.bld-point-icons, .bld-point-labels, .bld-point-activation) { grid-column: 1 / -1; }
 .bld-point-appearance :is(select, input) { min-block-size: 38px; }
+.bld-point-activation { display: grid; min-inline-size: 0; gap: .3rem; }
+.bld-point-activation select { min-inline-size: 0; inline-size: 100%; }
+.bld-point-activation small { color: var(--muted); font-size: .75rem; line-height: 1.65; overflow-wrap: anywhere; }
 .bld-point-icons {
   min-inline-size: 0;
   border: 1px solid var(--line, var(--border));

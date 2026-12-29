@@ -1,18 +1,37 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-hotspot-data-1748 based on 0f49ef9f.
-Active 42c73f6b55d2d3b1a10760dc33f12a02593c9440533beabd820db64045c99693. No pending candidate.
-Next add optional hover and keyboard-focus disclosure for individual
-image hotspots. Keep existing manual activation as the default. Preserve
-touch and click operation, let visitors reach detail links without closing
-the card and support Escape without re-opening on restored focus.
-Inspect `git grep -n -E "PointAppearance|markerFor|function Pin|usePlacement|bri-detail" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
-Expected var/studio-hotspot-interaction-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-hotspot-interaction-1748 based on 60dc3e64.
+Active 3aace0075d0eac6246ab228840ddc4d5155126f4fbb78cf4d3cd0744183750b8. No pending candidate.
+Next let authors resolve a stale draft by selecting saved sections or
+individual block fields. Preserve local document code, order and undo,
+validate the merged document and keep publication explicit.
+Inspect `git grep -n -E "resolveConflict|compareSections|validateBuilderDoc" -- src/app/admin/builder src/modules/site/domain`.
+Expected var/studio-merge-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-merge.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Hotspot interaction — 2026-12-29
+
+Each image point can open on deliberate mouse hover or keyboard focus.
+Click, tap or Enter pins the card. Escape dismisses it without reopening
+on restored focus. Manual points keep their previous behavior. The editor
+permits point and dismiss clicks without enabling preview navigation.
+An explicit save during initial frame loading requests fresh HTML.
+
+Verified on mobocom-app:3000 using a temporary draft and administrator.
+Chromium delayed the first preview bundle, saved before it loaded, checked
+the newer frame and its first point, then pinned and dismissed inside the
+editor. A separate private preview covered mouse travel into the link,
+outside dismissal, keyboard focus and Escape, a legacy caption, and
+emulated touch at 390px. Scoped axe found no violations. Fixtures removed.
+24 interactive tests, connected visual-studio and builder-history, architecture
+and TypeScript passed. React Doctor checked five files without skips or
+errors and reported 12 warnings in editor.tsx and ImagePoints.tsx.
+Receipt var/studio-hotspot-interaction-browser.json. To roll back a point,
+select click/tap. No migration or published default changed.
 
 ## Dynamic hotspot content — 2026-12-29
 

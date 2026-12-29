@@ -1,6 +1,7 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useId, useLayoutEffect, type RefObject } from 'react'
+import { isDisclosure, usePointInteraction } from './usePointInteraction'
 import SiteImage from '@/components/media/SiteImage'
 import Icon from '@/components/site/Icon'
 import { detailAnchor, markerPosition, type PointDetail, type PointMarker, type Position } from '@/modules/site/domain/builder-hotspots'
@@ -43,70 +44,46 @@ function usePlacement(figure: RefObject<HTMLElement | null>, panel: RefObject<HT
   }, [figure, panel, side, index])
 }
 
-function Pin({ item, number, fa, selected, controls, activate }: {
+function Pin({ item, number, fa, selected, controls, interaction }: {
   item: Point; number: number; fa: boolean; selected: boolean; controls: string
-  activate: (button: HTMLButtonElement, keyboard: boolean) => void
+  interaction: ReturnType<typeof usePointInteraction>
 }) {
+  const disclosure = isDisclosure(item)
   const ordinal = number.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const pointName = (fa ? 'نقطهٔ ' : 'Point ') + ordinal
   const title = [item.label, pointName, item.title === pointName ? '' : item.title].filter(Boolean).join(' · ')
   return <button type="button" className="bri-pin" style={markerPosition(item, item.label)}
-    aria-label={title} aria-expanded={item.detail ? selected : undefined}
-    aria-pressed={item.detail ? undefined : selected} aria-controls={selected || !item.detail ? controls : undefined}
-    data-label={item.label ? '' : undefined} onClick={event => activate(event.currentTarget, event.detail === 0)}>
+    aria-label={title} aria-expanded={disclosure ? selected : undefined}
+    aria-pressed={disclosure ? undefined : selected} aria-controls={selected || !disclosure ? controls : undefined}
+    data-point-activation={item.activation}
+    onPointerEnter={event => interaction.enter(number - 1, event)} onPointerLeave={interaction.cancelHover}
+    onFocus={event => interaction.preview(number - 1, event.currentTarget)}
+    data-label={item.label ? '' : undefined} onClick={event => interaction.activate(number - 1, event.currentTarget, event.detail === 0)}>
     {item.icon ? <Icon name={item.icon} size={20} /> : item.label ? <bdi>{item.label}</bdi> : ordinal}
   </button>
 }
 
 export default function ImagePoints({ src, alt, points, fa, previewCover }: MapProps) {
-  const [active, setActive] = useState<number | null>(() => points[0]?.detail ? null : 0)
+  const interaction = usePointInteraction(points)
+  const { active, panel, figure, disclosure, dismiss } = interaction
   const detail = useId()
-  const figure = useRef<HTMLElement>(null)
-  const panel = useRef<HTMLElement>(null)
-  const trigger = useRef<HTMLButtonElement | null>(null)
-  const focusDetail = useRef(false)
   const point = active === null ? undefined : points[active]
   usePlacement(figure, panel, point?.detail, active ?? undefined)
 
-  useLayoutEffect(() => {
-    if (!point?.detail) return
-    if (focusDetail.current) panel.current?.focus({ preventScroll: true })
-    focusDetail.current = false
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !figure.current?.contains(event.target)) setActive(null)
-    }
-    document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
-  }, [point?.detail, active])
-
-  const dismiss = () => {
-    setActive(null)
-    trigger.current?.focus({ preventScroll: true })
-  }
-  return <figure className="bri-map" data-pin-cover={previewCover ? src : undefined} ref={figure} onKeyDown={event => {
-    if (event.key === 'Escape' && point?.detail) {
-      event.preventDefault()
-      event.stopPropagation()
-      dismiss()
-    }
-  }}>
+  return <figure className="bri-map" data-pin-cover={previewCover ? src : undefined} ref={figure}
+    onBlur={interaction.onBlur} onPointerLeave={interaction.onPointerLeave}>
     <div className="bri-picture">
       <SiteImage source={src} requestWidth={1280} alt={alt} loading="lazy" decoding="async" />
       {points.map((item, index) => <Pin key={index} item={item} number={index + 1} fa={fa} selected={item === point}
-        controls={detail} activate={(button, keyboard) => {
-          if (item.detail && item === point) return dismiss()
-          trigger.current = button
-          focusDetail.current = keyboard && !!item.detail
-          setActive(index)
-        }} />)}
+        controls={detail} interaction={interaction} />)}
     </div>
-    <figcaption className="bri-detail" id={detail} hidden={!point} ref={panel}
-      data-disclosure={point?.detail ? '' : undefined} tabIndex={point?.detail ? -1 : undefined}
-      aria-live={point?.detail ? undefined : 'polite'} aria-atomic="true">
+    <figcaption className="bri-detail" id={detail} hidden={!point} ref={panel} onFocus={interaction.onPanelFocus}
+      data-disclosure={disclosure ? '' : undefined} tabIndex={disclosure ? -1 : undefined}
+      aria-live={disclosure ? undefined : 'polite'} aria-atomic="true">
       {point && <>
         <strong>{point.href && point.href !== '#' ? <a href={point.href}>{point.title} ↗</a> : point.title}</strong>
         {point.text && <p>{point.text}</p>}
-        {point.detail && <button type="button" className="bri-dismiss" onClick={dismiss}
+        {disclosure && <button type="button" className="bri-dismiss" onClick={dismiss}
           aria-label={fa ? 'بستن توضیحات' : 'Close details'}>×</button>}
       </>}
     </figcaption>

@@ -1,5 +1,25 @@
 # Visual site studio — 2026-11-07
 
+## Hotspot interaction — 2026-12-29
+
+Each image point can open on deliberate mouse hover or keyboard focus.
+Click, tap or Enter pins the card. Escape dismisses it without reopening
+on restored focus. Manual points keep their previous behavior. The editor
+permits point and dismiss clicks without enabling preview navigation.
+An explicit save during initial frame loading requests fresh HTML.
+
+Verified on mobocom-app:3000 using a temporary draft and administrator.
+Chromium delayed the first preview bundle, saved before it loaded, checked
+the newer frame and its first point, then pinned and dismissed inside the
+editor. A separate private preview covered mouse travel into the link,
+outside dismissal, keyboard focus and Escape, a legacy caption, and
+emulated touch at 390px. Scoped axe found no violations. Fixtures removed.
+24 interactive tests, connected visual-studio and builder-history, architecture
+and TypeScript passed. React Doctor checked five files without skips or
+errors and reported 12 warnings in editor.tsx and ImagePoints.tsx.
+Receipt var/studio-hotspot-interaction-browser.json. To roll back a point,
+select click/tap. No migration or published default changed.
+
 ## Dynamic hotspot content — 2026-12-29
 
 The image and its alternative text now accept entry bindings. Each of up to

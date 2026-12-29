@@ -297,7 +297,15 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         else setTabConflict(true)
         setSaved(JSON.stringify(stored))
         setMessage(data.cleared ? L('Saved.', 'ذخیره شد.') : L('Saved. A separate draft from another window remains.', 'ذخیره شد. پیش‌نویس پنجرهٔ دیگر هم حفظ شد.'))
-        if (data.cleared) refreshPreview()
+        if (data.cleared) {
+          // A fast save can finish while the frame is still streaming an older
+          // draft. Request the saved document even if that frame never announces ready.
+          if (previewReady.current) refreshPreview()
+          else {
+            refreshPending.current = false
+            setPreviewSrc(previewUrl(pageId, Date.now()))
+          }
+        }
       } else if (response?.status === 409) {
         const latest = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' })
           .then(r => r.ok ? r.json() : null).catch(() => null)

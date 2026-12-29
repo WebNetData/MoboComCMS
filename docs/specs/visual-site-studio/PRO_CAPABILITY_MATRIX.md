@@ -52,7 +52,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, custom breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings for the image and each point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image and button fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can copy a compatible query from the current design or a saved template and optionally include navigation. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, standalone named and linked query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
@@ -214,10 +214,16 @@ appearance until the editor chooses which fields to reset.
    side. On images at least 520 CSS pixels wide, a card fits on the chosen
    side or tries another direction. If no side fits, it stays below the
    image. The size of the picture, including its column, governs placement.
-3. In standalone preview, activate a point with a click, tap or Enter.
-   Press Tab to reach its link after keyboard activation. Escape and the
-   close button return focus to the trigger. A pointer press outside the
-   figure dismisses its open panel. Test a second instance separately.
+3. Keep **Click or tap** or enable **Hover or keyboard focus** for just
+   this point. In the latter mode, a short mouse hover or keyboard focus
+   opens a temporary card. Its link remains reachable across the space
+   between the pin and card. A below-image caption becomes a dismissible
+   card when hover is enabled. Click, tap or press Enter to keep it open.
+   Enter or Space moves keyboard focus to the card and Tab reaches its link.
+   Escape or Close returns focus to the trigger after keyboard activation.
+   Escape can also dismiss a mouse preview without moving keyboard focus.
+   A pointer press outside the figure closes an open card. Test destination
+   links in standalone preview. The editor keeps navigation disabled.
 4. Save and reopen. The numbered caption remains the default. Changing
    modes preserves valid labels and icons while only the displayed label
    contributes to extracted text. No raw HTML or remote icon source is used.
