@@ -22,9 +22,9 @@ async function manager(req: NextRequest, tx?: Prisma.TransactionClient) {
 /** Only an unambiguous catch-all belongs to the default picker. Exact entries always keep their rules. */
 function defaultState(list: ThemeTemplateMeta[], target: PageDestination) {
   const published = list.filter(t => t.status === 'published' && matchesDestinationType(t, target))
-  const general = published.filter(hasGeneralInclude)
-  const conflict = general.length > 1 || general.some(t => !isDestinationDefault(t))
-  return { selectedId: conflict ? null : general[0]?.id ?? null, conflict, exceptions: published.filter(t => !isDestinationDefault(t)).length }
+  const general = published.filter(t => hasGeneralInclude(t, target))
+  const conflict = general.length > 1 || general.some(t => !isDestinationDefault(t, target))
+  return { selectedId: conflict ? null : general[0]?.id ?? null, conflict, exceptions: published.filter(t => !isDestinationDefault(t, target)).length }
 }
 
 export async function homepageSettings(req: NextRequest) {
@@ -33,10 +33,10 @@ export async function homepageSettings(req: NextRequest) {
   const available = (id: string) => modules[id] !== false && !closed.has(id)
   const allowed = DESIGN_DESTINATIONS.filter(d => destinationPermissions(d).every(p => currentAdminHasPermission(actor, p)))
   const destinations = allowed.map(d => ({
-    id: d.id, enabled: (d.ownerFrame !== 'single-product' || storefront) && (!d.modules.length || d.modules.some(available)),
+    id: d.id, enabled: (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
   }))
-  const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d)))
+  const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d) && (!d.archiveTarget || isDestinationDefault(t, d))))
   return { revision, destinations, templates,
     selectedId: list.find(t => t.type === 'page' && t.status === 'published' && t.placement.kind === 'home')?.id || null,
     presets: SPECIALIST_HOMES.map(({ id, fa, descFa, module, doc }) => ({ id, name: fa, description: descFa, module, sections: doc.sections.length })),
@@ -67,9 +67,9 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
     const chosen = input.templateId === null ? null : list.find(t => t.id === input.templateId && matchesDestinationType(t, destination))
     if (input.templateId !== null && !chosen) throw new ThemeIndexError('صفحه پیدا نشد', 404)
     if (chosen) {
-      if (conditional && !isDestinationDefault(chosen)) throw new ThemeIndexError('شرط‌های اختصاصی این طرح را در مدیریت قالب‌ها ویرایش کنید.')
+      if (conditional && !isDestinationDefault(chosen, destination)) throw new ThemeIndexError('شرط‌های اختصاصی این طرح را در مدیریت قالب‌ها ویرایش کنید.')
       if (chosen.placement.kind !== 'none' && !atDestination(chosen, destination)) throw new ThemeIndexError('برای حفظ جایگاه قبلی، ابتدا از این قالب نسخهٔ کپی بسازید')
-      if (destination.ownerFrame === 'single-product' && !await storefrontEnabledFrom(tx)) throw new ThemeIndexError('فروشگاه غیرفعال است')
+      if ((destination.ownerFrame === 'single-product' || destination.archiveTarget === 'shop') && !await storefrontEnabledFrom(tx)) throw new ThemeIndexError('فروشگاه غیرفعال است')
       const closed = await closedSectionPlugins(tx)
       const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id, tx)
       if (destination.modules.length && !(await Promise.all(destination.modules.map(available))).some(Boolean)) throw new ThemeIndexError('مقصد غیرفعال یا در حال نگهداری است')

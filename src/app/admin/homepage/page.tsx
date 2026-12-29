@@ -1,7 +1,6 @@
 'use client'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { useRouter } from '@/platform/routing/navigation'
 import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -28,13 +27,16 @@ const destinationGroups = [
   { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !!target.frame },
   { label: 'پیشخوان و حساب کاربری', matches: memberDestination },
   { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && !memberDestination(target)) },
-  { label: 'بایگانی، جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => !!target.ownerFrame && !singleEntry(target) },
+  { label: 'بایگانی مجله و فروشگاه', matches: (target: PageDestination) => target.ownerFrame === 'archive' },
+  { label: 'جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => target.ownerFrame === 'search' || target.ownerFrame === 'not-found' },
 ]
 
 function destinationDescription(target: PageDestination) {
   if (target.ownerFrame === 'single-post') return 'قالب پیش‌فرض مقاله‌های مجله را با تیتر، تصویر و متن واقعی طراحی کنید. طرح‌های اختصاصی مقاله و شرط‌های دسته‌بندی همچنان اولویت دارند.'
   if (target.ownerFrame === 'single-product') return 'گالری، مشخصات، بخش خرید و تب‌های محصول را در قالب پیش‌فرض بچینید. طرح‌های اختصاصی محصول و شرط‌های دسته‌بندی و نوع کالا همچنان اولویت دارند.'
-  if (target.ownerFrame === 'archive') return 'یک طرح پیش‌فرض برای فهرست‌های بایگانی مجله و فروشگاه انتخاب کنید. بلوک «محتوای اصلی همین بخش» جای فهرست و فیلترهای هر بخش را مشخص می‌کند.'
+  if (target.archiveTarget === 'blog') return 'طرح مخصوص بایگانی مجله را انتخاب کنید. بلوک «محتوای اصلی همین بخش» جای فهرست نوشته‌ها و فیلترهای مجله را مشخص می‌کند.'
+  if (target.archiveTarget === 'shop') return 'طرح مخصوص بایگانی فروشگاه را انتخاب کنید. بلوک «محتوای اصلی همین بخش» جای فهرست کالاها و فیلترهای فروشگاه را مشخص می‌کند.'
+  if (target.ownerFrame === 'archive') return 'طرح مشترک بایگانی مجله و فروشگاه را تعیین کنید. این طرح وقتی به کار می‌رود که برای دسته یا بخش، طرح دیگری وجود نداشته باشد.'
   if (target.ownerFrame === 'search') return 'چیدمان صفحهٔ جست‌وجو را طراحی کنید. کادر جست‌وجو، نتایج و فیلترها در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
   if (target.ownerFrame === 'not-found') return 'چیدمان صفحهٔ خطای ۴۰۴ را طراحی کنید. بلوک «محتوای اصلی همین بخش» پیام اصلی و راه‌های ادامه را نمایش می‌دهد.'
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
@@ -83,8 +85,16 @@ async function request(url: string, method: string, body?: object, signal?: Abor
   return value
 }
 
+function archiveConfirmation(templateName: string | undefined, targetName: string, scoped: boolean) {
+  if (templateName) return scoped
+    ? `«${templateName}» پیش‌فرض «${targetName}» شود؟ طرح‌های مخصوص دسته‌ها اولویت دارند و پیش‌فرض بخش دیگر محفوظ می‌ماند.`
+    : `«${templateName}» پیش‌فرض مشترک بایگانی شود؟ طرح‌های مخصوص دسته‌ها و پیش‌فرض‌های مجله و فروشگاه اولویت دارند.`
+  return scoped
+    ? `پیش‌فرض «${targetName}» برداشته شود؟ طرح مشترکِ قابل نمایش جای آن را می‌گیرد و در صورت نبود آن، طرح اصلی نمایش داده می‌شود. طرح‌های مخصوص دسته‌ها و پیش‌فرض بخش دیگر باقی می‌مانند.`
+    : 'پیش‌فرض مشترک بایگانی برداشته شود؟ طرح‌های دسته‌ها و بخش‌ها باقی می‌مانند. برای بایگانی‌های بدون طرح دیگر، طرح اصلی نمایش داده می‌شود.'
+}
+
 function DefaultDesign({ target }: { target: PageDestination }) {
-  const router = useRouter()
   const [data, setData] = useState<State | null>(null), [busy, setBusy] = useState('')
   const [notice, setNotice] = useState(''), [failed, setFailed] = useState(false)
   const [name, setName] = useState(''), [filter, setFilter] = useState('')
@@ -120,12 +130,19 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     } finally { running.current = false; setBusy('') }
   }
   const access = data?.destinations.find(d => d.id === target.id)
+  const isArchive = target.ownerFrame === 'archive'
+  const scopedArchive = !!target.archiveTarget
+  const resetLabel = scopedArchive ? 'استفاده از طرح مشترک یا اصلی' : 'بازگشت به طرح اصلی'
   const isThemeDefault = !!(target.surface || target.ownerFrame)
   const hasConflict = isThemeDefault && !!access?.conflict
   const exceptions = access?.exceptions ?? 0
   const choices = data?.templates.filter(template => matchesDestinationType(template, target)) ?? []
   function publish(template: ThemeTemplateMeta | null) {
-    if (!data || hasConflict || !window.confirm(`«${template?.name || 'طرح اصلی'}» برای بازدیدکنندگان «${target.name}» نمایش داده شود؟`)) return
+    if (!data || hasConflict) return
+    const confirmation = isArchive
+      ? archiveConfirmation(template?.name, target.name, scopedArchive)
+      : `«${template?.name || 'طرح اصلی'}» برای بازدیدکنندگان «${target.name}» نمایش داده شود؟`
+    if (!window.confirm(confirmation)) return
     void action(template?.id || 'default', 'PUT', { destination: target.id, revision: data.revision, templateId: template?.id ?? null })
   }
   const selected = isThemeDefault ? choices.find(t => t.id === access?.selectedId)
@@ -134,32 +151,45 @@ function DefaultDesign({ target }: { target: PageDestination }) {
   const presets = isThemeDefault ? [] : [...(data?.presets || [])].sort((a,b) => Number(target.modules.includes(b.module)) - Number(target.modules.includes(a.module)))
   const designs = choices.filter(t => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
     .sort((a,b) => Number(b.id === data?.createdId) - Number(a.id === data?.createdId) || b.updatedAt.localeCompare(a.updatedAt))
-  const native = target.id === 'home' ? 'صفحه‌ساز خانه / طرح اصلی سایت' : 'طرح اصلی ' + target.name
-  return <div className={`xm-page ${styles.page}`} dir="rtl" data-design-destination={target.id} data-design-surface={target.surface} data-design-owner-frame={target.ownerFrame}>
+  const native = scopedArchive ? resetLabel : target.id === 'home' ? 'صفحه‌ساز خانه / طرح اصلی سایت' : 'طرح اصلی ' + target.name
+  return <div className={`xm-page ${styles.page}`} dir="rtl" data-design-destination={target.id} data-design-surface={target.surface}
+    data-design-owner-frame={target.ownerFrame} data-design-archive-target={isArchive ? target.archiveTarget ?? 'shared' : undefined}>
     <header className="tb-hero">
       <div><Link href="/admin/design-studio" className="tb-eyebrow">استودیوی طراحی</Link>
         <h1>طرح {target.name}</h1>
         <p>{destinationDescription(target)}</p>
       </div>
       <div className={styles.actions}>
-        {target.ownerFrame === 'archive' ? <>
-          <Link className="btn btn-ghost" href="/blog?page=1" target="_blank" rel="noreferrer">مشاهدهٔ بایگانی مجله</Link>
-          <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer">مشاهدهٔ فهرست فروشگاه</Link>
+        {isArchive ? <>
+          {target.archiveTarget !== 'shop' && <Link className="btn btn-ghost" href="/blog?page=1" target="_blank" rel="noreferrer"
+            data-design-archive-preview="blog">مشاهدهٔ بایگانی مجله</Link>}
+          {target.archiveTarget !== 'blog' && <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer"
+            data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>
     {!data && !notice && <p role="status">در حال دریافت طرح‌ها…</p>}
     {!data && notice && <p role="alert">{notice}</p>}
     {data && <DestinationPicker id={target.id} destinations={data.destinations} disabled={!!busy}
-      onSelect={id => router.push('/admin/homepage?destination=' + id)} />}
+      onSelect={id => {
+        const url = new URL(window.location.href)
+        url.searchParams.set('destination', id)
+        window.history.pushState(null, '', url.href)
+      }} />}
     {data && !access && <p role="alert">برای انتخاب طرح این مقصد، دسترسی مدیریت آن بخش لازم است.</p>}
     {data && access && <>
       <section className={`card ${styles.current}`} aria-labelledby="hp-current" data-default-conflict={hasConflict || undefined}>
         <div><span className="badge">پیش‌فرض {target.name}</span><h2 id="hp-current">{hasConflict ? 'قواعد نمایش نیازمند بررسی است' : selected?.name || native}</h2>
           {hasConflict && <p className={styles.conflict} role="alert">این مقصد چند قالب عمومی یا یک قالب با قواعد ترکیبی نمایش و استثنا دارد. برای انتخاب یا بازنشانی پیش‌فرض، ابتدا قواعد را در سازندهٔ قالب‌ها بررسی کنید.</p>}
           {!access.enabled ? <p role="status">این بخش غیرفعال یا در حال نگهداری است. می‌توانید پیش‌نویس آماده کنید.</p>
-            : fallback ? <p role="status">ماژول این قالب در دسترس نیست. فعلاً طرح اصلی نمایش داده می‌شود.</p>
-              : !hasConflict && <p>برای امتحان کردن تغییرات، روی یک نسخهٔ جدا کار کنید. بازگشت به طرح اصلی هیچ نسخه‌ای را حذف نمی‌کند.</p>}
+            : fallback ? <p role="status">{scopedArchive
+              ? 'ماژول این قالب در دسترس نیست. برای این بخش از طرح مشترکِ قابل نمایش یا طرح اصلی استفاده می‌شود.'
+              : 'ماژول این قالب در دسترس نیست. فعلاً طرح اصلی نمایش داده می‌شود.'}</p>
+              : !hasConflict && !isArchive && <p>برای امتحان کردن تغییرات، روی یک نسخهٔ جدا کار کنید. بازگشت به طرح اصلی هیچ نسخه‌ای را حذف نمی‌کند.</p>}
+          {isArchive && <p className={styles.archivePriority} data-design-archive-fallback>
+            <strong>ترتیب نمایش بایگانی</strong> ابتدا طرح دسته، سپس طرح مخصوص بخش، بعد طرح مشترک و در پایان طرح اصلی نمایش داده می‌شود.
+            {scopedArchive && ' برداشتن پیش‌فرض این بخش، طرح‌های دسته‌ها و پیش‌فرض بخش دیگر را نگه می‌دارد.'}
+          </p>}
           {isThemeDefault && exceptions > 0 && <p className={styles.exceptions} data-design-exceptions={exceptions}>
             {exceptions.toLocaleString('fa-IR')} قالب با شرط اختصاصی منتشر شده است. این قالب‌ها با تغییر پیش‌فرض باقی می‌مانند.
           </p>}
@@ -168,7 +198,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {selected ? <button className="btn btn-primary" type="button" disabled={!!busy} onClick={() => void action('copy-' + selected.id, 'POST', { action: 'duplicate', id: selected.id })}>ساخت کپی برای ویرایش</button>
             : target.id === 'home' && <Link className="btn btn-ghost" href="/admin/builder/home">ویرایش صفحه‌ساز خانه</Link>}
           {(selected || hasConflict) && <button className="btn btn-ghost" type="button" data-design-reset
-            disabled={!!busy || hasConflict} onClick={() => publish(null)}>بازگشت به طرح اصلی</button>}
+            disabled={!!busy || hasConflict} onClick={() => publish(null)}>{resetLabel}</button>}
           {hasConflict && <Link className="btn btn-ghost" href="/admin/theme-builder">بررسی قواعد نمایش</Link>}
         </div>
       </section>
@@ -176,7 +206,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name
         if (target.ownerFrame) {
-          void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: framePresets[target.ownerFrame] })
+          void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: framePresets[target.ownerFrame],
+            archiveTarget: target.archiveTarget })
         } else if (target.surface) {
           void action('template-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName })
         }
@@ -196,7 +227,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         <div className={styles.grid}>{designs.map(template => {
           const active = template.id === selected?.id
           const elsewhere = !isThemeDefault && template.placement.kind !== 'none' && !atDestination(template, target)
-          const conditional = isThemeDefault && !isDestinationDefault(template)
+          const conditional = isThemeDefault && !isDestinationDefault(template, target)
           return <article className={`card ${styles.card}`} key={template.id} data-created={data.createdId === template.id || undefined}
             data-design-template={template.id} data-design-conditional={conditional || undefined}>
             <div><span className="badge">{active ? 'پیش‌فرض فعلی' : conditional ? (template.conditions.length ? 'دارای شرط اختصاصی' : 'بدون شرط نمایش') : elsewhere ? 'دارای جایگاه دیگر' : template.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</span>

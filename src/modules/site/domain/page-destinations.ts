@@ -9,6 +9,7 @@ export type PageDestination = {
   permission?: string
   frame?: boolean
   surface?: BuilderSurface
+  archiveTarget?: 'blog' | 'shop'
   ownerFrame?: 'archive' | 'search' | 'not-found' | 'single-post' | 'single-product'
 }
 
@@ -37,6 +38,8 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
   { id: 'frame-single-post', ownerFrame: 'single-post', name: 'مقالهٔ مجله', href: '/blog', modules: ['journal'], permission: 'cms.posts' },
   { id: 'frame-single-product', ownerFrame: 'single-product', name: 'صفحهٔ محصول', href: '/products', modules: ['store'], permission: 'cms.products' },
   { id: 'frame-archive', ownerFrame: 'archive', name: 'آرشیو مجله و فروشگاه', href: '/blog?page=1', modules: ['journal', 'store'] },
+  { id: 'frame-archive-blog', ownerFrame: 'archive', archiveTarget: 'blog', name: 'آرشیو مجله', href: '/blog?page=1', modules: ['journal'], permission: 'cms.posts' },
+  { id: 'frame-archive-shop', ownerFrame: 'archive', archiveTarget: 'shop', name: 'آرشیو فروشگاه', href: '/products?sort=cheap', modules: ['store'], permission: 'cms.products' },
   { id: 'frame-search', ownerFrame: 'search', name: 'جست‌وجو', href: '/search', modules: ['search'] },
   { id: 'frame-not-found', ownerFrame: 'not-found', name: 'صفحهٔ ۴۰۴', href: '', modules: [] },
   ...BUILDER_SURFACES.map(surface => {
@@ -48,28 +51,40 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
 ]
 
 export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
+  if (target.archiveTarget) {
+    const prefix = target.archiveTarget === 'blog' ? 'post-category:' : 'product-category:'
+    return template.type === 'archive' && template.conditions.some(rule =>
+      rule.mode === 'include' && (rule.target === target.archiveTarget || rule.target.startsWith(prefix)))
+  }
   if (target.ownerFrame) return template.type === target.ownerFrame && (template.type !== 'single-post' || template.generation === 1)
   return target.surface
     ? template.type === 'surface' && template.surface === target.surface
     : template.type === 'page'
 }
 
+export function surfaceDefaultScope(template: ThemeTemplateMeta) {
+  if (template.conditions.length !== 1 || template.conditions[0].mode !== 'include') return
+  const scope = template.conditions[0].target
+  if (template.type === 'archive' && (scope === 'blog' || scope === 'shop')) return scope
+  if (scope === 'all' && (template.type === 'surface' || template.type === 'archive' || template.type === 'search' || template.type === 'not-found')) return scope
+}
+
 export function isSurfaceDefault(template: ThemeTemplateMeta) {
-  return (template.type === 'surface' || template.type === 'archive' || template.type === 'search' || template.type === 'not-found')
-    && template.conditions.length === 1
-    && template.conditions[0].mode === 'include' && template.conditions[0].target === 'all'
+  return surfaceDefaultScope(template) === 'all'
 }
 
 /** Ranked article and product templates may coexist. The simple picker can
  * replace just one unconditional default, never a mixed rule. */
-export function hasGeneralInclude(template: ThemeTemplateMeta) {
+export function hasGeneralInclude(template: ThemeTemplateMeta, target?: PageDestination) {
+  if (target?.archiveTarget) return template.conditions.some(rule => rule.mode === 'include' && rule.target === target.archiveTarget)
   return template.conditions.some(rule => rule.mode === 'include' && (
     rule.target === 'all' || (template.type === 'single-post' && rule.target === 'posts') ||
     (template.type === 'single-product' && rule.target === 'products')
   ))
 }
 
-export function isDestinationDefault(template: ThemeTemplateMeta) {
+export function isDestinationDefault(template: ThemeTemplateMeta, target?: PageDestination) {
+  if (target?.archiveTarget) return template.type === 'archive' && surfaceDefaultScope(template) === target.archiveTarget
   if (template.type === 'single-post' || template.type === 'single-product') {
     return (template.type !== 'single-post' || template.generation === 1) &&
       template.conditions.length === 1 && hasGeneralInclude(template)
@@ -78,7 +93,7 @@ export function isDestinationDefault(template: ThemeTemplateMeta) {
 }
 
 export function atDestination(template: ThemeTemplateMeta, target: PageDestination) {
-  if (target.surface || target.ownerFrame) return matchesDestinationType(template, target) && isDestinationDefault(template)
+  if (target.surface || target.ownerFrame) return matchesDestinationType(template, target) && isDestinationDefault(template, target)
   const { kind, slug } = template.placement
   return template.type === 'page' && (kind === 'section' ? slug === target.id : kind === target.id)
 }
@@ -121,6 +136,6 @@ function archivePermissions(targets: string[]) {
 }
 
 export function destinationPermissions(target: PageDestination) {
-  if (target.ownerFrame === 'archive') return archivePermissions(['all'])
+  if (target.ownerFrame === 'archive') return archivePermissions([target.archiveTarget ?? 'all'])
   return target.permission ? [target.permission] : []
 }

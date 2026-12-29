@@ -131,7 +131,20 @@ export async function resolveThemeTemplate(type: ThemeTemplateType, ctx: RenderC
     const chosen = list.find((entry) => entry.id === choice && entry.type === type)
     if (chosen) return withDoc(chosen)
   }
-  return withDoc(pickTemplate(list, type, ctx))
+  if (type !== 'archive') return withDoc(pickTemplate(list, type, ctx))
+  // Retry only when an archive rule won but its design is unavailable. Reuse
+  // the same ranking so exclusions and category priorities still apply.
+  let candidates = list
+  while (candidates.length) {
+    const winner = pickTemplate(candidates, type, ctx)
+    if (!winner) break
+    if (!winner.solution || (await isModuleEnabled(winner.solution) && !(await closedSectionPlugins()).has(winner.solution))) {
+      const resolved = await withDoc(winner)
+      if (resolved) return resolved
+    }
+    candidates = candidates.filter(entry => entry.id !== winner.id)
+  }
+  return null
 }
 
 /** Published page template placed at home / blog / shop / section:<slug>. */

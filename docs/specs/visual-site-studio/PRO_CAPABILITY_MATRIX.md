@@ -47,7 +47,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 28 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, a shared archive, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 30 destinations. Nine landings, six framed sections, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, custom breakpoints, cross-engine checks and touch hardware. |
@@ -96,8 +96,14 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 4. Returning to the original design unpublishes the surface default and
    keeps its document. Removing the default leaves specific entry rules
    intact. Turning off a module does not erase any designs.
-5. The shared archive design applies to both journal and store listings and
-   requires both section permissions. Under the live preview toolbar, use
+5. In **بایگانی مجله و فروشگاه**, choose **آرشیو مجله** or **آرشیو فروشگاه**
+   to set a listing design for just that section. The manager requires the
+   corresponding section permission. The shared archive requires both.
+   Category rules come first, followed by the section design, shared design
+   and native listing. Missing or empty archive documents fall through.
+   Clearing one section keeps the other default, shared design, category
+   rules and saved document. Mixed conditions stay in Theme Builder.
+   Under the live preview toolbar, use
    **Sample archive** to select a section or category. Choices follow the
    template rules, including exclusions inherited through parent categories.
    Automatic mode picks the first eligible listing, preferring the journal.

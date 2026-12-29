@@ -1,18 +1,26 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-dynamic-fields-1748 based on 83766d3f.
-Active 56f710a22445d71a3fe56bd954aef89d97b6556cfcfc07991e468e27d531d6d0. No pending candidate.
-Next offer independent defaults for the Magazine and Shop archives in
-the destination manager while retaining the shared archive fallback.
-Inspect `git grep -n -E "frame-archive|hasGeneralInclude|isDestinationDefault|defaultState" -- src/app/admin/homepage src/modules/site scripts/visual-studio.connected.cjs`.
-Keep exact category rules, mixed conditions, owner slots and authorization
-intact. Verify separate previews and reset without changing the other owner.
-Expected var/studio-archive-defaults-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-archive-defaults-1748 based on 7f41bf09.
+Active 97688319f42fcbf096c71cdd5f3070e29ed91d815cdaf2f343f8b9607d778411. No pending candidate.
+Next add an optional default frame for ordinary /p/[slug] pages as a
+BuilderSurface. Preserve each page's existing content, attached form,
+layout, access and individual design. Reuse the published sample picker.
+Inspect `git grep -n -E "surfaceExamples|ownerSurfaceDoc|CustomPage|BUILDER_SURFACES" -- src/modules/site src/app/builder-preview src/app/admin/homepage`.
+Expected var/studio-content-pages-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/site-identity-homepages.cases.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Independent archive defaults — 2026-12-29
+
+30 destinations. Journal, Shop and shared archives coexist. Connected
+site-identity-homepages and visual-studio, focused tests, architecture,
+TypeScript and React Doctor (two warnings) ran. Authenticated browser
+verified both real listings, scoped drafts, switching, history and axe.
+See var/studio-archive-defaults-browser.json and VISUAL_SITE_STUDIO.md.
+Runtime parity 6326 files except the Next-generated tsconfig.json.
 
 ## Dynamic heading, image and button fields — 2026-12-29
 
