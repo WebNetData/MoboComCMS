@@ -11,7 +11,7 @@ import type { Metadata } from 'next'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/modules/identity/auth'
 import {
-  canPreviewBuilder, resolveComparisonDoc, resolvePreviewDoc, resolvePreviewTarget, validPreviewPageId,
+  canPreviewBuilder, resolveComparisonDoc, resolvePreviewSnapshot, resolvePreviewTarget, validPreviewPageId,
 } from '@/modules/site/server/builder-preview-admin'
 import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
@@ -97,10 +97,13 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
         {await renderPreview(pageId, snapshot.doc, target, query.sample)}
       </>
     }
-    const [doc, target] = await Promise.all([
-      resolvePreviewDoc(pageId, userId, query.savedOnly === '1'), resolvePreviewTarget(pageId, query.sample),
+    const [snapshot, target] = await Promise.all([
+      resolvePreviewSnapshot(pageId, userId, query.savedOnly === '1'), resolvePreviewTarget(pageId, query.sample),
     ])
-    body = await renderPreview(pageId, doc, target, query.sample)
+    body = <>
+      {await renderPreview(pageId, snapshot.doc, target, query.sample)}
+      <span hidden data-preview-page={pageId} data-preview-revision={snapshot.revision} data-preview-version={snapshot.version} />
+    </>
   }
 
   return (

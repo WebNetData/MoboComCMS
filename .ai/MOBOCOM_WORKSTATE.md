@@ -1,11 +1,36 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-nested-recovery-1748.
-Active 2b7417bc2e9acddb00d6abe5090a52e4422ce3b62b3b1bbe09037f0f3e0aa16a.
-Pending none. Next inspect on-demand preview quality checks with
-`git grep -n -e data-bid -e data-sid -- src/components/content/builder/BuilderRenderer.tsx`.
-Receipt var/studio-nested-browser.json from `node var/studio-nested-browser.cjs`.
-Independent fallback `node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-preview-review-1748.
+Active c59c932dc5eb169dac29f8e5caab29cbf42026e2cffe9f0eb227b1081fa41d58.
+Pending none. Next inspect gallery navigation with
+`git grep -n -e PhotoCollection -e useDeckSwipe -- src/components/content/builder`.
+Receipt var/studio-review-browser.json from `node var/studio-review-browser.cjs`.
+Independent fallback `node --test --test-name-pattern=gallery scripts/builder-interactive.test.cjs`.
+
+## Inspect rendered designs at the current viewport — 2026-12-29
+
+Choose Review design in live preview. Check block DOM counts, images,
+viewport overflow, image failures and missing alternatives, empty headings,
+multiple main headings and skipped levels. Jump to the inspector from a
+finding or one of the five largest blocks. The browser stores optional
+per-page advisory thresholds only when requested. Defaults of 1000 elements
+and 20 images are starting values. No page writes or publication gates.
+This does not measure loading time or give a complete accessibility audit.
+
+The scanner checks the same-origin frame, page, sample, stored revision,
+private version and editable IDs. It rejects mismatched snapshots while the
+preview refreshes. The authenticated preview carries the revision it rendered.
+No schema or permission changes. Revert these files to remove the feature.
+
+- TypeScript, architecture and connected PostgreSQL visual-studio passed,
+  including separate saved and private markers. React Doctor completed for
+  three files with zero errors and 11 warnings in the editor.
+- Signed-in Chromium on mobocom-app port 3000 reported the seeded heading
+  problems and failed image. Verified limit validation, localized digits,
+  persistence, reset, rejection of a stale marker, rescan and keyboard jump
+  with no iframe reload or design writes. At 390 and 1440 px the dialog had
+  zero horizontal overflow and no scoped axe findings. No page errors.
+  Local evidence in var/studio-review-browser.json and var/studio-review-{390,1440}.png.
 
 ## Recover nested groups and product data bindings — 2026-12-29
 

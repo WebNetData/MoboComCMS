@@ -58,7 +58,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. | Collaborative review, annotations, accessibility and performance budgets per page, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
 
@@ -456,6 +456,23 @@ This adds a revision and keeps the current name and local overrides.
 Restore archived queries to the active list before choosing a version.
 If another manager edits the query first, review the refreshed settings
 before retrying.
+
+## Review a rendered design
+
+1. In live preview, select a width and choose Review design. Wait for the
+   matching saved or private draft version. Scan again after changing the
+   sample, resizing or loading content. This action does not save the design.
+2. Inspect DOM element and image counts in editable block subtrees. Counts
+   include hidden and nested markup in these blocks. Overflow is measured
+   across the preview viewport. Image checks distinguish a missing alt
+   attribute from an intentional empty alternative. A failed image may
+   reflect a local network or preview restriction. Check visible headings
+   for missing names, jumps in level or multiple h1 elements.
+3. Use the block number to open its settings. The five largest blocks are
+   ranked by element count. Set advisory limits in this browser for the
+   current page or restore 1000 elements and 20 images. These are editable
+   starting values. The review does not measure load time, network transfer
+   or complete accessibility compliance and cannot block publication.
 
 ## Test a specific width in the editor
 
