@@ -1,10 +1,10 @@
 'use client'
 
-import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode, type TouchEvent } from 'react'
 import { deckWindow, type DeckOptions, type SlideEffect } from '@/modules/site/domain/builder-deck'
 
-type Entry = { title: string; effect?: SlideEffect; className: string; body: ReactNode }
-type Props = { entries: Entry[]; initial: number; label: string; fa: boolean; options: DeckOptions }
+type Entry = { id?: number; title: string; effect?: SlideEffect; className: string; body: ReactNode }
+type Props = { entries: Entry[]; initial: number; label: string; fa: boolean; options: DeckOptions; feed?: boolean }
 
 const mobile = '(max-width: 767px)'
 const desktop = '(min-width: 1025px)'
@@ -16,21 +16,25 @@ function subscribe(refresh: () => void) {
   return () => { for (const query of queries) query.removeEventListener('change', refresh) }
 }
 
-function canSwipe(target: EventTarget, track: HTMLDivElement) {
+function canSwipe(target: EventTarget, track: HTMLDivElement, feed: boolean) {
   if (!(target instanceof Element) || target.closest('.br-deck-track') !== track) return false
-  if (target.closest('a, button, input, textarea, select, form, label, video, audio, summary, [contenteditable], [role="button"], [role="slider"], .br-carousel, .br-slides, .br-tabs-list')) return false
+  const link = target.closest('a')
+  if (link && !(feed && link.matches('.br-feed-slide > a'))) return false
+  if (target.closest('button, input, textarea, select, form, label, video, audio, summary, [contenteditable], [role="button"], [role="slider"], .br-carousel, .br-slides, .br-tabs-list')) return false
   for (let node: Element | null = target; node && node !== track; node = node.parentElement) {
     if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return false
   }
   return true
 }
 
-function useDeckSwipe(enabled: boolean, move: (step: number) => void) {
+function useDeckSwipe(enabled: boolean, move: (step: number) => void, feed: boolean) {
   const start = useRef<{ id: number; x: number; y: number } | null>(null)
+  const suppressUntil = useRef(0)
   function cancel() { start.current = null }
   function begin(event: TouchEvent<HTMLDivElement>) {
     cancel()
-    if (!enabled || event.touches.length !== 1 || !canSwipe(event.target, event.currentTarget)) return
+    suppressUntil.current = 0
+    if (!enabled || event.touches.length !== 1 || !canSwipe(event.target, event.currentTarget, feed)) return
     const finger = event.touches[0]
     start.current = { id: finger.identifier, x: finger.clientX, y: finger.clientY }
   }
@@ -44,9 +48,17 @@ function useDeckSwipe(enabled: boolean, move: (step: number) => void) {
     if (finger.identifier !== from.id || Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.5) return
     if (window.getSelection()?.type === 'Range') return
     const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    if (feed) suppressUntil.current = performance.now() + 500
     move((dx > 0) === rtl ? 1 : -1)
   }
-  return { onTouchStart: begin, onTouchCancel: cancel, onTouchEnd: finish }
+  function guardClick(event: MouseEvent<HTMLDivElement>) {
+    // Leave a keyboard activation or a fresh tap alone.
+    if (!event.detail || performance.now() >= suppressUntil.current) return
+    suppressUntil.current = 0
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  return { onTouchStart: begin, onTouchCancel: cancel, onTouchEnd: finish, onClickCapture: feed ? guardClick : undefined }
 }
 
 function enter(panel: HTMLElement, effect: SlideEffect, duration: number, step: number) {
@@ -78,9 +90,9 @@ function Positions({ entries, fa, pager, active, last, id, go }: Pick<Props, 'en
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   if (!last || pager === 'none') return null
   return <div className="br-deck-pager" role="group" aria-label={fa ? 'انتخاب اسلاید' : 'Choose slide'}>
-    {entries.slice(0, last + 1).map(({ title }, index) => {
+    {entries.slice(0, last + 1).map(({ title, id: entryId }, index) => {
       const n = localNumber(index + 1, fa)
-      return <button type="button" key={index} data-deck-position={index + 1} aria-controls={id}
+      return <button type="button" key={entryId ?? index} data-deck-position={index + 1} aria-controls={id}
         ref={node => { buttons.current[index] = node }}
         aria-label={fa ? `اسلاید ${n}، ${title}` : `Slide ${n}, ${title}`}
         aria-current={index === active ? 'true' : undefined} tabIndex={active === index ? 0 : -1}
@@ -102,7 +114,7 @@ function Positions({ entries, fa, pager, active, last, id, go }: Pick<Props, 'en
   </div>
 }
 
-export default function BuilderDeck({ entries, initial, label, fa, options }: Props) {
+export default function BuilderDeck({ entries, initial, label, fa, options, feed = false }: Props) {
   const [requested, setRequested] = useState(initial)
   const root = useRef<HTMLDivElement>(null)
   const focused = useRef<Element | null>(null)
@@ -112,7 +124,8 @@ export default function BuilderDeck({ entries, initial, label, fa, options }: Pr
     refresh()
   }), [])
   const size = useSyncExternalStore(listen, device, serverDevice)
-  const { active, last, previous, next } = deckWindow(entries.length, requested, options[size], options)
+  const loop = options.loop && (!feed || entries.length > options[size])
+  const { active, last, previous, next } = deckWindow(entries.length, requested, options[size], { step: options.step, loop })
   const id = useId()
   const track = useRef<HTMLDivElement>(null)
   const pending = useRef<{ index: number; direction: number } | null>(null)
@@ -120,7 +133,8 @@ export default function BuilderDeck({ entries, initial, label, fa, options }: Pr
   useLayoutEffect(() => {
     const prior = focused.current
     focused.current = null
-    if (prior && !prior.isConnected && document.activeElement === document.body && root.current) {
+    if (prior && (!prior.isConnected || !prior.getClientRects().length) &&
+      (document.activeElement === document.body || document.activeElement === prior) && root.current) {
       const current = root.current.querySelector<HTMLButtonElement>(':scope > .br-deck-pager > [aria-current]')
       const target = current ?? root.current
       target.focus({ preventScroll: true })
@@ -139,11 +153,12 @@ export default function BuilderDeck({ entries, initial, label, fa, options }: Pr
     pending.current = { index, direction }
     setRequested(index)
   }
-  const end = options.loop ? active + 1 : Math.min(entries.length, active + options[size])
+  const end = loop ? active + 1 : Math.min(entries.length, active + options[size])
   const range = localNumber(active + 1, fa) + (end > active + 1 ? '–' + localNumber(end, fa) : '')
   const move = (step: number) => go(step > 0 ? next : previous, step)
-  const swipe = useDeckSwipe(options.swipe && last > 0, move)
+  const swipe = useDeckSwipe(options.swipe && last > 0, move, feed)
   return <div ref={root} tabIndex={-1} className="br-tabs br-deck" role="region" aria-roledescription={fa ? 'اسلایدر' : 'Carousel'}
+    data-feed-carousel={feed ? '' : undefined}
     aria-label={label || (fa ? 'اسلایدهای محتوا' : 'Content slides')}>
     <div className="br-deck-nav" onKeyDown={event => {
       if (!(event.target instanceof HTMLButtonElement) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -162,7 +177,7 @@ export default function BuilderDeck({ entries, initial, label, fa, options }: Pr
       {entries.map((_, offset) => {
         const index = (active + offset) % entries.length
         const entry = entries[index]
-        return <div key={index} className={entry.className} role="group" aria-label={entry.title}
+        return <div key={entry.id ?? index} className={entry.className} role="group" aria-label={entry.title}
           aria-roledescription={fa ? 'اسلاید' : 'Slide'}
           data-hide-desktop={offset >= options.desktop || undefined}
           data-hide-tablet={offset >= options.tablet || undefined}

@@ -1,6 +1,18 @@
 /** Public grid navigation carries no source, visibility, sort, template or permission settings. */
 export const GRID_HEADER = 'x-mobocom-grids'
 export const MAX_GRID_PAGE = 10000
+export const MAX_APPEND_CARDS = 48
+export const appendsCards = (style?: string) => style === 'more' || style === 'infinite'
+
+/** Keep every page reachable without a deep link multiplying the database or DOM budget. */
+export function gridWindow(requested: number, limit: number, append: boolean) {
+  const size = Math.min(12, Math.max(1, Math.round(limit) || 3))
+  const page = Math.min(MAX_GRID_PAGE, Math.max(1, Math.floor(requested) || 1))
+  const perSet = append ? Math.floor(MAX_APPEND_CARDS / size) : 1
+  const first = page - (page - 1) % perSet
+  return { page, first, offset: (first - 1) * size, capacity: (page - first + 1) * size,
+    start: (page - first) * size, boundary: page % perSet === 0 }
+}
 export const MAX_GRID_GROUPS = 5
 export type GridRequest = { page: number; term: string; group: number; groups?: number[]; facets: boolean }
 export type GridGroup = { id: number; name: string; nameEn: string }

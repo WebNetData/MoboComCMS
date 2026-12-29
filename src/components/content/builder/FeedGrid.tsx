@@ -7,13 +7,17 @@ import { formatAmount } from '@/shared/money/format'
 import type { LandingPost, LandingProduct } from '@/modules/site/domain/homepage'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
 import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
-import { GRID_HEADER, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
+import { GRID_HEADER, appendsCards, gridWindow, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
+import { deckOptions } from '@/modules/site/domain/builder-deck'
+import FeedCarousel from './FeedCarousel'
+import FeedMasonry from './FeedMasonry'
 import { getPostPage, getProductPage, postQueryKey, productQueryKey, postQueryOf, productQueryOf, type BuilderContext, type GridPost } from '@/modules/site/server/builder-data'
 import type { BuilderLocale } from './BuilderRenderer'
 import GridControls, { FeedCover } from './LiveGrid'
 import GridNavigator from './GridNavigator'
 
 function LiveGrid(props: React.ComponentProps<typeof GridControls>) {
+  if (props.deck || props.masonry) return <GridControls {...props} />
   if ((!props.filter || props.filter === 'none') && (!props.pageSize || props.pageSize >= props.entries.length)) {
     return <div className={'br-' + props.kind}>{props.children}</div>
   }
@@ -70,6 +74,8 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
   const heading = fa ? props.title || props.titleEn : props.titleEn || props.title
   const key = path ? createHash('sha256').update(JSON.stringify([path, id])).digest('hex').slice(0, 24) : id
   const facetMode = journal ? props.facetMode : undefined
+  const deck = props.presentation === 'slides' ? deckOptions(props) : undefined
+  const masonry = props.presentation === 'masonry'
   const request = props.paging === 'server'
     ? gridRequest(new URLSearchParams((await headers()).get(GRID_HEADER) || ''), key, props.filter, facetMode) : null
   const page = request ? (journal
@@ -80,11 +86,12 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
     ? (fa ? 'مطلبی با این فیلتر پیدا نشد' : 'No posts match this filter')
     : (fa ? 'محصولی با این فیلتر پیدا نشد' : 'No products match this filter')}</div> : null
   const items = rows.map(row => ({ id: row.id, values: cardValues(row, fa) }))
-  const offset = request ? (request.page - 1) * Number(props.limit) : 0
+  const append = appendsCards(props.paginationStyle)
+  const segment = gridWindow(request?.page ?? 1, Number(props.limit), append)
   const cards = items.map(({ id, values }, index) => {
-    const featured = alternate && alternateCard(offset + index, props.alternateEvery)
+    const featured = alternate && alternateCard(segment.offset + index, props.alternateEvery)
     const template = featured ? alternate : renderCard
-    const width = featured && (props.alternateWidth === 'full' || (props.alternateWidth === 'wide' && Number(props.columnsD) >= 2))
+    const width = !deck && !masonry && featured && (props.alternateWidth === 'full' || (props.alternateWidth === 'wide' && Number(props.columnsD) >= 2))
       ? ' br-loop-' + props.alternateWidth : ''
     return <Link key={id} href={values.url} className={template ? 'br-loop-card' + width : journal ? 'br-post' : 'br-product'}>
       {template ? template(values) : defaultCard(values, journal)}
@@ -94,12 +101,17 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
     {heading && <h2 className="br-h br-h-section">{heading}</h2>}
     {preview && ((props.cardId && !renderCard) || (props.alternateCardId && !alternate)) && <p role="status">{fa ? 'قالب کارت در دسترس نیست. کارت پیش‌فرض نمایش داده می‌شود.' : 'Card template unavailable. Showing default cards.'}</p>}
     {request && page ? <GridNavigator gridId={key} fa={fa} kind={kind} request={request} facetMode={facetMode}
-      filter={props.filter} groups={page.groups} pages={page.pages} label={heading} more={page.more} failed={page.failed} count={items.length}>{cards}</GridNavigator>
+      segment={append ? segment : undefined} automatic={props.paginationStyle === 'infinite'}
+      filter={props.filter} groups={page.groups} pages={page.pages} label={heading} more={page.more} failed={page.failed} count={items.length}>
+      {deck ? <FeedCarousel fa={fa} label={heading} options={deck} start={segment.start}
+        rows={items.map(({ id, values }, index) => ({ id, title: values.title, card: cards[index] }))} />
+        : masonry ? <FeedMasonry kind={kind}>{cards}</FeedMasonry> : <div className={'br-' + kind}>{cards}</div>}
+    </GridNavigator>
       : <LiveGrid key={facetMode} kind={kind} fa={fa} filter={props.filter} facetMode={facetMode} pageSize={Number(props.pageSize)}
-        numbered={props.paginationStyle === 'numbers'} label={heading}
-        entries={items.map(({ values: { title, category } }, index) => {
+        navigation={props.paginationStyle} label={heading} deck={deck} masonry={masonry}
+        entries={items.map(({ id, values: { title, category } }, index) => {
           const row = rows[index]
-          return { title, category, ...('groups' in row && { groups: row.groups }) }
+          return { id, title, category, ...('groups' in row && { groups: row.groups }) }
         })}>{cards}</LiveGrid>}
   </>
 }

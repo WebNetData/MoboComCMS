@@ -15,6 +15,13 @@ const field = (name: string, as = 'p') => w('dynamic-value', { field: name, as }
 const title = () => fx(field('title', 'h3'), { fontSize: 21, fontSizeM: 18, fontWeight: 800 })
 const caption = (name: string) => fx(field(name), { fontSize: 14, fontWeight: 500 })
 
+// Bundled card styles must have the same selectors across server workers and navigations.
+function loopCard(id: string, widgets: ReturnType<typeof w>[]) {
+  const column = col(widgets.map((widget, index) => ({ ...widget, id: 'w-' + id + '-' + index })))
+  const section = sec([{ ...column, id: 'c-' + id }], { paddingY: 0, width: 'full' })
+  return doc([{ ...section, id: 's-' + id }])
+}
+
 function editorialGrid() {
   const section = sec([col([
     { ...fx(w('heading', { level: 'h2', text: 'از تحریریه', textEn: 'From the editors' }),
@@ -45,12 +52,12 @@ export const INTERACTIVE_SECTIONS: BundledTemplate[] = [
   {
     id: 'loop-feature', fa: 'کارت تصویری', en: 'Feature card',
     descFa: 'تصویر، دسته، عنوان و تاریخ یا قیمت', descEn: 'Cover, category, headline and date or price',
-    doc: doc([sec([col([field('cover'), caption('category'), title(), caption('date'), caption('price')])], { paddingY: 0, width: 'full' })]),
+    doc: loopCard('loop-feature', [field('cover'), caption('category'), title(), caption('date'), caption('price')]),
   },
   {
     id: 'loop-brief', fa: 'کارت متنی', en: 'Editorial brief',
     descFa: 'عنوان، چکیده و قیمت یا تاریخ بدون تصویر', descEn: 'Lead with the title, summary and price or date',
-    doc: doc([sec([col([title(), caption('excerpt'), w('divider', {}), caption('date'), caption('price')])], { paddingY: 0, width: 'full' })]),
+    doc: loopCard('loop-brief', [title(), caption('excerpt'), w('divider', {}), caption('date'), caption('price')]),
   },
   {
     id: 'editorial-index', fa: 'فهرست زندهٔ مجله', en: 'Live journal index',

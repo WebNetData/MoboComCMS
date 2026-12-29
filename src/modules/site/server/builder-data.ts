@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
-import { MAX_GRID_PAGE, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import { MAX_GRID_PAGE, appendsCards, gridWindow, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { categoryDescendants } from '@/modules/site/domain/categories'
@@ -11,7 +11,7 @@ import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
-type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean }
+type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean; append?: boolean }
 export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string }
 export type GridPost = LandingPost & { groups?: GridGroup[] }
 export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
@@ -37,6 +37,7 @@ export function postQueryOf(widget: BuilderWidget, context: BuilderContext): Pos
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.postCategoryId ?? null : null,
     numbered: widget.props.paginationStyle === 'numbers',
+    append: appendsCards(widget.props.paginationStyle),
     facetMode: ['category', 'both'].includes(widget.props.filter) ? widget.props.facetMode : undefined,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentPostId ?? null,
@@ -52,6 +53,7 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.productCategoryId ?? null : null,
     numbered: widget.props.paginationStyle === 'numbers',
+    append: appendsCards(widget.props.paginationStyle),
     kind,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentProductId ?? null,
@@ -59,7 +61,6 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
 }
 
 const clampSkip = (n = 0) => Math.min(24, Math.max(0, Math.round(n) || 0))
-const clampLimit = (n: number) => Math.min(12, Math.max(1, Math.round(n) || 3))
 
 export type FeedPage<T> = { rows: T[]; groups: GridGroup[]; more: boolean; pages?: number; failed?: boolean }
 const empty = (failed = false) => ({ rows: [], groups: [], more: false, failed })
@@ -71,10 +72,9 @@ const match = (term: string) => ({
 })
 
 function windowOf(q: PostQuery | ProductQuery, grid?: GridRequest) {
-  const size = clampLimit(q.limit)
-  const page = grid ? Math.min(MAX_GRID_PAGE, Math.max(1, Math.floor(grid.page) || 1)) : 1
+  const { page, offset: start, capacity: size } = gridWindow(grid?.page ?? 1, q.limit, !!q.append && !q.numbered)
   const offset = clampSkip(q.skip)
-  const skip = offset + (page - 1) * size
+  const skip = offset + start
   // The client can request a page but only the saved block can opt in to counting.
   const countLimit = grid && q.numbered ? offset + size * MAX_GRID_PAGE : 0
   const finish = <T>(rows: T[], groups: GridGroup[], total?: number): FeedPage<T> => {

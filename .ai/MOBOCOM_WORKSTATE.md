@@ -1,15 +1,83 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-secondary-facets-1748 based on ae471406.
-Active 57cd33088fa1779cc19c279856c2284947c7da69f5c41399b10cd71ed7327335. No pending candidate.
-Last result var/studio-grid-pages-browser.json on mobocom-app:3000.
-Next add opt-in carousel presentation for Journal and Shop cards using
-the existing BuilderDeck, including responsive counts, gaps, motion and
-navigation. Keep source selection, template links and visibility checks.
-Inspect `git grep -n -E "BuilderDeck|deckOptions|slide-settings|LiveGrid" -- src/components/content/builder src/app/admin/builder src/modules/site/domain`.
-Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-after parity and sync. Expected browser receipt var/studio-grid-carousel-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-grid-carousel-1748 based on b127a2d6.
+Active ccf7bf755bc3f489e48cde8dc0900f5fe6cc12320f6adc5c62f2d1134f4a7599. No pending candidate.
+Last browser receipt var/studio-grid-more-browser.json on mobocom-app:3000.
+Next add Journal author filtering to the existing feed query editor and both
+listing paths. Inspect `git grep -n -E "postQueryOf|readFeedQuery|authorId|authorName" -- src/modules/site src/modules/journal src/app/admin/builder`.
+Keep only public article matches and the existing public byline policy. Verify
+query linkage, exclusions and module-off behavior. After sync run
+`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
+Expected receipt var/studio-grid-author-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Load more and infinite scroll — 2026-12-29
+
+Choose either option under Page navigation in a paged Journal or Products
+block. Manual loading focuses new cards for keyboard users. Infinite scroll
+uses forward scrolling near the controls, with pause, resume and manual
+fallback. The visitor can return to fewer results. Changing search or
+category starts at the first group. Grid, Masonry and Carousel use the
+same approved result set. Carousel opens at the newly loaded group.
+
+Server links retain the current filters and page. The existing query
+recomputes the public selection, limits each set to 48 cards plus one
+lookahead row and offers an explicit next set. Earlier sets remain
+reachable. Live changes to ordering or publication can change results.
+The two bundled card templates now use repeatable style selectors.
+Rollback by selecting Previous and next. No migration, permissions
+change, new API, automatic publication or change to existing defaults.
+
+Passed 29 interactive tests including a regression for selectors across
+fresh module loads. Connected visual-studio and builder-history passed.
+PostgreSQL checked both sources with 52 matches across a 48+4 boundary,
+zero duplicate ids, no count queries for incremental loading, filters,
+exclusions and disabled Shop. TypeScript and architecture checks passed.
+React Doctor analyzed nine React files without skips or errors, with 13
+warnings including complexity, labels and index keys. Source parity across
+6,342 files differed only in the generated tsconfig.json.
+
+Authenticated Chromium on mobocom-app:3000 exercised saving both modes,
+the editor canvas, initial server markup, local and server loading,
+keyboard focus, carousel position, restoring a server URL, empty search
+and reset, a partial final group, collapsing results, automatic loading,
+pause, manual loading while paused and resume. At 390 and 1440 pixels
+the controls had no overflow or scoped axe violations. The disposable
+fixture was removed. Local receipt `var/studio-grid-more-browser.json`.
+The 48-card boundary was exercised in PostgreSQL and domain tests.
+Other browser engines and network failure injection remain unverified.
+
+## Journal and Shop card layouts — 2026-12-29
+
+Use List presentation on a posts or products block. Grid is the existing
+default and the rollback option. Carousel reuses BuilderDeck for the
+current page of approved cards. Change the visible count on each device,
+gap, step, indicators, transition, duration, loop and swipe. Masonry keeps
+the server grid until card sizes are available and observes the intrinsic
+border boxes of the original links. The browser packs rows in two-pixel
+increments without changing keyboard order. Both modes preserve alternate
+designs and remember grid-only spans. Neither changes named query values,
+permissions, public defaults or data storage. No migration or automatic
+publication.
+
+Passed 28 interactive tests, connected visual-studio and builder-history
+checks, TypeScript in mobocom-app and architecture boundaries. React Doctor
+reviewed all seven changed React files with zero skips, zero errors and 12
+warnings including component complexity, labels and index keys. Runtime
+parity differed only in the generated tsconfig.json.
+
+Authenticated Chromium on mobocom-app:3000 used disposable staff and a
+private template. Checked saved inspector settings, the canvas, server
+markup and preview with local and server lists. Verified alternate cards,
+empty results, page changes, RTL keyboard navigation, focus recovery across
+breakpoints, reduced motion, emulated touch swipes, disabled swipe and
+opening a card by tap. Verified masonry after a card height change, local
+filtering and server pagination. At 1440, 900 and 390 pixels the measured
+columns were 3, 2 and 1 with no horizontal overflow or scoped axe findings.
+Local receipt `var/studio-grid-layouts-browser.json`. The fixture was
+removed. A development WebSocket reconnect during editor startup
+required a page retry before interaction. Physical touch hardware, other browser engines and public
+publication remain outside this preview check.
 
 ## Numbered navigation for Journal and Shop — 2026-12-29
 

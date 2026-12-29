@@ -1,7 +1,11 @@
 'use client'
 
 import SiteImage from '@/components/media/SiteImage'
-import type { GridGroup } from '@/modules/site/domain/builder-grid'
+import { appendsCards, type GridGroup } from '@/modules/site/domain/builder-grid'
+import GridMore from './GridMore'
+import type { DeckOptions } from '@/modules/site/domain/builder-deck'
+import FeedCarousel from './FeedCarousel'
+import FeedMasonry from './FeedMasonry'
 import CategoryChoices from './CategoryChoices'
 import GridPages from './GridPages'
 import { useState, type CSSProperties, type ReactNode } from 'react'
@@ -10,15 +14,17 @@ import './interactive-design.css'
 const normalize = (value: string) => value.trim().toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '')
 
 /** Only the server-authorized list is filtered. Card markup stays with its original renderer. */
-export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, numbered, label }: {
-  numbered?: boolean
+export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, navigation, label, deck, masonry }: {
+  deck?: DeckOptions
+  masonry?: boolean
+  navigation?: string
   label?: string
   facetMode?: string
   kind: 'products' | 'posts'
   fa: boolean
   filter: string
   pageSize: number
-  entries: { title: string; category: string; groups?: GridGroup[] }[]
+  entries: { id: number; title: string; category: string; groups?: GridGroup[] }[]
   children: ReactNode[]
 }) {
   const [query, setQuery] = useState('')
@@ -44,7 +50,8 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
   const limit = pageSize || entries.length || 1
   const count = Math.ceil(rows.length / limit)
   const page = Math.max(0, Math.min(requested, count - 1))
-  const current = rows.slice(page * limit, (page + 1) * limit)
+  const append = appendsCards(navigation)
+  const current = rows.slice(append ? 0 : page * limit, (page + 1) * limit)
   const name = kind === 'posts' ? (fa ? 'مطالب' : 'Posts') : (fa ? 'محصولات' : 'Products')
   return <>
     {(search || categories || available.size > 0) && <div className="bri-choice">
@@ -56,10 +63,14 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
         {groups.map(group => <option key={group} value={group}>{group}</option>)}
       </select>}
     </div>}
-    <div className={'br-' + kind}>{current.map(row => row.card)}</div>
+    {deck ? <FeedCarousel rows={current} label={label || name} fa={fa} options={deck} start={append ? page * limit : 0} />
+      : masonry ? <FeedMasonry kind={kind}>{current.map(row => row.card)}</FeedMasonry>
+        : <div className={'br-' + kind}>{current.map(row => row.card)}</div>}
     {!rows.length && <p role="status">{fa ? 'موردی پیدا نشد.' : 'No matches.'}</p>}
-    {numbered && count > 1 && <GridPages fa={fa} label={label || name} page={page + 1} pages={count} go={n => setRequested(n - 1)} />}
-    {!numbered && count > 1 && <div className="bri-caption">
+    {append && count > 1 && <GridMore fa={fa} label={label || name} page={page + 1} count={current.length}
+      automatic={navigation === 'infinite'} more={page + 1 < count} go={n => setRequested(n - 1)} />}
+    {navigation === 'numbers' && count > 1 && <GridPages fa={fa} label={label || name} page={page + 1} pages={count} go={n => setRequested(n - 1)} />}
+    {!append && navigation !== 'numbers' && count > 1 && <div className="bri-caption">
       <button type="button" className="btn btn-ghost" disabled={!page} onClick={() => setRequested(page - 1)}>{fa ? 'قبلی' : 'Previous'}</button>
       <span role="status">{fa ? `صفحهٔ ${page + 1} از ${count}` : `Page ${page + 1} of ${count}`}</span>
       <button type="button" className="btn btn-ghost" disabled={page >= count - 1} onClick={() => setRequested(page + 1)}>{fa ? 'بعدی' : 'Next'}</button>

@@ -112,7 +112,14 @@ const ADVANCED_SLIDE_OPTIONS: SlideOption[] = [
   { key: 'slideLoop', en: 'Wrap at the ends', fa: 'ادامه از ابتدا یا انتها', options: ON_OFF_OPTIONS },
 ]
 
+const GRID_ONLY_FIELDS = new Set(['columnsD', 'columnsT', 'columnsM', 'cardGap', 'alternateWidth'])
 const gridFields: Field[] = [
+  { key: 'presentation', en: 'List presentation', fa: 'شیوهٔ نمایش فهرست', kind: 'select', options: [
+    { value: 'grid', en: 'Grid', fa: 'شبکه‌ای' },
+    { value: 'slides', en: 'Carousel', fa: 'اسلایدی' },
+    { value: 'masonry', en: 'Masonry', fa: 'آجری' },
+  ] },
+  { key: 'slide-settings', en: 'Slide settings', fa: 'تنظیمات اسلاید', kind: 'slide-settings' },
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
   { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
   { key: 'cardId', en: 'Card template', fa: 'قالب کارت', kind: 'template', hint: [
@@ -143,8 +150,9 @@ const gridFields: Field[] = [
   { key: 'paginationStyle', en: 'Page navigation', fa: 'نمایش صفحه‌بندی', kind: 'select', options: [
     { value: 'arrows', en: 'Previous and next', fa: 'قبلی و بعدی' },
     { value: 'numbers', en: 'Page numbers and jump', fa: 'شماره‌ها و پرش به صفحه' },
-  ], hint: ['Applies to this block only. Lists with more than seven pages include a page number field.',
-    'فقط برای همین بلوک است. در فهرست‌های بیش از هفت صفحه، امکان وارد کردن شمارهٔ صفحه هم دارید.'] },
+    { value: 'more', en: 'Load more', fa: 'بارگیری بیشتر' },
+    { value: 'infinite', en: 'Infinite scroll', fa: 'پیمایش بی‌پایان' },
+  ] },
   { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
     { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
   ] },
@@ -792,16 +800,18 @@ function TemplatePicker({ pageId, ...props }: Omit<TemplateSelectProps, 'listing
   return <TemplateSelect listing={listing} {...props} />
 }
 
-function SlideSettings({ props, L, onProp }: {
+function SlideSettings({ props, L, onProp, feed }: {
   props: BuilderWidget['props']
   L: L
   onProp: (key: string, value: string, history: boolean) => void
+  feed: boolean
 }) {
   const hintId = useId()
   const render = (field: SlideOption) => {
     const value = field.options.find(option => option.value === props[field.key])?.value ?? field.options[0].value
     const description = field.hint ? `${hintId}-${field.key}` : undefined
-    return <Row key={field.key} label={L(field.en, field.fa)} ltr={field.ltr}>
+    const label = feed && field.key === 'slidePager' ? L('Slide indicators', 'نشانگر اسلایدها') : L(field.en, field.fa)
+    return <Row key={field.key} label={label} ltr={field.ltr}>
       <select className="select" value={value} data-slide-option={field.key} aria-describedby={description}
         onChange={event => onProp(field.key, event.target.value, true)}>
         {field.options.map(option => <option key={option.value} value={option.value}>{L(option.en, option.fa)}</option>)}
@@ -810,6 +820,10 @@ function SlideSettings({ props, L, onProp }: {
     </Row>
   }
   return <>
+    {feed && <p className="muted text-sm">{L(
+      'Slide controls move through cards on the current results page. Pagination opens another page of results.',
+      'کنترل‌های اسلاید، کارت‌های صفحهٔ فعلی نتایج را جابه‌جا می‌کنند. با صفحه‌بندی به صفحهٔ دیگری از نتایج می‌روید.',
+    )}</p>}
     {BASIC_SLIDE_OPTIONS.map(render)}
     <details className="bld-style bld-slide-settings" data-slide-settings>
       <summary>{L('Advanced slide settings', 'تنظیمات پیشرفتهٔ اسلاید')}</summary>
@@ -820,18 +834,35 @@ function SlideSettings({ props, L, onProp }: {
 
 function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const fields = FIELDS[widget.type] || []
+  const feed = widget.type === 'posts' || widget.type === 'products'
+  const slides = widget.props.presentation === 'slides'
+  const masonry = widget.props.presentation === 'masonry'
+  const presentation = feed
+    ? slides || masonry ? widget.props.presentation : 'grid'
+    : tabPresentation(widget.props.presentation)
+  const isServerList = feed && widget.props.paging === 'server'
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
-    const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
+    if (feed && slides && GRID_ONLY_FIELDS.has(field.key)) return null
+    if (feed && masonry && field.key === 'alternateWidth') return null
     if (isServerList && field.key === 'pageSize') return null
     if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    if (field.kind === 'slide-settings') return widget.props.presentation === 'slides'
-      ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} />
+    if (field.kind === 'slide-settings') return slides
+      ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} feed={feed} />
       : null
-    const value = field.key === 'presentation' ? tabPresentation(widget.props.presentation) : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
-    const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
+    const value = field.key === 'presentation' ? presentation : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
+    let hintText = field.hint
+    if (field.key === 'paginationStyle' && value === 'numbers') hintText = [
+      'Lists with more than seven pages include a page number field.',
+      'در فهرست‌های بیش از هفت صفحه، می‌توانید شمارهٔ صفحه را هم وارد کنید.',
+    ]
+    if (field.key === 'paginationStyle' && value === 'infinite') hintText = [
+      'More results load near the end of the list. Visitors can pause automatic loading and use the Load more button.',
+      'نزدیک انتهای فهرست، نتایج بیشتری بارگیری می‌شود. بازدیدکنندگان می‌توانند بارگیری خودکار را متوقف کنند و از دکمهٔ «بارگیری بیشتر» استفاده کنند.',
+    ]
+    const hint = hintText ? <small className="muted text-sm">{L(hintText[0], hintText[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
       <span>{L(field.en, field.fa)}</span>
@@ -856,7 +887,9 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     </div>
     if (field.kind === 'select') return <Row key={field.key}
       label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
-      <select className="select" value={value} data-tab-presentation={field.key === 'presentation' ? '' : undefined}
+      <select className="select" value={value}
+        data-tab-presentation={field.key === 'presentation' && widget.type === 'tabs' ? '' : undefined}
+        data-feed-presentation={field.key === 'presentation' && feed ? '' : undefined}
         onChange={(event) => onProp(field.key, event.target.value, field.key === 'presentation')}>
         {(field.options || []).map((option) => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
       </select>

@@ -225,6 +225,9 @@ test('loop templates allow a visible linked title but never execute embedded wid
   const { BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates')
   const cards = BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-'))
   assert.equal(cards.length,2)
+  const fresh = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')
+  assert.deepEqual(fresh.BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-')),cards,
+    'server render and subsequent navigation must agree on bundled card style selectors')
   for(const entry of cards) assert.equal(isLoopTemplate(validateBuilderDoc(entry.doc)),true)
   const title = w('dynamic-value',{field:'title'})
   const saved = blocks => doc([sec([col(blocks)])])
@@ -397,6 +400,61 @@ test('grid track numeric sizing keeps requested values with bounded redistributi
   }
   assert.deepEqual(setTrackWidth(widths, 2, 900), [50, 50, 850, 50])
   assert.deepEqual(widths, [50, 400, 200, 350])
+})
+
+test('feed layouts keep query, card and grid choices separate from presentation', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {deckOptions}=load('src/modules/site/domain/builder-deck')
+  const {linkQuery,editFeedField,resolveQuery}=load('src/modules/site/domain/builder-queries')
+  const shared={paging:'server',filter:'both',limit:'6',paginationStyle:'numbers',columnsD:'4',alternateWidth:'wide',cardId:'t-card'}
+  const slides={presentation:'slides',slidesD:'3',slidesT:'2',slidesM:'1',slidePager:'dots',slideStep:'2',
+    slideLoop:'off',slideGap:'16',slideDuration:'600',slideEffect:'slide',swipe:'on'}
+  for(const type of ['posts','products']){
+    const [legacy,block,invalid]=doc([sec([col([w(type,shared),w(type,{...shared,...slides}),
+      w(type,{presentation:'script',slidesD:'200',slideEffect:'raw'})])])]).sections[0].columns[0].widgets
+    assert.equal(legacy.props.presentation,'grid')
+    assert.equal(invalid.props.presentation,'grid')
+    assert.deepEqual(deckOptions(invalid.props),deckOptions({}))
+    assert.equal(block.props.presentation,'slides')
+    assert.deepEqual(deckOptions(block.props),{desktop:3,tablet:2,mobile:1,pager:'dots',step:2,
+      loop:false,gap:16,duration:600,effect:'slide',swipe:true})
+    const query={id:'fq_'+'7'.repeat(24),name:'Cards',version:1,type,values:readFeedQuery(type,legacy.props,true)}
+    assert.deepEqual(readFeedQuery(type,block.props,true),query.values)
+    assert.equal(query.values.presentation,undefined)
+    assert.equal(query.values.slidePager,undefined)
+    const linked={...block,props:linkQuery(block,query)}
+    linked.props=editFeedField(linked,'presentation','masonry')
+    const packed=doc([sec([col([linked])])]).sections[0].columns[0].widgets[0]
+    assert.equal(packed.props.presentation,'masonry')
+    assert.equal(packed.props.alternateWidth,'wide')
+    assert.deepEqual(readFeedQuery(type,packed.props,true),query.values)
+    linked.props=editFeedField(linked,'presentation','grid')
+    assert.equal(linked.props.queryOverrides,undefined)
+    const updated=resolveQuery(linked,{...query,values:{...query.values,limit:'8'}})
+    assert.deepEqual([updated.props.columnsD,updated.props.cardId,updated.props.alternateWidth,updated.props.limit,
+      updated.props.presentation,updated.props.slidePager],['4','t-card','wide','8','grid','dots'])
+  }
+})
+
+test('progressive lists bound server windows, preserve offsets and keep navigation local to the widget', () => {
+  const { gridWindow, MAX_APPEND_CARDS, appendsCards }=load('src/modules/site/domain/builder-grid')
+  const { readFeedQuery }=load('src/modules/site/domain/builder')
+  for(const size of [1,2,3,4,5,6,8,12]) for(const page of [1,2,4,5,6,7,17,9999,10000]){
+    const w=gridWindow(page,size,true)
+    assert(w.capacity<=MAX_APPEND_CARDS)
+    assert.equal(w.offset+w.capacity,page*size)
+    assert.equal(w.start+size,w.capacity)
+    assert.equal(w.first,1+w.offset/size)
+    assert.equal(w.boundary,w.capacity+size>MAX_APPEND_CARDS)
+    assert.equal(gridWindow(page,size,false).capacity,size)
+  }
+  assert.deepEqual(gridWindow(Infinity,500,true),gridWindow(10000,12,true))
+  for(const type of ['posts','products']) for(const paginationStyle of ['more','infinite']){
+    const [block]=doc([sec([col([w(type,{paginationStyle})])])]).sections[0].columns[0].widgets
+    assert.equal(block.props.paginationStyle,paginationStyle)
+    assert(appendsCards(block.props.paginationStyle))
+    assert.equal(readFeedQuery(type,block.props,true).paginationStyle,undefined)
+  }
 })
 
 test('numbered navigation keeps a bounded window and never travels with a shared query', () => {
