@@ -1,4 +1,5 @@
 import { linkedTemplates, tabResolver, tabRows } from './builder-embeds'
+import type { BuilderValues } from './builder-surfaces'
 import { visibleDesign } from './builder-visibility'
 import type { BuilderDoc, BuilderWidget } from './builder'
 import { plainText } from '@/shared/text/plain'
@@ -30,11 +31,13 @@ const ITEM_FIELDS: Partial<Record<BuilderWidget['type'], string[]>> = {
 }
 
 /** Authored words shown by the saved design. Never inspect URLs, scripts, CSS, form answers or feed configuration. */
-export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templates: ReadonlyMap<string, BuilderDoc> = new Map(), modules: Record<string, boolean> = {}, retired?: ReadonlySet<string>): string {
+export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templates: ReadonlyMap<string, BuilderDoc> = new Map(), modules: Record<string, boolean> = {}, retired?: ReadonlySet<string>, entry?: BuilderValues): string {
+  const now = Date.now()
+  const visible = (design: BuilderDoc) => visibleDesign(design, locale, modules, now, entry)
   const resolveTab = tabResolver(templates, retired, doc)
   const lookup = (id: string) => {
     const child = templates.get(id)
-    return child && visibleDesign(child, locale, modules)
+    return child && visible(child)
   }
   const parts: string[] = []
   let characters = 0, visited = 0
@@ -46,7 +49,7 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
   const pick = (row: Record<string, unknown>, key: string) => locale === 'fa' ? row[key] || row[key+'En'] : row[key+'En'] || row[key]
   const visit = (current: BuilderDoc, depth: number) => {
     if (depth === 0 && current.mode === 'code') { add(current.code.html); return }
-    for (const section of visibleDesign(current, locale, modules).sections) for (const column of section.columns) for (const widget of column.widgets) {
+    for (const section of visible(current).sections) for (const column of section.columns) for (const widget of column.widgets) {
       if (++visited > 1000 || characters >= 2000) return
       const owner = builderWidgetModule(widget), props = widget.props
       if (owner && modules[owner] === false) continue
@@ -54,7 +57,7 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
         for (const row of tabRows(props.items)) {
           add(locale === 'fa' ? row.title || row.titleEn : row.titleEn || row.title)
           const child = resolveTab(row.templateId, depth)
-          if (child && hasTabContent(visibleDesign(child, locale, modules), modules, lookup, depth + 1)) visit(child, depth + 1)
+          if (child && hasTabContent(visible(child), modules, lookup, depth + 1)) visit(child, depth + 1)
           else add(locale === 'fa' ? row.text || row.textEn : row.textEn || row.text)
         }
         continue

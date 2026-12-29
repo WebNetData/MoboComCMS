@@ -67,6 +67,7 @@ type Ctx = {
   locale: BuilderLocale
   landing: BuilderLanding | null
   templates: Map<string, BuilderDoc> | null
+  loopCard: (id: string) => BuilderDoc | undefined
   resolveTab: TabResolver
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
@@ -527,8 +528,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         if (!rows?.length) return null
       }
       const renderer = (id: string) => {
-        const card = id ? ctx.templates?.get(id) : undefined
-        if (!card || !isLoopTemplate(card)) return undefined
+        const card = id ? ctx.loopCard(id) : undefined
+        if (!card) return undefined
         const section = card.sections[0]
         return (values: BuilderValues) => renderNestedSections([section],
           { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true })
@@ -682,13 +683,15 @@ function renderCode(code: BuilderCode): ReactNode {
  * `editable={false}` renders a document that is not the one being edited (e.g. a
  * post layout template) without editor ids, so preview clicks cannot select it.
  */
-export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, values, preview, preserveListing, editable = true, context = {} }: {
+export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, entryValues, values = entryValues, preview, preserveListing, editable = true, context = {} }: {
   doc: BuilderDoc
   locale: BuilderLocale
   data?: LandingData
   slots?: BuilderSlots
   values?: BuilderValues
   preview?: boolean
+  /** Only a detail owner that resolved an actual entry supplies these public fields. */
+  entryValues?: BuilderValues
   preserveListing?: boolean
   editable?: boolean
   context?: BuilderContext
@@ -698,7 +701,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const resolveStyles = styleResolver(settings.styles ?? [])
   const resolveQueries = queryResolver(settings.queries)
   const now = Date.now()
-  const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now)))
+  const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now, entryValues)))
   // Resolve linked styles before choosing a slot. A hidden or missing slot must not swallow native results.
   const resolved = visible(canonical)
   if (preserveListing && resolved.mode !== 'builder') return slots?.['surface-content']
@@ -706,7 +709,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
-  const { templates, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
+  const { templates, loopCard, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
 
   const [landing, navPages, theme, postResults, productResults, mediaResults] = await Promise.all([
     data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
@@ -718,7 +721,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   ])
 
   const ctx: Ctx = {
-    locale, landing, templates, resolveTab, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
+    locale, landing, templates, loopCard, resolveTab, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
     posts: new Map(postResults), products: new Map(productResults), media: new Map(mediaResults), theme: String(theme || 'dark'), modules,
   }
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
@@ -740,6 +743,11 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   const registry = needsTemplates ? new Map([...BUNDLED_TEMPLATES, ...await withCanonicalContentLinks(userTemplates || [])]
     .map(entry => [entry.id, entry.doc] as const)) : null
   const templates = registry ? new Map([...registry].map(([id, entry]) => [id, visible(entry)] as const)) : null
+  // Cards repeat with their own values. Owner rules must never make an invalid card eligible.
+  const loopCard = (id: string) => {
+    const original = registry?.get(id), resolved = templates?.get(id)
+    return original && resolved && isLoopTemplate(original) && isLoopTemplate(resolved) ? resolved : undefined
+  }
   const eligible = tabResolver(registry, retiredTemplates(userTemplates || []), doc)
   const resolveTab: TabResolver = (id, depth) => {
     if (!eligible(id, depth)) return
@@ -767,5 +775,5 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }
 
-  return { templates, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
+  return { templates, loopCard, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
 }

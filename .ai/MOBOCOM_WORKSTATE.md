@@ -1,11 +1,39 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-values-1748.
-Active 50e632ae0254da501137d05d36de069504b5e3280de5242034a08d092d1ea2ea.
-Pending none. Next inspect entry display conditions with
-`git grep -n visibleDesign -- src`. Receipt var/studio-values-browser.json
-from `node var/studio-values-browser.cjs`. Independent fallback
-`node --test --test-name-pattern=binding scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-entry-conditions-1748.
+Active b26a7b1124e395df1d5938fb0e9b2f55d6f8565991a12a7677e7bdf4857e218a.
+Pending none. Next inspect public product attributes and article taxonomies
+with `git grep -n -e specificationValues -e tagList -- src/modules/catalog/server/pages/products src/modules/site/server/pages/blog`.
+Receipt var/studio-entry-browser.json from `node var/studio-entry-browser.cjs`.
+Independent fallback `node --test --test-name-pattern=entry scripts/builder-interactive.test.cjs`.
+
+## Show layers when a public entry field is filled or empty — 2026-12-29
+
+In Display conditions choose a field, then Filled or Empty. Supports
+sections, columns and blocks. Real detail entries supply the same public
+fields before fallback. Missing previews and archive headings match
+neither case. The check runs before collecting feed requests and passes
+through linked designs and custom page descriptions. Native slots stay
+available. Card templates with these conditions cannot inherit a host
+entry by accident. The selector accepts only registry keys and two tests.
+No new reads, authorization logic, audience targeting or migrations.
+Remove the condition or restore the prior revision before rollback,
+since older renderers ignore this rule.
+
+Four targeted tests passed for layered conditions, metadata, slots,
+nested content and loop eligibility. PostgreSQL visual-studio verified
+round-trip storage. TypeScript, architecture, whitespace and source parity
+passed with the retained local tsconfig difference. React Doctor completed
+six components with zero errors and 12 warnings around complexity, async
+patterns and anchors. Chromium on mobocom-app at localhost:3000 checked
+two album samples, all three levels, the owner slot exactly once and
+private draft isolation. The first run lost its preview during dev reload.
+After waiting for the frame to settle, switching Filled to Empty hid the
+artist heading, selecting an absent director brought it back, and clearing
+the rule persisted. Superseded preview requests were cancelled during
+refresh. No page errors or scoped axe violations on the final run.
+Temporary account and template removed. Other detail routes, browser
+engines and physical devices were not exercised in this check.
 
 ## Dynamic media text on detail templates — 2026-12-29
 

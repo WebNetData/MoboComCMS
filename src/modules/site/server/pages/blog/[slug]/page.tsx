@@ -465,7 +465,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
           </nav>
         )
         if (designDoc) return <main className="journal-post journal-post-custom" {...dress.attrs} style={Object.keys(dress.vars).length ? dress.vars as CSSProperties : undefined}>
-          {crumb}<BuilderRenderer doc={ensureContentSlot(designDoc)} locale={locale} preview={isPreview(preview)} values={{title,excerpt:lead,cover:coverImage,author:authorName,date:fmt(post.publishedAt || post.createdAt),url:'/blog/'+post.slug}} slots={{ 'post-header':headerSlot,'post-cover':coverSlot,content:contentSlot,'post-footer':footerSlot }} context={builderContext} />
+          {crumb}<BuilderRenderer doc={ensureContentSlot(designDoc)} locale={locale} preview={isPreview(preview)} entryValues={{title,excerpt:lead,cover:coverImage,author:authorName,date:fmt(post.publishedAt || post.createdAt),url:'/blog/'+post.slug}} slots={{ 'post-header':headerSlot,'post-cover':coverSlot,content:contentSlot,'post-footer':footerSlot }} context={builderContext} />
         </main>
         return (
           <main className="journal-post journal-post-solo" {...dress.attrs} style={Object.keys(dress.vars).length ? dress.vars as CSSProperties : undefined}>
