@@ -1,15 +1,51 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-grid-carousel-1748 based on b127a2d6.
-Active ccf7bf755bc3f489e48cde8dc0900f5fe6cc12320f6adc5c62f2d1134f4a7599. No pending candidate.
-Last browser receipt var/studio-grid-more-browser.json on mobocom-app:3000.
-Next add Journal author filtering to the existing feed query editor and both
-listing paths. Inspect `git grep -n -E "postQueryOf|readFeedQuery|authorId|authorName" -- src/modules/site src/modules/journal src/app/admin/builder`.
-Keep only public article matches and the existing public byline policy. Verify
-query linkage, exclusions and module-off behavior. After sync run
-`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
-Expected receipt var/studio-grid-author-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-journal-authors-1748 based on 8e44624a.
+Active 0fe9371c1ac798e9c86df9041d3c0a16bfaac093c554a6b12093cf0cc25f7255. No pending candidate.
+Last receipt var/studio-grid-author-browser.json on mobocom-app:3000.
+Next extend independent design defaults to media browse routes with native
+filtering and results preserved. Start with Cinema and Games. Inspect
+`git grep -n -E "PageDestination|SectionFrame|SurfaceFrame|browseCinema|browseGames" -- src/modules/site src/app/cinema/browse src/app/games/browse src/components/content`.
+Keep section permissions, preview samples, the original URLs and the fallback.
+After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
+Expected browser receipt var/studio-media-browse-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Journal author filters — 2026-12-29
+
+In a Journal list, choose up to five authors or use the current article
+author. Include or exclude their stories. An absent current author or
+invalid selection yields no matches. Exclusion keeps uncredited posts.
+The article itself remains excluded. The same predicate scopes local
+lists, server results, category choices, counts and progressive loading.
+Named queries, revisions, copies and linked overrides retain the selection
+and matching rule together. Older queries default to all authors.
+
+The existing template GET handler checks page permission and builder
+availability. The picker returns only IDs and public names, requires an
+open Journal, excludes erased accounts and checks up to 16 recent public
+posts per candidate for direct pricing and membership rules. An author
+whose only eligible story is older can be omitted. Unavailable selections
+remain removable. No migration, new permission or publication. Select
+All authors to roll back.
+
+Passed 30 interactive tests, connected visual-studio and builder-history,
+TypeScript, architecture and source parity (6,346 files with generated
+tsconfig.json the only difference). PostgreSQL covered the picker guard,
+module-off behavior, equal display names, private and restricted stories,
+missing author context, current article exclusion, uncredited posts,
+facets, counts and incremental loading. React Doctor reviewed five React
+files without skips or errors and reported 14 warnings including component
+complexity, data fetching and labels.
+
+Authenticated Chromium on mobocom-app:3000 exercised search with and
+without matches, adding and removing a second writer, switching modes,
+saving and resolving names. The inspector had no overflow or scoped axe
+violations. Two private article previews at 1440 and 390 pixels matched
+the expected public links for four separate lists, including current
+author, exclusions and server expansion from two cards to four. Disposable
+staff and template removed. Local receipt `var/studio-grid-author-browser.json`.
+Published route behavior and other browser engines remain unverified.
 
 ## Load more and infinite scroll — 2026-12-29
 

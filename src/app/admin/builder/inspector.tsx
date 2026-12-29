@@ -18,6 +18,7 @@ import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
+import JournalAuthors from './JournalAuthors'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
 import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queries'
@@ -29,7 +30,7 @@ type Field = {
   key: string
   en: string
   fa: string
-  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings'
+  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors'
   hint?: [string, string]
   ltr?: boolean
   rows?: number
@@ -401,6 +402,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'authors', en: 'Authors', fa: 'نویسندگان', kind: 'journal-authors' },
     { key: 'facetMode', en: 'Category matching', fa: 'روش تطبیق دسته‌ها', kind: 'select', options: [
       { value: 'primary', en: 'Primary category only', fa: 'فقط دستهٔ اصلی' },
       { value: 'assigned', en: 'One category, including secondary', fa: 'انتخاب یک دستهٔ اصلی یا فرعی' },
@@ -849,6 +851,9 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (isServerList && field.key === 'pageSize') return null
     if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
+    if (field.kind === 'journal-authors') return <JournalAuthors key={pageId + ':' + widget.id} pageId={pageId}
+      authors={widget.props.authors ?? ''} authorMode={widget.props.authorMode ?? 'include'} L={L}
+      onAuthors={value => onProp('authors', value, true)} onMode={value => onProp('authorMode', value, true)} />
     if (field.kind === 'slide-settings') return slides
       ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} feed={feed} />
       : null
@@ -1076,7 +1081,10 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         L={L}
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
-          const next = patchWidget(doc, ref, { props: editFeedField(stored, key, value) })
+          const source = key === 'authors' || key === 'authorMode'
+            ? { ...stored, props: { ...stored.props, authors: widget.props.authors, authorMode: widget.props.authorMode } }
+            : stored
+          const next = patchWidget(doc, ref, { props: editFeedField(source, key, value) })
           onChange(next, sel, history)
         }}
       />

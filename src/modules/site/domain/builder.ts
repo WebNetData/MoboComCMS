@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { authorSelection } from './builder-authors'
 import { readBindings, readPointBindings } from './builder-bindings'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
@@ -242,7 +243,8 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   },
   cta: { title: TEXT(400), titleEn: TEXT(400), text: TEXT(1600), textEn: TEXT(1600), label: TEXT(100), labelEn: TEXT(100), href: { url: 'link' } },
   plans: { title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['2', '3', '4', '6'] } },
-  posts: { ...FEED_CONTROLS, facetMode: { enum: ['primary','assigned','any','all'] }, sort: { enum: ['latest','oldest','popular','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 } },
+  posts: { ...FEED_CONTROLS, authors: TEXT(54), authorMode: { enum: ['include', 'exclude'] },
+    facetMode: { enum: ['primary','assigned','any','all'] }, sort: { enum: ['latest','oldest','popular','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 } },
   products: { ...FEED_CONTROLS, sort: { enum: ['default','newest','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 }, kind: { enum: ['', 'VIRTUAL', 'PHYSICAL'] } },
   network: { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200) },
   form: { title: TEXT(300), titleEn: TEXT(300), slug: { max: 80 } },
@@ -316,7 +318,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
 }
 
 export const QUERY_ID = /^fq_[a-f0-9]{24}$/
-const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize', 'facetMode']
+const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize', 'facetMode', 'authors', 'authorMode']
 
 function validateProps(type: WidgetType, input: unknown): Record<string, string> {
   const spec = WIDGET_PROPS[type]
@@ -329,6 +331,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     else if (rule.url) { props[key] = safeUrl(raw, rule.max || 2048) }
     else { props[key] = string(raw, rule.max || 600) }
   }
+  if (type === 'posts') props.authors = authorSelection(source.authors)
   readBindings(type, source, props)
   if ((type === 'posts' || type === 'products') && typeof source.queryId === 'string' && QUERY_ID.test(source.queryId)) {
     props.queryId = source.queryId
@@ -341,10 +344,10 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
 
 /** Reuse the widget schema without transferring layout, card references or copy. */
 export function readFeedQuery(type: 'posts' | 'products', input: unknown, includeNavigation = false): Record<string, string> {
-  const { sort, featured, skip, category, limit, kind, filter, paging, pageSize, facetMode } = validateProps(type, input)
+  const { sort, featured, skip, category, limit, kind, filter, paging, pageSize, facetMode, authors, authorMode } = validateProps(type, input)
   return {
     sort, featured, skip, category, limit,
-    ...(type === 'products' ? { kind } : {}),
+    ...(type === 'products' ? { kind } : { authors, authorMode }),
     ...(includeNavigation ? { filter, paging, pageSize } : {}),
     ...(includeNavigation && type === 'posts' ? { facetMode } : {}),
   }

@@ -1,6 +1,8 @@
 import { NextRequest } from 'next/server'
 import { err, ok } from '@/platform/http/response'
 import { requirePerm } from '@/modules/identity/server/access'
+import { moduleGuard } from '@/extensions/server/modules'
+import { journalAuthors } from '@/modules/site/server/builder-authors'
 import { auditAdmin } from '@/platform/audit/server'
 import {
   BUILDER_PAGE_ID, SCRIPT_PERMISSION, addUserTemplate, docUsesScripts, listUserTemplates, permFor, removeUserTemplate,
@@ -29,6 +31,13 @@ export async function GET(req: NextRequest) {
   const pageId = readPageId(req.nextUrl.searchParams.get('pageId'))
   if (!pageId) return err('Invalid page ID')
   if (!await requirePerm(req, permFor(pageId))) return err('forbidden', 403)
+  if (req.nextUrl.searchParams.get('options') === 'journal-authors') {
+    const off = await moduleGuard('page-builder')
+    if (off) return off
+    const response = ok(await journalAuthors(req.nextUrl.searchParams))
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
   return ok({
     bundled: BUNDLED_TEMPLATES.map(summary),
     // Whole pages to start from (a foreign payment page, a service page, a campaign).

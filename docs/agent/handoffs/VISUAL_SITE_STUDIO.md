@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Journal author filters — 2026-12-29
+
+In a Journal list, choose up to five authors or use the current article
+author. Include or exclude their stories. An absent current author or
+invalid selection yields no matches. Exclusion keeps uncredited posts.
+The article itself remains excluded. The same predicate scopes local
+lists, server results, category choices, counts and progressive loading.
+Named queries, revisions, copies and linked overrides retain the selection
+and matching rule together. Older queries default to all authors.
+
+The existing template GET handler checks page permission and builder
+availability. The picker returns only IDs and public names, requires an
+open Journal, excludes erased accounts and checks up to 16 recent public
+posts per candidate for direct pricing and membership rules. An author
+whose only eligible story is older can be omitted. Unavailable selections
+remain removable. No migration, new permission or publication. Select
+All authors to roll back.
+
+Passed 30 interactive tests, connected visual-studio and builder-history,
+TypeScript, architecture and source parity (6,346 files with generated
+tsconfig.json the only difference). PostgreSQL covered the picker guard,
+module-off behavior, equal display names, private and restricted stories,
+missing author context, current article exclusion, uncredited posts,
+facets, counts and incremental loading. React Doctor reviewed five React
+files without skips or errors and reported 14 warnings including component
+complexity, data fetching and labels.
+
+Authenticated Chromium on mobocom-app:3000 exercised search with and
+without matches, adding and removing a second writer, switching modes,
+saving and resolving names. The inspector had no overflow or scoped axe
+violations. Two private article previews at 1440 and 390 pixels matched
+the expected public links for four separate lists, including current
+author, exclusions and server expansion from two cards to four. Disposable
+staff and template removed. Local receipt `var/studio-grid-author-browser.json`.
+Published route behavior and other browser engines remain unverified.
+
 ## Load more and infinite scroll — 2026-12-29
 
 Choose either option under Page navigation in a paged Journal or Products

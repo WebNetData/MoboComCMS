@@ -21,9 +21,12 @@ export function readNamedQuery(input: unknown): NamedQuery | undefined {
   const query = readFeedQuery(type, values, true)
   if (query.category && !/^(@section|@current|[a-zA-Z0-9-]{1,80})$/.test(query.category)) return
   // Missing or invalid settings must not silently broaden a linked public list.
-  // Older kit rows and revisions predate the Journal category selector.
+  // Older kit rows and revisions predate the Journal category and author selectors.
   const fields = values as Record<string, unknown>
+  const legacyAuthors = !Object.hasOwn(fields, 'authors') && !Object.hasOwn(fields, 'authorMode')
+  if (query.authors === '@missing') return
   if (Object.entries(query).some(([key, value]) =>
+    !(legacyAuthors && (key === 'authors' || key === 'authorMode')) &&
     !(key === 'facetMode' && !Object.hasOwn(fields, key)) && fields[key] !== value)) return
   return { id, name: label, type, version, values: query, ...(archived === true && { archived: true }) }
 }
@@ -83,6 +86,12 @@ export function resetQueryOverrides(widget: BuilderWidget, query: NamedQuery, fi
     const overrides = new Set(widget.props.queryOverrides?.split(','))
     if (!Object.hasOwn(query.values, field) || !overrides.delete(field)) return widget.props
     const props = { ...widget.props, [field]: query.values[field] }
+    if (field === 'authors' || field === 'authorMode') {
+      overrides.delete('authors')
+      overrides.delete('authorMode')
+      props.authors = query.values.authors
+      props.authorMode = query.values.authorMode
+    }
     if (overrides.size) props.queryOverrides = [...overrides].join(',')
     else delete props.queryOverrides
     return props
@@ -97,6 +106,11 @@ export function editFeedField(widget: BuilderWidget, key: string, value: string)
   if (!Object.hasOwn(readFeedQuery(widget.type, widget.props, true), key)) return props
   const fields = new Set(props.queryOverrides?.split(','))
   fields.add(key)
+  // The matching mode must never silently flip a locally selected byline.
+  if (key === 'authors' || key === 'authorMode') {
+    fields.add('authors')
+    fields.add('authorMode')
+  }
   props.queryOverrides = [...fields].join(',')
   return props
 }

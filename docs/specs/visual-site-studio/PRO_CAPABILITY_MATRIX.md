@@ -54,7 +54,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Tag and author filters, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories and selected or current authors, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Tag filters, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
@@ -612,6 +612,23 @@ The choice belongs to each block and remains independent of a shared
 query. Local totals cover loaded cards after filtering. Server totals
 exclude skipped records, inaccessible records and non-matching rows.
 The maximum navigable page remains 10,000.
+
+### Journal authors
+
+In a Journal block choose **Authors → Choose authors** and search by
+public byline. Select up to five authors. The number beside each name
+distinguishes people with the same name. Include their stories or exclude
+them. Exclusion keeps stories without a byline. Use **Current article’s
+author** on article designs to show other stories by the same author.
+Without a current author this filter returns an empty list in either mode.
+The article itself stays out of its related results.
+
+Selections follow a named query or a copied content preset. IDs and
+matching mode stay together when overriding or restoring a linked query.
+The picker checks up to 16 recent public posts per candidate for an
+unrestricted byline. It can omit someone whose qualifying work is older.
+An unavailable saved selection remains removable. Switch to **All authors**
+to remove the filter. Existing designs retain this default.
 
 ### Load more and infinite scroll
 
