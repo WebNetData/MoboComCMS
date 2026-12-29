@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Independent media browse layouts — 2026-12-29
+
+The destination picker now covers 37 targets. Six new surfaces reuse the
+existing section permissions and public views. Assign one layout per list
+for Cinema, movies, series, games, music and software. The exact Cinema
+kind selects the corresponding surface. Each defaults to its native page.
+Entry conditions are rejected. No migration or new public URL. To roll
+back, restore the original layout in the destination picker. Documents
+remain available. Native filters, listing and pager move as one unit.
+Grouped, hidden or missing slots fall back to the original body below the
+layout. Samples change the preview query only.
+
+Passed five destination/identity tests and the section-name regression,
+connected site-identity-homepages and visual-studio, TypeScript,
+architecture and source parity (6,350 files, generated tsconfig.json
+excepted). PostgreSQL covered selection, removal, document retention,
+denied Cinema access and mismatched surfaces. React Doctor reviewed 16
+files with no skipped checks, zero errors and 30 warnings including
+complexity and effect/fetch findings.
+
+Authenticated Chromium on mobocom-app:3000 checked all six draft previews
+and unassigned public responses, including Cinema kinds, 390 and 1440 px
+viewports, a hidden music slot, duplicate game slots and movie editor
+search apply/reset. Scoped axe found no violations in the picker or sample
+controls. The first run hit a Next development worker memory restart.
+The rerun separated public requests from browser previews and waited for
+the picker to reload. Two client session fetch warnings appeared on
+leaving the editor. Login, save and preview succeeded. Temporary fixtures
+removed. No local publication.
+Browser receipt var/studio-media-browse-browser.json. Published visual
+coverage and live pagination remain open.
+
 ## Journal author filters — 2026-12-29
 
 In a Journal list, choose up to five authors or use the current article

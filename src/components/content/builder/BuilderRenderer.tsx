@@ -7,7 +7,8 @@ import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
-import { DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
+import { docHasSlotWidget } from '@/modules/site/domain/builder'
+import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
 import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
@@ -670,13 +671,14 @@ function renderCode(code: BuilderCode): ReactNode {
  * `editable={false}` renders a document that is not the one being edited (e.g. a
  * post layout template) without editor ids, so preview clicks cannot select it.
  */
-export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, values, preview, editable = true, context = {} }: {
+export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, values, preview, preserveListing, editable = true, context = {} }: {
   doc: BuilderDoc
   locale: BuilderLocale
   data?: LandingData
   slots?: BuilderSlots
   values?: BuilderValues
   preview?: boolean
+  preserveListing?: boolean
   editable?: boolean
   context?: BuilderContext
 }) {
@@ -686,7 +688,10 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const resolveQueries = queryResolver(settings.queries)
   const now = Date.now()
   const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now)))
-  const doc = visible(canonical)
+  // Resolve linked styles before choosing a slot. A hidden or missing slot must not swallow native results.
+  const resolved = visible(canonical)
+  if (preserveListing && resolved.mode !== 'builder') return slots?.['surface-content']
+  const doc = preserveListing ? ownerSurfaceDoc(resolved, 'listing') : resolved
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
@@ -707,7 +712,9 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   }
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
   const pointer = [doc, ...(templates ? [...templates.values()] : [])].some((entry) => JSON.stringify(entry.sections).includes('"pointer":'))
-  return <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
+  const rendered = <div className="br-doc">{kit && <style>{kit}</style>}{doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index)))}{pointer && <PointerEffects />}</div>
+  return preserveListing && !docHasSlotWidget(doc, 'surface-content')
+    ? <>{rendered}{slots?.['surface-content']}</> : rendered
 }
 
 async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext, visible: (design: BuilderDoc) => BuilderDoc, modules: Record<string, boolean>) {

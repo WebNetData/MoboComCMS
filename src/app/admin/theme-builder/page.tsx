@@ -7,7 +7,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -268,6 +268,10 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
         </button>)}
       </div> : <>
         {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{SURFACE_LABELS[value]}</option>)}</select></label>}
+        {type === 'surface' && isBrowseSurface(surface) && <p className="muted text-sm">{L(
+          'This layout applies to the selected browse page. Place its results, filters and pagination with the main content block.',
+          'این چیدمان برای صفحهٔ مرور انتخاب‌شده است. با بلوک «محتوای اصلی همین بخش»، جای نتایج، فیلترها و صفحه‌بندی را تعیین کنید.',
+        )}</p>}
         <div className="tb-form-row">
           <label><span>{L('Name (FA)', 'نام (فارسی)')}</span><input className="input" autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={type === 'single-post' ? 'مثلاً: قالب نقد فیلم' : type === 'page' ? 'مثلاً: بخش گیمینگ' : ''} /></label>
           <label><span>{L('Name (EN)', 'نام (انگلیسی)')}</span><input className="input" dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} /></label>
@@ -308,14 +312,17 @@ function fromDraft(rule: RuleDraft): ConditionRule | null {
 }
 
 function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean; meta: ThemeTemplateMeta; data: Payload; onClose: () => void; onSave: (body: Record<string, unknown>) => Promise<void> }) {
-  const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft))
+  const browse = meta.type === 'surface' && isBrowseSurface(meta.surface)
+  const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
   const [saving, setSaving] = useState(false)
-  const kinds = meta.type === 'page' ? [] : meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account') ? ['all'] : RULE_KINDS[meta.type]
+  const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
+  const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
-  if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
+  if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
+  else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
 
   const save = async () => {
@@ -413,7 +420,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
+        <p className="muted text-sm">{browse
+          ? L('This rule covers the selected browse page, including its filtered results.', 'این شرط برای کل صفحهٔ مرور انتخاب‌شده و نتایج فیلترشدهٔ آن است.')
+          : L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
       </>}
 
       <footer className="tb-modal-foot">

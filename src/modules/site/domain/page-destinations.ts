@@ -1,4 +1,4 @@
-import { BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -43,6 +43,11 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
   { id: 'frame-search', ownerFrame: 'search', name: 'جست‌وجو', href: '/search', modules: ['search'] },
   { id: 'frame-not-found', ownerFrame: 'not-found', name: 'صفحهٔ ۴۰۴', href: '', modules: [] },
   ...BUILDER_SURFACES.map(surface => {
+    if (isBrowseSurface(surface)) {
+      const { section, href } = BROWSE_PAGES[surface]
+      const owner = PAGE_DESTINATIONS.find(page => page.id === section)!
+      return { ...owner, id: 'surface-' + surface, surface, href, name: SURFACE_LABELS[surface] }
+    }
     const parent = surface === 'content-page'
       ? { href: '', modules: [], permission: 'cms.pages' }
       : surface === 'account' || surface === 'dashboard'

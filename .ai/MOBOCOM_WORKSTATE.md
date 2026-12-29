@@ -1,15 +1,46 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-journal-authors-1748 based on 8e44624a.
-Active 0fe9371c1ac798e9c86df9041d3c0a16bfaac093c554a6b12093cf0cc25f7255. No pending candidate.
-Last receipt var/studio-grid-author-browser.json on mobocom-app:3000.
-Next extend independent design defaults to media browse routes with native
-filtering and results preserved. Start with Cinema and Games. Inspect
-`git grep -n -E "PageDestination|SectionFrame|SurfaceFrame|browseCinema|browseGames" -- src/modules/site src/app/cinema/browse src/app/games/browse src/components/content`.
-Keep section permissions, preview samples, the original URLs and the fallback.
-After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
-Expected browser receipt var/studio-media-browse-browser.json.
-Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 based on c33b233d.
+Active 307d4dd0e659e1d5e006407a50441050e3680c74293e6485e0bf35330ff1ecab. No pending candidate.
+Last receipt var/studio-media-browse-browser.json on mobocom-app:3000.
+Next extend browse defaults to public directories that already accept search.
+Start with `git grep -n -E "MusicDirectory|MediaShell|requireModule|searchParams" -- src/app/music/albums src/app/music/playlists src/app/music/artists src/app/cinema/people src/app/software/releases src/components/media/MusicDirectory.tsx`.
+Preserve redirects, owner filters, publication guards and section permissions.
+After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages visual-studio`.
+Expected browser receipt var/studio-directories-browser.json.
+Independent fallback `node --test scripts/site-identity-homepages.cases.cjs`.
+
+## Independent media browse layouts — 2026-12-29
+
+The destination picker now covers 37 targets. Six new surfaces reuse the
+existing section permissions and public views. Assign one layout per list
+for Cinema, movies, series, games, music and software. The exact Cinema
+kind selects the corresponding surface. Each defaults to its native page.
+Entry conditions are rejected. No migration or new public URL. To roll
+back, restore the original layout in the destination picker. Documents
+remain available. Native filters, listing and pager move as one unit.
+Grouped, hidden or missing slots fall back to the original body below the
+layout. Samples change the preview query only.
+
+Passed five destination/identity tests and the section-name regression,
+connected site-identity-homepages and visual-studio, TypeScript,
+architecture and source parity (6,350 files, generated tsconfig.json
+excepted). PostgreSQL covered selection, removal, document retention,
+denied Cinema access and mismatched surfaces. React Doctor reviewed 16
+files with no skipped checks, zero errors and 30 warnings including
+complexity and effect/fetch findings.
+
+Authenticated Chromium on mobocom-app:3000 checked all six draft previews
+and unassigned public responses, including Cinema kinds, 390 and 1440 px
+viewports, a hidden music slot, duplicate game slots and movie editor
+search apply/reset. Scoped axe found no violations in the picker or sample
+controls. The first run hit a Next development worker memory restart.
+The rerun separated public requests from browser previews and waited for
+the picker to reload. Two client session fetch warnings appeared on
+leaving the editor. Login, save and preview succeeded. Temporary fixtures
+removed. No local publication.
+Browser receipt var/studio-media-browse-browser.json. Published visual
+coverage and live pagination remain open.
 
 ## Journal author filters — 2026-12-29
 

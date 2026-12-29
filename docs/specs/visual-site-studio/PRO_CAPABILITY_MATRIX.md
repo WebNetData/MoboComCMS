@@ -47,7 +47,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 31 destinations. Nine landings, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 37 destinations. Nine landings, six media browse pages, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Browse and search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and layout properties. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, shared section scroll progress, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom breakpoints, cross-section triggers, cross-engine checks and touch hardware. |
@@ -61,6 +61,16 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
+
+Under **صفحه‌های مرور رسانه** choose a design for the complete Cinema
+catalogue, movies, series, games, music or software. Cinema uses the exact
+`kind=MOVIE` and `kind=SERIES` filters to choose the two narrower layouts.
+Other filters retain that choice. A missing layout keeps the original page.
+Use **محتوای اصلی همین بخش** to move the native filters, results and pager
+together. When a slot is absent or hidden the listing follows the design.
+Use **جست‌وجوی نمونه** to try a query, then reset for unfiltered results
+within the chosen destination. Samples stay in the preview. Publishing
+requires the same section permission as the corresponding landing.
 
 1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
    every member page. The dashboard controls the overview inside that frame.

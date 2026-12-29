@@ -140,8 +140,19 @@ try{
  }
  for(const surface of BUILDER_SURFACES){
   const id=await surfaceDraft(surface)
+  if(surface==='browse-movie'){
+   perms.delete('cinema.manage')
+   await select(surface,id,403)
+   perms.add('cinema.manage')
+   await select('browse-series',id,404)
+   assert.equal(await resolveSurfaceTemplate(surface,0),null)
+  }
   await select(surface,id)
   assert.equal((await resolveSurfaceTemplate(surface,0)).meta.id,id)
+  if(surface==='browse-movie'){
+   assert.equal(await resolveSurfaceTemplate('browse-series',0),null)
+   assert.equal(await resolveSurfaceTemplate('browse-cinema',0),null)
+  }
   await select(surface,null)
   assert.equal(await resolveSurfaceTemplate(surface,0),null)
   assert(await builder.getBuilderDoc(id))

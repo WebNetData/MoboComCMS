@@ -1,6 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
+import { isBrowseSurface } from '../domain/builder-surfaces'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -35,7 +36,7 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
 export async function availableDetails(meta: ThemeTemplateMeta) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
-  if (meta.type !== 'surface' || !surface || surface === 'account' || surface === 'dashboard') return []
+  if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
   const plugin = surface === 'content-page' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
   if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
 

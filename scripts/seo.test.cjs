@@ -787,7 +787,7 @@ test('every section name is managed in one place and shown everywhere', () => {
   assert.match(read('src/modules/site/server/http/admin/sections/route.ts'), /saveSectionName\(id,/)
   assert.match(read('src/app/api/admin/extensions/navigation/route.ts'), /title: names\[row\.manifest\.id\]\?\.fa \|\|/, 'admin menu titles follow the name')
   assert.match(read('src/app/layout.tsx'), /<SectionNamesProvider names=\{sectionNames\}>/)
-  for (const page of ['src/app/games/top/page.tsx', 'src/app/software/browse/page.tsx', 'src/app/cinema/[slug]/detail-view.tsx', 'src/components/forum/TopicView.tsx']) assert.match(read(page), /<SectionName id="/, page)
+  for (const page of ['src/app/games/top/page.tsx', 'src/app/software/browse/BrowseView.tsx', 'src/app/cinema/[slug]/detail-view.tsx', 'src/components/forum/TopicView.tsx']) assert.match(read(page), /<SectionName id="/, page)
   assert.match(read('src/modules/catalog/server/pages/products/[slug]/page.tsx'), /sectionDisplayName\('store'/)
   assert.match(read('src/app/maintenance/page.tsx'), /sectionDisplayName\(entry\.plugin/)
 })

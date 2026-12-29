@@ -3,9 +3,13 @@ import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
-import { hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
+
+export function browseDesign(surface: BrowseSurface, title: string, preview?: BuilderPreview) {
+  return { surface, entryId: 0, preview, values: { title, url: BROWSE_PAGES[surface].href } }
+}
 
 export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: number, preview?: BuilderPreview): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
@@ -24,9 +28,9 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   return general ? { meta: fallback, doc: general } : null
 }
 
-const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page'>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
+const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page' | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
 export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[]) {
-  if (surface === 'dashboard' || surface === 'account') return []
+  if (isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account') return []
   if (surface === 'content-page') return db.page.findMany({
     where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] } },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
@@ -38,5 +42,5 @@ export async function surfaceExamples(surface: BuilderSurface, ids?: number[], e
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
   if (surface === 'content-page') return (await surfaceExamples(surface, [id]))[0] ?? null
-  return surface === 'dashboard' || surface === 'account' ? null : getBuilderMediaExample(SOURCE[surface], id)
+  return isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account' ? null : getBuilderMediaExample(SOURCE[surface], id)
 }

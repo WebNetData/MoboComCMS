@@ -14,6 +14,29 @@ test('shared, journal and shop defaults coexist while duplicate simple archive s
  }
  assert.equal(placementConflict(entries,{...entries[2],conditions:entries[1].conditions}),entries[1])
 })
+test('media listings inherit their own section and reject item conditions and hidden placements',()=>{
+ const {DESIGN_DESTINATIONS,destinationPermissions}=load('src/modules/site/domain/page-destinations.ts')
+ const {BROWSE_SURFACES,cinemaBrowseSurface,ownerSurfaceDoc}=load('src/modules/site/domain/builder-surfaces.ts')
+ const {validateTemplateMeta}=load('src/modules/site/domain/theme-templates.ts')
+ const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
+ assert.deepEqual(['MOVIE','SERIES','movie',undefined].map(cinemaBrowseSurface),['browse-movie','browse-series','browse-cinema','browse-cinema'])
+ assert.equal(BROWSE_SURFACES.length,6)
+ for(const surface of BROWSE_SURFACES){
+  const item=surface.slice(7),kind=['movie','series'].includes(item)?item.toUpperCase():null
+  const section=kind?'cinema':item,target=DESIGN_DESTINATIONS.find(d=>d.surface===surface)
+  assert.deepEqual(destinationPermissions(target),[section+'.manage'])
+  assert.deepEqual(target.modules,[section])
+  assert.equal(target.href,'/'+section+'/browse'+(kind?'?kind='+kind:''))
+  assert.throws(()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]}),/مرور رسانه/)
+ }
+ const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)
+ const widgets=design.sections[0].columns[0].widgets
+ widgets[0].adv={opacity:0}
+ assert(!builder.docHasSlotWidget(ownerSurfaceDoc(design,'listing'),'surface-content'))
+ widgets.push(builder.createWidget('surface-content'),builder.createWidget('surface-content'))
+ assert.equal(ownerSurfaceDoc(design,'listing').sections[0].columns[0].widgets.length,1)
+ assert.equal(widgets.length,3)
+})
 test('surface defaults are isolated from landing slugs and keep one usable owner slot',()=>{
  const {DESIGN_DESTINATIONS,PAGE_DESTINATIONS,atDestination,destinationPlacement}=load('src/modules/site/domain/page-destinations.ts')
  const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')

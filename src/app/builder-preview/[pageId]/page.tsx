@@ -16,7 +16,11 @@ import {
 import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
+import CinemaBrowse from '@/app/cinema/browse/BrowseView'
+import GamesBrowse from '@/app/games/browse/BrowseView'
+import MusicBrowse from '@/app/music/browse/BrowseView'
+import SoftwareBrowse from '@/app/software/browse/BrowseView'
+import { BROWSE_PAGES, isBrowseSurface, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
 import { THEME_TYPE_LABELS } from '@/modules/site/domain/theme-templates'
 import DashboardHome from '@/app/dashboard/OverviewHome'
 import { getServerLocale } from '@/i18n/server'
@@ -137,6 +141,18 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     }
     if (current?.section === 'shop') {
       return <ProductsPage preview={withTemplate} searchParams={Promise.resolve({ sort: 'cheap', category: current.slug })} />
+    }
+  }
+  if (meta.type === 'surface' && isBrowseSurface(meta.surface)) {
+    const { section } = BROWSE_PAGES[meta.surface]
+    if (!(await closedSectionPlugins()).has(section) && await isModuleEnabled(section)) {
+      const q = typeof choice === 'string' && choice.trim() ? previewQuery(choice) : undefined
+      const props = { preview: withTemplate, searchParams: Promise.resolve({ q }) }
+      if (section === 'games') return <GamesBrowse {...props} />
+      if (section === 'music') return <MusicBrowse {...props} />
+      if (section === 'software') return <SoftwareBrowse {...props} />
+      const kind = meta.surface === 'browse-movie' ? 'MOVIE' : meta.surface === 'browse-series' ? 'SERIES' : undefined
+      return <CinemaBrowse preview={withTemplate} searchParams={Promise.resolve({ q, kind })} />
     }
   }
   const missingEntry = !sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'

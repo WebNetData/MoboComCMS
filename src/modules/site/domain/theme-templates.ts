@@ -13,7 +13,7 @@ import { PAGE_DESTINATIONS, surfaceDefaultScope } from './page-destinations'
  * page id `tpl-<type>-<suffix>`, so the visual editor edits templates unchanged.
  */
 
-import { isBuilderSurface, surfaceCondition, currentSurfaceScore, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, isBuilderSurface, surfaceCondition, currentSurfaceScore, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 
 export const THEME_TEMPLATE_TYPES = ['header', 'footer', 'page', 'single-post', 'single-product', 'archive', 'search', 'not-found', 'surface'] as const
 export type ThemeTemplateType = typeof THEME_TEMPLATE_TYPES[number]
@@ -233,7 +233,9 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
   if (!type || !TEMPLATE_PAGE_ID.test(id)) throw new Error('Invalid template id')
   const surface = existing?.surface ?? m.surface
   if (type === 'surface' && !isBuilderSurface(surface)) throw new Error('نوع بخش طراحی معتبر نیست')
-  if (type === 'surface' && (surface === 'dashboard' || surface === 'account') && validateConditions(type, m.conditions ?? existing?.conditions ?? []).some(rule => rule.target !== 'all')) throw new Error('قالب حساب کاربری فقط شرط عمومی دارد')
+  const conditions = validateConditions(type, m.conditions ?? existing?.conditions ?? [])
+  if (type === 'surface' && isBrowseSurface(surface) && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب مرور رسانه فقط شرط عمومی دارد')
+  if (type === 'surface' && (surface === 'dashboard' || surface === 'account') && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب حساب کاربری فقط شرط عمومی دارد')
   const now = new Date().toISOString()
   const name = text(m.name ?? existing?.name, 80)
   if (!name) throw new Error('نام قالب لازم است / Template name is required')
@@ -246,7 +248,7 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
     nameEn: text(m.nameEn ?? existing?.nameEn, 80),
     ...(['hosting', 'journal', 'store', 'music', 'cinema', 'software', 'games'].includes(String(m.solution ?? existing?.solution)) ? { solution: String(m.solution ?? existing?.solution) } : {}),
     status: (m.status ?? existing?.status) === 'published' ? 'published' : 'draft',
-    conditions: validateConditions(type, m.conditions ?? existing?.conditions ?? []),
+    conditions,
     placement: type === 'page' ? validatePlacement(m.placement ?? existing?.placement) : emptyPlacement(),
     priority: Math.max(-100, Math.min(100, Math.round(Number(m.priority ?? existing?.priority ?? 0)) || 0)),
     sticky: type === 'header' ? Boolean(m.sticky ?? existing?.sticky ?? false) : false,

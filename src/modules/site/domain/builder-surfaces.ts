@@ -1,26 +1,45 @@
 import type { BuilderDoc } from './builder'
 
+export const BROWSE_PAGES = {
+  'browse-cinema': { section: 'cinema', href: '/cinema/browse' },
+  'browse-movie': { section: 'cinema', href: '/cinema/browse?kind=MOVIE' },
+  'browse-series': { section: 'cinema', href: '/cinema/browse?kind=SERIES' },
+  'browse-games': { section: 'games', href: '/games/browse' },
+  'browse-music': { section: 'music', href: '/music/browse' },
+  'browse-software': { section: 'software', href: '/software/browse' },
+} as const
+export type BrowseSurface = keyof typeof BROWSE_PAGES
+export const BROWSE_SURFACES = Object.keys(BROWSE_PAGES) as BrowseSurface[]
+export const isBrowseSurface = (value: unknown): value is BrowseSurface =>
+  typeof value === 'string' && Object.hasOwn(BROWSE_PAGES, value)
+
+export function cinemaBrowseSurface(kind?: string) {
+  return kind === 'MOVIE' ? 'browse-movie' : kind === 'SERIES' ? 'browse-series' : 'browse-cinema'
+}
+
 /** Closed presentation contexts. Owners still supply authorized content/actions. */
-export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'movie', 'series', 'track', 'album', 'game', 'software'] as const
+export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
 export type BuilderSurface = typeof BUILDER_SURFACES[number]
 export function surfacePreset(surface: BuilderSurface) {
   if (surface === 'dashboard') return 'surface-dashboard'
   if (surface === 'account') return 'surface-account'
   if (surface === 'content-page') return 'surface-content-page'
+  if (isBrowseSurface(surface)) return 'surface-browse'
   return 'surface-entry'
 }
 
 /** Place the actual page once. Device-hidden or duplicate placeholders must not hide or repeat account forms.
  * The owner falls back to its normal body when no usable placement remains. Stored designs stay intact. */
-export function ownerSurfaceDoc(doc: BuilderDoc, account = false): BuilderDoc {
+export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'listing' = false): BuilderDoc {
   let placed = false
   return { ...doc, sections: doc.sections.map(section => ({
     ...section, columns: section.columns.map(column => ({
       ...column, widgets: column.widgets.filter(widget => {
         if (widget.type !== 'surface-content') return true
         if (placed || doc.mode !== 'builder' || section.style.hideOn !== 'none' || widget.style.hideOn !== 'none') return false
-        // Keep account actions outside any custom or fading wrapper. Do not edit the saved layout.
-        if (account && [section.adv, column.adv, widget.adv].some(adv =>
+        if (protectedOwner === 'listing' && (widget.containerId || [section.adv, column.adv, widget.adv].some(adv => adv?.hiddenT))) return false
+        // Keep protected actions outside any custom or fading wrapper. Do not edit the saved layout.
+        if (protectedOwner && [section.adv, column.adv, widget.adv].some(adv =>
           adv && (adv.customCss || adv.scrollFx || adv.motionPath || adv.opacity === 0))) return false
         placed = true
         return true
@@ -48,7 +67,10 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
     })),
   })) }
 }
-export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار' }
+export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
+  'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
+  'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
+}
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 
 export const DASHBOARD_PARTS = ['profile', 'shortcuts', 'metrics', 'activity', 'community', 'orders', 'inbox', 'games', 'favorites', 'prompts', 'services'] as const

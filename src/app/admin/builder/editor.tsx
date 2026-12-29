@@ -35,7 +35,7 @@ import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-co
 import { applyBulkAction, type BulkAction } from './bulk-operations'
 import { BulkToolbar } from './bulk-toolbar'
 
-type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; detailOptions?: DetailOption[] }
+type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; detailOptions?: DetailOption[] }
 
 const HISTORY_LIMIT = 80
 /** Typing into one field within this window is one undo step. */
@@ -838,6 +838,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                 </div>
                 {(templateKind === 'archive' || templateKind === 'search') && <PreviewSampleFields
                   type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
+                {meta?.browse && <PreviewSampleFields
+                  type="browse" options={[]} value={sample} onChange={setSample} L={L} />}
                 {meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields
                   type={templateKind} options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
                 <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
