@@ -367,6 +367,33 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('background video uses one direct asset, preserves a poster and rejects malformed edits before persistence', () => {
+  const { parseBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const video = { id: 'film', kind: 'video', src: '/images/prompts/orbit.webm', poster: '/images/prompts/orbit.webp',
+    device: 'all', opacity: 80, blend: 'normal', fit: 'cover', x: 80, y: 30, autoplay: true, loop: false }
+  const read = (layers, source = 'submission') => {
+    section.style.layers = layers
+    return parseBuilderDoc({ ...emptyDoc(), sections: [section] }, source).sections[0].style.layers
+  }
+  for (const src of [video.src, '', '/files/clip.MP4', 'https://example.invalid/videos/test.mp4?v=2']) {
+    assert.deepEqual(read([{ ...video, src }]), [{ ...video, src }])
+  }
+  const trimmed = { ...video, start: 2, end: 5, stillOnPhone: true }
+  assert.deepEqual(read([trimmed]), [trimmed])
+  for (const invalid of [{ start: -1 }, { end: 2 }, { end: 86401 }, { start: 0.5 }, { stillOnPhone: 'yes' }]) {
+    assert.throws(() => read([{ ...trimmed, ...invalid }]))
+  }
+  assert.throws(() => read([video, { ...video, id: 'film2' }]))
+  for (const invalid of [{ autoplay: 'true' }, { loop: 1 }, { fit: 'fill' }, { x: -1 }, { poster: 'data:image/png,x' },
+    ...['//external.invalid/x.mp4', '/api/media/transfers/a.mp4', '/files/../admin/a.mp4', 'javascript:test.mp4',
+      '/files/a.mp4#t=2', 'https://user:password@example.invalid/a.webm', '/files/a.webm/other', '/files/a.mp4?x="',
+      'http://example.invalid/a.mp4', '/files/file.svg', 'https://example.invalid/watch?v=.mp4'].map(src => ({ src }))]) {
+    assert.throws(() => read([{ ...video, ...invalid }]))
+    assert.equal(read([{ ...video, ...invalid }], 'storage'), undefined)
+  }
+})
+
 test('background layers preserve order, responsive positions and blend choices without accepting raw styles or URLs', () => {
   const { validateBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
   const section = createSection(1)

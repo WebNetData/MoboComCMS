@@ -660,7 +660,7 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   // so clicks select the template block instead of sections that are not in this doc.
   return <section id={nested ? undefined : section.anchor || undefined} className={classes.join(' ')} style={style} data-sid={nested ? undefined : section.id} key={key}>
     {styleTag(section.id, section.adv)}
-    {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} /> : null}
+    {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} locale={ctx.locale} /> : null}
     {section.style.edges?.top && <EdgeDecoration edge={section.style.edges.top} side="top" />}
     {section.style.edges?.bottom && <EdgeDecoration edge={section.style.edges.bottom} side="bottom" />}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>

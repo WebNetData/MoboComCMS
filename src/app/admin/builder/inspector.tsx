@@ -1033,7 +1033,7 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
           <CoverField mode="section" value={section.style.bgImage} title={section.anchor || 'section'} onChange={(next) => onChange(patchSectionStyle(doc, section.id, { bgImage: next }), sel, false)} onBusy={onBusy} />
         </div>
         <BackgroundLayers key={'layers-' + section.id} value={section.style.layers} L={L}
-          onChange={(layers, history) => onChange(patchSectionStyle(doc, section.id, { layers }), sel, history)} />
+          onChange={(layers, history, tone) => onChange(patchSectionStyle(doc, section.id, { layers, ...(tone && { tone }) }), sel, history)} />
         <EdgeInspector key={'edges-' + section.id} edges={section.style.edges} L={L}
           onChange={(edges, history) => onChange(patchSectionStyle(doc, section.id, { edges }), sel, history)} />
         <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {section.style.paddingY}px</span>

@@ -20,7 +20,21 @@ export type PictureLayer = LayerBase & {
   y: number
   phone?: { x: number; y: number; src?: string }
 }
+export type VideoLayer = LayerBase & {
+  kind: 'video'
+  src: string
+  poster: string
+  fit: 'cover' | 'contain'
+  x: number
+  y: number
+  autoplay: boolean
+  loop: boolean
+  start?: number
+  end?: number
+  stillOnPhone?: boolean
+}
 export type BackgroundLayer = PictureLayer
+  | VideoLayer
   | LayerBase & { kind: 'solid'; bg: string }
   | LayerBase & { kind: 'gradient'; bg: string; bg2: string; bgAngle: number; gradient?: Gradient }
 
@@ -57,6 +71,19 @@ export function layerImage(src: unknown, safeSrc: (src: string) => string) {
   } catch { return '' }
 }
 
+/** Decorative videos use direct assets. Never turn a player page, a transfer
+ * redirect or an arbitrary relative endpoint into an automatic media load. */
+export function layerVideo(src: unknown, safeSrc: (src: string) => string) {
+  const value = layerImage(src, safeSrc)
+  if (!value || value.includes('#') || /%(?:2f|5c|00)/i.test(value.split('?')[0])) return ''
+  try {
+    const { pathname } = new URL(value, 'https://site.invalid')
+    if (!/\.(?:mp4|webm)$/i.test(pathname) || /^\/(?:api|admin)(?:\/|$)/i.test(pathname)) return ''
+    if (value.startsWith('/') && !/^\/(?:files|images|media|uploads|videos)\//.test(pathname)) return ''
+    return value
+  } catch { return '' }
+}
+
 /** A malformed saved decoration must not erase its host section. Reject a bad
  * submission before it can overwrite the last good stack. */
 export function backgroundFields(input: unknown, safeSrc: (src: string) => string, source: 'storage' | 'submission'): { layers?: BackgroundLayer[] } {
@@ -70,6 +97,7 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
   if (!Array.isArray(input) || input.length > MAX_BACKGROUNDS) throw new Error('Invalid background stack')
   if (!input.length) return {}
   const ids = new Set<string>()
+  let hasVideo = false
   const layers = input.map((raw): BackgroundLayer => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid background layer')
     const { id, kind, blend, device, opacity, hover } = raw
@@ -86,6 +114,19 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
       }
       return { ...base, kind, bg: colour(raw.bg), bg2: colour(raw.bg2), bgAngle: bounded(raw.bgAngle, 360),
         ...(gradient && { gradient }) }
+    }
+    if (kind === 'video') {
+      if (hasVideo) throw new Error('Only one background video per section')
+      hasVideo = true
+      const { src, poster, fit, autoplay, loop } = raw
+      if ((src !== '' && !layerVideo(src, safeSrc)) || (poster !== '' && !layerImage(poster, safeSrc))) throw new Error('Invalid video asset')
+      if ((fit !== 'cover' && fit !== 'contain') || typeof autoplay !== 'boolean' || typeof loop !== 'boolean') throw new Error('Invalid video options')
+      const start = raw.start !== undefined ? bounded(raw.start, 86399) : 0
+      const end = raw.end !== undefined ? bounded(raw.end, 86400) : undefined
+      if (end !== undefined && end <= start) throw new Error('Invalid background clip range')
+      if (raw.stillOnPhone !== undefined && typeof raw.stillOnPhone !== 'boolean') throw new Error('Invalid phone video choice')
+      return { ...base, kind, src, poster, fit, autoplay, loop, x: bounded(raw.x), y: bounded(raw.y),
+        ...(start > 0 && { start }), ...(end !== undefined && { end }), ...(raw.stillOnPhone && { stillOnPhone: true }) }
     }
     if (kind !== 'image' || (raw.fit !== 'cover' && raw.fit !== 'contain')) throw new Error('Invalid background type')
     const { src, fit, phone } = raw

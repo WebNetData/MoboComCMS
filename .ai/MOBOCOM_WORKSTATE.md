@@ -1,13 +1,53 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
-Active 6989d0025dd60b8973e96b14e60936b62756556763e70c29833b0a215b0f1ed0.
-Pending none. Next assess background video support with a static poster,
-accessible pause and reduced motion. First check the existing media and
-motion owners with `rg -n "video|reduced-motion|pause" src/components/media src/components/content/builder src/app/builder-render.css`.
-Use the findings to extend the existing renderer and record actual playback
-evidence in var/studio-video-browser.json. Independent fallback audit the
-next uncovered public default against PRO_CAPABILITY_MATRIX.md.
+Active 0e28c3663b17c3c2eebb4d22071ce5f543c3d4b75fc08071d3624bb2171a08dc.
+Pending none. Next add editable background slideshows under the same
+media, device, motion and data-saving rules. First map the existing owners
+with `rg -n "BuilderSlides|SectionVideo|data-br-reduce" src/components/content/builder`.
+Reuse var/studio-video-browser.cjs for the signed-in fixture and write
+var/studio-slideshow-browser.json after parity. Independent fallback
+check unverified published route defaults against PRO_CAPABILITY_MATRIX.md.
+
+## Background video, clip range and contrast — 2026-12-30
+
+In the section inspector add a video layer and choose a direct MP4 or
+WebM and a still image from the media library. Set the crop, time range,
+playback and phone preferences. Light and dark text actions add an
+editable colour layer and set the section tone in one history entry.
+Explicit widget colours still take precedence. One of four layers can be
+a video. The URL travels in design files, so use public assets only.
+
+The site domain validates the optional fields. Rendering rechecks URLs
+and keeps the silent video source detached until eligible for playback.
+The existing low-data context, reduced motion settings and preview motion
+switch suppress automatic loading. The visitor can start, pause, cancel
+a pending load and retry a failed one. The control has its own space.
+The preview permits only this additional button and retains the form guard.
+
+- Three focused domain and merge checks, TypeScript, architecture and the
+  PostgreSQL visual-studio scenario passed, including file transfer and
+  rejection of unsafe media references. React Doctor completed seven files
+  with zero errors and nine warnings including complexity in the media
+  editor and playback controls. Of 6419 tracked files the runtime differed
+  only in its existing tsconfig.json.
+- Signed-in Chromium on mobocom-app:3000 decoded the local orbit WebM.
+  Verified zero media requests in reduced motion and low-data mode,
+  keyboard pause and resume, editor motion, hidden and still-only phone
+  layouts, return to the still after one play, repeat from 2 to 4 seconds,
+  overlay colour, Undo and Redo, offscreen pause and resume. Intercepted a
+  delayed and a failed download separately to check cancellation, still
+  retention and retry. Scoped axe and overflow passed at 390 and 1440 px.
+  The page revision stayed unchanged. Removed test users and drafts.
+  Local receipts var/studio-video-browser.json and var/studio-video-live.log.
+- Independent review caught pending-load feedback and stale intersection
+  observations. The final run includes both fixes and the earlier correction
+  to reset preview playback when the play mode changes.
+
+No migration or automatic publication. Remove the layer or restore a
+revision to undo. Export designs before reverting code. Only local WebM
+was played. External providers, MP4 decoding, other engines, physical
+devices and frame-accurate timing remain unverified.
 
 ## Repeatable picture layers — 2026-12-30
 

@@ -1,5 +1,45 @@
 # Visual site studio — 2026-11-07
 
+## Background video, clip range and contrast — 2026-12-30
+
+In the section inspector add a video layer and choose a direct MP4 or
+WebM and a still image from the media library. Set the crop, time range,
+playback and phone preferences. Light and dark text actions add an
+editable colour layer and set the section tone in one history entry.
+Explicit widget colours still take precedence. One of four layers can be
+a video. The URL travels in design files, so use public assets only.
+
+The site domain validates the optional fields. Rendering rechecks URLs
+and keeps the silent video source detached until eligible for playback.
+The existing low-data context, reduced motion settings and preview motion
+switch suppress automatic loading. The visitor can start, pause, cancel
+a pending load and retry a failed one. The control has its own space.
+The preview permits only this additional button and retains the form guard.
+
+- Three focused domain and merge checks, TypeScript, architecture and the
+  PostgreSQL visual-studio scenario passed, including file transfer and
+  rejection of unsafe media references. React Doctor completed seven files
+  with zero errors and nine warnings including complexity in the media
+  editor and playback controls. Of 6419 tracked files the runtime differed
+  only in its existing tsconfig.json.
+- Signed-in Chromium on mobocom-app:3000 decoded the local orbit WebM.
+  Verified zero media requests in reduced motion and low-data mode,
+  keyboard pause and resume, editor motion, hidden and still-only phone
+  layouts, return to the still after one play, repeat from 2 to 4 seconds,
+  overlay colour, Undo and Redo, offscreen pause and resume. Intercepted a
+  delayed and a failed download separately to check cancellation, still
+  retention and retry. Scoped axe and overflow passed at 390 and 1440 px.
+  The page revision stayed unchanged. Removed test users and drafts.
+  Local receipts var/studio-video-browser.json and var/studio-video-live.log.
+- Independent review caught pending-load feedback and stale intersection
+  observations. The final run includes both fixes and the earlier correction
+  to reset preview playback when the play mode changes.
+
+No migration or automatic publication. Remove the layer or restore a
+revision to undo. Export designs before reverting code. Only local WebM
+was played. External providers, MP4 decoding, other engines, physical
+devices and frame-accurate timing remain unverified.
+
 ## Repeatable picture layers — 2026-12-30
 
 In a section's image layer choose **تکرار تصویر** for a texture, one row

@@ -39,7 +39,7 @@
   border-radius: .25rem;
 }
 .bld-backgrounds [data-background-id] span { font-size: .75rem; }
-.bld-background-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .375rem; }
+.bld-background-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .375rem; }
 .bld-backgrounds ol + .bld-background-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bld-backgrounds .bld-background-actions button.btn.btn-sm {
   padding: .25rem .125rem;
@@ -49,6 +49,29 @@
 }
 .bld-backgrounds:lang(en) ol + .bld-background-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bld-layer-settings { border-block-start: 1px solid var(--border); padding-block-start: .625rem; }
+.bld-media-contrast { margin-block-start: .75rem; }
+.bld-media-contrast button {
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: #f2f7fc;
+  color: #0c233d;
+}
+.bld-media-contrast button[data-layer-contrast="dark"] { background: #0a1a2b; color: #eaf6ff; }
+.bld-media-contrast button:disabled { opacity: .6; cursor: default; }
+.bld-film-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+.bld-film-range input { min-inline-size: 0; inline-size: 100%; }
+.bld-film-range p { grid-column: 1 / -1; }
 .bld-focus-picker { min-inline-size: 0; font-size: .8125rem; }
 .bld-focus-picker button {
   display: block;

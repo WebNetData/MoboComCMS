@@ -33,6 +33,9 @@ until a published design works under its owning module's real rules.
   and [element transfer](https://elementor.com/help/how-do-i-copy-elements-from-one-site-to-another/)
   inform separate scenarios for keyboard reordering, same-installation reuse
   and portable designs across different installations.
+- [Elementor background video options](https://elementor.com/help/section-background-video-options/)
+  distinguish clip start and end, single playback, mobile playback,
+  fallback images, direct assets and hosted player integrations.
 - [Elementor background and divider controls](https://elementor.com/help/inner-section-widget/)
   cover overlay blending, hover states and divider sizing. Check shape width
   separately from height, direction and edge placement.
@@ -56,7 +59,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. | Video backgrounds, slideshows, masks and verification on physical devices. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. | Embedded video providers, slideshows, masks and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
@@ -340,6 +343,38 @@ removes the pattern settings. Undo brings them back.
 
 During draft recovery choose the complete ordered background list as a unit.
 The base fill and the two dividers remain separate choices.
+
+## Play a background video
+
+In **لایه‌های پس‌زمینه** choose **ویدیو**. One of the four layers can be a
+video. Pick a public MP4 or WebM from the media library or paste a direct
+HTTPS file address. Choose **تصویر جایگزین** for the still. Position the
+subject on that image or use the sliders. For text over a busy scene add
+an overlay using **متن روشن** or **متن تیره**. This adds an editable 70%
+colour layer above the stack and changes the section's default text colour.
+It needs one free slot. Undo restores both choices together. Explicit
+widget colours still win. Check contrast during playback and on the still.
+
+- Enter start and end in whole seconds. Leave the end blank to play to the
+  end of the file. Playback boundaries follow browser media events and may
+  vary by a fraction of a second. The source file is unchanged.
+- Turn off repeat to end on the still. Turn off autoplay to wait for the
+  visitor to start the video. Playback is silent. The play and pause
+  button is keyboard accessible. During loading it cancels the request.
+  With no still, the lower layers show
+  through while waiting for playback or when the file fails.
+- To retain the still on small screens, use all devices and enable
+  **فقط نمایش تصویر جایگزین در موبایل**. Selecting desktop and tablet instead
+  hides the entire layer below 768 CSS pixels.
+- The browser attaches the media file for autoplay only when the layer
+  intersects the viewport in a visible tab. Leaving the viewport pauses
+  playback. Reduced motion, the editor's motion switch and data saving
+  suppress autoplay. A visitor can still play the clip explicitly.
+- Only use trusted public media. A design file carries references, including
+  query parameters. Check the destination and permissions before inserting
+  a file, since a preview can contact an external host. Avoid expiring
+  links and credentials. YouTube, Vimeo and transfer pages do not serve
+  as background files. Use the video widget for editorial video.
 
 ## Shape dividers
 
