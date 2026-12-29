@@ -1,6 +1,7 @@
+import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
-import { MAX_GRID_PAGE, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import { MAX_GRID_PAGE, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { categoryDescendants } from '@/modules/site/domain/categories'
@@ -10,11 +11,12 @@ import { livePostWhere } from '@/modules/journal/domain/journal'
 import { publicProductWhere } from '@/modules/catalog/domain/product-publication'
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
-type FeedOptions = { sort?: string; skip?: number; featured?: boolean }
-export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null }
+type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean }
+export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string }
+export type GridPost = LandingPost & { groups?: GridGroup[] }
 export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
+export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}`
 export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
@@ -34,6 +36,8 @@ export function postQueryOf(widget: BuilderWidget, context: BuilderContext): Pos
     sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.postCategoryId ?? null : null,
+    numbered: widget.props.paginationStyle === 'numbers',
+    facetMode: ['category', 'both'].includes(widget.props.filter) ? widget.props.facetMode : undefined,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentPostId ?? null,
   }
@@ -47,6 +51,7 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
     sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.productCategoryId ?? null : null,
+    numbered: widget.props.paginationStyle === 'numbers',
     kind,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentProductId ?? null,
@@ -56,7 +61,7 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
 const clampSkip = (n = 0) => Math.min(24, Math.max(0, Math.round(n) || 0))
 const clampLimit = (n: number) => Math.min(12, Math.max(1, Math.round(n) || 3))
 
-export type FeedPage<T> = { rows: T[]; groups: GridGroup[]; more: boolean; failed?: boolean }
+export type FeedPage<T> = { rows: T[]; groups: GridGroup[]; more: boolean; pages?: number; failed?: boolean }
 const empty = (failed = false) => ({ rows: [], groups: [], more: false, failed })
 const groupFields = { id: true, name: true, nameEn: true }
 const groupOrder = [{ name: 'asc' as const }, { id: 'asc' as const }]
@@ -68,18 +73,24 @@ const match = (term: string) => ({
 function windowOf(q: PostQuery | ProductQuery, grid?: GridRequest) {
   const size = clampLimit(q.limit)
   const page = grid ? Math.min(MAX_GRID_PAGE, Math.max(1, Math.floor(grid.page) || 1)) : 1
-  const skip = clampSkip(q.skip) + (page - 1) * size
-  const finish = <T>(rows: T[], groups: GridGroup[]): FeedPage<T> => ({
-    rows: rows.slice(0, size), groups, more: page < MAX_GRID_PAGE && rows.length > size,
-  })
-  return { skip, take: size + (grid ? 1 : 0), finish }
+  const offset = clampSkip(q.skip)
+  const skip = offset + (page - 1) * size
+  // The client can request a page but only the saved block can opt in to counting.
+  const countLimit = grid && q.numbered ? offset + size * MAX_GRID_PAGE : 0
+  const finish = <T>(rows: T[], groups: GridGroup[], total?: number): FeedPage<T> => {
+    const result = { rows: rows.slice(0, size), groups }
+    if (total === undefined) return { ...result, more: page < MAX_GRID_PAGE && rows.length > size }
+    const pages = Math.min(MAX_GRID_PAGE, Math.ceil(Math.max(0, total - offset) / size))
+    return { ...result, pages, more: page < pages }
+  }
+  return { skip, take: size + (grid && !countLimit ? 1 : 0), countLimit, finish }
 }
 
-export async function getBuilderPosts(q: PostQuery): Promise<LandingPost[]> {
+export async function getBuilderPosts(q: PostQuery): Promise<GridPost[]> {
   return (await getPostPage(q)).rows
 }
 
-export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<FeedPage<LandingPost>> {
+export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<FeedPage<GridPost>> {
   return postPage(q, grid).catch(() => empty(true))
 }
 
@@ -93,26 +104,50 @@ async function postPage(q: PostQuery, grid?: GridRequest) {
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
   if (q.featured) where = { ...where, featured: true }
-  const { skip, take, finish } = windowOf(q, grid)
+  const { skip, take, countLimit, finish } = windowOf(q, grid)
   const scope = where
-  if (grid?.group) where = { AND: [scope, { categoryId: grid.group }] }
+  const multiple = multiFacet(q.facetMode)
+  const assigned = multiple || q.facetMode === 'assigned'
+  const localGroups = assigned && !grid
+  const ids = multiple && grid?.groups ? gridGroups(grid.groups) : grid?.group ? [grid.group] : []
+  if (ids.length) {
+    const conditions = q.facetMode === 'all' ? ids.map(id => categoryMembership([id]))
+      : [assigned ? categoryMembership(ids) : { categoryId: ids[0] }]
+    where = { AND: [scope, ...conditions] }
+  }
   if (grid?.term) {
     const search = match(grid.term)
     where = { AND: [where, { OR: [{ title: search }, { titleEn: search }] }] }
   }
-  const [rows, groups] = await Promise.all([
-    db.post.findMany({
-      where, skip, take,
-      orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
-        : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
-        : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category: { select: { name: true, nameEn: true } } },
-    }),
+  const args = {
+    where, skip, take,
+    orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
+      : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
+      : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
+  } satisfies Prisma.PostFindManyArgs
+  const fields = { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true } as const
+  if (localGroups) {
+    const rows = await db.post.findMany({ ...args, select: {
+      ...fields, category: { select: groupFields },
+      categories: { select: { category: { select: groupFields } }, orderBy: { categoryId: 'asc' }, take: 100 },
+    } })
+    const entries = rows.map(({ categories, ...row }) => {
+      const choices = new Map<number, GridGroup>()
+      if (row.category) choices.set(row.category.id, row.category)
+      for (const { category } of categories) choices.set(category.id, category)
+      return { ...row, groups: Array.from(choices.values()) }
+    })
+    return finish(entries, [])
+  }
+  const [rows, groups, total] = await Promise.all([
+    db.post.findMany({ ...args, select: { ...fields, category: { select: { name: true, nameEn: true } } } }),
     grid?.facets ? db.postCategory.findMany({
-      where: { posts: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
+      where: assigned ? { OR: [{ posts: { some: scope } }, { assignments: { some: { post: scope } } }] }
+        : { posts: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
     }) : [],
+    countLimit ? db.post.count({ where, take: countLimit }) : undefined,
   ])
-  return finish(rows, groups)
+  return finish(rows, groups, total)
 }
 
 export async function getBuilderProducts(q: ProductQuery): Promise<LandingProduct[]> {
@@ -136,14 +171,14 @@ async function productPage(q: ProductQuery, grid?: GridRequest) {
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
   if (q.featured) where = { ...where, featured: true }
-  const { skip, take, finish } = windowOf(q, grid)
+  const { skip, take, countLimit, finish } = windowOf(q, grid)
   const scope = where
   if (grid?.group) where = { AND: [scope, { categoryId: grid.group }] }
   if (grid?.term) {
     const search = match(grid.term)
     where = { AND: [where, { OR: [{ name: search }, { nameEn: search }] }] }
   }
-  const [rows, groups] = await Promise.all([
+  const [rows, groups, total] = await Promise.all([
     db.product.findMany({
       where, skip, take,
       orderBy: q.sort === 'title' ? [{ name: 'asc' }, { id: 'asc' }] : q.sort === 'newest' ? [{ id: 'desc' }]
@@ -153,6 +188,7 @@ async function productPage(q: ProductQuery, grid?: GridRequest) {
     grid?.facets ? db.productCategory.findMany({
       where: { products: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
     }) : [],
+    countLimit ? db.product.count({ where, take: countLimit }) : undefined,
   ])
-  return finish(rows, groups)
+  return finish(rows, groups, total)
 }

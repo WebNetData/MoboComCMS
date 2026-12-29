@@ -1,15 +1,84 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-named-queries-1748 based on 3953dd1b.
-Active a62d79430cb605750f360b38ff7f109b991ee21693670bb93d36ab34139eacfb. No pending candidate.
-Last result var/studio-named-queries-browser.json passed on mobocom-app:3000.
-Next extend the existing Journal server category filter to offer secondary
-category memberships as an opt-in choice while preserving primary-only
-defaults, public scope, pagination and native URL parameters.
-Inspect `git grep -n -E "categoryMembership|grid.group|GridRequest|groupFields" -- src/modules/site src/modules/content scripts/visual-studio.connected.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-secondary-facets-1748 based on ae471406.
+Active 57cd33088fa1779cc19c279856c2284947c7da69f5c41399b10cd71ed7327335. No pending candidate.
+Last result var/studio-grid-pages-browser.json on mobocom-app:3000.
+Next add opt-in carousel presentation for Journal and Shop cards using
+the existing BuilderDeck, including responsive counts, gaps, motion and
+navigation. Keep source selection, template links and visibility checks.
+Inspect `git grep -n -E "BuilderDeck|deckOptions|slide-settings|LiveGrid" -- src/components/content/builder src/app/admin/builder src/modules/site/domain`.
 Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-after parity and sync. Expected browser receipt var/studio-secondary-facets-browser.json.
+after parity and sync. Expected browser receipt var/studio-grid-carousel-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Numbered navigation for Journal and Shop — 2026-12-29
+
+Enable local paging or choose Server in a posts or products block and
+choose Page numbers and jump. Each block owns the control style, even
+when its content query is linked. Local lists use the filtered card count.
+Numbered server lists count only the final public selection, subtract the
+initial offset and cap navigation at 10,000 pages. A stale page can return
+to the last available page. More than seven pages expose direct entry
+with Persian, Arabic or Latin digits. Restore Previous and next to roll
+back. No migration, new permission, automatic publication or changes to
+existing public defaults.
+
+Passed 27 interactive tests, connected visual-studio and builder-history,
+Docker TypeScript, architecture boundaries and source parity except the
+generated tsconfig.json. Prisma instrumentation confirmed zero count
+calls for local lists, arrows or disabled Shop, and one bounded count for
+each numbered server list. Connected coverage included exclusions,
+restricted rows, search, combined category filters, skips, exact and
+partial final pages, stale page numbers and empty results. React Doctor
+analyzed six files with no skips or errors and 12 warnings including
+complexity, inspector labels and form handling.
+
+Authenticated Chromium on mobocom-app:3000 saved a disposable private
+template and exercised the pager in the canvas with card links blocked.
+In the standalone preview 12 local cards produced six pages. The Journal
+had 12 server pages with one final item. Shop had 10 full pages after an
+offset of one. Verified keyboard focus, invalid input, three digit sets,
+search reset, multi-category filtering, recovery from page 234, other
+grid state and native query and fragment retention. All three pagers fit
+359 px at a 390 px viewport. No scoped axe violations or page errors.
+Removed temporary records. Local evidence var/studio-grid-pages-browser.json
+and var/studio-grid-pages-mobile.png. This was a Persian Chromium check.
+No physical device, additional locale or publication was exercised.
+
+## Journal category filters — 2026-12-29
+
+In the Posts inspector enable category filtering and choose Category
+matching. Primary remains the default. Opt in to one assigned category,
+any selected category or all selected categories. Local and server lists
+use distinct category IDs and accept up to five choices. Shared queries,
+history, overrides and copies include the mode. Earlier kit entries default
+to primary. The public route retains native parameters, other lists and the
+fragment. Only opted-in local lists fetch extra memberships. The server
+compares membership inside the public scope and offers up to 100 relevant
+categories. Unavailable card covers use the existing fallback in the
+original image area.
+
+All 26 interactive tests, connected visual-studio and builder-history,
+Docker TypeScript and architecture checks passed. Connected cases covered
+primary and secondary membership, duplicates, intersection, union, paging,
+search, exclusions, hidden, scheduled and draft posts. React Doctor
+analyzed seven components with zero errors or skips and 12 warnings
+including component complexity and the existing form submission pattern.
+
+Authenticated Chromium on mobocom-app:3000 saved a disposable private
+template. Two real public Journal categories matched four local posts
+with Any and the same two posts locally and on the server with All.
+Verified keyboard selection, five choices, reset, single-category paging
+and independent grid states on the same URL. On a 390 px viewport all
+four filter areas fit 359 px. Scoped axe returned no violations, no page
+errors or broken covers remained. Temporary account and template removed.
+Local evidence var/studio-secondary-facets-browser.json and
+var/studio-secondary-facets-mobile.png. No public template was activated.
+English and physical touch devices remain unverified.
+
+Choose Primary and save to roll back the filter mode. No schema changes,
+new permissions or production deployment. Numbered navigation and more
+taxonomy types remain open in the capability matrix.
 
 ## Named queries for Journal and Shop lists — 2026-12-29
 

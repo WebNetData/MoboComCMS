@@ -140,6 +140,11 @@ const gridFields: Field[] = [
     'صفحه‌بندی محلی فقط موارد بارگیری‌شدهٔ همین بلوک را ورق می‌زند. حالت سمت سرور همهٔ موارد مطابق تنظیمات فهرست را در بر می‌گیرد.',
   ] },
   { key: 'pageSize', en: 'Cards per page', fa: 'تعداد در هر صفحه', kind: 'select', options: [{ value: '0', en: 'No paging', fa: 'بدون صفحه‌بندی' }, ...limitOptions] },
+  { key: 'paginationStyle', en: 'Page navigation', fa: 'نمایش صفحه‌بندی', kind: 'select', options: [
+    { value: 'arrows', en: 'Previous and next', fa: 'قبلی و بعدی' },
+    { value: 'numbers', en: 'Page numbers and jump', fa: 'شماره‌ها و پرش به صفحه' },
+  ], hint: ['Applies to this block only. Lists with more than seven pages include a page number field.',
+    'فقط برای همین بلوک است. در فهرست‌های بیش از هفت صفحه، امکان وارد کردن شمارهٔ صفحه هم دارید.'] },
   { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
     { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
   ] },
@@ -388,6 +393,13 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'facetMode', en: 'Category matching', fa: 'روش تطبیق دسته‌ها', kind: 'select', options: [
+      { value: 'primary', en: 'Primary category only', fa: 'فقط دستهٔ اصلی' },
+      { value: 'assigned', en: 'One category, including secondary', fa: 'انتخاب یک دستهٔ اصلی یا فرعی' },
+      { value: 'any', en: 'Any selected category', fa: 'حداقل یکی از دسته‌های انتخابی' },
+      { value: 'all', en: 'All selected categories', fa: 'همهٔ دسته‌های انتخابی' },
+    ], hint: ['Enable category filtering in this list. Visitors can choose up to five categories in multi-select modes.',
+      'فیلتر دسته‌بندی را در همین فهرست فعال کنید. در حالت چندانتخابی، بازدیدکننده می‌تواند تا پنج دسته را انتخاب کند.'] },
     { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'latest', en: 'Latest', fa: 'تازه‌ترین' }, { value: 'oldest', en: 'Oldest', fa: 'قدیمی‌ترین' }, { value: 'popular', en: 'Most viewed', fa: 'پربازدیدترین' }, { value: 'title', en: 'Title', fa: 'عنوان' }] },
     ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
@@ -813,6 +825,7 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
   return <>{fields.map((field) => {
     const isServerList = (widget.type === 'posts' || widget.type === 'products') && widget.props.paging === 'server'
     if (isServerList && field.key === 'pageSize') return null
+    if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
     if (field.kind === 'slide-settings') return widget.props.presentation === 'slides'
       ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} />

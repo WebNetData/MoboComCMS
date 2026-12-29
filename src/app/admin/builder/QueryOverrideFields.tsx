@@ -7,6 +7,7 @@ const labels: Record<string, [string, string]> = {
   limit: ['Item count', 'تعداد موارد'], kind: ['Product type', 'نوع محصول'],
   filter: ['List filters', 'فیلترهای فهرست'], paging: ['Pagination', 'روش صفحه‌بندی'],
   pageSize: ['Cards per page', 'تعداد کارت در هر صفحه'],
+  facetMode: ['Category matching', 'روش تطبیق دسته‌ها'],
 }
 
 export default function QueryOverrideFields({ widget, query, onApply, L }: {

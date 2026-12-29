@@ -1,37 +1,55 @@
 'use client'
 
 import SiteImage from '@/components/media/SiteImage'
+import type { GridGroup } from '@/modules/site/domain/builder-grid'
+import CategoryChoices from './CategoryChoices'
+import GridPages from './GridPages'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import './interactive-design.css'
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '')
 
 /** Only the server-authorized list is filtered. Card markup stays with its original renderer. */
-export default function GridControls({ kind, fa, filter, pageSize, entries, children }: {
+export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, numbered, label }: {
+  numbered?: boolean
+  label?: string
+  facetMode?: string
   kind: 'products' | 'posts'
   fa: boolean
   filter: string
   pageSize: number
-  entries: { title: string; category: string }[]
+  entries: { title: string; category: string; groups?: GridGroup[] }[]
   children: ReactNode[]
 }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const [chosen, setChosen] = useState<number[]>([])
   const [requested, setRequested] = useState(0)
   const groups = Array.from(new Set(entries.map(row => row.category).filter(Boolean)))
   const search = filter === 'both' || filter === 'search'
-  const categories = (filter === 'both' || filter === 'category') && groups.length > 0
+  const showGroups = filter === 'both' || filter === 'category'
+  const mode = showGroups && facetMode !== 'primary' ? facetMode : undefined
+  const available = new Map<number, GridGroup>()
+  if (mode) for (const row of entries) for (const group of row.groups ?? []) available.set(group.id, group)
+  const active = chosen.filter(id => available.has(id))
+  const categories = showGroups && !mode && groups.length > 0
   const selected = categories && groups.includes(category) ? category : ''
   const term = search ? normalize(query) : ''
-  const rows = entries.map((row, i) => ({ ...row, card: children[i] })).filter(row =>
-    (!term || normalize(row.title).includes(term)) && (!selected || row.category === selected))
+  const rows = entries.map((row, i) => ({ ...row, card: children[i] })).filter(row => {
+    if (term && !normalize(row.title).includes(term)) return false
+    if (!active.length) return !selected || row.category === selected
+    const includes = (id: number) => row.groups?.some(group => group.id === id)
+    return mode === 'all' ? active.every(includes) : active.some(includes)
+  })
   const limit = pageSize || entries.length || 1
   const count = Math.ceil(rows.length / limit)
   const page = Math.max(0, Math.min(requested, count - 1))
   const current = rows.slice(page * limit, (page + 1) * limit)
   const name = kind === 'posts' ? (fa ? 'مطالب' : 'Posts') : (fa ? 'محصولات' : 'Products')
   return <>
-    {(search || categories) && <div className="bri-choice">
+    {(search || categories || available.size > 0) && <div className="bri-choice">
+      {mode && available.size > 0 && <CategoryChoices mode={mode} fa={fa} selected={active} groups={[...available.values()]}
+        change={ids => { setChosen(ids); setRequested(0) }} />}
       {search && <input className="input" type="search" aria-label={name} placeholder={fa ? 'جست‌وجو در ' + name : 'Search ' + name} value={query} onChange={event => { setQuery(event.target.value); setRequested(0) }} />}
       {categories && <select className="select" aria-label={fa ? 'دسته‌بندی ' + name : name + ' category'} value={selected} onChange={event => { setCategory(event.target.value); setRequested(0) }}>
         <option value="">{fa ? 'همهٔ دسته‌ها' : 'All categories'}</option>
@@ -40,12 +58,22 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
     </div>}
     <div className={'br-' + kind}>{current.map(row => row.card)}</div>
     {!rows.length && <p role="status">{fa ? 'موردی پیدا نشد.' : 'No matches.'}</p>}
-    {count > 1 && <div className="bri-caption">
+    {numbered && count > 1 && <GridPages fa={fa} label={label || name} page={page + 1} pages={count} go={n => setRequested(n - 1)} />}
+    {!numbered && count > 1 && <div className="bri-caption">
       <button type="button" className="btn btn-ghost" disabled={!page} onClick={() => setRequested(page - 1)}>{fa ? 'قبلی' : 'Previous'}</button>
       <span role="status">{fa ? `صفحهٔ ${page + 1} از ${count}` : `Page ${page + 1} of ${count}`}</span>
       <button type="button" className="btn btn-ghost" disabled={page >= count - 1} onClick={() => setRequested(page + 1)}>{fa ? 'بعدی' : 'Next'}</button>
     </div>}
   </>
+}
+
+/** Keep the original card size and branding when an imported cover no longer loads. */
+export function FeedCover({ source, fallback }: { source: string; fallback: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed || !source) return <span dir="ltr">{fallback}</span>
+  return <img src={source} alt="" loading="lazy" onError={() => setFailed(true)} ref={image => {
+    if (image?.complete && !image.naturalWidth) setFailed(true)
+  }} />
 }
 
 /** A failed editorial cover collapses to a text card, without a broken-image placeholder. */

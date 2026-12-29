@@ -78,6 +78,12 @@ test('named queries follow shared defaults, retain local choices and fall back w
   const id = 'fq_' + '1'.repeat(24)
   const raw = {id,version:1,name:'Journal',type:'posts',values:readFeedQuery('posts',{limit:'8',sort:'popular',paging:'server',category:'@section'},true)}
   const [query] = readNamedQueries([raw,raw])
+  const old = {...raw.values}
+  delete old.facetMode
+  assert.equal(readNamedQueries([{...raw,values:old}])[0].values.facetMode,'primary')
+  assert.deepEqual(readNamedQueries([{...raw,values:{...old,facetMode:'bad'}}]),[])
+  assert.equal(readFeedQuery('products',{facetMode:'any'},true).facetMode,undefined)
+  assert.equal(readFeedQuery('posts',{facetMode:'all'},true).facetMode,'all')
   const post = w('posts',{title:'Original',cardId:'t-example',columnsD:'3'})
   const shop = w('products',{kind:'VIRTUAL'})
   assert.equal(linkQuery(shop,query),shop.props)
@@ -393,6 +399,28 @@ test('grid track numeric sizing keeps requested values with bounded redistributi
   assert.deepEqual(widths, [50, 400, 200, 350])
 })
 
+test('numbered navigation keeps a bounded window and never travels with a shared query', () => {
+  const { gridPageNumbers } = load('src/modules/site/domain/builder-grid')
+  const { readFeedQuery } = load('src/modules/site/domain/builder')
+  assert.deepEqual(gridPageNumbers(1,0),[])
+  assert.deepEqual(gridPageNumbers(4,7),[1,2,3,4,5,6,7])
+  assert.deepEqual(gridPageNumbers(50,100),[1,'gap',49,50,51,'gap',100])
+  for(const pages of [8,9,10,18,10000]) for(const page of [1,4,5,pages-4,pages-3,pages]){
+    const choices=gridPageNumbers(page,pages)
+    assert(choices.length<=7)
+    assert.equal(choices[0],1)
+    assert.equal(choices.at(-1),pages)
+    assert.equal(choices.filter(n=>n===page).length,1)
+    const numbers=choices.filter(Number.isInteger)
+    assert(numbers.every((n,i)=>i===0||n>numbers[i-1]))
+  }
+  for(const type of ['posts','products']){
+    const widgets = doc([sec([col([w(type,{paginationStyle:'numbers'}),w(type,{}),w(type,{paginationStyle:'invalid'})])])]).sections[0].columns[0].widgets
+    assert.deepEqual(widgets.map(widget=>widget.props.paginationStyle),['numbers','arrows','arrows'])
+    assert.equal(readFeedQuery(type,widgets[0].props,true).paginationStyle,undefined)
+  }
+})
+
 test('grid navigation isolates instances and native route filters and clamps untrusted requests', () => {
   const {gridHeader,gridRequest,gridLocation,nativeFilterKeys,alternateCard}=load('src/modules/site/domain/builder-grid')
   assert.deepEqual([0,1,2,3,4,5,6].filter(index=>alternateCard(index,'3')),[0,3,6])
@@ -410,6 +438,20 @@ test('grid navigation isolates instances and native route filters and clamps unt
   const clean=new URLSearchParams(gridHeader(hostile))
   assert.equal(clean.size,1)
   assert.deepEqual(gridRequest(clean,'bad','both'),{page:1,term:'x',group:0,facets:true})
+  const groups = [2147483647,2147483646,2147483645,2147483644,2147483643]
+  const term = 'ژ'.repeat(79)+'.'
+  const route = new URL(gridLocation(url.href,'grid',{page:10000,groups,group:groups[0],term}),'https://example.test')
+  const multi = new URLSearchParams(gridHeader(route.searchParams))
+  assert.equal(route.searchParams.get('category'),'coffee')
+  assert.equal(route.hash,'#content')
+  assert.equal(gridRequest(multi,'other','none').page,2)
+  assert.deepEqual(gridRequest(multi,'grid','both','all'),{page:10000,term,group:2147483643,facets:true,groups:[...groups].reverse()})
+  assert.equal(gridRequest(multi,'grid','both','primary').group,0)
+  assert.equal(gridRequest(multi,'grid','search','any').group,0)
+  for(const group of ['1,2,3,4,5,6','-1','3,0','2,2147483648','2e5,1']){
+    assert.deepEqual(gridRequest(new URLSearchParams('mbg_a=1.'+group+'.'),'a','both','any').groups,[])
+  }
+  assert.deepEqual(gridRequest(new URLSearchParams('mbg_a=1.7,2,7.'),'a','both','any').groups,[2,7])
 })
 
 test('hotspots share physical percentages, localized coordinates and edge bounds across sizes', () => {

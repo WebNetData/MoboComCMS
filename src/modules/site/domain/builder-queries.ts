@@ -21,7 +21,10 @@ export function readNamedQuery(input: unknown): NamedQuery | undefined {
   const query = readFeedQuery(type, values, true)
   if (query.category && !/^(@section|@current|[a-zA-Z0-9-]{1,80})$/.test(query.category)) return
   // Missing or invalid settings must not silently broaden a linked public list.
-  if (Object.entries(query).some(([key, value]) => (values as Record<string, unknown>)[key] !== value)) return
+  // Older kit rows and revisions predate the Journal category selector.
+  const fields = values as Record<string, unknown>
+  if (Object.entries(query).some(([key, value]) =>
+    !(key === 'facetMode' && !Object.hasOwn(fields, key)) && fields[key] !== value)) return
   return { id, name: label, type, version, values: query, ...(archived === true && { archived: true }) }
 }
 
