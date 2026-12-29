@@ -367,6 +367,29 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('section dividers preserve independent edges and reject arbitrary paths, dimensions and colour expressions', () => {
+  const { validateBuilderDoc, emptyDoc, createSection, cloneSections } = load('src/modules/site/domain/builder.ts')
+  const { EDGE_PATHS } = load('src/modules/site/domain/builder-edges.ts')
+  const section = createSection(1)
+  const read = edges => {
+    section.style.edges = edges
+    return validateBuilderDoc({ ...emptyDoc(), sections: [section] }).sections[0].style
+  }
+  const top = { shape: 'wave', color: 'kit:c8', height: 240, mobile: 0, flip: true }
+  const bottom = { shape: 'arch', color: '#12345680', height: 0, mobile: 96, flip: false }
+  assert.equal('edges' in read(undefined), false)
+  for (const shape of Object.keys(EDGE_PATHS)) {
+    const edges = { top: { ...top, shape }, bottom }
+    assert.deepEqual(read(edges).edges, edges)
+    assert.deepEqual(cloneSections([section])[0].style.edges, edges)
+  }
+  for (const invalid of [{ shape: '__proto__' }, { shape: 'M0 0Z' }, { height: 241 }, { mobile: -1 },
+    { height: '5px' }, { mobile: 2.5 }, { color: 'url(/bad)' }, { color: 'kit:c9' }, { flip: 1 }]) {
+    assert.deepEqual(read({ top: { ...top, ...invalid }, bottom }).edges, { bottom })
+  }
+  assert.equal('edges' in read({ top: {}, bottom: false }), false)
+})
+
 test('multi-stop gradients keep palette references, reject unsafe stops and replace a shared fill as one choice', () => {
   const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style.ts')
   const { sharedValues, patchLinkedStyle, detachStyle } = load('src/modules/site/domain/builder-linked-styles.ts')

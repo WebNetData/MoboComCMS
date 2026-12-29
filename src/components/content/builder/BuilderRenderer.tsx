@@ -1,4 +1,5 @@
 import { flowClass, trackStyle, renderLayoutItems } from './BuilderLayout'
+import EdgeDecoration from './SectionEdge'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { layoutItems } from '@/modules/site/domain/builder-layout'
 import { CardCover } from './LiveGrid'
@@ -655,6 +656,8 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   // so clicks select the template block instead of sections that are not in this doc.
   return <section id={nested ? undefined : section.anchor || undefined} className={classes.join(' ')} style={style} data-sid={nested ? undefined : section.id} key={key}>
     {styleTag(section.id, section.adv)}
+    {section.style.edges?.top && <EdgeDecoration edge={section.style.edges.top} side="top" />}
+    {section.style.edges?.bottom && <EdgeDecoration edge={section.style.edges.bottom} side="bottom" />}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>
       <div className={`br-cols br-valign-${valign}${section.style.gap ? ` br-gap-${section.style.gap}` : ''}${section.style.stackM === 'keep' ? ' br-keep-m' : ''}${section.style.reverseM ? ' br-rev-m' : ''}`}>
         {section.columns.map(column => <div className={`br-col${flowClass(column.layout)}${advClass(column.id, column.adv)}`}

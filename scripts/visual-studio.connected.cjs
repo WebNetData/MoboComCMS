@@ -593,6 +593,7 @@ async function main(){
   await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]
+  d1.sections[0].style.edges={top:{shape:'wave',color:'kit:c3',height:80,mobile:22,flip:true},bottom:{shape:'arch',color:'#ffeeaa',height:64,mobile:0,flip:false}}
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].props.textSource='director'
@@ -734,6 +735,7 @@ async function main(){
   const exported=await download(source.revision)
   assert.equal(exported.status,200)
   const file=exported.body
+  assert.deepEqual(file.sections[0].style.edges,d1.sections[0].style.edges)
   assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])
   const imported=await inspect(file,'home')
   assert.equal(imported.status,200)

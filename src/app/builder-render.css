@@ -1,6 +1,19 @@
 /* Public renderer styles for the v2 page builder (logical properties only). */
 .br-doc{display:block}
 .br-section{position:relative;isolation:isolate}
+.br-section>.br-edge {
+  position:absolute;
+  inset-inline-start:0;
+  inline-size:100%;
+  block-size:var(--br-edge-height);
+  max-block-size:100%;
+  overflow:hidden;
+  pointer-events:none;
+}
+.br-edge-top { inset-block-start:0 }
+.br-edge-bottom { inset-block-end:0 }
+.br-section>.br-edge~.br-container { position:relative }
+@media(max-width:767px) { .br-section>.br-edge { block-size:var(--br-edge-phone) } }
 .br-clock-scope { --br-guard-unsupported: view(); }
 @supports (timeline-scope: --br-test) and (view-timeline-name: --br-test) {
   .br-clock-scope { --br-guard-unsupported: initial; }

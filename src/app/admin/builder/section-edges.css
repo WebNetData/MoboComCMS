@@ -1,0 +1,66 @@
+.bld-edges summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: .625rem;
+}
+
+.bld-edges p {
+  font-size: .8125rem;
+  line-height: 1.8;
+  margin: 0 0 .625rem;
+}
+
+.bld-edges fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: .625rem;
+  margin: 0 0 .75rem;
+  padding: .625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+}
+
+.bld-edges legend { font-weight: 650; padding-inline: .25rem; }
+.bld-edge-shapes {
+  display: grid;
+  gap: .375rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(4rem, 100%), 1fr));
+}
+
+.bld-edge-shapes button {
+  display: grid;
+  justify-items: center;
+  gap: .25rem;
+  padding: .375rem;
+  min-inline-size: 0;
+  font-size: .75rem;
+  line-height: 1.6;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bld-edge-shapes svg {
+  inline-size: 100%;
+  block-size: 22px;
+  fill: currentColor;
+  overflow: hidden;
+}
+
+.bld-edge-shapes button[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+  font-weight: 700;
+}
+
+.bld-edges .bld-field { min-inline-size: 0; margin: 0; }
+.bld-edges .bld-color { flex-wrap: wrap; }
+.bld-edges .bld-color .input { min-inline-size: 0; flex: 1 1 6rem; }
+.bld-edges .bld-color input[type="color"] { inline-size: 44px; block-size: 44px; }
+.bld-edges input[type="range"] { direction: ltr; inline-size: 100%; margin: 0; }
+.bld-edges :is(button, input[type="range"]) { min-block-size: 44px; }
+.bld-edges :is(summary, button, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.bld-edge-actions { display: flex; flex-wrap: wrap; gap: .375rem; }

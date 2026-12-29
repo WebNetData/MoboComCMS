@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { edgeFields, type SectionEdges } from './builder-edges'
 import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
@@ -68,6 +69,7 @@ export type BuilderSectionStyle = {
   bg: string
   bgImage: string
   paddingY: number
+  edges?: SectionEdges
   tone: 'none' | 'dark' | 'light' | 'accent'
   /** Content width: boxed (site container), narrow (reading width) or full-bleed. */
   width: typeof SECTION_WIDTHS[number]
@@ -602,6 +604,7 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
         bg: typeof st.bg === 'string' && HEX.test(st.bg) ? st.bg : '',
         bgImage: st.bgImage ? safeUrl(st.bgImage, 2048) : '',
         paddingY: numberIn(st.paddingY, 0, 200, 72),
+        ...edgeFields(st.edges),
         tone: enumOf(st.tone, ['none', 'dark', 'light', 'accent'] as const, 'none'),
         width: enumOf(st.width, SECTION_WIDTHS, 'boxed'),
         valign: enumOf(st.valign, COLUMN_ALIGNS, 'start'),

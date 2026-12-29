@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Independent section shape dividers — 2026-12-30
+
+Six built-in shapes for either edge with desktop and phone heights, mirroring,
+alpha and kit colours. Choose a shape, copy it to the other edge, adjust or
+remove it independently and undo. No arbitrary SVG markup. Shapes ignore
+pointer events, remain hidden from assistive technology and do not allocate
+layout space. Existing sections render without decorative nodes.
+
+- The focused divider test checked all presets, invalid data, cloning and
+  independent edges. Connected visual-studio PostgreSQL verified persistence,
+  export and inspection. React Doctor covered five files, zero errors and
+  nine warnings on labels, keys, fetching and complexity. Architecture passed.
+- Signed-in Chromium on mobocom-app:3000 exercised shape choice, keyboard
+  sizing, alpha, flip, copy, independent edits, removal and undo. Both
+  desktop edges measured 65 px and the phone measured 31 and 0. No change
+  to desktop section height. No scoped axe findings or overflow at 390 and
+  1440 px. Personal draft readback matched, saved revision unchanged and
+  fixture removed. Local var/studio-edges-browser.json. Screenshot inspection
+  found the existing AI launcher overlaps the lower inspector on desktop.
+- The first type check found the new optional field on WidgetStyle. Moved
+  it to BuilderSectionStyle with no runtime change. Container TypeScript then
+  passed and parity covered 6,413 files except runtime tsconfig. No migration.
+  Remove the two shapes to revert. Older editors can drop these settings.
+
 ## Multi-stop background gradients — 2026-12-30
 
 Advanced style supports linear, radial and conic fills with two to six

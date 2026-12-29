@@ -49,7 +49,7 @@ function BoxField({ label, value, min, max, onChange, L }: { label: string; valu
 }
 
 /** A colour: a hex code, or one of the global kit's colours (kept as `kit:cN`, so changing the kit changes it everywhere). */
-function Colour({ label, value, onChange, L, clearable = true }: {
+export function Colour({ label, value, onChange, L, clearable = true }: {
   label: string; value: string | undefined; onChange: (next: string | undefined) => void; L: L; clearable?: boolean
 }) {
   const kit = useKit()

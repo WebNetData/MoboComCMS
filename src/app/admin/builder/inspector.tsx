@@ -13,6 +13,7 @@ import LayoutInspector, { ColumnTracks } from './LayoutInspector'
 import { DEFAULT_LAYOUT } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
+import EdgeInspector from './SectionEdges'
 import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
@@ -1020,16 +1021,18 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
             <option value="accent">{L('Accent', 'رنگی')}</option>
           </select>
         </label>
-        <label className="bld-field"><span>{L('Background color', 'رنگ پس‌زمینه')}</span>
+        <div className="bld-field"><span>{L('Background color', 'رنگ پس‌زمینه')}</span>
           <div className="bld-color" dir="ltr">
-            <input type="color" value={section.style.bg || '#ffffff'} onChange={(event) => onChange(patchSectionStyle(doc, section.id, { bg: event.target.value }), sel, false)} />
+            <input type="color" aria-label={L('Pick a background colour', 'انتخاب رنگ پس‌زمینه')} value={section.style.bg || '#ffffff'} onChange={(event) => onChange(patchSectionStyle(doc, section.id, { bg: event.target.value }), sel, false)} />
             <input aria-label={L('Background colour', 'رنگ پس‌زمینه')} className="input mono" dir="ltr" placeholder="#RRGGBB" value={section.style.bg} onChange={(event) => onChange(patchSectionStyle(doc, section.id, { bg: event.target.value }), sel, false)} />
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchSectionStyle(doc, section.id, { bg: '' }), sel)}>{L('Clear', 'حذف')}</button>
           </div>
-        </label>
+        </div>
         <label className="bld-field"><span>{L('Background image', 'تصویر پس‌زمینه')}</span>
           <CoverField mode="section" value={section.style.bgImage} title={section.anchor || 'section'} onChange={(next) => onChange(patchSectionStyle(doc, section.id, { bgImage: next }), sel, false)} onBusy={onBusy} />
         </label>
+        <EdgeInspector key={'edges-' + section.id} edges={section.style.edges} L={L}
+          onChange={(edges, history) => onChange(patchSectionStyle(doc, section.id, { edges }), sel, history)} />
         <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {section.style.paddingY}px</span>
           <input type="range" min={0} max={200} step={4} value={section.style.paddingY} onChange={(event) => onChange(patchSectionStyle(doc, section.id, { paddingY: Number(event.target.value) }), sel, false)} />
         </label>
