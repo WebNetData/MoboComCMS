@@ -72,6 +72,60 @@ test('device settings constrain layout values and keep breakpoints independent',
   assert.match(css,/gap:0px/)
 })
 
+test('named queries follow shared defaults, retain local choices and fall back without touching card presentation', () => {
+  const { readFeedQuery } = load('src/modules/site/domain/builder')
+  const { readNamedQueries, linkQuery, queryResolver, editFeedField, detachQuery, resetQueryOverrides, copyQuery } = load('src/modules/site/domain/builder-queries')
+  const id = 'fq_' + '1'.repeat(24)
+  const raw = {id,version:1,name:'Journal',type:'posts',values:readFeedQuery('posts',{limit:'8',sort:'popular',paging:'server',category:'@section'},true)}
+  const [query] = readNamedQueries([raw,raw])
+  const post = w('posts',{title:'Original',cardId:'t-example',columnsD:'3'})
+  const shop = w('products',{kind:'VIRTUAL'})
+  assert.equal(linkQuery(shop,query),shop.props)
+  assert.deepEqual(readNamedQueries([{...raw,values:{sort:'forged'}}]),[])
+  for (const category of ['/', '@', 'news/bad', '@other']) {
+    assert.deepEqual(readNamedQueries([{...raw,values:{...raw.values,category}}]),[])
+  }
+  post.props = linkQuery(post,query)
+  post.props = editFeedField(post,'limit','4')
+  post.props = editFeedField(post,'columnsD','2')
+  post.props.queryOverrides += ',bad,title,kind'
+  const stored = doc([sec([col([post,shop])])])
+  const [block,originalShop] = stored.sections[0].columns[0].widgets
+  assert.equal(block.props.queryOverrides,'limit')
+  const next = {...query,archived:true,values:{...query.values,sort:'oldest',limit:'12',paging:'local'}}
+  const [live,product] = queryResolver([next])(stored).sections[0].columns[0].widgets
+  assert.deepEqual([live.props.sort,live.props.limit,live.props.paging,live.props.category],['oldest','4','local','@section'])
+  assert.deepEqual([live.props.title,live.props.cardId,live.props.columnsD],['Original','t-example','2'])
+  assert.equal(product,originalShop)
+  const [catalog] = readNamedQueries([{ ...raw, id: 'fq_' + '2'.repeat(24), type: 'products',
+    values: readFeedQuery('products',{kind:'PHYSICAL',sort:'newest',category:'books'},true) }])
+  const linkedShop = { ...shop, props:linkQuery(shop,catalog) }
+  linkedShop.props = editFeedField(linkedShop,'sort','title')
+  const storefront = doc([sec([col([linkedShop])])])
+  const changed = { ...catalog, archived:true, values:{ ...catalog.values, kind:'VIRTUAL', category:'music' } }
+  const projectShop = defs => queryResolver(defs)(storefront).sections[0].columns[0].widgets[0].props
+  const current = projectShop([next,changed])
+  assert.deepEqual([current.kind,current.category,current.sort],['VIRTUAL','music','title'])
+  const fallback = projectShop([next])
+  assert.deepEqual([fallback.kind,fallback.category,fallback.sort],['PHYSICAL','books','title'])
+  assert.equal(block.props.sort,'popular')
+  const { applyFeedPreset } = load('src/app/admin/builder/feed-presets')
+  const copied = applyFeedPreset(block,{type:'posts',props:block.props},false,live)
+  assert.ok(copied.queryOverrides.includes('sort'))
+  assert.equal(copied.paging,'server')
+  assert.ok(!copied.queryOverrides.includes('paging'))
+  assert.equal(queryResolver([])(stored),stored)
+  assert.equal(resetQueryOverrides(block,next).limit,'12')
+  const mixed = { ...block, props:editFeedField(block,'paging','server') }
+  const partial = resetQueryOverrides(mixed,next,'paging')
+  assert.deepEqual([partial.queryOverrides,partial.limit,partial.paging,partial.sort],['limit','4','local','popular'])
+  assert.equal(resetQueryOverrides(mixed,next,'title'),mixed.props)
+  const detached=detachQuery(block,next)
+  assert.deepEqual([detached.queryId,detached.queryOverrides,detached.sort,detached.limit],[undefined,undefined,'oldest','4'])
+  assert.equal(copyQuery(block,query).queryId,undefined)
+  assert.equal(linkQuery(block,next),block.props)
+})
+
 test('dynamic bindings are sparse, typed per field and replace only available localized values', () => {
   const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')

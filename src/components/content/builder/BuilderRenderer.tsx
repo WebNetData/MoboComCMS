@@ -44,6 +44,7 @@ import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/cont
 import BuilderSlides from '@/components/content/builder/BuilderSlides'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { styleResolver } from '@/modules/site/domain/builder-linked-styles'
+import { queryResolver } from '@/modules/site/domain/builder-queries'
 import { kitCss } from '@/modules/site/domain/builder-kit'
 import { AnimatedWords, BeforeAfter, VideoBox } from '@/components/content/builder/BuilderBlocks'
 import ComponentScript from '@/components/content/builder/ComponentScript'
@@ -682,8 +683,9 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   // Stored track/album links get their final address here, so visitors are not sent through a redirect.
   const [canonical, modules, settings] = await Promise.all([withCanonicalContentLinks(storedDoc), getModuleStates(), getBuilderKit(!!preview)])
   const resolveStyles = styleResolver(settings.styles ?? [])
+  const resolveQueries = queryResolver(settings.queries)
   const now = Date.now()
-  const visible = (design: BuilderDoc) => resolveStyles(visibleDesign(design, locale, modules, now))
+  const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now)))
   const doc = visible(canonical)
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>

@@ -1,5 +1,42 @@
 # Visual site studio — 2026-11-07
 
+## Named queries for Journal and Shop lists — 2026-12-29
+
+Editors can copy or link a saved content selection, override individual
+fields and return one or all to the shared settings. Each block keeps
+its own title, grid, cards and fallback snapshot. Settings managers can
+save, rename, update, archive, reactivate and preview previous values
+before restoring them. Changes to a shared query can affect published
+lists after the existing cache refresh. Archive hides a definition from
+new links. To roll back, restore an earlier revision or detach the block
+and save its settings. No migration, automatic publication, permission
+change or change to unlinked pages.
+
+The existing design kit holds up to 48 definitions including archives.
+The renderer resolves links before public data selection. The settings
+route retains origin, module and permission checks, versioned updates,
+transactional history and strict audit. Restores keep the current name.
+A palette write cannot modify the shared queries.
+
+All 26 interactive tests, architecture boundaries, Docker TypeScript and
+connected visual-studio and builder-history passed. Connected checks
+cover stale writers, audit rollback, editor denial, history isolation,
+type rejection, archived guards and palette preservation. React Doctor
+checked seven files with no skipped checks or errors. Fourteen warnings
+remain in inspector.tsx and kit-panel.tsx.
+
+Authenticated Chromium on mobocom-app:3000 used a disposable private
+template and temporary settings manager. Verified copy, link, selective
+and full reset, two history previews and restores, archive, reactivation
+and detach. The saved preview rendered eight articles across changes to
+server and local paging. The sort override survived both restores.
+A Shop query with the same name was isolated and the product kind
+override persisted. No page errors or scoped axe violations. Panel
+width matched content width at 264 and 304 px on desktop and phone.
+Temporary records removed. Local receipt var/studio-named-queries-browser.json.
+This did not exercise a live storefront publication or every locale.
+Remaining feature families are tracked in the capability matrix.
+
 ## Hero and call to action bindings — 2026-12-29
 
 The existing binding owner now exposes nine Hero targets and four Call

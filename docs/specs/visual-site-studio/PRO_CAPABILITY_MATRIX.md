@@ -54,7 +54,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can copy a compatible query from the current design or a saved template and optionally include navigation. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, standalone named and linked query presets and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
@@ -333,7 +333,34 @@ Refresh the picker after changing the library. Each application makes a
 snapshot. Future edits to the source do not change the destination.
 Only direct compatible feeds in builder layouts are offered. Retired
 article templates, code-only pages and nested template references are
-excluded. Standalone saved searches and live-linked queries remain open.
+excluded.
+
+## Named queries shared across pages
+
+Open **Saved post queries** or **Saved product queries**. A settings
+manager can save the current selection and navigation with a name.
+Review a compatible query's summary. **Copy once** takes a snapshot.
+**Link to this query** follows future changes. Each field edited on a linked
+block overrides that setting locally. For multiple overrides, reset one
+field or choose **Reset local overrides** to follow all shared choices
+again. **Detach and keep settings** retains the effective
+settings on that block. These actions change the draft and support Undo.
+
+Shared edits are separate from draft saves. Updating from a block replaces
+the shared selection and navigation, including any local choices on the
+source block. It can affect published pages after the settings cache
+refreshes. Managers can rename, archive or restore a definition. Existing
+links continue using archived definitions. A missing or incompatible link
+uses the block's stored fallback. Names are unique among active definitions
+of each type. The kit holds up to 48 definitions including archived ones.
+Page-specific titles, grid controls and card templates always stay local.
+
+Managers can open the selected active query's history, preview the
+selection and navigation from an earlier version, then confirm a restore.
+This adds a revision and keeps the current name and local overrides.
+Restore archived queries to the active list before choosing a version.
+If another manager edits the query first, review the refreshed settings
+before retrying.
 
 ## Device choices by effect
 

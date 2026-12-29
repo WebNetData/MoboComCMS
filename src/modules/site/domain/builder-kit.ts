@@ -1,3 +1,4 @@
+import { readNamedQueries, type NamedQuery } from './builder-queries'
 import { readLinkedStyles, type LinkedStyle } from './builder-linked-styles'
 export { KIT_REF, colorValue } from './builder-color'
 
@@ -16,6 +17,7 @@ export const KIT_BUTTONS = ['solid', 'gradient', 'glow', 'outline', 'glass'] as 
 
 export type KitColor = { id: KitColorId; name: string; hex: string }
 export type BuilderKit = {
+  queries?: NamedQuery[]
   styles?: LinkedStyle[]
   /** c1 is the main colour: it becomes the accent of every block on built pages. */
   colors: KitColor[]
@@ -48,7 +50,9 @@ export function validateKit(input: unknown): BuilderKit {
     return [{ id, name: String(row.name ?? '').replace(/[<>{}]/g, '').trim().slice(0, 30), hex }]
   }).slice(0, KIT_COLOR_IDS.length)
   const styles = readLinkedStyles(raw.styles)
+  const queries = readNamedQueries(raw.queries)
   return {
+    ...(queries.length && { queries }),
     ...(styles.length && { styles }),
     colors,
     headingFont: pick(raw.headingFont, KIT_FONTS, DEFAULT_KIT.headingFont), bodyFont: pick(raw.bodyFont, KIT_FONTS, DEFAULT_KIT.bodyFont),

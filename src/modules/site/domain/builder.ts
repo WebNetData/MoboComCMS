@@ -312,6 +312,9 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
   }))
 }
 
+export const QUERY_ID = /^fq_[a-f0-9]{24}$/
+const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize']
+
 function validateProps(type: WidgetType, input: unknown): Record<string, string> {
   const spec = WIDGET_PROPS[type]
   const source = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {}
@@ -324,6 +327,12 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     else { props[key] = string(raw, rule.max || 600) }
   }
   readBindings(type, source, props)
+  if ((type === 'posts' || type === 'products') && typeof source.queryId === 'string' && QUERY_ID.test(source.queryId)) {
+    props.queryId = source.queryId
+    const overrides = typeof source.queryOverrides === 'string' ? source.queryOverrides.slice(0, 256).split(',') : []
+    const fields = queryKeys.filter(key => (type === 'products' || key !== 'kind') && overrides.includes(key))
+    if (fields.length) props.queryOverrides = fields.join(',')
+  }
   return props
 }
 
