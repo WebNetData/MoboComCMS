@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Selective draft recovery — 2026-12-29
+
+The editor keeps its own draft and accepts selected saved sections or groups
+of fields on matching widgets. The comparison shows names and opens the
+latest authorized saved preview separately. Whole-document recovery remains
+available. The merge stages one undoable change using the reviewed revision,
+with no new write endpoint, publication or migration. Use Undo to restore
+the previous draft or revert this slice to remove selective controls.
+
+Five merge tests cover identity, bindings, incompatible fields, section
+placement, comparison tables and limits. Connected visual-studio and
+builder-history, architecture and Docker TypeScript passed. React Doctor
+checked two files with no errors, no skips and 12 warnings. Chromium on
+mobocom-app:3000 used two temporary administrators and a draft template.
+Verified saved-only preview, keyboard choice and clear, one field plus one
+added section, draft isolation, Undo/Redo, a later 409 and explicit save.
+No axe violations or horizontal overflow in the panel at 390 and 1440px.
+Dev reload messages were filtered in the final test after route compilation
+interrupted an earlier run. Temporary fixtures removed. See local receipt
+var/studio-merge-browser.json. More granular table rows, layout fields and
+automatic three-way conflict inference remain open.
+
 ## Hotspot interaction — 2026-12-29
 
 Each image point can open on deliberate mouse hover or keyboard focus.

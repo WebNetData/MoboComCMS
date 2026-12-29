@@ -323,15 +323,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
   }, [pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
 
-  function resolveConflict(useSaved: boolean) {
+  function resolveConflict(useSaved: boolean, merged?: BuilderDoc) {
     if (!conflict) return
-    if (useSaved) onChange(conflict.doc, null)
+    if (merged) onChange(merged, null)
+    else if (useSaved) onChange(conflict.doc, null)
     setSaved(JSON.stringify(conflict.doc))
     setRevision(conflict.revision)
     setConflict(null)
-    setMessage(useSaved ? L('Saved version opened. Undo restores your edits.', 'نسخهٔ ذخیره‌شده باز شد. با بازگردانی می‌توانید ویرایش‌های خود را برگردانید.') :
+    setMessage(merged ? L('Selected changes applied to your draft. Review before saving. Undo restores your edits.',
+      'تغییرات انتخابی در پیش‌نویس اعمال شد. پیش از ذخیره آن را بررسی کنید. با بازگردانی می‌توانید ویرایش‌های خود را برگردانید.') :
+      useSaved ? L('Saved version opened. Undo restores your edits.', 'نسخهٔ ذخیره‌شده باز شد. با بازگردانی می‌توانید ویرایش‌های خود را برگردانید.') :
       L('Draft kept. Review it before saving.', 'پیش‌نویس شما حفظ شد. پیش از ذخیره آن را بررسی کنید.'))
-    if (!draftPushed.current && useSaved) refreshPreview()
+    if (!draftPushed.current && (useSaved || (merged && JSON.stringify(merged) === JSON.stringify(conflict.doc)))) refreshPreview()
   }
 
   const trackPreview = useMemo<TrackPreview>(() => ({
@@ -768,7 +771,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       </div></details></div>
     </header>
     {conflict && <DraftRecovery local={doc} remote={conflict.doc} busy={busy || uploading} L={L}
-      onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
+      savedPreview={tabConflict ? frameSrc : `${frameSrc}&savedOnly=1`}
+      onMerge={merged => resolveConflict(false, merged)} onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
     {message && <p role="status" className="builder-status">{message}</p>}
     {saveInterrupted && dirty && !conflict && !tabConflict && <p role="alert" className="builder-status" data-save-interrupted="">
       {L('Save could not be confirmed. Review the current edits before trying again.', 'ذخیرهٔ طرح تأیید نشد. پیش از تلاش دوباره، تغییرات فعلی را بررسی کنید.')}
