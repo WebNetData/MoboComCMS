@@ -2,7 +2,8 @@
 
 import { useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { gridLocation, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import { gridLocation, multiFacet, type gridWindow, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import GridMore from './GridMore'
 import CategoryChoices from './CategoryChoices'
 import GridPages from './GridPages'
 import './interactive-design.css'
@@ -15,7 +16,9 @@ function ServerChoices({ groups, request, mode, fa }: {
 }
 
 /** Change only this instance's query and let the existing route render its own authorized data. */
-export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children, facetMode, pages, label }: {
+export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children, facetMode, pages, label, segment, automatic }: {
+  segment?: ReturnType<typeof gridWindow>
+  automatic?: boolean
   pages?: number
   label?: string
   facetMode?: string
@@ -60,7 +63,11 @@ export default function GridNavigator({ gridId, kind, fa, filter, request, group
         onClick={() => go({ page: 1, term: '', group: 0, groups: undefined })}>{fa ? 'پاک کردن' : 'Clear'}</button>}
     </form>}
     {children}
-    {pages !== undefined && !failed && (count > 0 || page > pages && page > 1)
+    {segment && !failed && count > 0
+      ? <GridMore fa={fa} label={label || name} page={page} more={more} count={count} pending={pending}
+          first={segment.first} offset={segment.offset} boundary={segment.boundary}
+          automatic={automatic} go={n => go({ page: n })} />
+      : pages !== undefined && !failed && (count > 0 || page > pages && page > 1)
       ? <GridPages fa={fa} label={label || name} page={page} pages={pages} pending={pending} go={n => go({ page: n })} />
       : <div className="bri-caption">
       {page > 1 && <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => go({ page: page - 1 })}>{fa ? 'قبلی' : 'Previous'}</button>}

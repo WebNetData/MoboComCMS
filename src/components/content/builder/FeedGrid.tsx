@@ -7,7 +7,7 @@ import { formatAmount } from '@/shared/money/format'
 import type { LandingPost, LandingProduct } from '@/modules/site/domain/homepage'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
 import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
-import { GRID_HEADER, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
+import { GRID_HEADER, appendsCards, gridWindow, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import FeedCarousel from './FeedCarousel'
 import FeedMasonry from './FeedMasonry'
@@ -86,9 +86,10 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
     ? (fa ? 'مطلبی با این فیلتر پیدا نشد' : 'No posts match this filter')
     : (fa ? 'محصولی با این فیلتر پیدا نشد' : 'No products match this filter')}</div> : null
   const items = rows.map(row => ({ id: row.id, values: cardValues(row, fa) }))
-  const offset = request ? (request.page - 1) * Number(props.limit) : 0
+  const append = appendsCards(props.paginationStyle)
+  const segment = gridWindow(request?.page ?? 1, Number(props.limit), append)
   const cards = items.map(({ id, values }, index) => {
-    const featured = alternate && alternateCard(offset + index, props.alternateEvery)
+    const featured = alternate && alternateCard(segment.offset + index, props.alternateEvery)
     const template = featured ? alternate : renderCard
     const width = !deck && !masonry && featured && (props.alternateWidth === 'full' || (props.alternateWidth === 'wide' && Number(props.columnsD) >= 2))
       ? ' br-loop-' + props.alternateWidth : ''
@@ -100,13 +101,14 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
     {heading && <h2 className="br-h br-h-section">{heading}</h2>}
     {preview && ((props.cardId && !renderCard) || (props.alternateCardId && !alternate)) && <p role="status">{fa ? 'قالب کارت در دسترس نیست. کارت پیش‌فرض نمایش داده می‌شود.' : 'Card template unavailable. Showing default cards.'}</p>}
     {request && page ? <GridNavigator gridId={key} fa={fa} kind={kind} request={request} facetMode={facetMode}
+      segment={append ? segment : undefined} automatic={props.paginationStyle === 'infinite'}
       filter={props.filter} groups={page.groups} pages={page.pages} label={heading} more={page.more} failed={page.failed} count={items.length}>
-      {deck ? <FeedCarousel fa={fa} label={heading} options={deck}
+      {deck ? <FeedCarousel fa={fa} label={heading} options={deck} start={segment.start}
         rows={items.map(({ id, values }, index) => ({ id, title: values.title, card: cards[index] }))} />
         : masonry ? <FeedMasonry kind={kind}>{cards}</FeedMasonry> : <div className={'br-' + kind}>{cards}</div>}
     </GridNavigator>
       : <LiveGrid key={facetMode} kind={kind} fa={fa} filter={props.filter} facetMode={facetMode} pageSize={Number(props.pageSize)}
-        numbered={props.paginationStyle === 'numbers'} label={heading} deck={deck} masonry={masonry}
+        navigation={props.paginationStyle} label={heading} deck={deck} masonry={masonry}
         entries={items.map(({ id, values: { title, category } }, index) => {
           const row = rows[index]
           return { id, title, category, ...('groups' in row && { groups: row.groups }) }

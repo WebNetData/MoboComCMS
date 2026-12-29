@@ -54,7 +54,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with optional numbered navigation and direct page entry, server search, primary category filters and Journal matching across multiple categories, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Load more and infinite scrolling, tag and author filters, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Tag and author filters, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
@@ -612,6 +612,27 @@ The choice belongs to each block and remains independent of a shared
 query. Local totals cover loaded cards after filtering. Server totals
 exclude skipped records, inaccessible records and non-matching rows.
 The maximum navigable page remains 10,000.
+
+### Load more and infinite scroll
+
+In Journal or Products, enable a local page size or choose Server.
+Under **Page navigation**, **Load more** appends a group of cards.
+**Infinite scroll** also loads cards as the visitor scrolls down near
+the end. Pause automatic loading to use only the button. Browsers
+without IntersectionObserver retain manual loading. Keyboard activation
+moves focus to the new cards. Automatic loading leaves focus alone.
+
+Local filters work on the loaded selection. Server links retain the
+current set and filters in the page address. A new search or category
+selection starts at the first group. Grid and Masonry keep earlier cards
+in place. Carousel opens at the newly loaded group. **Show fewer**
+returns to the first group of the set.
+
+A server set contains up to 48 cards to limit query and rendering costs.
+At the boundary choose **Next set** to continue. Use **Previous set**
+to revisit earlier cards or **First results** to return to the start.
+The existing 10,000-page navigation limit applies. If publication or
+sorting changes, reopening a link reflects the current public selection.
 
 ## Comparative acceptance
 

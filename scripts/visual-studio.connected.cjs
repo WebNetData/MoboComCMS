@@ -160,6 +160,18 @@ async function liveGrid() {
       const before=counts.length
       const top = await load(query, first)
       assert.equal(top.pages,undefined)
+      const progressive={...query,append:true,limit:4,skip:1}
+      const prefix=await load(progressive,{...first,page:2,group:categoryId})
+      assert.deepEqual(prefix.rows.map(row=>row[field]),top.rows.slice(1,9).map(row=>row[field]))
+      assert.equal(prefix.more,true)
+      const final=await load({...progressive,skip:0},{...first,page:5})
+      assert.deepEqual([final.rows.length,final.more,final.pages],[17,false,undefined])
+      const search=await load({...progressive,exclude:top.rows[0].id,limit:2},{...first,group:categoryId,page:2,term:'Zed 1'})
+      assert.deepEqual(search.rows.map(row=>row[field]),[11,12,13,14].map(label))
+      assert.equal(search.more,false)
+      assert.deepEqual((await load(progressive,{...first,page:10000})).rows,[])
+      assert.deepEqual((await load(progressive,{...first,page:3,term:'Hidden'})).rows,[])
+      assert.equal(counts.length,before,'append uses a lookahead instead of a count')
       const numbered={...query,numbered:true,limit:4,skip:1}
       assert.equal((await load(numbered)).pages,undefined)
       assert.equal(counts.length,before,'local and default navigation never count')
@@ -205,8 +217,21 @@ async function liveGrid() {
       }
     }
     await singlePreviewChecks(cat,group)
+    // Cross a full set. The next address must continue the same order without dropping any records.
+    const extra = Array.from({length:38}, (_,i) => ({slug:stamp+'-extra-'+i,featured:true}))
+    await db.post.createMany({data:extra.map((entry,i)=>({...entry,title:label(i+15),categoryId:cat.id,status:'PUBLISHED',publishedAt:new Date(Date.now()-10000),content:stamp}))})
+    await db.product.createMany({data:extra.map((entry,i)=>({...entry,name:label(i+15),categoryId:group.id,approval:'APPROVED',active:true,price:1,priceMinor:100n,currency:'USD'}))})
+    for (const [load, field] of [[grid.getPostPage,'title'],[grid.getProductPage,'name']]) {
+      const read=page=>load({...query,append:true},{page,group:0,facets:false,term:'Zed'})
+      const full=await read(4)
+      const tail=await read(5)
+      assert.deepEqual([full.rows.length,full.more,tail.rows.length,tail.more],[48,true,4,false])
+      assert.deepEqual(tail.rows.map(row=>row[field]),[49,50,51,52].map(label))
+      assert.equal(new Set([...full.rows,...tail.rows].map(row=>row.id)).size,52)
+    }
     storeEnabled='false'
     const countBefore=counts.length
+    assert.deepEqual((await grid.getProductPage({...query,append:true},{page:2,term:'',group:0,facets:false})).rows,[])
     assert.equal((await grid.getProductPage({...query,numbered:true},{page:1,term:'',group:0,facets:true})).pages,undefined)
     assert.equal(counts.length,countBefore)
     assert.deepEqual((await grid.getProductPage(query,{page:2,term:'',group:0,facets:true})).rows,[])

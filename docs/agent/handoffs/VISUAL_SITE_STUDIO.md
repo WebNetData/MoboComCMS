@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Load more and infinite scroll — 2026-12-29
+
+Choose either option under Page navigation in a paged Journal or Products
+block. Manual loading focuses new cards for keyboard users. Infinite scroll
+uses forward scrolling near the controls, with pause, resume and manual
+fallback. The visitor can return to fewer results. Changing search or
+category starts at the first group. Grid, Masonry and Carousel use the
+same approved result set. Carousel opens at the newly loaded group.
+
+Server links retain the current filters and page. The existing query
+recomputes the public selection, limits each set to 48 cards plus one
+lookahead row and offers an explicit next set. Earlier sets remain
+reachable. Live changes to ordering or publication can change results.
+The two bundled card templates now use repeatable style selectors.
+Rollback by selecting Previous and next. No migration, permissions
+change, new API, automatic publication or change to existing defaults.
+
+Passed 29 interactive tests including a regression for selectors across
+fresh module loads. Connected visual-studio and builder-history passed.
+PostgreSQL checked both sources with 52 matches across a 48+4 boundary,
+zero duplicate ids, no count queries for incremental loading, filters,
+exclusions and disabled Shop. TypeScript and architecture checks passed.
+React Doctor analyzed nine React files without skips or errors, with 13
+warnings including complexity, labels and index keys. Source parity across
+6,342 files differed only in the generated tsconfig.json.
+
+Authenticated Chromium on mobocom-app:3000 exercised saving both modes,
+the editor canvas, initial server markup, local and server loading,
+keyboard focus, carousel position, restoring a server URL, empty search
+and reset, a partial final group, collapsing results, automatic loading,
+pause, manual loading while paused and resume. At 390 and 1440 pixels
+the controls had no overflow or scoped axe violations. The disposable
+fixture was removed. Local receipt `var/studio-grid-more-browser.json`.
+The 48-card boundary was exercised in PostgreSQL and domain tests.
+Other browser engines and network failure injection remain unverified.
+
 ## Journal and Shop card layouts — 2026-12-29
 
 Use List presentation on a posts or products block. Grid is the existing

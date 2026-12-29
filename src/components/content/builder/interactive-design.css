@@ -54,6 +54,10 @@
 .bri-page .bri-choice :is(input,select){flex:1 1 11rem;min-inline-size:0;max-inline-size:100%}
 .bri-page .bri-caption{justify-content:center;gap:1rem;margin-block-start:1.2rem}
 .bri-page .bri-caption button{min-block-size:44px}
+.bri-caption.br-grid-more { justify-content: center; gap: .75rem; }
+.br-grid-more > [role="status"] { font-variant-numeric: tabular-nums; }
+.br-grid-more > .btn { max-inline-size: 100%; white-space: normal; }
+.br-grid-more > .btn[aria-disabled="true"] { cursor: progress; }
 .bri-page[aria-busy=true]{cursor:progress}
 .bri-page :is(.br-products,.br-posts){grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
 .br-widget.br-grid-custom :is(.br-posts,.br-products){

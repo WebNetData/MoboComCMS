@@ -225,6 +225,9 @@ test('loop templates allow a visible linked title but never execute embedded wid
   const { BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates')
   const cards = BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-'))
   assert.equal(cards.length,2)
+  const fresh = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')
+  assert.deepEqual(fresh.BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-')),cards,
+    'server render and subsequent navigation must agree on bundled card style selectors')
   for(const entry of cards) assert.equal(isLoopTemplate(validateBuilderDoc(entry.doc)),true)
   const title = w('dynamic-value',{field:'title'})
   const saved = blocks => doc([sec([col(blocks)])])
@@ -430,6 +433,27 @@ test('feed layouts keep query, card and grid choices separate from presentation'
     const updated=resolveQuery(linked,{...query,values:{...query.values,limit:'8'}})
     assert.deepEqual([updated.props.columnsD,updated.props.cardId,updated.props.alternateWidth,updated.props.limit,
       updated.props.presentation,updated.props.slidePager],['4','t-card','wide','8','grid','dots'])
+  }
+})
+
+test('progressive lists bound server windows, preserve offsets and keep navigation local to the widget', () => {
+  const { gridWindow, MAX_APPEND_CARDS, appendsCards }=load('src/modules/site/domain/builder-grid')
+  const { readFeedQuery }=load('src/modules/site/domain/builder')
+  for(const size of [1,2,3,4,5,6,8,12]) for(const page of [1,2,4,5,6,7,17,9999,10000]){
+    const w=gridWindow(page,size,true)
+    assert(w.capacity<=MAX_APPEND_CARDS)
+    assert.equal(w.offset+w.capacity,page*size)
+    assert.equal(w.start+size,w.capacity)
+    assert.equal(w.first,1+w.offset/size)
+    assert.equal(w.boundary,w.capacity+size>MAX_APPEND_CARDS)
+    assert.equal(gridWindow(page,size,false).capacity,size)
+  }
+  assert.deepEqual(gridWindow(Infinity,500,true),gridWindow(10000,12,true))
+  for(const type of ['posts','products']) for(const paginationStyle of ['more','infinite']){
+    const [block]=doc([sec([col([w(type,{paginationStyle})])])]).sections[0].columns[0].widgets
+    assert.equal(block.props.paginationStyle,paginationStyle)
+    assert(appendsCards(block.props.paginationStyle))
+    assert.equal(readFeedQuery(type,block.props,true).paginationStyle,undefined)
   }
 })
 

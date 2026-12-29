@@ -150,8 +150,9 @@ const gridFields: Field[] = [
   { key: 'paginationStyle', en: 'Page navigation', fa: 'نمایش صفحه‌بندی', kind: 'select', options: [
     { value: 'arrows', en: 'Previous and next', fa: 'قبلی و بعدی' },
     { value: 'numbers', en: 'Page numbers and jump', fa: 'شماره‌ها و پرش به صفحه' },
-  ], hint: ['Applies to this block only. Lists with more than seven pages include a page number field.',
-    'فقط برای همین بلوک است. در فهرست‌های بیش از هفت صفحه، امکان وارد کردن شمارهٔ صفحه هم دارید.'] },
+    { value: 'more', en: 'Load more', fa: 'بارگیری بیشتر' },
+    { value: 'infinite', en: 'Infinite scroll', fa: 'پیمایش بی‌پایان' },
+  ] },
   { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
     { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
   ] },
@@ -852,7 +853,16 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
       ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} feed={feed} />
       : null
     const value = field.key === 'presentation' ? presentation : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
-    const hint = field.hint ? <small className="muted text-sm">{L(field.hint[0], field.hint[1])}</small> : null
+    let hintText = field.hint
+    if (field.key === 'paginationStyle' && value === 'numbers') hintText = [
+      'Lists with more than seven pages include a page number field.',
+      'در فهرست‌های بیش از هفت صفحه، می‌توانید شمارهٔ صفحه را هم وارد کنید.',
+    ]
+    if (field.key === 'paginationStyle' && value === 'infinite') hintText = [
+      'More results load near the end of the list. Visitors can pause automatic loading and use the Load more button.',
+      'نزدیک انتهای فهرست، نتایج بیشتری بارگیری می‌شود. بازدیدکنندگان می‌توانند بارگیری خودکار را متوقف کنند و از دکمهٔ «بارگیری بیشتر» استفاده کنند.',
+    ]
+    const hint = hintText ? <small className="muted text-sm">{L(hintText[0], hintText[1])}</small> : null
     if (field.kind === 'toggle') return <label className="bld-switch bld-field" key={field.key}>
       <input type="checkbox" checked={value === '1'} onChange={(event) => onProp(field.key, event.target.checked ? '1' : '')} />
       <span>{L(field.en, field.fa)}</span>

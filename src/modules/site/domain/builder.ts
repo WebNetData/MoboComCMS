@@ -195,7 +195,7 @@ const FEED_CONTROLS = {
   presentation: { enum: ['grid', 'slides', 'masonry'] },
   ...deckFields,
   paging: { enum: ['local', 'server'] },
-  paginationStyle: { enum: ['arrows', 'numbers'] },
+  paginationStyle: { enum: ['arrows', 'numbers', 'more', 'infinite'] },
   cardId: TEXT(80),
   alternateCardId: TEXT(80),
   alternateEvery: { enum: ['first', '2', '3', '4', '5', '6'] },
