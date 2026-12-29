@@ -25,6 +25,6 @@ export default async function ForumCategoryPage({ params, searchParams }: Props)
   const category = (await visibleCategories(GUEST)).find(c => c.slug === slug)
   return <>
     {category && <CollectionPageMarkup path={`/forum/c/${slug}`} name={category.title} description={category.description} />}
-    <TopicListPage categorySlug={slug} filter={(filter as TopicFilter) || 'latest'} period={period as TopPeriod | undefined} page={Number(page) || 1} />
+    <TopicListPage categorySlug={slug} publicScopeId={category?.id} filter={(filter as TopicFilter) || 'latest'} period={period as TopPeriod | undefined} page={Number(page) || 1} />
   </>
 }

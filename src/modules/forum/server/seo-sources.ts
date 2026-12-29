@@ -65,15 +65,30 @@ async function publicTagScope() {
   return { threads: { some: { thread: listedTopicsInCategories(categories.map(row => row.id)) } } }
 }
 
-export const isPublicForumSeoTag = cache(async (name: string) => Boolean(await db.forumTag.findFirst({
-  where: { ...(await publicTagScope()), name }, select: { id: true },
-})))
+export const publicForumTagId = cache(async (name: string) => {
+  const row = await db.forumTag.findFirst({
+    where: { ...(await publicTagScope()), name }, select: { id: true },
+  })
+  return row?.id
+})
 
-export async function publicForumTagSitemapRows(after: number, take: number) {
-  const rows = await db.forumTag.findMany({
-    where: { ...(await publicTagScope()), id: { gt: after } },
+export const isPublicForumSeoTag = async (name: string) => !!await publicForumTagId(name)
+
+export async function publicForumTagRows(after: number, take: number, filter?: {
+  ids?: number[]; exclude?: number[]; query?: string
+}) {
+  return db.forumTag.findMany({
+    where: {
+      ...(await publicTagScope()),
+      id: { gt: after, in: filter?.ids, notIn: filter?.exclude },
+      ...(filter?.query && { name: { contains: filter.query } }),
+    },
     select: { id: true, name: true }, orderBy: { id: 'asc' }, take,
   })
+}
+
+export async function publicForumTagSitemapRows(after: number, take: number) {
+  const rows = await publicForumTagRows(after, take)
   return rows.map(({ id, name }) => ({ id, path: `/forum/tag/${encodeURIComponent(name)}` }))
 }
 

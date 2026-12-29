@@ -4,7 +4,7 @@ import TopicListPage from '@/components/forum/TopicListPage'
 import type { TopPeriod, TopicFilter } from '@/modules/forum/server/forum'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { notFound } from 'next/navigation'
-import { isPublicForumSeoTag } from '@/modules/forum/server/seo-sources'
+import { isPublicForumSeoTag, publicForumTagId } from '@/modules/forum/server/seo-sources'
 import CollectionPageMarkup from '@/components/site/CollectionPageMarkup'
 
 export const dynamic = 'force-dynamic'
@@ -34,9 +34,10 @@ export default async function ForumTagPage({ params, searchParams }: Props) {
   const [{ tag: value }, query] = await Promise.all([params, searchParams])
   const tag = parseTag(value)
   if (!tag) notFound()
-  const indexable = !Object.keys(query).length && await isPublicForumSeoTag(tag)
+  const publicScopeId = await publicForumTagId(tag)
+  const indexable = !Object.keys(query).length && !!publicScopeId
   return <>
     {indexable && <CollectionPageMarkup path={`/forum/tag/${encodeURIComponent(tag)}`} name={`#${tag} — تالار گفتمان`} />}
-    <TopicListPage tag={tag} filter={(query.filter as TopicFilter) || 'latest'} period={query.period as TopPeriod | undefined} page={Number(query.page) || 1} />
+    <TopicListPage tag={tag} publicScopeId={publicScopeId} filter={(query.filter as TopicFilter) || 'latest'} period={query.period as TopPeriod | undefined} page={Number(query.page) || 1} />
   </>
 }

@@ -1,3 +1,4 @@
+import TopicListPage from '@/components/forum/TopicListPage'
 import ForumLayout from '@/app/forum/layout'
 import UsersPage from '@/app/forum/users/BrowseView'
 import ForumCategoriesPage from '@/app/forum/categories/BrowseView'
@@ -24,10 +25,11 @@ import { isForumBrowse, type BrowseSurface } from '@/modules/site/domain/builder
 import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 
 /** Route to the same owner as the public page. Visitor parameters cannot select a template. */
-export default function BrowsePreview({ surface, preview, q }: {
+export default function BrowsePreview({ surface, preview, q, sample }: {
   surface: BrowseSurface
   preview: BuilderPreview
   q?: string
+  sample?: string
 }) {
   const search = { preview, searchParams: Promise.resolve({ q }) }
   const defaults = { preview, searchParams: Promise.resolve({}) }
@@ -42,6 +44,8 @@ export default function BrowsePreview({ surface, preview, q }: {
       'browse-forum-activity': () => <ForumActivityPage {...defaults} />,
       'browse-forum-groups': () => <GroupsPage preview={preview} />,
       'browse-forum-staff': () => <ForumStaffPage preview={preview} />,
+      'browse-forum-category': () => sample && <TopicListPage categorySlug={sample} preview={preview} />,
+      'browse-forum-tag': () => sample && <TopicListPage tag={sample} preview={preview} />,
       'browse-forum-latest': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'latest' })} />,
       'browse-forum-top': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'top' })} />,
       'browse-forum-unanswered': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'unanswered' })} />,

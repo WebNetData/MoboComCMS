@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
-import { isBrowseSurface, isForumBrowse } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, isForumBrowse, isForumScope } from '@/modules/site/domain/builder-surfaces'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -47,6 +47,8 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
+  if (target.surface === 'browse-forum-category') return 'این طرح برای فهرست موضوع‌های هر دسته و زیرانجمن است. با انتخاب یک دستهٔ عمومی در پیش‌نمایش، جای عنوان، زیرانجمن‌ها و فهرست را در بلوک «محتوای اصلی همین بخش» ببینید.'
+  if (target.surface === 'browse-forum-tag') return 'این طرح برای صفحهٔ هر برچسب انجمن است. در پیش‌نمایش یک برچسب عمومی انتخاب کنید. فهرست موضوع‌ها و فیلترهای آن در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
   if (isForumBrowse(target.surface)) return 'با بلوک «محتوای اصلی همین بخش» جای فهرست و ابزارهای آن را در صفحه تعیین کنید. هر بازدیدکننده فقط محتوایی را می‌بیند که به آن دسترسی دارد.'
   if (isBrowseSurface(target.surface)) return 'چیدمان این صفحهٔ مرور را مستقل از سایر صفحه‌های رسانه طراحی کنید. بلوک «محتوای اصلی همین بخش» جای نتایج، فیلترها و صفحه‌بندی همین فهرست را مشخص می‌کند.'
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
@@ -66,7 +68,8 @@ function DestinationPicker({ id, destinations, disabled, onSelect }: {
   const groups = destinationGroups.map(group => ({
     label: group.label,
     items: DESIGN_DESTINATIONS.filter(target => allowed.has(target.id) && group.matches(target)
-      && matchesDiscovery(terms, target.name, target.href, group.label)),
+      && matchesDiscovery(terms, target.name, target.surface === 'browse-forum-category' ? '/forum/c/' :
+        target.surface === 'browse-forum-tag' ? '/forum/tag/' : target.href, group.label)),
   })).filter(group => group.items.length)
   const results = groups.flatMap(group => group.items)
   const current = DESIGN_DESTINATIONS.find(target => target.id === id)
@@ -206,7 +209,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
             data-design-archive-preview="blog">مشاهدهٔ بایگانی مجله</Link>}
           {target.archiveTarget !== 'blog' && <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer"
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
-        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
+        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isForumScope(target.surface)
+          ? target.surface === 'browse-forum-category' ? 'فهرست دسته‌های انجمن' : 'آخرین موضوع‌های انجمن'
+          : (singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         {target.surface === 'content-page' && <Link className="btn btn-ghost" href="/admin/pages">مدیریت صفحه‌ها</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>

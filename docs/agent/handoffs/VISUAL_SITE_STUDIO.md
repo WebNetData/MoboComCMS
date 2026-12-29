@@ -1,5 +1,75 @@
 # Visual site studio — 2026-11-07
 
+## Individual Forum category and tag overrides — 2026-12-30
+
+Open **قالب‌ساز → شرط نمایش** for a separate category or tag template.
+Change the general rule to **یک دسته** or **یک برچسب** and choose a public
+match by name. The rule tester accepts the same selection. Explicit
+matches take precedence over the general design. Exclusions keep their
+existing precedence. The public route supplies the stable ID after
+checking public visibility. Forum access checks and personal feeds remain
+with the original owner. Other browse surfaces still reject item rules.
+
+The picker searches up to 40 results at a time, independently of the
+preview sample window. Manager cards resolve up to 200 referenced IDs per
+scope to public names and fall back to IDs. Template search includes those
+names. Public choices are rechecked on rule changes and activation.
+
+- Both focused destination tests and the connected site-identity-homepages
+  PostgreSQL check passed. Covered forbidden publication, general and
+  item-specific selection with lower numeric priority, clearing the
+  general template, restoring it and disabling the override, excluded
+  previews, invalid and stale public targets, and public label removal.
+- Authenticated Chromium on mobocom-app:3000 checked private drafts against
+  15 categories and eight tags. Search, empty results, selection retention,
+  saving and reopening, label chips, template lookup, rule tester selection
+  and reset, matched and mismatched previews passed. No overflow in the
+  rules dialog at 1440 for categories or 390 for tags. Scoped axe passed
+  on the dialog and probe picker. Temporary fixtures were removed.
+  Local receipt var/studio-forum-exact-browser.json.
+- TypeScript and architecture passed. React Doctor completed six files with
+  zero errors and 13 warnings including complexity and dialog handling.
+  Only the existing tsconfig.json differed among 6425 checked runtime files.
+
+No live activation on the shared site, physical devices or other browsers
+tested. No migration. Unpublish the override to use the general design.
+Export scoped templates before reverting the code. Older versions cannot
+read item-specific rules on listing templates.
+
+## Separate Forum category and tag designs — 2026-12-30
+
+**طرح صفحهٔ اول** now offers 60 permission-filtered destinations in total.
+Search for `/forum/c/` and `/forum/tag/` to set different defaults for
+category and tag pages. The category directory and global topic lists keep
+their own defaults. The selected sample updates the preview and page link.
+Dynamic title and URL use the actual Forum scope. The Forum owner still
+resolves access, topics, subforums and controls before applying a template.
+Personal filters keep the native view.
+
+- Two focused destination tests passed. The connected site-identity-homepages
+  PostgreSQL check covered both defaults, denial without forum.moderate,
+  cross-scope mismatch, fallback and clearing without losing stored designs.
+  It excluded VIP-only and unlisted samples and rejected stale selections
+  after the category became private. TypeScript and architecture passed.
+  React Doctor reviewed five components with zero errors and 15 warnings
+  including component complexity and effect handling. Only the existing
+  runtime tsconfig.json differed among 6424 files checked.
+- Authenticated Chromium on mobocom-app:3000 found 15 public categories and
+  eight public tags. Two private drafts rendered with native titles and
+  filter links at 1440 and 390 px respectively without horizontal overflow.
+  Invalid samples kept an editable canvas. Public-route requests retained
+  the native design. Changing and resetting the tag sample updated both
+  the embedded preview and path. The private link carried the sample.
+  Destination and sample controls passed scoped axe checks. Fixtures removed.
+  Local receipt var/studio-forum-scoped-browser.json.
+- One earlier run logged a React mount warning during development reloads.
+  With routes warmed and hot reload isolated, the final run had no runtime
+  errors or repeated warning. Root cause unconfirmed. Images were blocked
+  by the fixture. No physical device test or public activation in the shared
+  local site. The sample list is limited to 40 per scope. Individual overrides
+  remain open. No schema change. Clear either default to restore native layout
+  and export templates before reverting to an editor without these surfaces.
+
 ## Responsive masks for layers and images — 2026-12-30
 
 Choose **ماسک** on a background layer, image or dynamic cover. Nine presets,

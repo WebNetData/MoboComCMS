@@ -59,7 +59,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 60 destinations. Nine landings, fourteen media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. | Masks on additional media surfaces, embedded video providers and verification on physical devices. |
@@ -86,10 +86,41 @@ directory or a topic list (latest, top, unanswered or solved). Each layout
 keeps the Forum navigation and sidebar outside the editable body. The
 owner loads only the results and controls the current viewer may use.
 Sample searches are available for members and Forum search. The latest
-list also serves the paged legacy URL. Category and tag lists, member-only
-feeds, private messages and moderation tools keep their own handling.
+list also serves the paged legacy URL. Member-only feeds, private messages
+and moderation tools keep their own handling.
 Publishing and clearing defaults require Forum moderation access alongside
 the design manager permissions. Clearing keeps the stored design.
+
+Search for `/forum/c/` or `/forum/tag/` to design all category pages or all
+tag pages separately. The category index has its own existing default.
+Select a public sample in the live editor. The picker offers up to 40
+guest-visible categories or 40 tags on listed, visible topics in guest
+categories. Changing the sample changes the preview and the page link.
+It does not change which pages use the template. An unavailable sample
+keeps the design editable without substituting another list. Dynamic title
+and URL fields come from the current category or tag. The public latest,
+top, unanswered and solved filters share the same scoped design. Personal
+feeds use their native view.
+
+### Override the layout of a single Forum category or tag
+
+Keep the default template. In **قالب‌ساز** create a second template for
+the same Forum surface. In **شرط نمایش** change the general rule to
+**یک دسته** or **یک برچسب**, search by title, category slug or tag name
+and select a public result. Do not leave an extra general include unless
+you want this template to cover the remaining items too. Save the rule
+and preview the draft. The chosen category does not include subforum pages.
+Explicit includes remain available in preview beyond the first 40 records.
+
+The most specific match wins. Exclusions remove a template from consideration
+for the selected item. Equal matches use priority and then update time.
+Use **آزمون قواعد نمایش** to compare published matches against the general
+default. Unpublish the override to use the general layout again. Removing a
+default keeps the overrides. Public labels on template cards support search
+and are limited to the first 200 referenced IDs per scope. Other cards show
+the stored ID. The rule picker can still search for those items by name.
+Saved rules keep stable IDs when labels change. Nonpublic items are absent
+from the picker and do not activate an item-specific design.
 
 Under **صفحه‌های مرور رسانه** choose a design for the complete Cinema
 catalogue, movies, series, games, music or software. Cinema uses the exact

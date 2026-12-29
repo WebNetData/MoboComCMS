@@ -38,6 +38,8 @@ test('media and forum listings inherit their own section and reject item conditi
   'browse-forum-activity':'/forum/activity',
   'browse-forum-groups':'/forum/g',
   'browse-forum-staff':'/forum/staff',
+  'browse-forum-category':'/forum/categories',
+  'browse-forum-tag':'/forum/latest',
   'browse-forum-latest':'/forum/latest',
   'browse-forum-top':'/forum/top',
   'browse-forum-unanswered':'/forum/unanswered',
@@ -50,7 +52,9 @@ test('media and forum listings inherit their own section and reject item conditi
   assert.deepEqual(destinationPermissions(target),[section==='forum'?'forum.moderate':section+'.manage'])
   assert.deepEqual(target.modules,[section])
   assert.equal(target.href,directories[surface]??'/'+section+'/browse'+(kind?'?kind='+kind:''))
-  assert.throws(()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]}),/قالب فهرست/)
+  const exact=()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]})
+  if(surface==='browse-forum-category'||surface==='browse-forum-tag')assert.equal(exact().conditions[0].target,'entry:7')
+  else assert.throws(exact,/قالب فهرست/)
  }
  const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)
  const widgets=design.sections[0].columns[0].widgets

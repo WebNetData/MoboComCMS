@@ -24,6 +24,9 @@ export const BROWSE_PAGES = {
   'browse-forum-activity': { section: 'forum', href: '/forum/activity', searchable: false },
   'browse-forum-groups': { section: 'forum', href: '/forum/g', searchable: false },
   'browse-forum-staff': { section: 'forum', href: '/forum/staff', searchable: false },
+  // A directory link remains useful even when no public sample exists.
+  'browse-forum-category': { section: 'forum', href: '/forum/categories', searchable: false },
+  'browse-forum-tag': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-latest': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-top': { section: 'forum', href: '/forum/top', searchable: false },
   'browse-forum-unanswered': { section: 'forum', href: '/forum/unanswered', searchable: false },
@@ -36,6 +39,11 @@ export const isBrowseSurface = (value: unknown): value is BrowseSurface =>
 
 export function isForumBrowse(value: unknown): value is Extract<BrowseSurface, `browse-forum-${string}`> {
   return isBrowseSurface(value) && BROWSE_PAGES[value].section === 'forum'
+}
+
+export type ForumScope = 'browse-forum-category' | 'browse-forum-tag'
+export function isForumScope(value: unknown): value is ForumScope {
+  return value === 'browse-forum-category' || value === 'browse-forum-tag'
 }
 
 export function cinemaBrowseSurface(kind?: string) {
@@ -112,6 +120,8 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-forum-activity': 'فعالیت‌های انجمن',
   'browse-forum-groups': 'گروه‌های کاربری انجمن',
   'browse-forum-staff': 'تیم انجمن',
+  'browse-forum-category': 'موضوع‌های هر دستهٔ انجمن',
+  'browse-forum-tag': 'موضوع‌های هر برچسب انجمن',
   'browse-forum-latest': 'همهٔ موضوع‌ها',
   'browse-forum-top': 'برترین موضوع‌ها',
   'browse-forum-unanswered': 'موضوع‌های بی‌پاسخ',

@@ -7,8 +7,8 @@ import { BROWSE_PAGES, isBrowseSurface, type BrowseSurface, hasDashboardContent,
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
 
-export function browseDesign(surface: BrowseSurface, title: string, preview?: BuilderPreview) {
-  return { surface, entryId: 0, preview, values: { title, url: BROWSE_PAGES[surface].href } }
+export function browseDesign(surface: BrowseSurface, title: string, preview?: BuilderPreview, url: string = BROWSE_PAGES[surface].href, entryId = 0) {
+  return { surface, entryId, preview, values: { title, url } }
 }
 
 export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: number, preview?: BuilderPreview): Promise<ResolvedTemplate | null> {

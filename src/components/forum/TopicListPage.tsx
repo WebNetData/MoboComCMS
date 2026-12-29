@@ -23,7 +23,7 @@ const TITLES: Record<TopicFilter, string> = { latest: 'آخرین موضوع‌�
 const EMPTY: Partial<Record<TopicFilter, string>> = { unread: 'همه‌چیز را خوانده‌اید 🎉', new: 'موضوع تازه‌ای برای شما نیست.', bookmarks: 'هنوز پیامی نشان نکرده‌اید. روی 🔖 زیر هر پیام بزنید.', mine: 'هنوز موضوع یا پاسخی ننوشته‌اید.', unanswered: 'همهٔ موضوع‌ها پاسخ گرفته‌اند.' }
 
 /** Shared page for every topic list: global filters, a category, or a tag. */
-export default async function TopicListPage({ filter = 'latest', categorySlug, tag, period, page, preview }: { filter?: TopicFilter; categorySlug?: string; tag?: string; period?: TopPeriod; page?: number; preview?: BuilderPreview }) {
+export default async function TopicListPage({ filter = 'latest', categorySlug, tag, publicScopeId, period, page, preview }: { filter?: TopicFilter; categorySlug?: string; tag?: string; publicScopeId?: number; period?: TopPeriod; page?: number; preview?: BuilderPreview }) {
   const viewer = await getForumViewer()
   const data = await topicList({ viewer, filter, categorySlug, tag, period, page })
   if (!data) notFound()
@@ -46,10 +46,15 @@ export default async function TopicListPage({ filter = 'latest', categorySlug, t
   // A forum is sized with its subforums, as the board index sizes it.
   const family = category ? categoryFamily(data.categories, category.id).map((id) => data.categories.find((c) => c.id === id)!) : []
   const topics = family.reduce((sum, row) => sum + row.threadCount, 0), posts = family.reduce((sum, row) => sum + row.postCount, 0)
-  // Keep member-only feeds and scoped category/tag views outside global designs.
-  const listing = !categorySlug && !tag && filter === data.filter &&
-    (filter === 'latest' || filter === 'top' || filter === 'unanswered' || filter === 'solved')
-    ? browseDesign(`browse-forum-${filter}`, TITLES[filter], preview) : undefined
+  // Resolve the scope only after the Forum owner has authorized this view.
+  // Personal feeds and unknown filters never inherit the public listing.
+  const listing = (() => {
+    if (filter !== data.filter ||
+      (filter !== 'latest' && filter !== 'top' && filter !== 'unanswered' && filter !== 'solved')) return
+    if (category) return browseDesign('browse-forum-category', category.title, preview, base, publicScopeId === category.id ? category.id : 0)
+    if (tag) return browseDesign('browse-forum-tag', '#' + tag, preview, base, publicScopeId)
+    return browseDesign(`browse-forum-${filter}`, TITLES[filter], preview)
+  })()
   const navKey: ForumNavKey = category || tag ? '' : (data.filter === 'new' ? 'new' : data.filter)
   const newTopicHref = `/forum/new${category ? `?category=${category.slug}` : ''}`
   const level = category && signedIn ? (await categoryLevels(viewer.userId)).get(category.id) || 'NORMAL' : 'NORMAL'
