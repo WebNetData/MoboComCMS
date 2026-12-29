@@ -1,7 +1,9 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
-import LibraryPicker from '@/components/media/LibraryPicker'
+import { useRef, useState } from 'react'
+import MaskFields from './MaskFields'
+import BackgroundSlides from './BackgroundSlides'
+import { ImageSource, PositionPicker, VideoFields } from './BackgroundMedia'
 import { safeSrc } from '@/modules/site/domain/builder'
 import { BACKGROUND_DEVICES, BLEND_MODES, MAX_BACKGROUNDS, layerImage, type BackgroundLayer, type PictureLayer } from '@/modules/site/domain/builder-backgrounds'
 import { gradientCss, readGradient } from '@/modules/site/domain/builder-gradient'
@@ -12,10 +14,14 @@ import GradientFields from './GradientFields'
 import './background-layers.css'
 
 type L = (en: string, fa: string) => string
-type Props = { value?: BackgroundLayer[]; onChange: (layers: BackgroundLayer[] | undefined, history: boolean) => void; L: L }
+type Props = {
+  value?: BackgroundLayer[]
+  onChange: (layers: BackgroundLayer[] | undefined, history: boolean, tone?: 'dark' | 'light') => void
+  L: L
+}
 type Update = (next: BackgroundLayer, history?: boolean) => void
-const types = ['solid', 'gradient', 'image'] as const
-const names = { solid: ['Colour', 'رنگ'], gradient: ['Gradient', 'گرادیان'], image: ['Image', 'تصویر'] } satisfies Record<BackgroundLayer['kind'], [string, string]>
+const types = ['solid', 'gradient', 'image', 'video', 'slideshow'] as const
+const names = { solid: ['Colour', 'رنگ'], gradient: ['Gradient', 'گرادیان'], image: ['Image', 'تصویر'], video: ['Video', 'ویدیو'], slideshow: ['Slideshow', 'اسلایدشو'] } satisfies Record<BackgroundLayer['kind'], [string, string]>
 const devices = { all: ['All devices', 'همهٔ دستگاه‌ها'], wide: ['Desktop and tablet', 'دسکتاپ و تبلت'], phone: ['Phone', 'موبایل'], hidden: ['Hidden', 'مخفی'] } satisfies Record<BackgroundLayer['device'], [string, string]>
 const blends = {
   normal: ['Normal', 'عادی'], multiply: ['Multiply', 'ضرب'], screen: ['Screen', 'اسکرین'], overlay: ['Overlay', 'هم‌پوشانی'],
@@ -25,6 +31,9 @@ const blends = {
 
 function newLayer(kind: BackgroundLayer['kind']): BackgroundLayer {
   const base = { id: 'bg-' + crypto.randomUUID(), blend: 'normal', device: 'all', opacity: 50 } as const
+  if (kind === 'slideshow') return { ...base, kind, opacity: 100, slides: [], autoplay: true, loop: true,
+    shuffle: false, seconds: 5, duration: 600, zoom: 'none', transition: 'fade' }
+  if (kind === 'video') return { ...base, kind, src: '', poster: '', fit: 'cover', opacity: 100, x: 50, y: 50, autoplay: true, loop: true }
   if (kind === 'image') return { ...base, kind, src: '', fit: 'cover', opacity: 100, x: 50, y: 50 }
   if (kind === 'solid') return { ...base, kind, bg: '#102438' }
   return { ...base, kind, bg: '#2152b6', bg2: '#46c4b3', bgAngle: 135 }
@@ -35,54 +44,6 @@ function Percent({ label, value, name, change }: { label: string; name: string; 
     <input type="range" data-layer-range={name} dir="ltr" min={0} max={100} value={value}
       onChange={event => change(event.currentTarget.valueAsNumber)} />
   </label>
-}
-
-function ImageSource({ value, change, phone, L }: { value: string; change: (src: string) => void; phone?: boolean; L: L }) {
-  const error = useId()
-  const [draft, setDraft] = useState<string | null>(null)
-  const [invalid, setInvalid] = useState(false)
-  function cancel() { setDraft(null); setInvalid(false) }
-  function choose(next: string) {
-    const src = next.trim()
-    if (src && !layerImage(src, safeSrc)) { setInvalid(true); return }
-    cancel()
-    if (src !== value) change(src)
-  }
-  return <>
-    <label className="bld-field"><span>{phone ? L('Phone image (optional)', 'تصویر موبایل (اختیاری)') : L('Image URL', 'نشانی تصویر')}</span>
-      <input dir="ltr" type="text" maxLength={2048} className="input" data-layer-image={phone ? 'phone' : 'main'} placeholder="/images/…"
-        aria-invalid={invalid || undefined} aria-describedby={invalid ? error : undefined} value={draft ?? value}
-        onChange={e => { setDraft(e.currentTarget.value); setInvalid(false) }}
-        onBlur={() => { if (draft !== null) choose(draft) }}
-        onKeyDown={event => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'Enter') { event.preventDefault(); choose(event.currentTarget.value) }
-          if (event.key === 'Escape' && draft !== null) { event.stopPropagation(); event.preventDefault(); cancel() }
-        }} />
-    </label>
-    {invalid && <p role="alert" id={error}>{L('Use a site path or an HTTPS image URL. The previous image is unchanged.',
-      'مسیر داخلی یا نشانی HTTPS تصویر را وارد کنید. تصویر قبلی حفظ شد.')}</p>}
-    <LibraryPicker kind="image" onSelect={asset => choose(asset.url)} />
-  </>
-}
-
-type Point = { x: number; y: number }
-function PositionPicker({ src, point, change, L }: { src: string; point: Point; change: (p: Point) => void; L: L }) {
-  const url = layerImage(src, safeSrc)
-  if (!url) return null
-  return <div className="bld-focus-picker">
-    <span>{L('Choose a point on the photo or use the sliders.', 'روی تصویر نقطه‌ای انتخاب کنید یا نوارها را تغییر دهید.')}</span>
-    <button type="button" aria-label={L('Select image position. Enter centres it.', 'انتخاب موقعیت تصویر. کلید ورود آن را وسط می‌گذارد.')}
-      onClick={event => {
-        if (!event.detail) return change({ x: 50, y: 50 })
-        const box = event.currentTarget.getBoundingClientRect()
-        const percent = (n: number) => Math.max(0, Math.min(100, Math.round(n * 100)))
-        if (box.width && box.height) change({ x: percent((event.clientX - box.left) / box.width), y: percent((event.clientY - box.top) / box.height) })
-      }}>
-      <img src={url} alt="" draggable={false} loading="lazy" />
-      <span aria-hidden="true" style={{ left: point.x + '%', top: point.y + '%' }} />
-    </button>
-  </div>
 }
 
 type Tile = NonNullable<PictureLayer['pattern']>
@@ -148,6 +109,8 @@ function Picture({ layer, update, L }: { layer: PictureLayer; update: Update; L:
 
 function Fill({ layer, update, L }: { layer: BackgroundLayer; update: Update; L: L }) {
   const kit = useKit()
+  if (layer.kind === 'slideshow') return <BackgroundSlides layer={layer} change={update} L={L} />
+  if (layer.kind === 'video') return <VideoFields layer={layer} L={L} change={update} />
   if (layer.kind === 'image') return <Picture layer={layer} update={update} L={L} />
   return <>
     <Colour label={L('Colour', 'رنگ')} L={L} value={layer.bg} clearable={false}
@@ -185,15 +148,17 @@ function LayerSettings({ layer, update, L }: { layer: BackgroundLayer; update: U
       {L('Change opacity on hover', 'تغییر کدری با رفتن نشانگر روی بخش')}</label>
     {layer.hover !== undefined && <Percent label={L('Hover opacity', 'کدری زیر نشانگر')} name="hover" value={layer.hover}
       change={hover => update({ ...layer, hover }, false)} />}
+    <MaskFields key={layer.id} value={layer.mask} L={L} onChange={(mask, history) => update({ ...layer, mask }, history)} />
     <Fill layer={layer} update={update} L={L} />
   </div>
 }
 
 function LayerSwatch({ layer }: { layer: BackgroundLayer }) {
   const kit = useKit()
-  if (layer.kind === 'image') {
+  if (layer.kind === 'image' || layer.kind === 'video' || layer.kind === 'slideshow') {
     // A hidden external asset must not make a request just to draw its row.
-    const src = layerImage((layer.device === 'phone' && layer.phone?.src) || layer.src || layer.phone?.src, safeSrc)
+    const src = layerImage(layer.kind === 'slideshow' ? layer.slides.find(slide => slide.src)?.src : layer.kind === 'video' ? layer.poster :
+      (layer.device === 'phone' && layer.phone?.src) || layer.src || layer.phone?.src, safeSrc)
     return src.startsWith('/') && layer.device !== 'hidden'
       ? <img className="bld-layer-swatch" loading="lazy" src={src} alt="" />
       : null
@@ -212,6 +177,8 @@ export default function BackgroundLayers({ value = [], onChange, L }: Props) {
   const active = value.find(item => item.id === selected) ?? value[0]
   const index = value.indexOf(active)
   const full = value.length >= MAX_BACKGROUNDS
+  const unavailable = (kind: BackgroundLayer['kind']) => full ||
+    ((kind === 'video' || kind === 'slideshow') && value.some(entry => entry.kind === kind))
   function focus(id?: string) {
     setSelected(id ?? '')
     requestAnimationFrame(() => {
@@ -220,9 +187,17 @@ export default function BackgroundLayers({ value = [], onChange, L }: Props) {
     })
   }
   function add(next: BackgroundLayer) {
-    if (full) return
+    if (unavailable(next.kind)) return
     onChange([next, ...value], true)
     focus(next.id)
+  }
+  function contrast(tone: 'light' | 'dark') {
+    if (full) return
+    const base = newLayer('solid')
+    if (base.kind !== 'solid') return
+    const wash = { ...base, bg: tone === 'dark' ? '#0a1a2b' : '#f2f7fc', opacity: 70 }
+    onChange([wash, ...value], true, tone)
+    focus(wash.id)
   }
   function move(step: number) {
     const next = value.slice()
@@ -241,7 +216,7 @@ export default function BackgroundLayers({ value = [], onChange, L }: Props) {
     <p className="muted">{L('The first layer sits above the others. All layers appear behind content and dividers.',
       'اولین لایه بالاتر از بقیه است. همهٔ لایه‌ها پشت محتوا و جداکننده‌ها قرار می‌گیرند.')}</p>
     <div className="bld-background-actions">
-      {types.map(kind => <button type="button" className="btn btn-ghost btn-sm" key={kind} disabled={full}
+      {types.map(kind => <button type="button" className="btn btn-ghost btn-sm" key={kind} disabled={unavailable(kind)}
         data-add-background={kind} onClick={() => add(newLayer(kind))}>＋ {L(...names[kind])}</button>)}
     </div>
     {!!value.length && <ol>
@@ -257,10 +232,18 @@ export default function BackgroundLayers({ value = [], onChange, L }: Props) {
       <div className="bld-background-actions">
         <button className="btn btn-ghost btn-sm" type="button" data-layer-up="" disabled={!index} onClick={() => move(-1)}>{L('Move up', 'بالا')}</button>
         <button className="btn btn-ghost btn-sm" type="button" data-layer-down="" disabled={index === value.length - 1} onClick={() => move(1)}>{L('Move down', 'پایین')}</button>
-        <button className="btn btn-ghost btn-sm" type="button" data-layer-copy="" disabled={full}
+        <button className="btn btn-ghost btn-sm" type="button" data-layer-copy="" disabled={unavailable(active.kind)}
           onClick={() => add({ ...active, id: newLayer(active.kind).id })}>{L('Duplicate', 'تکثیر')}</button>
         <button className="btn btn-ghost btn-sm" type="button" data-layer-delete="" onClick={remove}>{L('Remove', 'حذف')}</button>
       </div>
+      {(active.kind === 'image' || active.kind === 'video' || active.kind === 'slideshow') && <div className="bld-media-contrast">
+        <p>{full ? L('Free one layer to add a contrast overlay.', 'برای افزودن پوشش، یک لایه خالی کنید.')
+          : L('Add a colour layer and set the section’s default text colour.', 'یک لایهٔ رنگی اضافه و رنگ پیش‌فرض متن این بخش را تنظیم کنید.')}</p>
+        <div className="bld-background-actions">
+          <button type="button" data-layer-contrast="dark" disabled={full} onClick={() => contrast('dark')}>{L('Light text', 'متن روشن')}</button>
+          <button type="button" data-layer-contrast="light" disabled={full} onClick={() => contrast('light')}>{L('Dark text', 'متن تیره')}</button>
+        </div>
+      </div>}
       <LayerSettings key={active.id} layer={active} L={L}
         update={(item, history = true) => onChange(value.map(entry => entry.id === item.id ? item : entry), history)} />
     </>}

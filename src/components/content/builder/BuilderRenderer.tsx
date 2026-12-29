@@ -3,6 +3,7 @@ import EdgeDecoration from './SectionEdge'
 import SectionBackgrounds from './SectionBackgrounds'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { layoutItems } from '@/modules/site/domain/builder-layout'
+import { maskStyle } from '@/modules/site/domain/builder-mask'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -191,6 +192,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
   }
   const props = resolveBindings(widget, ctx.values, safeSrc)
   const radius = radiusOf(widget)
+  const mask = maskStyle(widget.style.mask)
+  const imageProps = mask ? { className: 'br-masked', style: { ...radius, ...mask } } : { style: radius }
 
   switch (widget.type) {
     case 'hotspots': case 'filter-gallery': case 'toc': case 'reading-progress': case 'share-tools': case 'back-top':
@@ -212,8 +215,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       if (field === 'cover') {
         const source = safeSrc(text)
         if (!source) return null
-        return frame(widget, ctx, ctx.inCard ? <CardCover key={source} source={source} style={radius} />
-          : <img src={source} alt={ctx.values?.title || ''} style={radius} />)
+        return frame(widget, ctx, ctx.inCard ? <CardCover key={source} source={source} {...imageProps} />
+          : <img src={source} alt={ctx.values?.title || ''} {...imageProps} />)
       }
       if (field === 'url') return frame(widget, ctx, <Link href={safeHref(text)}>{props.label || 'مشاهدهٔ محتوا'}</Link>)
       const Tag = props.as === 'h1' ? 'h1' : props.as === 'h3' ? 'h3' : props.as === 'p' ? 'p' : 'h2'
@@ -236,7 +239,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'image': {
       if (!props.src) return frame(widget, ctx, <div className="br-img-ph" style={radius} />)
-      const img = <img src={props.src} alt={props.alt || ''} loading="lazy" style={radius} />
+      const img = <img src={props.src} alt={props.alt || ''} loading="lazy" {...imageProps} />
       const linked = props.href ? <Link href={safeHref(props.href)}>{img}</Link> : img
       const label = pick(locale, props.label, props.labelEn)
       return frame(widget, ctx, <figure className="br-figure">{linked}{label && props.href && <figcaption><Link className="btn btn-ghost" href={safeHref(props.href)}>{label}</Link></figcaption>}</figure>)
@@ -660,7 +663,7 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   // so clicks select the template block instead of sections that are not in this doc.
   return <section id={nested ? undefined : section.anchor || undefined} className={classes.join(' ')} style={style} data-sid={nested ? undefined : section.id} key={key}>
     {styleTag(section.id, section.adv)}
-    {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} /> : null}
+    {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} locale={ctx.locale} /> : null}
     {section.style.edges?.top && <EdgeDecoration edge={section.style.edges.top} side="top" />}
     {section.style.edges?.bottom && <EdgeDecoration edge={section.style.edges.bottom} side="bottom" />}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>

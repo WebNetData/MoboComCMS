@@ -367,6 +367,97 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('visual masks round-trip on media and layers, reject unsafe submissions and isolate damaged legacy masks', () => {
+  const { parseBuilderDoc, emptyDoc, createSection, createWidget } = load('src/modules/site/domain/builder.ts')
+  const { maskStyle, maskAsset, MASK_PATHS } = load('src/modules/site/domain/builder-mask.ts')
+  const section = createSection(1), picture = createWidget('image')
+  section.columns[0].widgets = [picture]
+  const geometry = { fit: 'custom', size: 65, x: 15, y: 100, repeat: 'repeat-y' }
+  const mask = { ...geometry, shape: 'brush', inverse: true, flipX: true, phone: { ...geometry, size: 120 } }
+  const imageMask = { ...geometry, shape: 'custom', src: '/images/nova/ridge.webp', phone: 'off' }
+  const layer = { id: 'ink', kind: 'solid', bg: '#112233', device: 'all', opacity: 90, blend: 'normal', mask }
+  section.style.layers = [layer]
+  picture.style.mask = imageMask
+  const read = (source = 'submission') => parseBuilderDoc({ ...emptyDoc(), sections: [section] }, source).sections[0]
+  assert.deepEqual(read().style.layers, [layer])
+  assert.deepEqual(read().columns[0].widgets[0].style.mask, imageMask)
+  for (const shape of Object.keys(MASK_PATHS)) {
+    const style = maskStyle({ ...mask, shape })
+    assert.match(decodeURIComponent(style['--br-mask-image']), /scale\(-1 1\)/)
+    assert.equal(style['--br-mask-composite'], 'exclude')
+    assert.equal(style['--br-mask-phone-size'], '100% 100%, 120% auto')
+  }
+  assert.equal(maskStyle(imageMask)['--br-mask-phone-image'], 'none')
+  for (const src of ['/files/folder/a%20b.png', '/images/vector.svg', '/api/media/covers/12345678-1234-1234-1234-123456789012.webp']) assert.equal(maskAsset(src), src)
+  for (const src of ['//external/a.webp', '/files/%2E%2e/x.png', '/images/%252e%252e/x.png', '/files/a.svg',
+    '/api/media/transfers/test.png', '/images/evil");url(".png', 'data:image/svg+xml,<svg/>', 'https://external/image.png']) {
+    picture.style.mask = { ...imageMask, src }
+    assert.throws(() => read())
+    assert.equal(maskStyle(picture.style.mask), undefined)
+    assert.equal(read('storage').columns[0].widgets[0].style.mask, undefined)
+  }
+  picture.style.mask = imageMask
+  for (const patch of [{ shape: 'constructor' }, { size: 201 }, { x: -1 }, { repeat: 'url(x)' }, { phone: {} }, { flipX: 1 }, { src: '/images/a.png' }]) {
+    layer.mask = { ...mask, ...patch }
+    assert.throws(() => read())
+    const kept = read('storage').style.layers[0]
+    assert.equal(kept.mask, undefined)
+    assert.equal(kept.opacity, 90)
+  }
+})
+
+test('background slideshow preserves order, timing and positions and rejects unsafe or ambiguous slides', () => {
+  const { parseBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const first = { id: 'first', src: '/images/network-earth.webp', x: 0, y: 50 }
+  const second = { id: 'last', src: 'https://example.invalid/photo.webp', x: 100, y: 40 }
+  const show = { id: 'photos', kind: 'slideshow', device: 'all', opacity: 80, blend: 'normal',
+    seconds: 2, duration: 1900, transition: 'slide', zoom: 'in', shuffle: true, autoplay: false, loop: true, slides: [second, first] }
+  const read = (...layers) => {
+    section.style.layers = layers
+    return parseBuilderDoc({ ...emptyDoc(), sections: [section] }, 'submission').sections[0].style.layers
+  }
+  assert.deepEqual(read(show), [show])
+  const custom = { ...show, seconds: 2.05, transition: 'down', fit: 'contain' }
+  assert.deepEqual(read(custom), [custom])
+  assert.throws(() => read({ ...custom, fit: 'url(/other)' }))
+  assert.throws(() => read(show, { ...show, id: 'other' }))
+  const slides = Array.from({ length: 12 }, (_, i) => ({ ...first, id: 's' + i }))
+  assert.deepEqual(read({ ...show, slides })[0].slides, slides)
+  for (const invalid of [{ seconds: 1 }, { duration: 2000 }, { transition: 'css' }, { zoom: 'url(/x)' }, { loop: 1 },
+    { slides: [first, first] }, { slides: [...slides, first] }, { slides: [{ ...first, y: 101 }] },
+    { slides: [{ ...first, src: 'javascript:alert(1)' }] }, { slides: [{ ...first, src: '//example.invalid/photo.png' }] }]) {
+    assert.throws(() => read({ ...show, ...invalid }))
+  }
+})
+
+test('background video uses one direct asset, preserves a poster and rejects malformed edits before persistence', () => {
+  const { parseBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const video = { id: 'film', kind: 'video', src: '/images/prompts/orbit.webm', poster: '/images/prompts/orbit.webp',
+    device: 'all', opacity: 80, blend: 'normal', fit: 'cover', x: 80, y: 30, autoplay: true, loop: false }
+  const read = (layers, source = 'submission') => {
+    section.style.layers = layers
+    return parseBuilderDoc({ ...emptyDoc(), sections: [section] }, source).sections[0].style.layers
+  }
+  for (const src of [video.src, '', '/files/clip.MP4', 'https://example.invalid/videos/test.mp4?v=2']) {
+    assert.deepEqual(read([{ ...video, src }]), [{ ...video, src }])
+  }
+  const trimmed = { ...video, start: 2, end: 5, stillOnPhone: true }
+  assert.deepEqual(read([trimmed]), [trimmed])
+  for (const invalid of [{ start: -1 }, { end: 2 }, { end: 86401 }, { start: 0.5 }, { stillOnPhone: 'yes' }]) {
+    assert.throws(() => read([{ ...trimmed, ...invalid }]))
+  }
+  assert.throws(() => read([video, { ...video, id: 'film2' }]))
+  for (const invalid of [{ autoplay: 'true' }, { loop: 1 }, { fit: 'fill' }, { x: -1 }, { poster: 'data:image/png,x' },
+    ...['//external.invalid/x.mp4', '/api/media/transfers/a.mp4', '/files/../admin/a.mp4', 'javascript:test.mp4',
+      '/files/a.mp4#t=2', 'https://user:password@example.invalid/a.webm', '/files/a.webm/other', '/files/a.mp4?x="',
+      'http://example.invalid/a.mp4', '/files/file.svg', 'https://example.invalid/watch?v=.mp4'].map(src => ({ src }))]) {
+    assert.throws(() => read([{ ...video, ...invalid }]))
+    assert.equal(read([{ ...video, ...invalid }], 'storage'), undefined)
+  }
+})
+
 test('background layers preserve order, responsive positions and blend choices without accepting raw styles or URLs', () => {
   const { validateBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
   const section = createSection(1)

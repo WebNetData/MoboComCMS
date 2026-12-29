@@ -1,13 +1,113 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
-Active 6989d0025dd60b8973e96b14e60936b62756556763e70c29833b0a215b0f1ed0.
-Pending none. Next assess background video support with a static poster,
-accessible pause and reduced motion. First check the existing media and
-motion owners with `rg -n "video|reduced-motion|pause" src/components/media src/components/content/builder src/app/builder-render.css`.
-Use the findings to extend the existing renderer and record actual playback
-evidence in var/studio-video-browser.json. Independent fallback audit the
-next uncovered public default against PRO_CAPABILITY_MATRIX.md.
+Active 0483b55f8d4f24e70fb95473190da4d30098c3199df55eeec9251791db8bc1d5.
+Pending none. Next extend defaults and scoped previews to Forum category
+and tag lists. Preserve private feeds and native visibility and moderation.
+Start with `rg -n "browse-forum|browseDesign|categorySlug|tag" src/components/forum/TopicListPage.tsx src/modules/site/domain/builder-surfaces.ts src/modules/site/server/builder-surfaces.ts`.
+Use the existing destination suite and capture var/studio-forum-scoped-browser.json.
+Independent fallback add image-only masking to hero, gallery and carousel
+artwork while keeping links, captions and controls unmasked.
+
+## Responsive masks for layers and images — 2026-12-30
+
+Choose **ماسک** on a background layer, image or dynamic cover. Nine presets,
+local transparent PNG and WebP files and bundled SVG images use a shared
+layout. Adjust fit, width, position, repeat, inverse visibility and preset
+reflections. Phones can inherit, adjust the geometry or omit the mask.
+The [Elementor mask reference](https://elementor.com/help/mask-option/)
+also describes other widget types. Arbitrary uploads of SVG markup and
+remote masks are outside this implementation. A missing file can hide the
+masked image. Check local paths after transferring a design.
+
+- Three focused tests passed for document handling, invalid input, damaged
+  mask isolation, layer order and recovery. The visual-studio PostgreSQL
+  check passed with a persisted mask, export, import and blocked transfer URL.
+  TypeScript and architecture passed. React Doctor reviewed seven files with
+  zero errors and nine warnings in four files, including complexity and labels.
+  Of 6424 files checked, only the local tsconfig.json differed.
+- Signed-in Chromium on mobocom-app:3000 checked keyboard selection, a flipped
+  inverse brush, vertical repetition and 65% desktop versus 5% phone width.
+  The heading and wave were unaffected. A disallowed path kept the old mask.
+  A local WebP masked a linked image, leaving link and caption unmasked.
+  Phone opt-out, draft persistence, removal and undo passed without changing
+  the saved revision. The mask panel had no scoped axe violations or horizontal
+  overflow at 390 and 1440 px. The temporary fixture was removed. Local
+  receipt var/studio-mask-browser.json. The first assertion was corrected to
+  account for Chromium reporting composition for each mask layer.
+
+Dynamic covers, other browsers and physical devices still need visual checks.
+No migration or automatic publication. Remove the mask or restore a revision.
+Export designs before reverting the code or editing in an older version.
+
+## Editable section background slideshows — 2026-12-30
+
+In the existing layer inspector choose **اسلایدشو**. Add up to twelve
+photos, choose a focal point per photo, reorder or remove them, then
+configure fit, timing and motion. The first nonempty photo remains the
+poster. Choose a finite or repeating sequence, optional shuffle, fade,
+directional slide or cut, and slow zoom in or out. The preview and visitor
+renderer share keyboard-operable navigation. Manual changes pause the timer.
+The low-data setting and reduced motion keep the initial presentation still.
+
+- Four background and recovery tests, the connected visual-studio PostgreSQL
+  check including design file inspection, architecture and TypeScript passed.
+  React Doctor completed five files with zero errors and two complexity
+  warnings. Of 6421 files, only the existing runtime tsconfig.json differed.
+- Signed-in Chromium on mobocom-app:3000 used a temporary template with
+  three local photos. Checked order and position in the personal draft,
+  upward transition, contain, zoom, keyboard pause and reverse, editor and
+  system motion reduction, finite playback and restart. Deleting the first
+  photo promoted the second. Undo restored the ordered list. The low-data
+  preview requested only the first image. Both panel widths (390 and 1440)
+  passed scoped axe and overflow checks, and the navigation passed axe.
+  Fixture removed. Local receipt var/studio-slideshow-browser.json.
+
+Earlier runs recovered from a development reload and corrected the
+expected first photo after deletion. Other engines, hardware, remote media
+and every transition combination remain unverified. No automatic
+publication or migration. Remove the layer or restore a revision to undo.
+Export first before reverting the code or using an older editor.
+
+## Background video, clip range and contrast — 2026-12-30
+
+In the section inspector add a video layer and choose a direct MP4 or
+WebM and a still image from the media library. Set the crop, time range,
+playback and phone preferences. Light and dark text actions add an
+editable colour layer and set the section tone in one history entry.
+Explicit widget colours still take precedence. One of four layers can be
+a video. The URL travels in design files, so use public assets only.
+
+The site domain validates the optional fields. Rendering rechecks URLs
+and keeps the silent video source detached until eligible for playback.
+The existing low-data context, reduced motion settings and preview motion
+switch suppress automatic loading. The visitor can start, pause, cancel
+a pending load and retry a failed one. The control has its own space.
+The preview permits only this additional button and retains the form guard.
+
+- Three focused domain and merge checks, TypeScript, architecture and the
+  PostgreSQL visual-studio scenario passed, including file transfer and
+  rejection of unsafe media references. React Doctor completed seven files
+  with zero errors and nine warnings including complexity in the media
+  editor and playback controls. Of 6419 tracked files the runtime differed
+  only in its existing tsconfig.json.
+- Signed-in Chromium on mobocom-app:3000 decoded the local orbit WebM.
+  Verified zero media requests in reduced motion and low-data mode,
+  keyboard pause and resume, editor motion, hidden and still-only phone
+  layouts, return to the still after one play, repeat from 2 to 4 seconds,
+  overlay colour, Undo and Redo, offscreen pause and resume. Intercepted a
+  delayed and a failed download separately to check cancellation, still
+  retention and retry. Scoped axe and overflow passed at 390 and 1440 px.
+  The page revision stayed unchanged. Removed test users and drafts.
+  Local receipts var/studio-video-browser.json and var/studio-video-live.log.
+- Independent review caught pending-load feedback and stale intersection
+  observations. The final run includes both fixes and the earlier correction
+  to reset preview playback when the play mode changes.
+
+No migration or automatic publication. Remove the layer or restore a
+revision to undo. Export designs before reverting code. Only local WebM
+was played. External providers, MP4 decoding, other engines, physical
+devices and frame-accurate timing remain unverified.
 
 ## Repeatable picture layers — 2026-12-30
 
