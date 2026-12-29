@@ -367,6 +367,39 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('background layers preserve order, responsive positions and blend choices without accepting raw styles or URLs', () => {
+  const { validateBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const read = layers => {
+    section.style.bg = '#123456'
+    section.style.layers = layers
+    const saved = validateBuilderDoc({ ...emptyDoc(), sections: [section] })
+    assert.equal(saved.sections[0].style.bg, '#123456')
+    return saved.sections[0].style.layers
+  }
+  const image = { id: 'photo', kind: 'image', src: '/images/cover.png', fit: 'cover', x: 0, y: 100, phone: { x: 83, y: 67 }, opacity: 90, device: 'wide', blend: 'screen' }
+  const solid = { id: 'wash', kind: 'solid', bg: 'kit:c8', opacity: 0, hover: 100, device: 'phone', blend: 'soft-light' }
+  const gradient = { ...solid, id: 'sky', kind: 'gradient', bg2: '#22112266', bgAngle: 90, gradient: { kind: 'radial', x: 0, y: 45, stops: [{ at: 88, color: '#aabbcc' }] } }
+  const layers = [solid, gradient, image, { ...image, id: 'extra', device: 'hidden', src: 'https://example.invalid/a.webp' }]
+  assert.deepEqual(read(layers), layers)
+  const phone = { ...image.phone, src: '/images/phone.webp' }
+  assert.deepEqual(read([{ ...image, phone }])[0].phone, phone)
+  assert.equal(read([{ ...image, phone: { ...phone, src: '//example.invalid' } }]), undefined)
+  assert.equal(read([...layers, { ...image, id: 'fifth' }]), undefined)
+  assert.equal(read([solid, solid]), undefined)
+  assert.equal(read([]), undefined)
+  assert.equal(read(undefined), undefined)
+  assert.deepEqual(read([{ ...solid, style: 'url(/bad)', onclick: 'ignored' }]), [solid])
+  for (const bad of [
+    { opacity: 1.2 }, { opacity: -1 }, { hover: 101 }, { blend: 'normal, url(/bad)' }, { id: 'unsafe id' },
+    { device: 'external' }, { kind: 'markup' }, { x: 101 }, { phone: { x: 1 } }, { fit: 'repeat' },
+    ...['//example.invalid', 'javascript:test()', 'data:image/png,x', 'http://example.invalid/p.png',
+      'https://user:password@example.invalid/a.png', '/bad"quote', '/x\\bad', 'https://', '/test\u0000.png'].map(src => ({ src })),
+  ]) assert.equal(read([{ ...image, ...bad }]), undefined)
+  assert.equal(read([{ ...solid, bg: 'url(/local)' }]), undefined)
+  assert.equal(read([{ ...gradient, gradient: { ...gradient.gradient, stops: [{ at: 0, color: 'red' }] } }]), undefined)
+})
+
 test('section dividers preserve independent edges and reject arbitrary paths, dimensions and colour expressions', () => {
   const { validateBuilderDoc, emptyDoc, createSection, cloneSections } = load('src/modules/site/domain/builder.ts')
   const { EDGE_PATHS } = load('src/modules/site/domain/builder-edges.ts')
@@ -377,6 +410,10 @@ test('section dividers preserve independent edges and reject arbitrary paths, di
   }
   const top = { shape: 'wave', color: 'kit:c8', height: 240, mobile: 0, flip: true }
   const bottom = { shape: 'arch', color: '#12345680', height: 0, mobile: 96, flip: false }
+  assert.deepEqual(read({ top: { ...top, width: 135, mobileWidth: 300 } }).edges.top, { ...top, width: 135, mobileWidth: 300 })
+  for (const width of [100, 99, 301, 150.5, '150%']) {
+    assert.deepEqual(read({ top: { ...top, width, mobileWidth: 145 } }).edges.top, { ...top, mobileWidth: 145 })
+  }
   assert.equal('edges' in read(undefined), false)
   for (const shape of Object.keys(EDGE_PATHS)) {
     const edges = { top: { ...top, shape }, bottom }

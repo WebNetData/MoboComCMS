@@ -60,7 +60,18 @@
 .bld-edges .bld-color { flex-wrap: wrap; }
 .bld-edges .bld-color .input { min-inline-size: 0; flex: 1 1 6rem; }
 .bld-edges .bld-color input[type="color"] { inline-size: 44px; block-size: 44px; }
-.bld-edges input[type="range"] { direction: ltr; inline-size: 100%; margin: 0; }
-.bld-edges :is(button, input[type="range"]) { min-block-size: 44px; }
+.bld-edges .bld-edge-size > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .5rem;
+  overflow-wrap: anywhere;
+}
+.bld-edge-size bdi { font-variant-numeric: tabular-nums; color: var(--text); }
+.bld-edges input[type="range"] { direction: ltr; inline-size: 100%; min-inline-size: 0; margin: 0; }
+.bld-edges :is(button, input:not([type="checkbox"]), .sa-check, summary) { min-block-size: 44px; }
+.bld-edges .bld-swatches button { inline-size: 44px; block-size: 44px; }
+.bld-edges .sa-check { display: flex; align-items: center; }
+.bld-edges .bld-edge-actions button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 .bld-edges :is(summary, button, input):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .bld-edge-actions { display: flex; flex-wrap: wrap; gap: .375rem; }

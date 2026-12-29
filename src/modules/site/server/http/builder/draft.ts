@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   if (JSON.stringify(body?.doc ?? null).length > MAX_BODY) return err('Builder document too large', 413)
   let doc
-  try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc)) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
+  try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc, 'submission')) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   if (await introducesScripts(pageId, doc) && !await requirePerm(req, SCRIPT_PERMISSION)) {
     return err('Advanced code (JavaScript) requires the site settings permission', 403)
   }

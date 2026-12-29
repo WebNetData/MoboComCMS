@@ -1,5 +1,6 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { edgeFields, type SectionEdges } from './builder-edges'
+import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
@@ -70,6 +71,7 @@ export type BuilderSectionStyle = {
   bgImage: string
   paddingY: number
   edges?: SectionEdges
+  layers?: BackgroundLayer[]
   tone: 'none' | 'dark' | 'light' | 'accent'
   /** Content width: boxed (site container), narrow (reading width) or full-bleed. */
   width: typeof SECTION_WIDTHS[number]
@@ -546,7 +548,7 @@ function validatePageChrome(input: unknown): BuilderPageLayout {
   return { header: choice(l.header, 'header'), footer: choice(l.footer, 'footer'), ...(postStyle ? { postStyle } : {}), ...(l.designVersion === 1 ? { designVersion: 1 as const } : {}) }
 }
 
-export function validateBuilderDoc(input: unknown): BuilderDoc {
+export function validateBuilderDoc(input: unknown, source: 'storage' | 'submission' = 'storage'): BuilderDoc {
   const doc = (input && typeof input === 'object' && !Array.isArray(input) ? input : null) as Record<string, unknown> | null
   if (!doc || doc.v !== BUILDER_VERSION) throw new Error('Invalid builder document')
   const mode = enumOf(doc.mode, ['builder', 'code'] as const, 'builder')
@@ -605,6 +607,7 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
         bgImage: st.bgImage ? safeUrl(st.bgImage, 2048) : '',
         paddingY: numberIn(st.paddingY, 0, 200, 72),
         ...edgeFields(st.edges),
+        ...backgroundFields(st.layers, safeSrc, source),
         tone: enumOf(st.tone, ['none', 'dark', 'light', 'accent'] as const, 'none'),
         width: enumOf(st.width, SECTION_WIDTHS, 'boxed'),
         valign: enumOf(st.valign, COLUMN_ALIGNS, 'start'),
@@ -674,7 +677,7 @@ export function migratePageBlocks(blocks: PageBlock[]): BuilderDoc {
 }
 
 /** Accepts a v2 document or a legacy v1 block array and always returns a v2 doc. */
-export function parseBuilderDoc(input: unknown): BuilderDoc {
+export function parseBuilderDoc(input: unknown, source: 'storage' | 'submission' = 'storage'): BuilderDoc {
   if (Array.isArray(input)) return migratePageBlocks(validatePageBlocks(input))
-  return validateBuilderDoc(input)
+  return validateBuilderDoc(input, source)
 }

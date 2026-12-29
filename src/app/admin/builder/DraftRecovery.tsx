@@ -40,6 +40,7 @@ const fieldLabels: Record<string, [string, string]> = {
 
 const settingLabels: Record<string, [string, string]> = {
   background: ['Background', 'پس‌زمینه'],
+  layers: ['Background layers', 'لایه‌های پس‌زمینه'],
   topEdge: ['Top divider', 'جداکنندهٔ بالا'],
   bottomEdge: ['Bottom divider', 'جداکنندهٔ پایین'],
   spacing: ['Spacing and alignment', 'فاصله‌گذاری و ترازبندی'],

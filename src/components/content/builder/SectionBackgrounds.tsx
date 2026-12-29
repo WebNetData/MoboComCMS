@@ -1,0 +1,38 @@
+import type { CSSProperties } from 'react'
+import { safeSrc } from '@/modules/site/domain/builder'
+import { layerImage, type BackgroundLayer } from '@/modules/site/domain/builder-backgrounds'
+import { colorValue } from '@/modules/site/domain/builder-color'
+import { gradientCss } from '@/modules/site/domain/builder-gradient'
+
+/** Each layer blends only with the section and lower layers. Content and edges paint afterwards. */
+export default function SectionBackgrounds({ layers }: { layers: BackgroundLayer[] }) {
+  return layers.slice().reverse().map(layer => {
+    if (layer.device === 'hidden') return null
+    const className = 'br-background br-background-' + layer.device
+    const style = {
+      mixBlendMode: layer.blend,
+      '--br-layer-alpha': layer.opacity / 100,
+      '--br-layer-hover': (layer.hover ?? layer.opacity) / 100,
+    } as CSSProperties
+    if (layer.kind === 'image') {
+      const src = layerImage(layer.src, safeSrc)
+      const phoneSrc = layerImage(layer.phone?.src, safeSrc)
+      if (!src && (!phoneSrc || layer.device === 'wide')) return null
+      const position = layer.x + '% ' + layer.y + '%'
+      Object.assign(style, {
+        objectFit: layer.fit, '--br-position': position,
+        '--br-position-phone': layer.phone ? layer.phone.x + '% ' + layer.phone.y + '%' : position,
+      })
+      if (phoneSrc && src && layer.device === 'all') return <picture key={layer.id} className={className} style={style}>
+        <source media="(max-width:767px)" srcSet={phoneSrc.replaceAll(',', '%2C')} />
+        <img aria-hidden="true" alt="" draggable={false} decoding="async" loading="lazy" src={src} />
+      </picture>
+      return <img key={layer.id} aria-hidden="true" alt="" draggable={false} decoding="async" loading="lazy"
+        className={src ? className : 'br-background br-background-phone'} style={style}
+        src={layer.device === 'phone' || !src ? phoneSrc || src : src} />
+    }
+    if (layer.kind === 'solid') style.backgroundColor = colorValue(layer.bg)
+    else style.backgroundImage = gradientCss(layer.bg, layer.bg2, layer.bgAngle, layer.gradient)
+    return <div key={layer.id} aria-hidden="true" className={className} style={style} />
+  })
+}

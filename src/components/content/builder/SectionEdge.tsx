@@ -6,11 +6,13 @@ export default function EdgeDecoration({ edge, side }: { edge: SectionEdge; side
   const style = {
     '--br-edge-height': edge.height + 'px',
     '--br-edge-phone': edge.mobile + 'px',
+    '--br-edge-width': (edge.width ?? 100) / 100,
+    '--br-edge-phone-width': (edge.mobileWidth ?? 100) / 100,
     transform: 'scale(' + (edge.flip ? -1 : 1) + ', ' + (side === 'bottom' ? -1 : 1) + ')',
     fill: colorValue(edge.color),
   } as CSSProperties
   return <svg aria-hidden="true" focusable="false" className={'br-edge br-edge-' + side}
     style={style} viewBox="0 0 1200 100" preserveAspectRatio="none">
-    <path d={EDGE_PATHS[edge.shape]} />
+    <g><path d={EDGE_PATHS[edge.shape]} /></g>
   </svg>
 }

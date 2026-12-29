@@ -56,7 +56,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights. | Divider width, multiple image and colour layers, overlay blending and hover-specific settings. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, responsive visibility, eleven blend modes, opacity and hover opacity. | Video backgrounds, repeatable image patterns and testing on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
@@ -304,11 +304,42 @@ the controls in a narrow column as well as a narrow viewport.
    modes preserves valid labels and icons while only the displayed label
    contributes to extracted text. No raw HTML or remote icon source is used.
 
+## Stack backgrounds behind a section
+
+Choose **لایه‌های پس‌زمینه** in the section inspector. Add up to four colours,
+gradients or pictures. A new layer goes in front of the others. Choose its
+row to move, duplicate or delete it. The section's original fill and image
+stay underneath. The first row sits closest to the text. Dividers appear
+between the backgrounds and the content.
+
+For a photograph with dark text, add the picture first, then a light colour.
+Keep normal blending and raise opacity until the text is legible. Check the
+actual result at both widths and on hover. Do not rely on hover to reveal
+important content. The opacity transition follows reduced-motion preferences.
+
+Use the media picker, a site path or an HTTPS image address. Cover crops
+the picture to fill the area. Contain fits the whole image. Position is
+measured from the left and top, including in RTL. Click the subject on the
+photo or use the two sliders. Enter on the photo resets it to the centre.
+The crop depends on the section's dimensions. Review it in the actual layout.
+Enable **تصویر و موقعیت مستقل در موبایل** to use separate coordinates and an
+optional replacement image below 768 CSS pixels. Leaving its address blank
+uses the primary image. Turning the option off removes both overrides.
+Visibility can be limited to one size range or
+turned off without losing the layer. Visibility is presentational. Keep
+private data out of the design. A transferred file references the original
+media, so check paths and licences at the destination.
+
+During draft recovery choose the complete ordered background list as a unit.
+The base fill and the two dividers remain separate choices.
+
 ## Shape dividers
 
 Select a section and expand **جداکننده‌های شکل‌دار**. Choose a wave, rolling
 curve, arch, slope, peaks or steps at the top or bottom. Set the colour or a
 kit reference, mirror the shape, and set the heights for desktop and phone.
+Each width runs from 100% to 300%. Increasing it crops the sides symmetrically
+and keeps the centre in view. Both widths default to 100%.
 The phone value applies below 768 CSS pixels. The two edges are independent.
 Copying to the opposite edge replaces its settings. Undo reverses that change.
 

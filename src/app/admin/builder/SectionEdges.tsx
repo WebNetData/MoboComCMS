@@ -30,6 +30,19 @@ function EdgeFields({ side, edges, onChange, L }: Props & { side: 'top' | 'botto
   function choose(shape: EdgeShape) {
     set(edge ? { ...edge, shape } : { shape, height: 64, mobile: 32, flip: false, color: '#ffffff' })
   }
+  function resize(key: 'height' | 'mobile' | 'width' | 'mobileWidth', value: number) {
+    if (!edge) return
+    const next = { ...edge }
+    if ((key === 'width' || key === 'mobileWidth') && value === 100) delete next[key]
+    else next[key] = value
+    set(next, false)
+  }
+  const dimensions = [
+    ['height', L('Desktop and tablet height', 'ارتفاع دسکتاپ و تبلت')],
+    ['width', L('Desktop and tablet width', 'عرض دسکتاپ و تبلت')],
+    ['mobile', L('Phone height', 'ارتفاع موبایل')],
+    ['mobileWidth', L('Phone width', 'عرض موبایل')],
+  ] as const
   return <fieldset data-section-edge={side}>
     <legend>{title}</legend>
     <div className="bld-edge-shapes">
@@ -45,11 +58,17 @@ function EdgeFields({ side, edges, onChange, L }: Props & { side: 'top' | 'botto
     {edge && <>
       <Colour label={label('Colour', 'رنگ')} value={edge.color} L={L} clearable={false}
         onChange={color => { if (color) set({ ...edge, color }) }} />
-      {(['height', 'mobile'] as const).map(key => <label className="bld-field" key={key}>
-        <span>{key === 'height' ? L('Desktop and tablet', 'دسکتاپ و تبلت') : L('Phone', 'موبایل')} · <bdi>{edge[key]}px</bdi></span>
-        <input type="range" dir="ltr" min={0} max={240} step={1} data-edge-size={key}
-          value={edge[key]} onChange={event => set({ ...edge, [key]: event.currentTarget.valueAsNumber }, false)} />
-      </label>)}
+      {dimensions.map(([key, name]) => {
+        const width = key === 'width' || key === 'mobileWidth'
+        const value = edge[key] ?? 100
+        const text = value + (width ? '%' : 'px')
+        return <label className="bld-field bld-edge-size" key={key}>
+          <span>{name} <bdi dir="ltr">{text}</bdi></span>
+          <input type="range" dir="ltr" min={width ? 100 : 0} max={width ? 300 : 240} step={1} data-edge-size={key}
+            aria-label={title + ' · ' + name} aria-valuetext={text}
+            value={value} onChange={event => resize(key, event.currentTarget.valueAsNumber)} />
+        </label>
+      })}
       <label className="sa-check"><input type="checkbox" checked={edge.flip} data-edge-flip=""
         onChange={event => set({ ...edge, flip: event.currentTarget.checked })} />{L('Mirror horizontally', 'قرینهٔ افقی')}</label>
       <div className="bld-edge-actions">

@@ -1,5 +1,40 @@
 # Visual site studio — 2026-11-07
 
+## Responsive section backgrounds and divider widths — 2026-12-30
+
+Use the section inspector to layer up to four colours, gradients or photos
+over an existing fill. Each layer has a device range, one of eleven blend
+modes and normal and hover opacity. Pick a point on a photo or use the
+sliders. Phones can use a separate photo and position. Each divider has
+independent desktop and phone widths from 100% to 300%.
+
+The site document owns these optional fields. Draft, template and page
+submissions reject malformed stacks. Reading a malformed stored decoration
+keeps the section and omits the stack. Recovery preserves layer order and
+ignores differences in JSON object key order. The renderer keeps blends
+inside the section and decorations behind the controls and content.
+
+- Four focused background and divider tests and the 15-test merge suite
+  passed, with overlap. The connected visual-studio PostgreSQL check
+  covered invalid saves, draft versions and design file transfer, including
+  rejection of an unsafe image URL. TypeScript and architecture passed.
+- React Doctor completed seven files with no errors and nine warnings in
+  the existing inspector, draft comparison and renderer. The picture's
+  accessibility attribute belongs on its image. The first CSS pass also
+  exposed a selector collision with the layer tree, now scoped separately.
+- Signed-in Chromium on mobocom-app:3000 used a temporary unpublished
+  template. Checked rejected input, three swatches, four-layer cap, copy,
+  move, delete, Undo, click and keyboard positioning, hover, saved draft
+  and unchanged page revision. The browser loaded different local files
+  at desktop and phone widths. The divider scaled to 300% and 101%
+  without horizontal overflow. Scoped axe checks at 1440 and 390 px
+  passed. Preview decorations also passed scoped axe. Fixtures removed. Local receipt var/studio-background-browser.json.
+
+No migration or automatic publication. To roll back, export affected
+designs before reverting this slice. Older editors discard unfamiliar
+fields on save. Reload old editor tabs before editing. Physical devices,
+other engines, video and image tiling remain open.
+
 ## Unobstructed inspector and independent divider recovery — 2026-12-30
 
 The existing assistant button moves to the fullscreen editor toolbar so it

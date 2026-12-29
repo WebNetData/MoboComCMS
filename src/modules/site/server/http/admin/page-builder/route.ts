@@ -74,7 +74,7 @@ export async function PUT(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   if (JSON.stringify(body?.doc ?? null).length > MAX_BODY) return err('Builder document too large', 413)
   let doc
-  try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc)) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
+  try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc, 'submission')) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   const draftDoc = doc
   if (/^post-\d+$/.test(pageId)) doc = { ...doc, layout: { header: doc.layout?.header || 'default', footer: doc.layout?.footer || 'default', ...doc.layout, designVersion: 1 as const } }
   const scripts = docUsesScripts(doc)

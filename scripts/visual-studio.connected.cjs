@@ -593,7 +593,11 @@ async function main(){
   await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]
-  d1.sections[0].style.edges={top:{shape:'wave',color:'kit:c3',height:80,mobile:22,flip:true},bottom:{shape:'arch',color:'#ffeeaa',height:64,mobile:0,flip:false}}
+  d1.sections[0].style.edges={top:{shape:'wave',color:'kit:c3',height:80,mobile:22,flip:true,width:177,mobileWidth:218},bottom:{shape:'arch',color:'#ffeeaa',height:64,mobile:0,flip:false}}
+  d1.sections[0].style.layers=[
+    {id:'wash',kind:'solid',bg:'kit:c2',device:'wide',opacity:30,hover:50,blend:'screen'},
+    {id:'picture',kind:'image',src:'/images/network-earth.webp',phone:{x:90,y:45,src:'/images/nova/ridge.webp'},x:70,y:50,device:'all',opacity:100,blend:'normal',fit:'cover'},
+  ]
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].props.textSource='director'
@@ -674,6 +678,11 @@ async function main(){
   assert.equal(publicPreview.revision,before.revision)
   assert.equal(publicPreview.version,'')
   assert.equal((await preview.resolvePreviewDoc(pageId,owner.id)).sections[0].columns[0].widgets[0].props.text,'newer draft')
+  const badLayer=structuredClone(d1)
+  badLayer.sections[0].style.layers[0].blend='invalid'
+  assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:badLayer,draftVersion:blank.body.version})).status,400)
+  assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:badLayer,expectedRevision:before.revision})).status,400)
+  assert.equal((await read()).revision,before.revision)
   const update=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d1,draftVersion:blank.body.version})
   assert.equal(update.status,200)
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+blank.body.version)).status,409)
@@ -736,6 +745,10 @@ async function main(){
   assert.equal(exported.status,200)
   const file=exported.body
   assert.deepEqual(file.sections[0].style.edges,d1.sections[0].style.edges)
+  assert.deepEqual(file.sections[0].style.layers,d1.sections[0].style.layers)
+  const badStack=structuredClone(file)
+  badStack.sections[0].style.layers[1].src='javascript:alert(1)'
+  assert.equal((await inspect(badStack)).status,422)
   assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])
   const imported=await inspect(file,'home')
   assert.equal(imported.status,200)

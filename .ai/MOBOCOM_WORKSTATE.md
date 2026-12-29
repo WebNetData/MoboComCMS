@@ -1,13 +1,50 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-workspace-tools-1748.
-Active d0eff2f06c621839fd2279bd910e7a9d67f48a6b35e2381ab3790874cea6f70f.
-Pending none. Check whether #715 has merged with
-`gh pr view 715 --repo WebNetData/MoboComCMS --json state,headRefOid,mergeCommit`.
-Next implement responsive divider width and bounded overlay layers using
-`git grep -n -e bgImage -e edgeFields -- src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx`.
-Receipts var/studio-{launcher,edge-recovery}-browser.json. Independent fallback
-`node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
+Active cb65a804aaa7c88732a5eecae746b27598812189a1b5f17f78d6b1bd4b61144c.
+Pending none. Next extend picture layers with repeatable image patterns
+and separate tile sizes. Keep existing cover and contain files unchanged.
+Add a round-trip and bounds case, then run
+`node --test --test-name-pattern="background layers" scripts/builder.test.cjs`
+for the focused TAP result. Extend var/studio-background-browser.cjs and
+run it after guarded sync for var/studio-background-browser.json.
+Independent fallback verify the next uncovered public default against
+docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+
+## Responsive section backgrounds and divider widths — 2026-12-30
+
+Use the section inspector to layer up to four colours, gradients or photos
+over an existing fill. Each layer has a device range, one of eleven blend
+modes and normal and hover opacity. Pick a point on a photo or use the
+sliders. Phones can use a separate photo and position. Each divider has
+independent desktop and phone widths from 100% to 300%.
+
+The site document owns these optional fields. Draft, template and page
+submissions reject malformed stacks. Reading a malformed stored decoration
+keeps the section and omits the stack. Recovery preserves layer order and
+ignores differences in JSON object key order. The renderer keeps blends
+inside the section and decorations behind the controls and content.
+
+- Four focused background and divider tests and the 15-test merge suite
+  passed, with overlap. The connected visual-studio PostgreSQL check
+  covered invalid saves, draft versions and design file transfer, including
+  rejection of an unsafe image URL. TypeScript and architecture passed.
+- React Doctor completed seven files with no errors and nine warnings in
+  the existing inspector, draft comparison and renderer. The picture's
+  accessibility attribute belongs on its image. The first CSS pass also
+  exposed a selector collision with the layer tree, now scoped separately.
+- Signed-in Chromium on mobocom-app:3000 used a temporary unpublished
+  template. Checked rejected input, three swatches, four-layer cap, copy,
+  move, delete, Undo, click and keyboard positioning, hover, saved draft
+  and unchanged page revision. The browser loaded different local files
+  at desktop and phone widths. The divider scaled to 300% and 101%
+  without horizontal overflow. Scoped axe checks at 1440 and 390 px
+  passed. Preview decorations also passed scoped axe. Fixtures removed. Local receipt var/studio-background-browser.json.
+
+No migration or automatic publication. To roll back, export affected
+designs before reverting this slice. Older editors discard unfamiliar
+fields on save. Reload old editor tabs before editing. Physical devices,
+other engines, video and image tiling remain open.
 
 ## Unobstructed inspector and independent divider recovery — 2026-12-30
 

@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
   const name = String(body?.name || '').trim()
   if (!name) return err('Template name is required')
   let doc
-  try { doc = parseBuilderDoc(body?.doc) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
+  try { doc = parseBuilderDoc(body?.doc, 'submission') } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   if (!doc.sections.length && doc.mode !== 'code') return err('The page is empty — add at least one section first')
   if (docUsesScripts(doc) && !await requirePerm(req, SCRIPT_PERMISSION)) {
     return err('Advanced code (JavaScript) requires the site settings permission', 403)

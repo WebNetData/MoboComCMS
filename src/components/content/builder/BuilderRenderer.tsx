@@ -1,5 +1,6 @@
 import { flowClass, trackStyle, renderLayoutItems } from './BuilderLayout'
 import EdgeDecoration from './SectionEdge'
+import SectionBackgrounds from './SectionBackgrounds'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { layoutItems } from '@/modules/site/domain/builder-layout'
 import { CardCover } from './LiveGrid'
@@ -633,13 +634,16 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   const nested = nestedSection || !!ctx.nested
   const style: CSSProperties = { paddingBlock: `${section.style.paddingY}px` }
   if (section.style.bg) style.background = section.style.bg
-  if (section.style.bgImage) {
+  // Preserve existing same-site and HTTP(S) images. Never interpolate CSS string delimiters.
+  if (section.style.bgImage && /^(?:\/(?!\/)|https?:\/\/)/i.test(section.style.bgImage) &&
+      !/["\\\u0000-\u001f\u007f]/.test(section.style.bgImage)) {
     style.backgroundImage = `url("${section.style.bgImage}")`
     style.backgroundSize = 'cover'
     style.backgroundPosition = 'center'
     style.backgroundBlendMode = 'multiply'
   }
   const classes = ['br-section']
+  if (section.style.layers?.length) classes.push('br-layered')
   if (section.adv?.timing?.timeline === 'section' || section.columns.some(column =>
     column.adv?.timing?.timeline === 'section' || column.widgets.some(widget => widget.adv?.timing?.timeline === 'section')
   )) classes.push('br-section-clock')
@@ -656,6 +660,7 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   // so clicks select the template block instead of sections that are not in this doc.
   return <section id={nested ? undefined : section.anchor || undefined} className={classes.join(' ')} style={style} data-sid={nested ? undefined : section.id} key={key}>
     {styleTag(section.id, section.adv)}
+    {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} /> : null}
     {section.style.edges?.top && <EdgeDecoration edge={section.style.edges.top} side="top" />}
     {section.style.edges?.bottom && <EdgeDecoration edge={section.style.edges.bottom} side="bottom" />}
     <div className={`br-container br-width-${width}`} style={section.style.widthPct ? { inlineSize: `min(${section.style.widthPct}%, 100% - 1.5rem)` } : undefined}>

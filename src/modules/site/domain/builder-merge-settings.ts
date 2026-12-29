@@ -3,6 +3,7 @@ import type { BuilderColumn, BuilderSection, BuilderSectionStyle } from './build
 
 const styles = {
   background: ['bg', 'bgImage', 'tone'],
+  layers: ['layers'],
   spacing: ['gap', 'paddingY', 'valign'],
   width: ['width', 'widthPct'],
   mobile: ['stackM', 'reverseM'],
@@ -19,11 +20,21 @@ type Setting = { position: number; containerId?: string } & (
 
 const different = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
 
+// JSONB and validation may return object keys in another order. Array order
+// still determines which layer paints in front and which stop comes first.
+function layerSnapshot(value: unknown) {
+  return JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+    : item)
+}
+
 /** Match columns by ID, even if the author reordered or inserted siblings. */
 export function changedSettings(local: BuilderSection, remote: BuilderSection, position: number) {
   const changes: Setting[] = []
   for (const key of Object.keys(styles) as Array<keyof typeof styles>) {
-    if (styles[key].some(name => different(local.style[name], remote.style[name]))) {
+    if (styles[key].some(name => name === 'layers'
+      ? layerSnapshot(local.style.layers) !== layerSnapshot(remote.style.layers)
+      : different(local.style[name], remote.style[name]))) {
       changes.push({ scope: 'section', position, key })
     }
   }

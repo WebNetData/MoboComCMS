@@ -14,6 +14,7 @@ import { DEFAULT_LAYOUT } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
+import BackgroundLayers from './BackgroundLayers'
 import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
@@ -1028,9 +1029,11 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchSectionStyle(doc, section.id, { bg: '' }), sel)}>{L('Clear', 'حذف')}</button>
           </div>
         </div>
-        <label className="bld-field"><span>{L('Background image', 'تصویر پس‌زمینه')}</span>
+        <div className="bld-field"><span>{L('Background image', 'تصویر پس‌زمینه')}</span>
           <CoverField mode="section" value={section.style.bgImage} title={section.anchor || 'section'} onChange={(next) => onChange(patchSectionStyle(doc, section.id, { bgImage: next }), sel, false)} onBusy={onBusy} />
-        </label>
+        </div>
+        <BackgroundLayers key={'layers-' + section.id} value={section.style.layers} L={L}
+          onChange={(layers, history) => onChange(patchSectionStyle(doc, section.id, { layers }), sel, history)} />
         <EdgeInspector key={'edges-' + section.id} edges={section.style.edges} L={L}
           onChange={(edges, history) => onChange(patchSectionStyle(doc, section.id, { edges }), sel, history)} />
         <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {section.style.paddingY}px</span>
