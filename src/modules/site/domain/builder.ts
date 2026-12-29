@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { readBindings } from './builder-bindings'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
   COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
@@ -322,6 +323,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     else if (rule.url) { props[key] = safeUrl(raw, rule.max || 2048) }
     else { props[key] = string(raw, rule.max || 600) }
   }
+  readBindings(type, source, props)
   return props
 }
 

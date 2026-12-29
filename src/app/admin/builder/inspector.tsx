@@ -18,6 +18,7 @@ import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
+import DynamicFields from './DynamicFields'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import './tab-items.css'
 
@@ -112,8 +113,8 @@ const gridFields: Field[] = [
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
   { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
   { key: 'cardId', en: 'Card template', fa: 'قالب کارت', kind: 'template', hint: [
-    'Save a one-section template with a visible Dynamic entry value set to Title. Use up to three columns and ten blocks. Cards support headings, dividers, spacers, and entry values other than URL and Author.',
-    'قالبی یک‌بخشی با بلوک «دادهٔ پویای همین محتوا» روی «عنوان» ذخیره کنید و عنوان را در همه دستگاه‌ها نمایش دهید. تا سه ستون و ده بلوک مجاز است. تیتر، جداکننده، فاصله و داده‌های پویا به‌جز نشانی و نویسنده قابل استفاده‌اند.',
+    'Use a heading bound to Title or a Title entry value visible on all devices. Save one section with up to three columns and ten blocks. Cards support headings, dividers, spacers and entry values except URL and Author.',
+    'یک تیتر یا بلوک دادهٔ پویا را به عنوان محتوا وصل کنید و در همهٔ دستگاه‌ها نمایش دهید. قالب کارت یک بخش با حداکثر سه ستون و ده بلوک دارد. تیتر، جداکننده، فاصله و داده‌های پویا به‌جز نشانی و نویسنده مجازند.',
   ] },
   { key: 'alternateCardId', en: 'Alternate template', fa: 'قالب کارت شاخص', kind: 'template' },
   { key: 'alternateEvery', en: 'Feature', fa: 'تکرار کارت شاخص', kind: 'select', options: [
@@ -1011,6 +1012,8 @@ export default function Inspector({ pageId, doc, sel, L, onBusy, onChange, onDup
         change={(next, history) => onChange(patchColumn(doc, ref.sectionId, column.id, { ...next, containers: next.containers }), sel, history)} />}
       <FeedPresets pageId={pageId} doc={doc} widget={widget} L={L}
         onApply={props => onChange(patchWidget(doc, ref, { props }), sel, true)} />
+      <DynamicFields key={'bindings-' + widget.id} widget={widget} L={L}
+        onApply={(props, history = true) => onChange(patchWidget(doc, ref, { props }), sel, history)} />
       <WidgetFields
         widget={widget}
         pageId={pageId}

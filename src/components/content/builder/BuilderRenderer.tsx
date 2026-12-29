@@ -8,6 +8,7 @@ import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
+import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
 import Link from '@/components/AppLink'
@@ -182,7 +183,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
   if (owner && ctx.modules[owner] === false) {
     return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'ماژول این بلوک غیرفعال است' : 'This block\'s module is turned off'}</div>) : null
   }
-  const props = widget.props
+  const props = resolveBindings(widget, ctx.values, safeSrc)
   const radius = radiusOf(widget)
 
   switch (widget.type) {

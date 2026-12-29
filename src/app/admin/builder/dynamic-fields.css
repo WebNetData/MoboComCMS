@@ -1,0 +1,37 @@
+.bld-dynamic-bindings { min-inline-size: 0; overflow-wrap: anywhere; }
+.bld-dynamic-bindings > summary { min-block-size: 2rem; align-content: center; }
+.bld-dynamic-bindings > summary small {
+  margin-inline-start: .45rem;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: .75rem;
+}
+.bld-binding-body, .bld-binding-affixes { display: grid; min-inline-size: 0; gap: .55rem; }
+.bld-binding-body { margin-block-start: .5rem; }
+.bld-binding-body p { margin: 0; color: var(--muted); font-size: .75rem; line-height: 1.7; }
+.bld-binding-row {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .4rem .5rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+}
+.bld-binding-row legend { color: var(--text); padding-inline: .2rem; font-size: .75rem; font-weight: 650; }
+.bld-binding-row .bld-field { min-inline-size: 0; margin: 0; }
+.bld-binding-row :is(input, select) { min-inline-size: 0; max-inline-size: 100%; }
+.bld-binding-affixes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+  margin-block-start: .45rem;
+}
+.bld-binding-body > button { justify-self: start; max-inline-size: 100%; white-space: normal; min-block-size: 36px; }
+.builder-workspace .bld-dynamic-bindings .btn.btn-ghost:is(:hover, :focus-visible, :active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, var(--panel, var(--card)));
+}
+.bld-dynamic-bindings :is(summary, select, input, button):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-dynamic-bindings :is(summary, select, input, button) { min-block-size: 44px; }
+}

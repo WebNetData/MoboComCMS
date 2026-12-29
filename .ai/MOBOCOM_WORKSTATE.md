@@ -1,18 +1,38 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, fix/studio-save-recovery-1748 based on c39d5eff.
-Active 941144cb80c9bdabbab0e56c9f0e8d8de0c59b7eb6f22856c2b318cddb3f69a7. No pending candidate.
-Next expose native dynamic values on heading, button and image fields.
-Inspect `git grep -n -E "DYNAMIC_FIELDS|BuilderValues|case 'dynamic-value'" -- src/app/admin/builder src/modules/site src/components/content/builder`.
-Use the current field whitelist, safe image/link helpers and the static
-property for fallback. Preserve locked owner slots and the loop card rules.
-Test local preview with different entry samples and missing bindings.
-Expected var/studio-dynamic-fields-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-dynamic-fields-1748 based on 83766d3f.
+Active 56f710a22445d71a3fe56bd954aef89d97b6556cfcfc07991e468e27d531d6d0. No pending candidate.
+Next offer independent defaults for the Magazine and Shop archives in
+the destination manager while retaining the shared archive fallback.
+Inspect `git grep -n -E "frame-archive|hasGeneralInclude|isDestinationDefault|defaultState" -- src/app/admin/homepage src/modules/site scripts/visual-studio.connected.cjs`.
+Keep exact category rules, mixed conditions, owner slots and authorization
+intact. Verify separate previews and reset without changing the other owner.
+Expected var/studio-archive-defaults-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Dynamic heading, image and button fields — 2026-12-29
+
+Entry bindings are sparse. Manual values and owner slots remain intact.
+27 focused interactive and transfer tests, connected PostgreSQL
+visual-studio and builder-history, TypeScript and architecture passed.
+React Doctor checked three TSX files without skips. Seven warnings remain
+in inspector.tsx for labels, complexity, array keys and fetching in an
+effect. Of 6326 runtime paths only Next's tsconfig differed. Evidence in
+var/studio-dynamic-fields-browser.json.
+Authenticated Chromium on mobocom-app port 3000 verified two article samples
+and reused the saved section on a product. Checked heading affixes, undo
+after clearing, linked buttons, image src and alt attributes, static price
+fallback, unchanged manual data, original slots and kit, and no panel
+overflow on desktop or 390px mobile. Scoped axe passed after fixing reset
+hover contrast. No page exceptions on the final run. Asset requests were
+blocked, so actual image delivery remains unverified. Temporary user and
+drafts removed.
+The browser suspended development reloads during edits. One earlier
+attempt lost its session request on a Next development memory restart.
 
 ## Interrupted save recovery — 2026-12-29
 
