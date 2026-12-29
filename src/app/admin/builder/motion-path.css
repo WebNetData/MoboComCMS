@@ -7,7 +7,7 @@
   min-block-size: 2rem;
   align-content: center;
 }
-.bld-path-body, .bld-path-diagram, .bld-path-points, .bld-path-pair {
+.bld-path-body, .bld-path-diagram, .bld-path-points, .bld-path-pair, .bld-path-segments {
   display: grid;
   min-inline-size: 0;
   gap: .55rem;
@@ -31,6 +31,7 @@
 .bld-path-plane path { fill: none; vector-effect: non-scaling-stroke; }
 .bld-path-axes { stroke: var(--border); stroke-width: 1px; }
 .bld-path-guides { stroke: var(--muted); stroke-width: 1.15px; stroke-dasharray: 4 3; }
+.bld-path-context { stroke: var(--muted); stroke-width: 1.5px; }
 .bld-path-curve { stroke: var(--primary); stroke-width: 2.5px; }
 .bld-path-finish { fill: var(--panel, var(--card)); stroke: var(--primary); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .bld-path-handle {

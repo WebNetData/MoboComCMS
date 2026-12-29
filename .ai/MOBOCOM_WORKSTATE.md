@@ -1,16 +1,40 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-draft-merge-1748 based on ac1c3999.
-Active edbbdf72fda5ce16fc8fe4fea189ccce47ae8b6ccfc6d207dc459d8d53233da8. No pending candidate.
-Next extend the current motion path editor with multiple cubic segments.
-Preserve existing single curves, device switches and reduced motion.
-Inspect `git grep -n -E "pathFrames|readMotionPath|PathDiagram" -- src`.
-Expected var/studio-segments-browser.json on mobocom-app port 3000.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-segments-1748 based on c5832be2.
+Active fc60d13fa2912a5b537eff7834cdf409349365a5ef06f59812d00231b1536e25. No pending candidate.
+Next add a section-based scroll timeline for several descendant layers.
+Keep independent defaults, device exclusions, focus and reduced motion.
+Inspect `git grep -n -E "animation-timeline|view-timeline|motionPath" -- src/modules/site/domain/builder-motion.ts src/components/content/builder src/app/admin/builder`.
+Expected var/studio-timeline-browser.json on mobocom-app port 3000.
 Independent preflight `node --test scripts/builder-motion.test.cjs`.
-Independent fallback investigate the public 404 development timing error
-with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
-shows React development flushComponentPerformance passing a negative end
-for SectionPage when Next handles notFound. Do not mask the error.
+
+## Connected motion paths — 2026-12-29
+
+MotionPath now supports splitting a cubic segment into two with a shared
+waypoint, up to four segments. The editor keeps three editable points on
+the selected segment, shows inactive segments, and retains per-path timing
+when changing presets. The renderer uses equal progress per segment,
+one easing pass and explicit joins. Existing single curves keep their
+25 frames. Select a preset to return to a single curve. No migration or
+default change. Older clients only understand the first segment.
+
+The 12 motion and appearance tests, connected visual-studio and
+builder-history, architecture, Docker TypeScript and React Doctor passed.
+Doctor analyzed one component without skipped checks or warnings.
+Authenticated Chromium on mobocom-app:3000 used a disposable template.
+Verified splitting to the limit, removal, reset, keyboard and drag edits,
+undo, saved reload, disabled mobile motion, focus and reduced motion.
+The load midpoint reached (47,-55) and the scroll midpoint reached
+(46.68,-54.96) before returning to rest. No scoped axe findings or mobile
+panel overflow. Fixture removed. Local receipt var/studio-segments-browser.json.
+Other engines and real touch hardware remain outside this check.
+
+The public frame recheck on this candidate returned 200 for the Shop,
+Magazine and Search and 404 for a missing section. The 404 had noindex
+and recovery links. No page errors were captured. The prior React dev
+timing error did not reproduce. Its cause is still unconfirmed.
+Local receipt var/studio-public-frames.json. This verifies native fallback,
+not all placements with published custom templates.
 
 ## Selective draft recovery — 2026-12-29
 

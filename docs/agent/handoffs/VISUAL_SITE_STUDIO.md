@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Connected motion paths — 2026-12-29
+
+MotionPath now supports splitting a cubic segment into two with a shared
+waypoint, up to four segments. The editor keeps three editable points on
+the selected segment, shows inactive segments, and retains per-path timing
+when changing presets. The renderer uses equal progress per segment,
+one easing pass and explicit joins. Existing single curves keep their
+25 frames. Select a preset to return to a single curve. No migration or
+default change. Older clients only understand the first segment.
+
+The 12 motion and appearance tests, connected visual-studio and
+builder-history, architecture, Docker TypeScript and React Doctor passed.
+Doctor analyzed one component without skipped checks or warnings.
+Authenticated Chromium on mobocom-app:3000 used a disposable template.
+Verified splitting to the limit, removal, reset, keyboard and drag edits,
+undo, saved reload, disabled mobile motion, focus and reduced motion.
+The load midpoint reached (47,-55) and the scroll midpoint reached
+(46.68,-54.96) before returning to rest. No scoped axe findings or mobile
+panel overflow. Fixture removed. Local receipt var/studio-segments-browser.json.
+Other engines and real touch hardware remain outside this check.
+
+The public frame recheck on this candidate returned 200 for the Shop,
+Magazine and Search and 404 for a missing section. The 404 had noindex
+and recovery links. No page errors were captured. The prior React dev
+timing error did not reproduce. Its cause is still unconfirmed.
+Local receipt var/studio-public-frames.json. This verifies native fallback,
+not all placements with published custom templates.
+
 ## Selective draft recovery — 2026-12-29
 
 The editor keeps its own draft and accepts selected saved sections or groups
