@@ -26,6 +26,7 @@ import { useKit } from './kit-panel'
 import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queries'
 import DynamicFields from './DynamicFields'
 import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
+import ProductSpecField from './ProductSpecField'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import './tab-items.css'
 
@@ -942,13 +943,17 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
-    if (widget.type === 'dynamic-value' && field.key === 'field') return <Row key={field.key} label={L(field.en, field.fa)}>
-      <select className="select" value={value || 'title'} data-dynamic-value-field="" aria-label={L(field.en, field.fa)}
-        onChange={event => onProp(field.key, event.currentTarget.value, true)}>
-        <DynamicFieldOptions choices={DYNAMIC_FIELDS} L={L} />
-      </select>
-      <DynamicMediaHint source={value} L={L} />
-    </Row>
+    if (widget.type === 'dynamic-value' && field.key === 'field') return <div key={field.key} className="bld-field">
+      <Row label={L(field.en, field.fa)}>
+        <select className="select" value={value || 'title'} data-dynamic-value-field="" aria-label={L(field.en, field.fa)}
+          onChange={event => onProp(field.key, event.currentTarget.value, true)}>
+          <DynamicFieldOptions choices={DYNAMIC_FIELDS} L={L} />
+        </select>
+        <DynamicMediaHint source={value} L={L} />
+      </Row>
+      {value === 'productSpec' && <ProductSpecField target="field" value={widget.props.specKey ?? ''} L={L}
+        onChange={specKey => onProp('specKey', specKey)} />}
+    </div>
     if (field.kind === 'select') return <Row key={field.key}
       label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
       <select className="select" value={value}
@@ -1144,7 +1149,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         L={L}
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
-          const next = patchWidget(doc, ref, { props: editFeedField(stored, key, value, widget) })
+          const props = editFeedField(stored, key, value, widget)
+          if (widget.type === 'dynamic-value' && key === 'field' && value !== 'productSpec') delete props.specKey
+          const next = patchWidget(doc, ref, { props })
           onChange(next, sel, history)
         }}
       />

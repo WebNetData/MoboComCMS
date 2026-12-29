@@ -2,6 +2,7 @@
 
 import { bindingSources, bindingTargets, setBinding, type BindingOwner, type BindingTarget } from '@/modules/site/domain/builder-bindings'
 import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
+import ProductSpecField from './ProductSpecField'
 import './dynamic-fields.css'
 
 type Props = {
@@ -53,6 +54,8 @@ function BindingField({ widget, target, L, onApply }: FieldProps) {
       </select>
     </label>
     <DynamicMediaHint source={source} manual L={L} />
+    {source === 'productSpec' && <ProductSpecField target={target} value={widget.props[target + 'SpecKey'] ?? ''} L={L}
+      onChange={value => onApply({ ...widget.props, [target + 'SpecKey']: value }, false)} />}
     {text && <div className="bld-binding-affixes">
       <label className="bld-field">
         <span>{L('Prefix', 'متن پیش از مقدار')}</span>

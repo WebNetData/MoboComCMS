@@ -1,11 +1,41 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-entry-conditions-1748.
-Active b26a7b1124e395df1d5938fb0e9b2f55d6f8565991a12a7677e7bdf4857e218a.
-Pending none. Next inspect public product attributes and article taxonomies
-with `git grep -n -e specificationValues -e tagList -- src/modules/catalog/server/pages/products src/modules/site/server/pages/blog`.
-Receipt var/studio-entry-browser.json from `node var/studio-entry-browser.cjs`.
-Independent fallback `node --test --test-name-pattern=entry scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-catalog-fields-1748.
+Active 45f90e90d59a2d39b76ad1d0a56388ba61b305eff6afa025e7a88499f230ab3b.
+Pending none. Next inspect per-layer motion thresholds with
+`git grep -n -e MOTION_WIDTH -e atWidths -- src/modules/site/domain/builder-motion.ts src/components/content/builder/PointerEffects.tsx`.
+Receipt var/studio-catalog-browser.json from `node var/studio-catalog-browser.cjs`
+and the editor retry `node var/studio-catalog-controls.cjs`.
+Independent fallback `node --test scripts/builder-motion.test.cjs`.
+
+## Product specifications and article taxonomy in templates — 2026-12-29
+
+Choose Brand, Category or Product specification on Shop details. Choose
+an attribute key from the current preview or enter a known key. Use it
+in a text binding, standalone value, hotspot or Filled and Empty rules.
+The product owner projects only populated public fields from the active
+category group. Variants, unknown keys and arbitrary paths are excluded.
+The preview passes bounded keys and labels to the editor through the
+existing frame and origin checks. No new data queries or publication
+actions. Articles reuse the displayed category, tags and reading time.
+Replace the new bindings and remove their rules before reverting the
+patch. No migrations or changes to protected defaults.
+
+Five focused checks and connected PostgreSQL visual-studio passed,
+including storing a specification key on a hotspot. TypeScript,
+architecture, whitespace and local source parity passed with the known
+tsconfig difference. React Doctor completed ten files with zero errors
+and 29 warnings including complexity, keys, labels, effects and anchors.
+
+Chromium on mobocom-app at localhost:3000 verified article metadata,
+Shop category and brand, the sixth product specification against the
+public specifications tab, affixes and both display outcomes. Another
+product used fallback text. Next restarted at its development memory
+threshold during the editor check. A scoped retry verified six suggested
+keys, the three selectors, an invalid path, a private draft and the live
+fallback. No page errors or scoped axe violations on the key input.
+Temporary users and designs removed. No live products or articles edited.
+Other engines, physical devices and English rendering remain unverified.
 
 ## Show layers when a public entry field is filled or empty — 2026-12-29
 

@@ -53,7 +53,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom motion breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
-| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. | Custom field bindings, taxonomies, multilingual fallback and real examples across the remaining surfaces. |
+| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
@@ -303,6 +303,26 @@ appearance until the editor chooses which fields to reset.
 
 Open scenarios include coordinating layers across separate sections and
 comparing motion performance on different devices.
+
+## Bind a product attribute or article label
+
+For articles, choose Category for the main category, Tags for the
+ordered list shown on the article, or Reading time for the localized
+duration. The category falls back to the first tag when there is no
+primary assignment. Product pages provide Category and Brand too.
+
+For a product specification, choose a product sample in the live preview.
+Choose Product specification in a text binding, a dynamic value block
+or a display condition. In the attribute key input, pick a suggested
+key by its label or enter a known key. Suggestions follow the preview
+sample. Only keys and labels are offered. Values stay on the product.
+
+The category's current attribute group, including inherited definitions,
+controls which populated public specifications are available. A missing
+value uses the manual text or fallback, and matches Empty when a valid
+key was supplied. A blank key matches neither condition. Variant options,
+unconfigured keys, arbitrary record paths and nested data are excluded.
+The same template can be reused for other products with the same keys.
 
 ## Show a layer when an entry has a value
 

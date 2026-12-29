@@ -10,7 +10,7 @@ import {
 } from './builder-layout'
 export { COLUMN_ALIGNS, COLUMN_GAPS, COLUMN_DIRS, COLUMN_JUSTIFY, type ColumnLayout } from './builder-layout'
 import { displayFields, type DisplayRule } from './builder-visibility'
-import { DASHBOARD_PARTS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
+import { DASHBOARD_PARTS, DYNAMIC_FIELDS, validSpecKey } from '@/modules/site/domain/builder-surfaces'
 import { validatePageBlocks, type PageBlock } from './page-blocks'
 import { relinkScrollSource } from './builder-scroll-source'
 import { validateAdvancedStyle, type AdvancedStyle } from './builder-style'
@@ -347,6 +347,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     props.entries = entrySelection(source.entries)
     if (props.entries && source.entryMode !== undefined && source.entryMode !== props.entryMode) props.entries = '@missing'
   }
+  if (type === 'dynamic-value' && props.field === 'productSpec' && validSpecKey(source.specKey)) props.specKey = source.specKey
   readBindings(type, source, props)
   if ((type === 'posts' || type === 'products') && typeof source.queryId === 'string' && QUERY_ID.test(source.queryId)) {
     props.queryId = source.queryId

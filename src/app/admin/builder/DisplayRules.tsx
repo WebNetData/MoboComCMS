@@ -1,6 +1,7 @@
 import { DISPLAY_MODULES, type DisplayRule } from '@/modules/site/domain/builder-visibility'
 import { DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import DynamicFieldOptions from './DynamicFieldOptions'
+import ProductSpecField from './ProductSpecField'
 
 type L = (en: string, fa: string) => string
 const names = ['مجله','فروشگاه','موسیقی','فیلم و سریال','بازی','نرم‌افزار','انجمن','جامعه','عضویت ویژه','کسب‌وکارها','پرامپت']
@@ -38,9 +39,11 @@ export default function DisplayRules({ value = {}, onChange, L }: { value?: Disp
       </select>
     </label>
     {entry && <>
+      {entry.field === 'productSpec' && <ProductSpecField target="entry" value={entry.specKey ?? ''} L={L} condition
+        onChange={specKey => onChange({ ...value, entry: { ...entry, specKey: specKey || undefined } })} />}
       <label className="bld-field"><span>{L('Show when the field is', 'نمایش وقتی فیلد')}</span>
         <select className="select" data-entry-test="" value={entry.test} onChange={event =>
-          onChange({ ...value, entry: { field: entry.field, test: event.currentTarget.value === 'missing' ? 'missing' : 'present' } })}>
+          onChange({ ...value, entry: { ...entry, test: event.currentTarget.value === 'missing' ? 'missing' : 'present' } })}>
           <option value="present">{L('Filled', 'پُر است')}</option>
           <option value="missing">{L('Empty', 'خالی است')}</option>
         </select>

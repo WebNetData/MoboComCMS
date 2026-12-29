@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Product specifications and article taxonomy in templates — 2026-12-29
+
+Choose Brand, Category or Product specification on Shop details. Choose
+an attribute key from the current preview or enter a known key. Use it
+in a text binding, standalone value, hotspot or Filled and Empty rules.
+The product owner projects only populated public fields from the active
+category group. Variants, unknown keys and arbitrary paths are excluded.
+The preview passes bounded keys and labels to the editor through the
+existing frame and origin checks. No new data queries or publication
+actions. Articles reuse the displayed category, tags and reading time.
+Replace the new bindings and remove their rules before reverting the
+patch. No migrations or changes to protected defaults.
+
+Five focused checks and connected PostgreSQL visual-studio passed,
+including storing a specification key on a hotspot. TypeScript,
+architecture, whitespace and local source parity passed with the known
+tsconfig difference. React Doctor completed ten files with zero errors
+and 29 warnings including complexity, keys, labels, effects and anchors.
+
+Chromium on mobocom-app at localhost:3000 verified article metadata,
+Shop category and brand, the sixth product specification against the
+public specifications tab, affixes and both display outcomes. Another
+product used fallback text. Next restarted at its development memory
+threshold during the editor check. A scoped retry verified six suggested
+keys, the three selectors, an invalid path, a private draft and the live
+fallback. No page errors or scoped axe violations on the key input.
+Temporary users and designs removed. No live products or articles edited.
+Other engines, physical devices and English rendering remain unverified.
+
 ## Show layers when a public entry field is filled or empty — 2026-12-29
 
 In Display conditions choose a field, then Filled or Empty. Supports

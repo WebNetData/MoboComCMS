@@ -8,7 +8,7 @@ import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
+import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, entryText, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
 import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
@@ -205,7 +205,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'از پنل تنظیمات، تصویر یا قالب را انتخاب کنید' : 'Choose images or templates in the inspector'}</div>) : null
     }
     case 'dynamic-value': {
-      const field = DYNAMIC_FIELDS.find(key => key === props.field) || 'title', text = ctx.values?.[field] || props.fallback || ''
+      const field = DYNAMIC_FIELDS.find(key => key === props.field) || 'title', text = entryText(ctx.values, field, props.specKey) || props.fallback || ''
       if (!text) return ctx.preview ? frame(widget, ctx, <p className="muted">دادهٔ پویا در این نمونه موجود نیست</p>) : null
       if (field === 'cover') {
         const source = safeSrc(text)

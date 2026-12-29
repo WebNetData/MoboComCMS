@@ -9,14 +9,18 @@ const sourceNames: Record<DynamicField, string> = {
   director: 'Director', producer: 'Producer', country: 'Country', language: 'Language',
   artist: 'Artist', album: 'Album', trackCount: 'Number of tracks', developer: 'Developer',
   publisher: 'Publisher', platforms: 'Platforms', version: 'Version',
+  tags: 'Article tags', readingTime: 'Reading time', brand: 'Brand', productSpec: 'Product specification',
 }
 
-const mediaGroups: { title: [string, string]; fields: readonly DynamicField[] }[] = [
+const fieldGroups: { title: [string, string]; fields: readonly DynamicField[] }[] = [
+  { title: ['Journal', 'مجله'], fields: ['tags', 'readingTime'] },
+  { title: ['Store', 'فروشگاه'], fields: ['brand', 'productSpec'] },
   { title: ['Media', 'رسانه'], fields: ['genre', 'duration', 'year', 'language'] },
   { title: ['Cinema', 'سینما'], fields: ['originalTitle', 'director', 'producer', 'country'] },
   { title: ['Music', 'موسیقی'], fields: ['artist', 'album', 'trackCount'] },
   { title: ['Games and software', 'بازی و نرم‌افزار'], fields: ['developer', 'publisher', 'platforms', 'version'] },
 ]
+const groupedFields = new Set(fieldGroups.flatMap(group => group.fields))
 const mediaFields = new Set<string>(MEDIA_DYNAMIC_FIELDS)
 
 export function DynamicMediaHint({ source, manual, L }: { source: string; manual?: boolean; L: L }) {
@@ -34,12 +38,12 @@ export function DynamicMediaHint({ source, manual, L }: { source: string; manual
 
 export default function DynamicFieldOptions({ choices, L }: { choices: readonly DynamicField[]; L: L }) {
   const render = (field: DynamicField) => <option value={field} key={field}>{L(sourceNames[field], DYNAMIC_LABELS[field])}</option>
-  if (!choices.some(field => mediaFields.has(field))) return <>{choices.map(render)}</>
+  if (!choices.some(field => groupedFields.has(field))) return <>{choices.map(render)}</>
   const allowed = new Set(choices)
-  const basic = choices.filter(field => !mediaFields.has(field))
+  const basic = choices.filter(field => !groupedFields.has(field))
   return <>
     {basic.length > 0 && <optgroup label={L('General', 'عمومی')}>{basic.map(render)}</optgroup>}
-    {mediaGroups.map(group => {
+    {fieldGroups.map(group => {
       const available = group.fields.filter(field => allowed.has(field))
       return available.length > 0
         ? <optgroup key={group.title[0]} label={L(...group.title)}>{available.map(render)}</optgroup>

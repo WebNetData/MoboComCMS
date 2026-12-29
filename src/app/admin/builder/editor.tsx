@@ -14,6 +14,7 @@ import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewSampleFields from './PreviewSampleFields'
+import { validSpecKey } from '@/modules/site/domain/builder-surfaces'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import { templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
@@ -35,6 +36,15 @@ import { useLayerTools } from './use-layer-tools'
 import { BulkSelectionContext, useBulkSelectionState } from './bulk-selection-context'
 import { applyBulkAction, type BulkAction } from './bulk-operations'
 import { BulkToolbar } from './bulk-toolbar'
+
+type SpecChoice = { key: string; label: string }
+function specChoices(input: unknown): SpecChoice[] {
+  const choices = new Map<string, string>()
+  if (Array.isArray(input)) for (const item of input.slice(0, 30)) {
+    if (validSpecKey(item?.key) && typeof item.label === 'string') choices.set(item.key, item.label.slice(0, 80))
+  }
+  return Array.from(choices, ([key, label]) => ({ key, label }))
+}
 
 type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; detailOptions?: DetailOption[] }
 
@@ -101,6 +111,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
   const [sample, setSample] = useState('')
+  const [specs, setSpecs] = useState<{ page: string; sample: string; choices: SpecChoice[] }>()
   const [pinCover, setPinCover] = useState<{ widgetId: string; sample: string; src: string } | null>(null)
   const templateKind = templateTypeOf(pageId)
   const baseFrame = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
@@ -378,7 +389,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const data = event.data as {
         pageId?: string; source?: string; type?: string; sectionId?: string | null; columnId?: string | null; widgetId?: string | null
         fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number; parent?: string | null
-        widgetType?: string; columns?: number; key?: string; shift?: boolean; sample?: string; cover?: string
+        widgetType?: string; columns?: number; key?: string; shift?: boolean; sample?: string; cover?: string; specs?: unknown
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
       if (data.type === 'pin-cover') {
@@ -399,6 +410,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           setPreviewSrc(previewUrl(pageId, Date.now()))
         } else {
           previewReady.current = true
+          if (typeof data.sample === 'string') setSpecs({ page: pageId, sample: data.sample, choices: specChoices(data.specs) })
           sendMotion()
           sendSelection()
         }
@@ -680,6 +692,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }
 
   return <BulkSelectionContext.Provider value={bulk}><div className="builder-workspace">
+    <datalist id="bld-product-specs">
+      {view === 'live' && specs?.page === pageId && specs.sample === sample &&
+        specs.choices.map(option => <option key={option.key} value={option.key} label={option.label} />)}
+    </datalist>
     <header className="builder-head">
       <div>
         <Link href={back.href} className="muted text-sm">← {L(...back.label)}</Link>

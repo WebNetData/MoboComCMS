@@ -337,7 +337,13 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     markDraggable()
     // The bridge can mount before streamed preview content has finished loading.
     let readyFrame = 0
-    const announce = () => { readyFrame = requestAnimationFrame(() => post({ type: 'ready' })) }
+    const announce = () => {
+      readyFrame = requestAnimationFrame(() => {
+        const specs = Array.from(doc.querySelectorAll<HTMLOptionElement>('[data-bld-specs] > option'))
+          .slice(0, 30).map(option => ({ key: option.value, label: option.label }))
+        post({ type: 'ready', sample, specs })
+      })
+    }
     if (doc.readyState === 'complete') announce()
     else window.addEventListener('load', announce, { once: true })
 
