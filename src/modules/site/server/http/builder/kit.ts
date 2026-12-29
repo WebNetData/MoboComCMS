@@ -10,6 +10,7 @@ import { listRevisions, recordRevision, revisionSnapshot, RevisionError } from '
 import { auditAdminStrict } from '@/platform/audit/server'
 import { updateJsonSetting } from '@/modules/settings/server'
 import { KIT_KEY, validateKit } from '@/modules/site/domain/builder-kit'
+import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { patchQuery, queryHistory } from './kit-queries'
 
@@ -64,6 +65,9 @@ async function writeGuard(req: NextRequest) {
   return moduleGuard('page-builder')
 }
 
+class AppearanceConflict extends Error {}
+class AppearanceDenied extends Error {}
+
 export async function PUT(req: NextRequest) {
   const denied = await writeGuard(req)
   if (denied) return denied
@@ -72,15 +76,26 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || JSON.stringify(body).length > 8000) return err('Invalid kit')
   if (!body.kit || typeof body.kit !== 'object' || Array.isArray(body.kit)) return err('Invalid kit')
-  const kit = validateKit({ ...body.kit, styles: undefined, queries: undefined })
-  // Palette updates from older clients cannot remove or change shared definitions.
-  const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
-    Object.assign(value, kit)
-    await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
-      metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius } }, tx)
-    return validateKit(value)
-  })
-  return ok({ kit: stored })
+  const expected = body.expectedAppearance
+  if (typeof expected !== 'string' || !expected) return err('Reload the kit before saving', 409)
+  const kit = kitAppearance(body.kit)
+  try {
+    const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
+      if (!await requirePerm(req, 'settings.manage', tx)) throw new AppearanceDenied()
+      // Retry against the current palette, without treating style or query edits
+      // as conflicts. Older tabs must reload before writing the new appearance.
+      if (expected !== JSON.stringify(kitAppearance(value))) throw new AppearanceConflict()
+      Object.assign(value, kit)
+      await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
+        metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius } }, tx)
+      return validateKit(value)
+    })
+    return ok({ kit: stored })
+  } catch (error) {
+    if (error instanceof AppearanceDenied) return err('forbidden', 403)
+    if (error instanceof AppearanceConflict) return err('Review the latest kit before saving', 409)
+    throw error
+  }
 }
 
 class StyleConflict extends Error {}

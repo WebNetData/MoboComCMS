@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Selective brand appearance files and concurrent edits — 2026-12-29
+
+In the global kit, download the current appearance, compare a versioned JSON
+file (16 KiB maximum) and select individual colors, typography and control
+styles for the preview. Saving is explicit. Shared style and query definitions
+stay local. The private PUT checks the loaded appearance inside the serializable
+write and returns 409 on a missing or stale baseline. Reload older tabs before
+saving. On conflict export unsaved changes before reloading the latest kit.
+
+- Two kit transfer tests, connected visual-studio PostgreSQL (including real
+  competing 200/409 updates, origin, permission, audit rollback and preserved
+  definitions), architecture and container TypeScript passed.
+- React Doctor examined two components with zero errors and six warnings in
+  kit-panel. Container parity covered 6,402 files except runtime tsconfig.
+- Authenticated Chromium at localhost:3000, 390 and 1440 px, exercised a real
+  download, file chooser, invalid file, selective preview without writes,
+  keyboard focus return and reload. Scoped axe found no violations. The
+  browser simulated 409 to avoid changing local branding. PostgreSQL exercised
+  the real handler. Receipts in var/studio-kit-browser.json and screenshots
+  are local. The test draft was removed. No cross-browser claim.
+
+Rollback by restoring an exported appearance or reverting client and handler
+together. No schema changes. No whole-site asset or query migration.
+
 ## Mobile photo collections and nested navigation — 2026-12-29
 
 Filterable galleries now support column counts at gallery widths up to

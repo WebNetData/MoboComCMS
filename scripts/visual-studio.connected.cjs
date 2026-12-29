@@ -373,6 +373,8 @@ async function verifyLinkedStyles(owner,editor) {
     const created=await patch(sample)
     assert.equal(created.status,200)
     const {id,version,values}=created.body.style
+    const {kitAppearance}=load('src/modules/site/domain/builder-kit-transfer')
+    const originalAppearance=kitAppearance(created.body.kit)
     historyType='builder-style:'+id
     const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
     const feed={kind:'query',action:'create',type:'posts',name:stamp,
@@ -429,7 +431,29 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
     const winner=results.find(r=>r.status===200).body.style
     assert.equal(winner.version,2)
-    const palette=await call(kit.PUT,'PUT',path,{kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
+    const base=kitAppearance((await call(kit.GET,'GET',path)).body.kit)
+    assert.deepEqual(base,originalAppearance,'linked style and query edits keep the appearance baseline valid')
+    const changeKit=(radius,expectedAppearance=JSON.stringify(base),origin=true)=>
+      call(kit.PUT,'PUT',path,{kit:{...base,radius},expectedAppearance},origin)
+    viewer=editor
+    assert.equal((await changeKit('soft')).status,403)
+    viewer=owner
+    assert.equal((await changeKit('soft',JSON.stringify(base),false)).status,403)
+    const radii=['round','soft','pill'].filter(value=>value!==base.radius).slice(0,2)
+    assert.equal((await call(kit.PUT,'PUT',path,{kit:{radius:radii[0]}})).status,409)
+    fault=true
+    try { await assert.rejects(changeKit(radii[0]),/owned audit outage/) } finally { fault=false }
+    assert.deepEqual(kitAppearance((await call(kit.GET,'GET',path)).body.kit),base)
+    const concurrent=await Promise.all(radii.map(value=>changeKit(value)))
+    assert.deepEqual(concurrent.map(item=>item.status).sort(),[200,409])
+    const accepted=concurrent.find(item=>item.status===200).body.kit
+    assert.equal((await changeKit(base.radius)).status,409)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit,accepted)
+    assert.deepEqual(accepted.queries.find(q=>q.id===query.id),restoredQuery)
+    assert.deepEqual(accepted.styles.find(s=>s.id===id),winner)
+    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(accepted)),
+      kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
+    assert.equal(palette.status,200)
     assert.deepEqual(palette.body.kit.queries.find(q=>q.id===query.id),restoredQuery)
     assert.deepEqual((await revisionsOfQuery()).body.history.map(row=>row.version),[4,3,2,1])
     assert.deepEqual((await revisionsOfQuery('&revision=1')).body.query,query)

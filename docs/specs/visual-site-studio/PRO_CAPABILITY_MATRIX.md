@@ -57,7 +57,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
+| Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
@@ -159,6 +159,27 @@ private playlist manager.
    changes the design, revision, publishing rules or visitor defaults.
 7. The missing page preview shows the real recovery links without setting
    the public missing-page marker. The visitor route keeps its 404.
+
+## Transfer a brand appearance
+
+Open Global kit with the site settings permission. Download a JSON file of
+the current preview, including unsaved choices. It contains up to eight
+named colour slots, heading and body fonts, heading weight and scale,
+corner shape and button treatment. Queries, linked styles, uploaded assets,
+site identifiers and executable code stay outside this format.
+
+Open the file in another kit and compare individual slots and settings.
+Start with no changes selected. Choosing a missing source slot removes that
+slot from the preview. Applying the selection updates the preview only.
+Review affected brand colours, then explicitly save to update built pages.
+Download the original appearance first to keep a rollback file. If another
+manager saved a different appearance, export your edits, reload and choose
+again. Unrelated linked style and query changes do not cause a conflict.
+
+The private kit PUT expects the normalized original appearance in
+`expectedAppearance`. Older open editors must reload before saving.
+Missing or changed baselines return 409. The check runs inside the existing
+serializable setting update. The same authorization and audit apply.
 
 ## Linked styles and shared appearance history
 
