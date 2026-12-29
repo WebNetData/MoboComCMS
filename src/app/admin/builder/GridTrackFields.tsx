@@ -35,8 +35,8 @@ function WidthField({ value, label, max, commit }: {
   </label>
 }
 
-function WidthEditor({ preview, groupId, widths, onChange, L }: {
-  preview: TrackPreview | null; groupId?: string; widths: number[]; onChange: (values: number[]) => void; L: Translate
+function WidthEditor({ preview, groupId, device, widths, onChange, L }: {
+  preview: TrackPreview | null; groupId?: string; device: Device; widths: number[]; onChange: (values: number[]) => void; L: Translate
 }) {
   const [draft, setDraft] = useState<number[] | null>(null)
   const drag = useRef<Resize | null>(null)
@@ -46,17 +46,17 @@ function WidthEditor({ preview, groupId, widths, onChange, L }: {
   useEffect(() => () => {
     if (drag.current) {
       cancelAnimationFrame(drag.current.frame)
-      resize?.(groupId, null)
+      resize?.(groupId, null, undefined, device)
       drag.current = null
     }
-  }, [resize, groupId])
+  }, [resize, groupId, device])
 
   function finish(next?: number[]) {
     if (drag.current) cancelAnimationFrame(drag.current.frame)
     drag.current = null
     setDraft(null)
-    if (!next || same(widths, next)) { resize?.(groupId, null); return }
-    resize?.(groupId, next, true)
+    if (!next || same(widths, next)) { resize?.(groupId, null, undefined, device); return }
+    resize?.(groupId, next, true, device)
     onChange(next)
   }
 
@@ -80,7 +80,7 @@ function WidthEditor({ preview, groupId, widths, onChange, L }: {
     current.frame = requestAnimationFrame(() => {
       if (drag.current !== current) return
       setDraft(next)
-      resize?.(groupId, next)
+      resize?.(groupId, next, undefined, device)
     })
   }
   function key(event: KeyboardEvent<HTMLDivElement>, i: number) {
@@ -133,19 +133,21 @@ function WidthEditor({ preview, groupId, widths, onChange, L }: {
 export default function GridTrackFields({ layout, groupId, L, change }: {
   layout: ColumnLayout; groupId?: string; L: Translate; change: (layout: ColumnLayout) => void
 }) {
-  const { preview, device, setDevice } = useGridDevice()
+  const custom = !!layout.breakpoints
+  const { preview, device, setDevice } = useGridDevice(custom)
   const count = (layout.tracks ?? DEFAULT_TRACKS)[device]
   const widths = layout.widths?.[device] ?? equalWidths(count)
   const names = { desktop: L('Desktop','دسکتاپ'), tablet: L('Tablet','تبلت'), mobile: L('Phone','موبایل') }
   return <fieldset className="bld-track-sizing" data-track-sizing={groupId ?? 'column'}>
     <legend>{L('Column widths', 'عرض ستون‌های شبکه')}</legend>
-    <div className="bld-adv-device" role="group" aria-label={L('Resize and preview', 'تغییر عرض و پیش‌نمایش')}>
+    <div className="bld-adv-device" role="group" aria-label={custom
+      ? L('Resize by breakpoint', 'تغییر عرض در نقطه‌های شکست') : L('Resize and preview', 'تغییر عرض و پیش‌نمایش')}>
       {(['desktop','tablet','mobile'] as const).map(key => <button key={key} type="button" data-track-device={key}
         aria-pressed={device === key} className={device === key ? 'is-on' : ''}
         onClick={() => setDevice(key)}>{names[key]}</button>)}
     </div>
     {count === 1 ? <small>{L('One column fills the grid.', 'یک ستون تمام عرض شبکه را می‌گیرد.')}</small>
-      : <WidthEditor key={device + '-' + count} preview={preview} groupId={groupId} widths={widths} L={L}
+      : <WidthEditor key={device + '-' + count} preview={preview} groupId={groupId} device={device} widths={widths} L={L}
           onChange={values => change(readLayout({ ...layout, widths: { ...layout.widths, [device]: values } }))} />}
   </fieldset>
 }

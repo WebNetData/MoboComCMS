@@ -1,12 +1,48 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-history-compare-1748.
-Active b4722477aecf83964c12d3da17eaf422a54f285ba1e0eadf1d6f1a55698408e2.
-Pending none. Next inspect responsive grid behavior with
-`git grep -n planGrid -- src/components/content/builder src/modules/site/domain`
-for optional container-specific breakpoints. Current receipts
-var/studio-history-browser.json and var/studio-settings-browser.json.
-Independent fallback `node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-container-grids-1748.
+Active ab7e5bfc00dab069df48f1a858851bc611ae00500accd1a0b4ae1c22d2c6d667.
+Pending none. Next inspect cross-section scroll triggers with
+`git grep -n scrollProgress -- src/components/content/builder src/modules/site/domain`.
+Receipt var/studio-bands-browser.json from `node var/studio-bands-browser.cjs`.
+Independent fallback `node --test --test-name-pattern=grid scripts/builder-interactive.test.cjs`.
+
+## Grid breakpoints by container or viewport — 2026-12-29
+
+Columns and nested groups now have optional grid breakpoints. Editors
+can choose whether to measure each grid's own width or the viewport,
+enter mobile and tablet limits in Persian, Arabic or Latin digits, and
+apply both together or reset. Existing layouts retain their markup and
+767/1024 px viewport behavior. The document normalizer accepts bounded,
+ordered integers on grids only. Default settings require no extra data.
+
+Opted-in layouts use CSS container or media queries. No per-grid resize
+listener is needed. Each range switches the track proportions, cell
+spans and pinned positions together. The outer element retains editor
+identity, column weight and surface styling. Resizing a range previews
+only on a matching grid, with independent placement and track controls
+from the frame width. Browsers without container queries fall back to
+viewport limits.
+
+Ten focused grid tests, connected PostgreSQL visual-studio, TypeScript
+and architecture checks passed. React Doctor reviewed nine files with
+zero errors and 18 warnings in editor.tsx and inspector.tsx, including
+complexity, effect use and label structure.
+
+Chromium on mobocom-app at localhost:3000 verified invalid input,
+reset, Persian digits, field alignment, live drag and Escape cancellation,
+persistence, reopening and layout at 1440, 980,
+850, 521, 520 and 390 px. In one 1440 px frame a 355 px column used
+mobile settings and an 829 px column used tablet settings. A 1216 px
+desktop grid contained a 1192 px tablet grid with a separate threshold.
+The checks covered track ratios, pinned positions, the unchanged legacy
+grid, no horizontal grid overflow and zero scoped axe violations in
+breakpoint controls. Other browser engines and physical devices remain
+untested. The temporary template and account were removed.
+
+Reset a grid to its viewport defaults to opt out. An older renderer
+uses the original device ranges and an older editor may discard custom
+limits on the next save. No database migration or public default change.
 
 ## Compare earlier layouts and recover individual settings — 2026-12-29
 

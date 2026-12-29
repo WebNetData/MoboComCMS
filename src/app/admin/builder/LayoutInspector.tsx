@@ -7,6 +7,7 @@ import {
 } from '@/modules/site/domain/builder-layout'
 import { assignContainer, editContainer, unwrapContainer, wrapWidget } from './container-edits'
 import GridTrackFields from './GridTrackFields'
+import GridBreakpointFields from './GridBreakpointFields'
 import GridPlacementFields from './GridPlacementFields'
 import './layout-inspector.css'
 
@@ -39,6 +40,7 @@ export function ColumnTracks({ layout, L, change, groupId }: { layout: ColumnLay
   return <>
     <TrackFields L={L} title={L('Grid columns', 'ستون‌های شبکه')} tracks={layout.tracks || DEFAULT_TRACKS}
       change={tracks => change(readLayout({ ...layout, tracks }))} />
+    <GridBreakpointFields layout={layout} L={L} change={change} />
     <GridTrackFields layout={layout} groupId={groupId} L={L} change={change} />
   </>
 }
@@ -52,7 +54,8 @@ function Spans({ parent, target, column, L, change }: {
   return <>
     <TrackFields L={L} title={L('Column span', 'پهنای بلوک به ستون')} tracks={value}
       max={parent.tracks || DEFAULT_TRACKS} change={tracks => change({ ...value, ...tracks })} />
-    <GridPlacementFields column={column} target={target} tracks={parent.tracks || DEFAULT_TRACKS} L={L} change={change} />
+    <GridPlacementFields column={column} target={target} tracks={parent.tracks || DEFAULT_TRACKS}
+      custom={!!parent.breakpoints} L={L} change={change} />
   </>
 }
 
@@ -82,7 +85,7 @@ function ContainerFields({ column, group, L, change }: { column: BuilderColumn; 
         <option value="grid">{L('Grid','شبکه')}</option>
       </select>
     </label>
-    <ColumnTracks layout={layout} groupId={group.id} L={L} change={layout => set({ layout })} />
+    <ColumnTracks key={group.id} layout={layout} groupId={group.id} L={L} change={layout => set({ layout })} />
     {layout.dir === 'row' && <label className="sa-check">
       <input type="checkbox" checked={layout.wrap} onChange={e => flow({ wrap: e.target.checked })} />
       {L('Wrap blocks','رفتن به خط بعد')}

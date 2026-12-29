@@ -1,3 +1,25 @@
+/* Opt-in only. The original column/group stays the flex or grid item. */
+.br-grid-shell.br-col, .br-grid-shell.br-group {
+  display:block;
+  min-inline-size:0;
+  box-sizing:border-box;
+}
+.br-grid-shell.br-grid-container {
+  container:br-grid / inline-size;
+}
+.br-group.br-grid-shell { inline-size:100%; }
+.br-responsive-grid.br-flow-grid {
+  display:grid;
+  --bl-live-desktop:initial;
+  --bl-live-tablet:initial;
+  --bl-live-mobile:initial;
+  grid-template-columns:var(--bl-live-desktop,var(--bl-d));
+  grid-auto-flow:row;
+  align-content:start;
+  gap:var(--br-cgap,1.1rem);
+  min-inline-size:0;
+  --bl-device:desktop;
+}
 .br-group {
   display:flex;
   box-sizing:border-box;
@@ -24,9 +46,9 @@
 .br-flow-grid > .br-cell > .br-widget :is(img,video,iframe) { max-inline-size:100%; }
 @media (max-width:1024px) {
   .br-group.br-flow-grid,.br-col.br-flow-grid[class] { grid-template-columns:var(--bl-t); }
-  .br-flow-grid > :is(.br-cell,.br-group) { grid-column:var(--bl-column-t,auto); grid-row:var(--bl-row-t,auto); }
+  .br-flow-grid:where(:not(.br-responsive-grid)) > :is(.br-cell,.br-group) { grid-column:var(--bl-column-t,auto); grid-row:var(--bl-row-t,auto); }
 }
 @media (max-width:767px) {
   .br-group.br-flow-grid,.br-col.br-flow-grid[class] { grid-template-columns:var(--bl-m); }
-  .br-flow-grid > :is(.br-cell,.br-group) { grid-column:var(--bl-column-m,auto); grid-row:var(--bl-row-m,auto); }
+  .br-flow-grid:where(:not(.br-responsive-grid)) > :is(.br-cell,.br-group) { grid-column:var(--bl-column-m,auto); grid-row:var(--bl-row-m,auto); }
 }

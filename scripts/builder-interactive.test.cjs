@@ -337,10 +337,12 @@ test('grid pin rows, columns and heights are resolved independently on each scre
 test('grid track widths survive validation in a column and its nested grid', () => {
   const { readLayout } = load('src/modules/site/domain/builder-layout')
   const trackLayout = {
+    breakpoints: { basis: 'container', mobile: 390, tablet: 800 },
     dir: 'grid', tracks: { desktop: 3, tablet: 2, mobile: 2 },
     widths: { desktop: [375, 250, 375], tablet: [420, 580], mobile: [550, 450] },
   }
   const nestedLayout = {
+    breakpoints: { basis: 'viewport', mobile: 490, tablet: 850 },
     dir: 'grid', tracks: { desktop: 2, tablet: 2, mobile: 1 },
     widths: { desktop: [300, 700], tablet: [650, 350] },
   }
@@ -352,11 +354,26 @@ test('grid track widths survive validation in a column and its nested grid', () 
   const design = validateBuilderDoc(doc([sec([column])]))
   const saved = design.sections[0].columns[0]
   assert.deepEqual(saved.layout, readLayout(trackLayout))
+  assert.deepEqual(saved.layout.breakpoints, trackLayout.breakpoints)
+  assert.deepEqual(saved.containers[0].layout.breakpoints, nestedLayout.breakpoints)
   assert.deepEqual(saved.layout.widths, trackLayout.widths)
   assert.deepEqual(saved.containers[0].layout, readLayout(nestedLayout))
   assert.deepEqual(saved.containers[0].layout.widths, nestedLayout.widths)
   assert.equal(saved.widgets[0].containerId, 'grid-nested')
   assert.deepEqual(validateBuilderDoc(JSON.parse(JSON.stringify(design))), design)
+})
+
+test('grid thresholds are ordered bounded integers for grids only, with no legacy document churn', () => {
+  const { readLayout } = load('src/modules/site/domain/builder-layout')
+  const grid = breakpoints => readLayout({ dir: 'grid', breakpoints }).breakpoints
+  const limits = { basis: 'container', mobile: 240, tablet: 1920 }
+  assert.deepEqual(grid(limits), limits)
+  assert.equal(readLayout({ dir: 'row', breakpoints: limits }).breakpoints, undefined)
+  for (const patch of [{ basis: 'viewport', mobile: 767, tablet: 1024 }, { basis: 'unknown' }, { mobile: 239 },
+    { mobile: 1201 }, { tablet: 319 }, { tablet: 1921 }, { tablet: 520, mobile: 520 }, { mobile: 520, tablet: 460 },
+    { mobile: '400' }, { tablet: '1024px){}' }, { mobile: 512.5 }, { tablet: Infinity }]) {
+    assert.equal(grid({ ...limits, ...patch }), undefined)
+  }
 })
 
 test('grid track widths reject unsafe values per device and omit equal defaults', () => {

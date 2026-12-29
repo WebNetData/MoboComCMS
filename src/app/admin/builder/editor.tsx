@@ -338,17 +338,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     if (!draftPushed.current && (useSaved || (merged && JSON.stringify(merged) === JSON.stringify(conflict.doc)))) refreshPreview()
   }
 
+  const [gridBand, setGridBand] = useState<TrackPreview['band']>('desktop')
   const trackPreview = useMemo<TrackPreview>(() => ({
-    device, switchDevice: setDevice,
-    resize(groupId, widths, commit = false) {
+    device, switchDevice: setDevice, band: gridBand, switchBand: setGridBand,
+    resize(groupId, widths, commit = false, band = device) {
       const current = selRef.current
       if (widths && (!current || current.kind === 'section')) return
       iframeRef.current?.contentWindow?.postMessage({
-        source: 'happ-builder-editor', type: 'grid-preview', pageId, device, widths, commit,
+        source: 'happ-builder-editor', type: 'grid-preview', pageId, device: band, widths, commit,
         sectionId: current?.sectionId, columnId: current && current.kind !== 'section' ? current.columnId : undefined, groupId,
       }, window.location.origin)
     },
-  }), [pageId, device])
+  }), [pageId, device, gridBand])
 
   const sendMotion = useCallback((replay = false) => {
     iframeRef.current?.contentWindow?.postMessage({

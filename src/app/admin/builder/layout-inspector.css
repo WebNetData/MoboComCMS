@@ -53,3 +53,56 @@
   .bld-placement .bld-pin-map button { min-block-size: 44px; min-inline-size: 44px; }
   .bld-pin-map { --pin-size: 44px; }
 }
+
+.bld-grid-breakpoints {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .55rem;
+  min-inline-size: 0;
+  margin: .625rem 0;
+  padding: .6rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  overflow-wrap: anywhere;
+}
+.bld-grid-breakpoints legend {
+  padding-inline: .2rem;
+  color: var(--text);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.bld-grid-breakpoints .bld-grid-limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .5rem;
+  min-inline-size: 0;
+}
+.bld-grid-breakpoints .bld-field { display: grid; gap: .25rem; min-inline-size: 0; margin: 0; }
+.bld-grid-breakpoints .bld-grid-limit-fields .bld-field {
+  grid-template-rows: 1fr auto auto;
+  align-items: end;
+}
+.bld-grid-breakpoints .bld-field :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.bld-grid-breakpoints :is(p, [role="status"], [role="alert"]) {
+  margin: 0;
+  font-size: .75rem;
+  line-height: 1.65;
+}
+.bld-grid-breakpoints .bld-grid-breakpoint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+}
+.bld-grid-breakpoints button { max-inline-size: 100%; white-space: normal; }
+.bld-grid-breakpoints :is(input, select, button):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-grid-breakpoints :is(input, select, button) { min-block-size: 44px; }
+}

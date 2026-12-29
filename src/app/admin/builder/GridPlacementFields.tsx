@@ -69,10 +69,10 @@ function PositionMap({ columns, cells, index, start, change, L }: {
   </div>
 }
 
-export default function GridPlacementFields({ column, target, tracks, L, change }: {
-  column: BuilderColumn; target: Target; tracks: Tracks; L: Translate; change: (next: GridSpan) => void
+export default function GridPlacementFields({ column, target, tracks, custom = false, L, change }: {
+  column: BuilderColumn; target: Target; tracks: Tracks; custom?: boolean; L: Translate; change: (next: GridSpan) => void
 }) {
-  const { device, setDevice } = useGridDevice()
+  const { device, setDevice } = useGridDevice(custom)
   const span = target.span ?? DEFAULT_SPAN
   const height = device === 'desktop' ? 'rows' : device === 'tablet' ? 'rowsT' : 'rowsM'
   const start = span.start?.[device]
@@ -87,7 +87,8 @@ export default function GridPlacementFields({ column, target, tracks, L, change 
   const names = { desktop: L('Desktop','دسکتاپ'), tablet: L('Tablet','تبلت'), mobile: L('Phone','موبایل') }
   return <fieldset className="bld-placement" data-grid-target={target.id}>
     <legend>{L('Grid position', 'جایگاه در شبکه')}</legend>
-    <div className="bld-adv-device" role="group" aria-label={L('Position by device','جایگاه در دستگاه‌ها')}>
+    <div className="bld-adv-device" role="group" aria-label={custom
+      ? L('Position by breakpoint', 'جایگاه در نقطه‌های شکست') : L('Position by device','جایگاه در دستگاه‌ها')}>
       {(['desktop','tablet','mobile'] as const).map(key => <button key={key} type="button" data-grid-device={key}
         className={device === key ? 'is-on' : ''} aria-pressed={device === key} onClick={() => setDevice(key)}>{names[key]}</button>)}
     </div>
