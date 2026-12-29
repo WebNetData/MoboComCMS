@@ -1,5 +1,45 @@
 # Visual site studio — 2026-11-07
 
+## Public Forum layouts and destination search — 2026-12-29
+
+The design manager now offers 58 destinations. Forum moderation access
+is required alongside the existing design manager permissions for these
+13 new defaults. They cover members, categories, rankings, badges, clubs,
+search, activity, groups, the public staff directory and four public topic
+lists. The latest list also serves the original paginated Forum URL.
+The Forum owner still controls each viewer's queries and actions.
+Navigation and sidebar stay outside the editable main column. Scoped
+category and tag lists, personal feeds, private messages and staff tools
+are unchanged. Restore the native page in the picker to roll back. No
+migration or live publication.
+
+The search box uses the editor's Persian text normalization. It filters
+only permitted destinations by name, group and path. Enter selects a
+single result. Escape restores the options. Filtering does not switch
+the active design. Forum and member search accept a sample query.
+Native member names use lowercase. The scoped builder width fix keeps
+content inside the Forum column when the sidebar is present.
+
+Five unit cases passed. Connected site-identity-homepages covered denied
+selection and reset without forum.moderate, target isolation, selection,
+removal and document retention. Connected visual-studio, forum-board-index,
+forum-members-groups and forum-activity-stream passed, including member
+and guest visibility rules. TypeScript, architecture and source parity
+passed with generated tsconfig.json the sole difference in 6,368 files.
+React Doctor checked 24 files, zero errors, ten warnings on complexity,
+fetching, date formatting and list keys.
+
+Authenticated Chromium on mobocom-app:3000 verified all 13 previews,
+390 and 1440 px layouts, native controls, hidden or duplicate placements,
+keyboard and Persian destination search, search sample apply/reset
+and scoped axe checks for destination and sample controls. The original
+category preview exceeded its column by 152 px. After correction the
+viewport checks passed. A development server disconnect split the run
+after five previews. The next run resumed at Forum search. See
+var/studio-forum-directories-live.log and var/studio-forum-directories-browser.json.
+All 13 unassigned routes returned native content. Temporary fixtures
+removed. Published appearance and full paging in browsers remain open.
+
 ## Media directories and calendars — 2026-12-29
 
 Eight more independent layouts bring the manager to 45 destinations.

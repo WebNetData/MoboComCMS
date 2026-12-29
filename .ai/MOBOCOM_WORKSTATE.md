@@ -1,16 +1,56 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 on top of 1fae5a18.
-Active f8229c1e0d9e2ecc8fba2555b94458225c53bf20451a2f0bb782c7f5684e8154. No pending candidate.
-Last receipts var/studio-directories-browser.json and var/studio-media-browse-browser.json
+Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 after cd066496.
+Active 597b559b8225aaf2d201297da0640680a09efbf7beabe7eb5ed046cbe1f7a68a. No pending candidate.
+Last receipts var/studio-forum-directories-live.log and var/studio-forum-directories-browser.json
 on mobocom-app:3000. Check PR 704 before the next source change.
-Next cover the public Forum directory pages. Start with
-`git grep -n -E "requireModule|ForumShell|redirect|searchParams|requireForum" -- src/app/forum/users src/app/forum/categories src/app/forum/leaderboard src/app/forum/badges src/app/forum/clubs src/app/forum/search`.
-Keep section-specific permissions, membership and visibility checks inside each owner.
-Exclude private messages, editing and staff tools. After sync run
-`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages visual-studio`.
-Expected browser receipt var/studio-forum-directories-browser.json.
-Independent fallback `node --test scripts/site-identity-homepages.cases.cjs`.
+Next allow selective recovery of saved page layout fields in the draft comparison.
+Start with `git grep -n -E "mergeBuilderDraft|draftMergeOptions|validatePageChrome|BuilderPageLayout|layout" -- src/modules/site/domain/builder-merge.ts src/modules/site/domain/builder.ts src/app/admin/builder/DraftRecovery.tsx scripts/builder-merge.test.cjs`.
+Keep header, footer and post style independent. Never import execution settings or
+internal design markers. Preserve revision guards, other edits, explicit save and undo.
+After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs builder-history visual-studio`.
+Adapt var/studio-merge-browser.cjs. Expected receipt var/studio-layout-merge-browser.json.
+Independent fallback `node --test scripts/builder-merge.test.cjs`.
+
+## Public Forum layouts and destination search — 2026-12-29
+
+The design manager now offers 58 destinations. Forum moderation access
+is required alongside the existing design manager permissions for these
+13 new defaults. They cover members, categories, rankings, badges, clubs,
+search, activity, groups, the public staff directory and four public topic
+lists. The latest list also serves the original paginated Forum URL.
+The Forum owner still controls each viewer's queries and actions.
+Navigation and sidebar stay outside the editable main column. Scoped
+category and tag lists, personal feeds, private messages and staff tools
+are unchanged. Restore the native page in the picker to roll back. No
+migration or live publication.
+
+The search box uses the editor's Persian text normalization. It filters
+only permitted destinations by name, group and path. Enter selects a
+single result. Escape restores the options. Filtering does not switch
+the active design. Forum and member search accept a sample query.
+Native member names use lowercase. The scoped builder width fix keeps
+content inside the Forum column when the sidebar is present.
+
+Five unit cases passed. Connected site-identity-homepages covered denied
+selection and reset without forum.moderate, target isolation, selection,
+removal and document retention. Connected visual-studio, forum-board-index,
+forum-members-groups and forum-activity-stream passed, including member
+and guest visibility rules. TypeScript, architecture and source parity
+passed with generated tsconfig.json the sole difference in 6,368 files.
+React Doctor checked 24 files, zero errors, ten warnings on complexity,
+fetching, date formatting and list keys.
+
+Authenticated Chromium on mobocom-app:3000 verified all 13 previews,
+390 and 1440 px layouts, native controls, hidden or duplicate placements,
+keyboard and Persian destination search, search sample apply/reset
+and scoped axe checks for destination and sample controls. The original
+category preview exceeded its column by 152 px. After correction the
+viewport checks passed. A development server disconnect split the run
+after five previews. The next run resumed at Forum search. See
+var/studio-forum-directories-live.log and var/studio-forum-directories-browser.json.
+All 13 unassigned routes returned native content. Temporary fixtures
+removed. Published appearance and full paging in browsers remain open.
 
 ## Media directories and calendars — 2026-12-29
 

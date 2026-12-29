@@ -1,3 +1,14 @@
+import ForumLayout from '@/app/forum/layout'
+import UsersPage from '@/app/forum/users/BrowseView'
+import ForumCategoriesPage from '@/app/forum/categories/BrowseView'
+import LeaderboardPage from '@/app/forum/leaderboard/BrowseView'
+import BadgesPage from '@/app/forum/badges/BrowseView'
+import ClubsPage from '@/app/forum/clubs/BrowseView'
+import ForumSearchPage from '@/app/forum/search/BrowseView'
+import ForumActivityPage from '@/app/forum/activity/BrowseView'
+import GroupsPage from '@/app/forum/g/BrowseView'
+import ForumStaffPage from '@/app/forum/staff/BrowseView'
+import ForumFilterPage from '@/app/forum/[filter]/BrowseView'
 import CinemaBrowse from '@/app/cinema/browse/BrowseView'
 import GamesBrowse from '@/app/games/browse/BrowseView'
 import MusicBrowse from '@/app/music/browse/BrowseView'
@@ -9,7 +20,7 @@ import Franchises from '@/app/games/franchises/BrowseView'
 import Albums from '@/app/music/albums/BrowseView'
 import Playlists from '@/app/music/playlists/BrowseView'
 import Releases from '@/app/software/releases/BrowseView'
-import type { BrowseSurface } from '@/modules/site/domain/builder-surfaces'
+import { isForumBrowse, type BrowseSurface } from '@/modules/site/domain/builder-surfaces'
 import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 
 /** Route to the same owner as the public page. Visitor parameters cannot select a template. */
@@ -20,6 +31,24 @@ export default function BrowsePreview({ surface, preview, q }: {
 }) {
   const search = { preview, searchParams: Promise.resolve({ q }) }
   const defaults = { preview, searchParams: Promise.resolve({}) }
+  if (isForumBrowse(surface)) {
+    const views = {
+      'browse-forum-users': () => <UsersPage {...search} />,
+      'browse-forum-categories': () => <ForumCategoriesPage preview={preview} />,
+      'browse-forum-leaderboard': () => <LeaderboardPage {...defaults} />,
+      'browse-forum-badges': () => <BadgesPage preview={preview} />,
+      'browse-forum-clubs': () => <ClubsPage preview={preview} />,
+      'browse-forum-search': () => <ForumSearchPage {...search} />,
+      'browse-forum-activity': () => <ForumActivityPage {...defaults} />,
+      'browse-forum-groups': () => <GroupsPage preview={preview} />,
+      'browse-forum-staff': () => <ForumStaffPage preview={preview} />,
+      'browse-forum-latest': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'latest' })} />,
+      'browse-forum-top': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'top' })} />,
+      'browse-forum-unanswered': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'unanswered' })} />,
+      'browse-forum-solved': () => <ForumFilterPage {...defaults} params={Promise.resolve({ filter: 'solved' })} />,
+    }
+    return <ForumLayout>{views[surface]()}</ForumLayout>
+  }
   switch (surface) {
     case 'browse-games': return <GamesBrowse {...search} />
     case 'browse-music': return <MusicBrowse {...search} />

@@ -234,7 +234,7 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
   const surface = existing?.surface ?? m.surface
   if (type === 'surface' && !isBuilderSurface(surface)) throw new Error('نوع بخش طراحی معتبر نیست')
   const conditions = validateConditions(type, m.conditions ?? existing?.conditions ?? [])
-  if (type === 'surface' && isBrowseSurface(surface) && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب مرور رسانه فقط شرط عمومی دارد')
+  if (type === 'surface' && isBrowseSurface(surface) && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب فهرست فقط شرط عمومی دارد')
   if (type === 'surface' && (surface === 'dashboard' || surface === 'account') && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب حساب کاربری فقط شرط عمومی دارد')
   const now = new Date().toISOString()
   const name = text(m.name ?? existing?.name, 80)

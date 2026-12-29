@@ -15,11 +15,28 @@ export const BROWSE_PAGES = {
   'browse-games-franchises': { section: 'games', href: '/games/franchises', searchable: false },
   'browse-episodes-calendar': { section: 'cinema', href: '/cinema/calendar', searchable: false },
   'browse-films-calendar': { section: 'cinema', href: '/cinema/calendar?kind=films', searchable: false },
+  'browse-forum-users': { section: 'forum', href: '/forum/users', searchable: true },
+  'browse-forum-categories': { section: 'forum', href: '/forum/categories', searchable: false },
+  'browse-forum-leaderboard': { section: 'forum', href: '/forum/leaderboard', searchable: false },
+  'browse-forum-badges': { section: 'forum', href: '/forum/badges', searchable: false },
+  'browse-forum-clubs': { section: 'forum', href: '/forum/clubs', searchable: false },
+  'browse-forum-search': { section: 'forum', href: '/forum/search', searchable: true },
+  'browse-forum-activity': { section: 'forum', href: '/forum/activity', searchable: false },
+  'browse-forum-groups': { section: 'forum', href: '/forum/g', searchable: false },
+  'browse-forum-staff': { section: 'forum', href: '/forum/staff', searchable: false },
+  'browse-forum-latest': { section: 'forum', href: '/forum/latest', searchable: false },
+  'browse-forum-top': { section: 'forum', href: '/forum/top', searchable: false },
+  'browse-forum-unanswered': { section: 'forum', href: '/forum/unanswered', searchable: false },
+  'browse-forum-solved': { section: 'forum', href: '/forum/solved', searchable: false },
 } as const
 export type BrowseSurface = keyof typeof BROWSE_PAGES
 export const BROWSE_SURFACES = Object.keys(BROWSE_PAGES) as BrowseSurface[]
 export const isBrowseSurface = (value: unknown): value is BrowseSurface =>
   typeof value === 'string' && Object.hasOwn(BROWSE_PAGES, value)
+
+export function isForumBrowse(value: unknown): value is Extract<BrowseSurface, `browse-forum-${string}`> {
+  return isBrowseSurface(value) && BROWSE_PAGES[value].section === 'forum'
+}
 
 export function cinemaBrowseSurface(kind?: string) {
   return kind === 'MOVIE' ? 'browse-movie' : kind === 'SERIES' ? 'browse-series' : 'browse-cinema'
@@ -86,6 +103,19 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-games-franchises': 'مجموعه‌های بازی',
   'browse-episodes-calendar': 'تقویم پخش قسمت‌ها',
   'browse-films-calendar': 'تقویم اکران فیلم‌ها',
+  'browse-forum-users': 'اعضای انجمن',
+  'browse-forum-categories': 'دسته‌بندی‌های انجمن',
+  'browse-forum-leaderboard': 'جدول برترین‌های انجمن',
+  'browse-forum-badges': 'نشان‌های انجمن',
+  'browse-forum-clubs': 'کلوب‌های انجمن',
+  'browse-forum-search': 'جست‌وجوی انجمن',
+  'browse-forum-activity': 'فعالیت‌های انجمن',
+  'browse-forum-groups': 'گروه‌های کاربری انجمن',
+  'browse-forum-staff': 'تیم انجمن',
+  'browse-forum-latest': 'همهٔ موضوع‌ها',
+  'browse-forum-top': 'برترین موضوع‌ها',
+  'browse-forum-unanswered': 'موضوع‌های بی‌پاسخ',
+  'browse-forum-solved': 'موضوع‌های حل‌شده',
 }
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 

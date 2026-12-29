@@ -14,7 +14,7 @@ test('shared, journal and shop defaults coexist while duplicate simple archive s
  }
  assert.equal(placementConflict(entries,{...entries[2],conditions:entries[1].conditions}),entries[1])
 })
-test('media listings inherit their own section and reject item conditions and hidden placements',()=>{
+test('media and forum listings inherit their own section and reject item conditions and hidden placements',()=>{
  const {DESIGN_DESTINATIONS,destinationPermissions}=load('src/modules/site/domain/page-destinations.ts')
  const {BROWSE_SURFACES,cinemaBrowseSurface,ownerSurfaceDoc}=load('src/modules/site/domain/builder-surfaces.ts')
  const {validateTemplateMeta}=load('src/modules/site/domain/theme-templates.ts')
@@ -29,15 +29,28 @@ test('media listings inherit their own section and reject item conditions and hi
   'browse-games-franchises':'/games/franchises',
   'browse-episodes-calendar':'/cinema/calendar',
   'browse-films-calendar':'/cinema/calendar?kind=films',
+  'browse-forum-users':'/forum/users',
+  'browse-forum-categories':'/forum/categories',
+  'browse-forum-leaderboard':'/forum/leaderboard',
+  'browse-forum-badges':'/forum/badges',
+  'browse-forum-clubs':'/forum/clubs',
+  'browse-forum-search':'/forum/search',
+  'browse-forum-activity':'/forum/activity',
+  'browse-forum-groups':'/forum/g',
+  'browse-forum-staff':'/forum/staff',
+  'browse-forum-latest':'/forum/latest',
+  'browse-forum-top':'/forum/top',
+  'browse-forum-unanswered':'/forum/unanswered',
+  'browse-forum-solved':'/forum/solved',
  }
  assert.equal(BROWSE_SURFACES.length,6+Object.keys(directories).length)
  for(const surface of BROWSE_SURFACES){
   const item=surface.slice(7),kind=['movie','series'].includes(item)?item.toUpperCase():null
   const section=directories[surface]?.split('/')[1]??(kind?'cinema':item),target=DESIGN_DESTINATIONS.find(d=>d.surface===surface)
-  assert.deepEqual(destinationPermissions(target),[section+'.manage'])
+  assert.deepEqual(destinationPermissions(target),[section==='forum'?'forum.moderate':section+'.manage'])
   assert.deepEqual(target.modules,[section])
   assert.equal(target.href,directories[surface]??'/'+section+'/browse'+(kind?'?kind='+kind:''))
-  assert.throws(()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]}),/مرور رسانه/)
+  assert.throws(()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]}),/قالب فهرست/)
  }
  const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)
  const widgets=design.sections[0].columns[0].widgets

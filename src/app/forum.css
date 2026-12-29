@@ -52,6 +52,8 @@
 /* ---------- layout & sidebar ---------- */
 .fx-layout { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; padding-block: 22px 60px; align-items: start; }
 .fx-main { min-width: 0; }
+/* The main column can share its width with the Forum navigation. */
+.fx-main .br-surface .br-container { max-inline-size: 100%; }
 .fx-side { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; scrollbar-width: thin; }
 .fx-side-toggle { display: none; }
 .fx-side-inner { display: grid; gap: 18px; }
