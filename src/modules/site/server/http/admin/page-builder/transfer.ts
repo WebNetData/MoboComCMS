@@ -2,6 +2,10 @@ import { retiredTemplates, tabResolver, type TabResolver } from '@/modules/site/
 import type { NextRequest } from 'next/server'
 import { moduleGuard } from '@/extensions/server/modules'
 import { err } from '@/platform/http/response'
+import { mutationOrigin } from '@/platform/http/origin-policy'
+import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
+import { MAX_DESIGN_BYTES } from '@/modules/site/domain/builder-design-file'
+import { exportDesign, inspectDesign } from './design-file'
 import { requirePerm } from '@/modules/identity/server/access'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { linkedTemplates } from '@/modules/site/domain/builder-content'
@@ -51,16 +55,34 @@ async function safeLinks(doc: BuilderDoc, target: string) {
   return true
 }
 
-/** Read-only operation. A browser keeps a reference, never a copy of unpublished content.
- * Its tag is a change detector. Every lookup rechecks permissions for both pages. */
+/** Clipboard references stay account-bound. Explicit file exports are independent
+ * snapshots. All four operations are read-only and require current editor permissions. */
 export async function POST(req: NextRequest) {
   const off = await moduleGuard('page-builder')
   if (off) return off
-  const body = await req.json().catch(() => null)
-  const copy = body?.action === 'copy'
+  const origin = mutationOrigin({
+    origin: req.headers.get('origin'), secFetchSite: req.headers.get('sec-fetch-site'),
+    referer: req.headers.get('referer'), hasCookies: !!req.headers.get('cookie'),
+    hosts: [req.nextUrl.host, new URL(process.env.NEXTAUTH_URL || req.url).host],
+  })
+  if (origin !== 'allow') return err('forbidden', 403)
+  // The JSON payload contains a second JSON string with escaped quotes and backslashes.
+  let body: Record<string, unknown>
+  try {
+    body = await readJsonObject(req, 2 * MAX_DESIGN_BYTES + 1024)
+  } catch (error) {
+    return err('invalid', error instanceof JsonBodyError ? error.status : 400)
+  }
+  const copy = body?.action === 'copy' || body?.action === 'export'
   const reference = readReference(body?.reference)
   const pageId = body?.pageId
-  if (typeof pageId !== 'string' || !BUILDER_PAGE_ID.test(pageId) || (!copy && body?.action !== 'paste')) return err('invalid', 400)
+  if (typeof pageId !== 'string' || !BUILDER_PAGE_ID.test(pageId)) return err('invalid', 400)
+  if (body.action === 'import') {
+    if (!await editor(req, pageId)) return err('forbidden', 403)
+    const design = inspectDesign(body.file)
+    return design ? respond(design) : err('invalid', 422)
+  }
+  if (!copy && body.action !== 'paste') return err('invalid', 400)
   const sourceId = copy ? pageId : reference?.sourceId
   const selection = copy ? readSelection(body.selection) : reference?.selection
   if (!sourceId || !selection) return err('invalid', 400)
@@ -77,6 +99,10 @@ export async function POST(req: NextRequest) {
     const part = transferFragment(source.doc, selection)
     if (!part) continue
     const fragment = sanitizeBuilderDoc(part)
+    if (body.action === 'export') {
+      const file = await exportDesign(fragment, selection.kind)
+      return file ? respond(file) : err('protected', 422)
+    }
     const tag = builderRevision(JSON.stringify([admin.id, sourceId, selection, fragment]))
     if (!copy && tag !== reference?.tag) continue
     if (!await safeLinks(fragment, pageId)) return err('protected', 422)

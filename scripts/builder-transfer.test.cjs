@@ -83,3 +83,34 @@ test('protected layers, foreign chrome, malformed references and full columns ne
   assert.equal(pasteTransfer(doc, target, part, 'widget', 'home').error, 'limit')
   assert.equal(column.widgets.length, 12)
 })
+
+test('design files preserve all five selection shapes and reject site references instead of rebinding them', () => {
+  const { portableDesign, conflictingAnchor } = load('src/modules/site/domain/builder-design-file')
+  const { doc, section, column, blocks } = fixture()
+  assert.equal(conflictingAnchor(doc, fixture().doc), 'featured')
+  assert.equal(conflictingAnchor(emptyDoc(), doc), undefined)
+  assert.equal(conflictingAnchor(emptyDoc(), { ...doc, sections: [section, fixture().section] }), 'featured')
+  for (const [kind, id] of Object.entries({ design: '', section: section.id, column: column.id, group: blocks[0].id, widget: blocks[1].id })) {
+    const fragment = validateBuilderDoc(transferFragment(doc, { kind, id }))
+    assert.equal(portableDesign({ kind, fragment }), true, kind)
+    assert.equal(fragment.code.js, '')
+    if (kind !== 'widget') assert.equal(portableDesign({ kind: 'widget', fragment }), false)
+    const inserted = pasteTransfer(fixture().doc, null, fragment, kind, 'home')
+    assert.ok(inserted.doc)
+    assert.notEqual(inserted.doc.sections.at(-1).id, section.id)
+  }
+  for (const type of ['html', 'component', 'template', 'posts', 'products', 'form', 'panel', 'content-switch', ...SLOT_WIDGET_TYPES]) {
+    column.widgets = [createWidget(type)]
+    assert.equal(portableDesign({ kind: 'design', fragment: doc }), false, type)
+  }
+  const tabs = createWidget('tabs')
+  column.widgets = [tabs]
+  tabs.props.items = JSON.stringify([{ title: 'Private', templateId: 'saved' }])
+  assert.equal(portableDesign({ kind: 'design', fragment: doc }), false)
+  tabs.props.items = JSON.stringify([{ title: 'Public', text: 'Local text' }])
+  assert.equal(portableDesign({ kind: 'design', fragment: doc }), true)
+  for (const adv of [{ linkedStyle: 'local' }, { customCss: 'color:red' }, { classes: ['local'] }]) {
+    column.adv = adv
+    assert.equal(portableDesign({ kind: 'design', fragment: doc }), false)
+  }
+})

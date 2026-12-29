@@ -724,12 +724,40 @@ async function main(){
   const copy=(source,version,selection)=>call(transfer,'POST',path,{action:'copy',pageId:source,version,selection})
   const paste=(target,reference)=>call(transfer,'POST',path,{action:'paste',pageId:target,reference})
   const source=await read(), selection={kind:'section',id:source.doc.sections[0].id}
+  const download=(version,selected=selection,origin=true)=>call(transfer,'POST',path,{action:'export',pageId,version,selection:selected},origin)
+  const inspect=(file,target=pageId)=>call(transfer,'POST',path,{action:'import',pageId:target,file:JSON.stringify(file)})
+  assert.equal((await download(source.revision,selection,false)).status,403)
+  assert.equal((await call(transfer,'POST',path,{action:'import',pageId,file:'',padding:'x'.repeat(1201025)})).status,413)
+  assert.equal((await download('obsolete')).status,409)
+  const exported=await download(source.revision)
+  assert.equal(exported.status,200)
+  const file=exported.body
+  assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])
+  const imported=await inspect(file,'home')
+  assert.equal(imported.status,200)
+  assert.deepEqual(imported.body.fragment.sections,file.sections)
+  assert.equal(imported.body.fragment.code.js,'')
+  const forged=structuredClone(file)
+  forged.sections[0].columns[0].widgets[0].type='unknown'
+  const unsafe=structuredClone(file)
+  unsafe.sections[0].columns[0].widgets[0]=domain.createWidget('text')
+  unsafe.sections[0].columns[0].widgets[0].props.html='<script>void 0</script>'
+  const embed=structuredClone(unsafe)
+  embed.sections[0].columns[0].widgets[0].props.html='<iframe src="https://example.invalid/"></iframe>'
+  assert.equal((await inspect(embed)).status,422)
+  for (const invalid of [forged,unsafe,{...file,version:2},{...file,code:{}},{...file,kind:'widget'},{...file,pad:'آ'.repeat(300000)}]) {
+    assert.equal((await inspect(invalid)).status,422)
+  }
+  assert.equal((await read()).revision,source.revision)
+  assert.equal((await read()).draft,null)
   const link=await copy(pageId,source.revision,selection)
   assert.equal(link.status,200);assert.deepEqual(Object.keys(link.body),['reference'])
   assert.deepEqual(Object.keys(link.body.reference).sort(),['selection','sourceId','tag'])
   assert.equal((await paste('home',link.body.reference)).status,200)
   viewer=editor
   assert.equal((await paste('home',link.body.reference)).status,403)
+  assert.equal((await inspect(file,'home')).status,403)
+  assert.equal((await inspect(file)).status,200)
   assert.equal((await paste(pageId,link.body.reference)).status,409,'references are account-specific')
   assert.equal((await paste(pageId,{...link.body.reference,sourceId:'blog'})).status,403)
   const personal=await copy(pageId,source.revision,selection)
@@ -742,6 +770,9 @@ async function main(){
   const draftCopy=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d2,draftVersion:'',baseRevision:source.revision})
   const unsaved=await copy(pageId,draftCopy.body.version,{kind:'widget',id:d2.sections[0].columns[0].widgets[0].id})
   assert.equal(unsaved.status,200)
+  const personalFile=await download(draftCopy.body.version,{kind:'widget',id:d2.sections[0].columns[0].widgets[0].id})
+  assert.equal(personalFile.status,200)
+  assert.equal(personalFile.body.sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await paste(pageId,unsaved.body.reference)).body.fragment.sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+draftCopy.body.version)).status,200)
   assert.equal((await paste(pageId,unsaved.body.reference)).status,409,'missing draft does not return stale content')
@@ -751,6 +782,7 @@ async function main(){
   for (const blocked of [guarded,injected]) {
     const version=await builder.saveBuilderDraft(pageId,blocked,owner.id,source.revision)
     assert.equal((await copy(pageId,version,{kind:'design',id:''})).status,422)
+    assert.equal((await download(version,{kind:'design',id:''})).status,422)
   }
   const referenceDoc=structuredClone(d2)
   const panel=domain.createWidget('panel')

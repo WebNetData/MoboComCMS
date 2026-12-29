@@ -1,0 +1,96 @@
+.bld-design-file {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block-start: .25rem;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.bld-design-file > summary {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: .625rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.bld-design-file-body {
+  display: grid;
+  min-inline-size: 0;
+  gap: .625rem;
+  padding-block-end: .375rem;
+}
+
+.bld-design-file-body p { margin: 0; }
+
+.bld-design-file .bld-design-file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-inline-size: 0;
+  gap: .375rem;
+}
+
+.bld-design-file .bld-design-file-actions button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bld-design-file-name {
+  min-inline-size: 0;
+  color: var(--muted);
+}
+
+.bld-design-file .bld-design-file-review {
+  display: grid;
+  min-inline-size: 0;
+  gap: .5rem;
+  padding: .625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+}
+
+.bld-design-file-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(5.5rem, 100%), 1fr));
+  gap: .375rem;
+  margin: 0;
+}
+
+.bld-design-file-counts > div {
+  min-inline-size: 0;
+  padding: .375rem;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+}
+
+.bld-design-file-counts dt { color: var(--muted); font-size: .75rem; }
+.bld-design-file-counts dd { margin: .125rem 0 0; font-weight: 650; }
+
+.bld-design-file-types {
+  display: grid;
+  gap: .25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bld-design-file-types > li {
+  display: flex;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-block: .25rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.bld-design-file-types > li > span { min-inline-size: 0; }
+.bld-design-file [data-design-file-status]:empty { display: none; }
+.bld-design-file [data-design-file-error] { color: var(--admin-danger-text, var(--danger)); }
+
+.bld-design-file :is(summary, button):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}

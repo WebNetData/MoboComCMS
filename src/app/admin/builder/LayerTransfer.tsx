@@ -5,6 +5,8 @@ import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { readReference, type TransferKind, type TransferSelection } from '@/modules/site/domain/builder-transfer'
 import { getWidget, type Sel } from './state'
 import { pasteTransfer } from './transfer-edits'
+import DesignFile from './DesignFile'
+import { conflictingAnchor, type DesignFragment } from '@/modules/site/domain/builder-design-file'
 import './layer-transfer.css'
 
 type Props = {
@@ -58,7 +60,53 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   const target = ref?.selection.kind
   const destination = insertionLabel(sel, target, L)
   const request = useRef<AbortController | null>(null)
-  useEffect(() => () => request.current?.abort(), [])
+  const fileRequest = useRef<AbortController | null>(null)
+  useEffect(() => () => {
+    request.current?.abort()
+    fileRequest.current?.abort()
+  }, [])
+
+  async function exchange(payload: { action: 'import'; file: string } | { action: 'export'; selection: TransferSelection; version?: string }) {
+    fileRequest.current?.abort()
+    const controller = new AbortController()
+    fileRequest.current = controller
+    const response = await fetch('/api/admin/page-builder', {
+      method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pageId, ...payload }),
+    }).catch(() => null)
+    if (response?.status === 403) throw new Error(L('Page access required.', 'دسترسی ویرایش این صفحه لازم است.'))
+    if (response?.status === 409) throw new Error(L('Sync the design and try again.', 'ابتدا طرح را همگام‌سازی کنید و دوباره تلاش کنید.'))
+    if (response?.status === 422) throw new Error(payload.action === 'import'
+      ? L('Invalid file or unsupported site-specific content.', 'فایل معتبر نیست یا شامل محتوای وابسته به سایت مبدأ است.')
+      : L('Select a smaller layout without local forms, feeds, templates or code.', 'طرح کوچک‌تری بدون فرم، فهرست پویا، قالب وابسته یا کد سفارشی انتخاب کنید.'))
+    if (!response?.ok) throw new Error(L('Transfer failed. Try again.', 'انتقال انجام نشد. دوباره تلاش کنید.'))
+    return response
+  }
+
+  async function exportFile(selection: TransferSelection) {
+    const response = await exchange({ action: 'export', selection, version: dirty ? draftVersion.current : revision })
+    const file = await response.blob()
+    if (fileRequest.current?.signal.aborted) return
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(file)
+    link.href = url
+    link.download = 'mobocom-' + selection.kind + '.json'
+    try { link.click() } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+  }
+
+  function insert({ fragment, kind }: DesignFragment, append: boolean) {
+    if (blocked || request.current || docRef.current !== doc || (!append && (!sel || selRef.current !== sel))) return false
+    const duplicate = conflictingAnchor(doc, fragment)
+    if (duplicate) throw new Error(L('Rename the duplicate section anchor before inserting', 'پیش از درج، شناسهٔ تکراری بخش را تغییر دهید') + ' #' + duplicate)
+    const result = pasteTransfer(doc, append ? null : sel, fragment, kind, pageId)
+    if ('error' in result) {
+      if (result.error === 'limit') throw new Error(L('Layout limit reached. Choose a smaller design or a new section.',
+        'ظرفیت چیدمان کافی نیست. طرح کوچک‌تر یا بخش جدیدی انتخاب کنید.'))
+      return false
+    }
+    onChange(result.doc, result.sel, true)
+    return true
+  }
 
   function remember(value: string | null) {
     try {
@@ -112,7 +160,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   }
 
   return <details className="bld-transfer">
-    <summary>{L('Copy between pages', 'کپی بین صفحه‌ها')}{ref && <small>{L(...labels[ref.selection.kind])}</small>}</summary>
+    <summary>{L('Copy between pages and design files', 'کپی بین صفحه‌ها و فایل طرح')}{ref && <small>{L(...labels[ref.selection.kind])}</small>}</summary>
     <div className="bld-transfer-content" aria-busy={pending}>
       <div>
         {sel && <button className="btn btn-ghost btn-sm" type="button" disabled={!canCopy} onClick={() => transfer('copy', choice(sel))}>
@@ -135,5 +183,9 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
       </> : <p>{L('Choose a layer, then paste it in another design in this browser.', 'لایه را کپی کنید و در طرح دیگری در همین مرورگر بچسبانید.')}</p>}
       <span role="status">{pending ? L('Checking…', 'در حال بررسی…') : message}</span>
     </div>
+    <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
+      selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
+      L={L} exportFile={exportFile} insert={insert}
+      readFile={async file => (await exchange({ action: 'import', file })).json()} />
   </details>
 }

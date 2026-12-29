@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Portable design files in the Blocks panel — 2026-12-29
+
+Download all sections, a selected section, column, group or widget. Review
+a 600,000-byte versioned JSON file and choose insert or append. The existing
+read-only editor route checks origin, bounded request, current permission and
+exact export revision. The server resolves shared styles and rejects files
+that change under validation or sanitization. No local forms, feeds, code,
+protected slots or linked designs. No auto-publication. Duplicate anchors
+block insertion. Media URLs remain addresses. Files may contain private
+content. The destination kit supplies palette slots.
+
+- Five focused transfer tests, connected visual-studio PostgreSQL including
+  cross-destination read-only inspection, personal drafts, stale revisions,
+  unauthorized access, forged HTML, iframe and request limits, container
+  TypeScript and architecture passed. Independent review identified streaming
+  limits, embedded frames and anchor collisions, addressed before acceptance.
+- Authenticated Chromium on mobocom-app:3000 with page permission verified
+  all-sections, group and single widget downloads, malformed and oversized
+  files, review before insertion, group append and undo, insert at selection,
+  unique IDs, personal draft persistence and unchanged saved version.
+  At 1440 and 390 px the review controls had no overflow or scoped axe findings.
+  Local receipt var/studio-portable-browser.json. Temporary account and draft
+  removed. The test used one installation. Cross-host media migration and
+  a second independent installation are unverified.
+- React Doctor examined both changed components. Zero errors, five warnings
+  including complexity, async state and URL cleanup. The download URL is
+  revoked in a delayed finally callback. Runtime parity covered 6,406 tracked
+  files except runtime tsconfig. Revert the file UI and transfer handler
+  together to roll back. Inserted designs use ordinary builder sections.
+
 ## Selective brand appearance files and concurrent edits — 2026-12-29
 
 In the global kit, download the current appearance, compare a versioned JSON
