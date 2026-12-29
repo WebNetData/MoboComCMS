@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Media directories and calendars — 2026-12-29
+
+Eight more independent layouts bring the manager to 45 destinations.
+Music albums, public playlists and software releases keep their own
+searches. Game rankings, franchises, game release dates, episode air
+dates and film release dates use native filters. Only searchable pages
+offer a sample query. The Cinema owner chooses the layout with the same
+normalized kind as its data. Previews dispatch to the exact public view
+after module and maintenance checks. Artist and cast redirects remain
+with /celebrities. The personal playlist manager stays separate.
+No migration or publication. Restore the original design in the picker
+to roll back without losing the template.
+
+Passed five destination/identity cases, two owner wiring and section
+name checks, connected site-identity-homepages and visual-studio,
+TypeScript, architecture and parity across 6,358 files except generated
+tsconfig.json. React Doctor completed all 17 affected React files with
+zero errors and three warnings for complexity and date formatting.
+
+Authenticated Chromium on mobocom-app:3000 verified eight draft previews,
+unassigned public pages, local directory searches, the personal playlist
+link, game ranking and month links, film and episode calendar links,
+hidden and duplicate slots, album editor apply/reset and scoped axe on
+picker and sample controls. Viewports included 390 and 1440 px. Temporary
+fixtures removed. Session fetch warnings recurred near preview navigation
+without an observed logout or missed save. Receipt var/studio-directories-browser.json. Public
+activation was exercised in isolated PostgreSQL. Published browser
+appearance, full pagination and other locales remain open.
+
 ## Independent media browse layouts — 2026-12-29
 
 The destination picker now covers 37 targets. Six new surfaces reuse the

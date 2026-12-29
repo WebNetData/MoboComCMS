@@ -1,14 +1,45 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 based on c33b233d.
-Active 307d4dd0e659e1d5e006407a50441050e3680c74293e6485e0bf35330ff1ecab. No pending candidate.
-Last receipt var/studio-media-browse-browser.json on mobocom-app:3000.
-Next extend browse defaults to public directories that already accept search.
-Start with `git grep -n -E "MusicDirectory|MediaShell|requireModule|searchParams" -- src/app/music/albums src/app/music/playlists src/app/music/artists src/app/cinema/people src/app/software/releases src/components/media/MusicDirectory.tsx`.
-Preserve redirects, owner filters, publication guards and section permissions.
-After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages visual-studio`.
-Expected browser receipt var/studio-directories-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 on top of 1fae5a18.
+Active f8229c1e0d9e2ecc8fba2555b94458225c53bf20451a2f0bb782c7f5684e8154. No pending candidate.
+Last receipts var/studio-directories-browser.json and var/studio-media-browse-browser.json
+on mobocom-app:3000. Check PR 704 before the next source change.
+Next cover the public Forum directory pages. Start with
+`git grep -n -E "requireModule|ForumShell|redirect|searchParams|requireForum" -- src/app/forum/users src/app/forum/categories src/app/forum/leaderboard src/app/forum/badges src/app/forum/clubs src/app/forum/search`.
+Keep section-specific permissions, membership and visibility checks inside each owner.
+Exclude private messages, editing and staff tools. After sync run
+`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages visual-studio`.
+Expected browser receipt var/studio-forum-directories-browser.json.
 Independent fallback `node --test scripts/site-identity-homepages.cases.cjs`.
+
+## Media directories and calendars — 2026-12-29
+
+Eight more independent layouts bring the manager to 45 destinations.
+Music albums, public playlists and software releases keep their own
+searches. Game rankings, franchises, game release dates, episode air
+dates and film release dates use native filters. Only searchable pages
+offer a sample query. The Cinema owner chooses the layout with the same
+normalized kind as its data. Previews dispatch to the exact public view
+after module and maintenance checks. Artist and cast redirects remain
+with /celebrities. The personal playlist manager stays separate.
+No migration or publication. Restore the original design in the picker
+to roll back without losing the template.
+
+Passed five destination/identity cases, two owner wiring and section
+name checks, connected site-identity-homepages and visual-studio,
+TypeScript, architecture and parity across 6,358 files except generated
+tsconfig.json. React Doctor completed all 17 affected React files with
+zero errors and three warnings for complexity and date formatting.
+
+Authenticated Chromium on mobocom-app:3000 verified eight draft previews,
+unassigned public pages, local directory searches, the personal playlist
+link, game ranking and month links, film and episode calendar links,
+hidden and duplicate slots, album editor apply/reset and scoped axe on
+picker and sample controls. Viewports included 390 and 1440 px. Temporary
+fixtures removed. Session fetch warnings recurred near preview navigation
+without an observed logout or missed save. Receipt var/studio-directories-browser.json. Public
+activation was exercised in isolated PostgreSQL. Published browser
+appearance, full pagination and other locales remain open.
 
 ## Independent media browse layouts — 2026-12-29
 

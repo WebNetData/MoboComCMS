@@ -30,7 +30,7 @@ async function locate(pageId: string): Promise<{ title: string; titleEn: string;
     const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) ? BROWSE_PAGES[meta.surface] : null
     const path = browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
-      ...(browse && { browse: true }),
+      ...(browse?.searchable && { browse: true }),
       ...(!browse && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }

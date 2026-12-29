@@ -1,12 +1,20 @@
 import type { BuilderDoc } from './builder'
 
 export const BROWSE_PAGES = {
-  'browse-cinema': { section: 'cinema', href: '/cinema/browse' },
-  'browse-movie': { section: 'cinema', href: '/cinema/browse?kind=MOVIE' },
-  'browse-series': { section: 'cinema', href: '/cinema/browse?kind=SERIES' },
-  'browse-games': { section: 'games', href: '/games/browse' },
-  'browse-music': { section: 'music', href: '/music/browse' },
-  'browse-software': { section: 'software', href: '/software/browse' },
+  'browse-cinema': { section: 'cinema', href: '/cinema/browse', searchable: true },
+  'browse-movie': { section: 'cinema', href: '/cinema/browse?kind=MOVIE', searchable: true },
+  'browse-series': { section: 'cinema', href: '/cinema/browse?kind=SERIES', searchable: true },
+  'browse-games': { section: 'games', href: '/games/browse', searchable: true },
+  'browse-music': { section: 'music', href: '/music/browse', searchable: true },
+  'browse-software': { section: 'software', href: '/software/browse', searchable: true },
+  'browse-music-albums': { section: 'music', href: '/music/albums', searchable: true },
+  'browse-music-playlists': { section: 'music', href: '/music/playlists', searchable: true },
+  'browse-software-releases': { section: 'software', href: '/software/releases', searchable: true },
+  'browse-games-calendar': { section: 'games', href: '/games/calendar', searchable: false },
+  'browse-games-top': { section: 'games', href: '/games/top', searchable: false },
+  'browse-games-franchises': { section: 'games', href: '/games/franchises', searchable: false },
+  'browse-episodes-calendar': { section: 'cinema', href: '/cinema/calendar', searchable: false },
+  'browse-films-calendar': { section: 'cinema', href: '/cinema/calendar?kind=films', searchable: false },
 } as const
 export type BrowseSurface = keyof typeof BROWSE_PAGES
 export const BROWSE_SURFACES = Object.keys(BROWSE_PAGES) as BrowseSurface[]
@@ -70,6 +78,14 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
 export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
+  'browse-music-albums': 'آلبوم‌های موسیقی',
+  'browse-music-playlists': 'پلی‌لیست‌های عمومی',
+  'browse-software-releases': 'نسخه‌های نرم‌افزار',
+  'browse-games-calendar': 'تقویم انتشار بازی‌ها',
+  'browse-games-top': 'برترین بازی‌ها',
+  'browse-games-franchises': 'مجموعه‌های بازی',
+  'browse-episodes-calendar': 'تقویم پخش قسمت‌ها',
+  'browse-films-calendar': 'تقویم اکران فیلم‌ها',
 }
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 
