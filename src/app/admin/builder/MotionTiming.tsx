@@ -5,6 +5,8 @@ import { EASINGS, LOOP_MS, hasScrollMotion, motionEffects, type MotionTiming as 
 import type { BuilderSection } from '@/modules/site/domain/builder'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import MotionDevices from './MotionDevices'
+import { GRID_BREAKPOINT_DEFAULTS } from '@/modules/site/domain/grid-breakpoints'
+import { BreakpointEditor } from './GridBreakpointFields'
 import { sectionName } from './motion-section-name'
 import './motion-timing.css'
 
@@ -105,6 +107,19 @@ function LoopTiming({ loop, timing, change, L }: TimingFields & { loop: NonNulla
   </fieldset>
 }
 
+function MotionBreakpoints({ timing, change, L }: TimingFields) {
+  const current = { ...GRID_BREAKPOINT_DEFAULTS, ...timing.breakpoints }
+  const format = (value: number) => value.toLocaleString(L('en-US', 'fa-IR'), { useGrouping: false })
+  return <details className="bld-motion-breakpoints" data-motion-breakpoints="">
+    <summary>{L('Effect breakpoints', 'نقطه‌های شکست جلوه‌ها')}
+      {timing.breakpoints && <small dir="ltr">{format(current.mobile)} / {format(current.tablet)} px</small>}
+    </summary>
+    <BreakpointEditor current={current} L={L} motion change={next => change({
+      breakpoints: next && { mobile: next.mobile, tablet: next.tablet },
+    }, true)} />
+  </details>
+}
+
 function DeviceTargets({ timing, change, L }: TimingFields) {
   const devices = [
     { id: 'desktop', name: L('Desktop', 'دسکتاپ') },
@@ -117,7 +132,7 @@ function DeviceTargets({ timing, change, L }: TimingFields) {
     change({ disabled: disabled.length ? disabled : undefined }, true)
   }
   return <fieldset className="bld-motion-targets">
-    <legend>{L('Run effects on', 'اجرای جلوه‌ها در')}</legend>
+    <legend>{timing.breakpoints ? L('Run effects at these widths', 'اجرای جلوه‌ها در این بازه‌های عرض') : L('Run effects on', 'اجرای جلوه‌ها در')}</legend>
     <div>{devices.map(({ id, name }) => <label key={id} className="bld-motion-check">
       <input type="checkbox" data-motion-field={`disabled-${id}`} checked={!off.has(id)}
         onChange={event => toggle(id, event.currentTarget.checked)} />
@@ -224,6 +239,7 @@ export default function MotionTiming({ style, onChange, L, context }: {
     {(style.motionPath || style.motion || style.scrollFx || !!style.parallax || style.loop) && <MotionCurve {...fields} />}
     {style.hover && <TimingNumber field="hoverDuration" label={L('Hover transition', 'زمان تغییر با عبور نشانگر')} unit="ms"
       min={0} max={1200} value={timing.hoverDuration ?? 250} onChange={hoverDuration => change({ hoverDuration })} />}
+    <MotionBreakpoints {...fields} />
     <DeviceTargets {...fields} />
     <MotionDevices {...fields} effects={effects} />
     <small className="bld-motion-note">

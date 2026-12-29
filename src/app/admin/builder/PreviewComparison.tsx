@@ -5,7 +5,6 @@ import { PREVIEW_WIDTH } from './preview-width'
 import PreviewCompareStage from './PreviewCompareStage'
 import './preview-comparison.css'
 
-type Device = keyof typeof PREVIEW_WIDTH
 type Mode = 'draft' | 'history'
 type L = (en: string, fa: string) => string
 type Props = {
@@ -13,7 +12,7 @@ type Props = {
   sample: string
   revision?: string
   version: string
-  device: Device
+  width: number
   L: L
 }
 type Revision = { version: number; at: string }
@@ -104,10 +103,11 @@ export default function PreviewComparison(props: Props) {
   return <ComparisonDialog key={[props.pageId, props.revision].join(':')} {...props} />
 }
 
-function ComparisonDialog({ pageId, sample, revision, version, device, L }: Props) {
+function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
-  const [selected, setSelected] = useState<Device | null>(null)
+  const [selected, setSelected] = useState<number | null>(null)
+  const custom = !Object.values(PREVIEW_WIDTH).some(value => value === width)
   const [mode, setMode] = useState<Mode>('draft')
   const [historyVersion, setHistoryVersion] = useState<number | null>(null)
   const { history, load, reset } = useComparisonHistory(pageId)
@@ -130,7 +130,7 @@ function ComparisonDialog({ pageId, sample, revision, version, device, L }: Prop
 
   function open() {
     if (!canCompare) return
-    setSelected(device)
+    setSelected(width)
     setMode(version ? 'draft' : 'history')
     setHistoryVersion(null)
     if (!version) void load()
@@ -153,10 +153,14 @@ function ComparisonDialog({ pageId, sample, revision, version, device, L }: Prop
           onClick={() => dialog.current?.close()}>{L('Close', 'بستن')}</button>
         <div role="group" className="bld-modes" aria-label={L('Comparison width', 'عرض مقایسه')}>
           {(['desktop', 'tablet', 'mobile'] as const).map(key => <button key={key} type="button"
-            data-preview-compare-device={key} aria-pressed={selected === key}
-            className={selected === key ? 'is-selected' : ''} onClick={() => setSelected(key)}>
+            data-preview-compare-device={key} aria-pressed={selected === PREVIEW_WIDTH[key]}
+            className={selected === PREVIEW_WIDTH[key] ? 'is-selected' : ''} onClick={() => setSelected(PREVIEW_WIDTH[key])}>
             {labels[key]} <bdi>{PREVIEW_WIDTH[key]}</bdi>
           </button>)}
+          {custom && <button type="button" data-preview-compare-device="custom" aria-pressed={selected === width}
+            className={selected === width ? 'is-selected' : ''} onClick={() => setSelected(width)}>
+            {L('Custom', 'دلخواه')} <bdi>{width}</bdi>
+          </button>}
         </div>
       </div>
       {selected && <div className="bld-compare-options">
@@ -180,7 +184,7 @@ function ComparisonDialog({ pageId, sample, revision, version, device, L }: Prop
         </>}
       </div>}
       {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, mode, activeVersion, revision].join(':')}
-        savedSrc={src('saved')} draftSrc={src('draft')} width={PREVIEW_WIDTH[selected]} draftLabel={historyLabel} L={L} />}
+        savedSrc={src('saved')} draftSrc={src('draft')} width={selected} draftLabel={historyLabel} L={L} />}
       {selected && mode === 'history' && history.status === 'ready' && history.versions.length > 0 && !chosenHistory &&
         <p className="bld-compare-empty">{L('Choose an earlier version to compare.', 'برای مقایسه، یک نسخهٔ قبلی انتخاب کنید.')}</p>}
       {selected && mode === 'draft' && !version && <p className="bld-compare-empty" role="status">

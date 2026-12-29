@@ -196,9 +196,17 @@ export function customCssFor(sel: string, css: string | undefined): string {
   return clean.includes('{') ? clean.replace(/\bselector\b/g, sel) : `${sel} { ${clean} }`
 }
 /** Marks an element the pointer script follows. */
-export const pointerClass = (adv: AdvancedStyle | undefined) => adv?.pointer
-  ? ['br-ptr', ...disabledDevices(readTiming(adv.timing, adv), 'pointer').map(device => 'br-ptr-off-' + device)].join(' ')
-  : ''
+export function pointerClass(adv: AdvancedStyle | undefined) {
+  if (!adv?.pointer) return ''
+  const timing = readTiming(adv.timing, adv)
+  const off = disabledDevices(timing, 'pointer')
+  const classes = ['br-ptr', ...off.map(device => 'br-ptr-off-' + device)]
+  if (off.length && timing?.breakpoints) {
+    const { mobile, tablet } = timing.breakpoints
+    classes.push(`br-ptr-limits-${mobile}-${tablet}`)
+  }
+  return classes.join(' ')
+}
 export const styleClass = (id: string) => (/^[a-zA-Z0-9_-]{1,64}$/.test(id) ? `br-x-${id}` : '')
 
 /**

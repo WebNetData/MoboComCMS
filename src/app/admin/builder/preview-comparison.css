@@ -30,7 +30,7 @@ body:has(.bld-compare-dialog[open]) { overflow: hidden; }
 }
 .bld-compare-header h2 { margin: 0; font-size: 1rem; line-height: 1.6; }
 .bld-compare-header > button { grid-column: 3; grid-row: 1; }
-.bld-compare-header .bld-modes { grid-column: 2; grid-row: 1; }
+.bld-compare-header .bld-modes { grid-column: 2; grid-row: 1; flex-wrap: wrap; }
 .bld-compare-header :is(button:focus-visible, [aria-pressed]:focus-visible) {
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 2px;

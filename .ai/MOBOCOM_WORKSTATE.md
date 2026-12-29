@@ -1,12 +1,42 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-catalog-fields-1748.
-Active 45f90e90d59a2d39b76ad1d0a56388ba61b305eff6afa025e7a88499f230ab3b.
-Pending none. Next inspect per-layer motion thresholds with
-`git grep -n -e MOTION_WIDTH -e atWidths -- src/modules/site/domain/builder-motion.ts src/components/content/builder/PointerEffects.tsx`.
-Receipt var/studio-catalog-browser.json from `node var/studio-catalog-browser.cjs`
-and the editor retry `node var/studio-catalog-controls.cjs`.
-Independent fallback `node --test scripts/builder-motion.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-motion-widths-1748.
+Active 54f18acac5e24199177d6f2d19a53a6e13a90f5076e8a63296e092d2e50028bd.
+Pending none. Next inspect selective recovery with
+`git grep -n -e groupKeys -e changedSettings -- src/modules/site/domain/builder-merge.ts`.
+Receipts var/studio-widths-{chromium,firefox,webkit,live}.json from
+`node var/studio-widths-browser.cjs`, `node var/studio-widths-webkit.cjs` and `node var/studio-widths-live.cjs`.
+Independent fallback `node --test scripts/builder-merge.test.cjs`.
+
+## Exact preview widths and per-layer motion limits — 2026-12-29
+
+In the live builder, set a width between 240 and 2560 CSS pixels using the
+slider or keyboard. Compare the current draft with the saved version at that
+width or switch to a device preset. Width and zoom are local to the editor.
+Under motion timing, set inclusive mobile and tablet viewport limits on a
+section, column or widget. Reset restores 767 and 1024. These limits only
+affect motion on the selected layer. Grid container settings stay separate.
+No migration or new permission. To roll back, reset the optional limits or
+revert this change. Older renderers use their default thresholds.
+
+- Passed 14 motion tests, two focused grid tests, connected PostgreSQL
+  visual-studio including timing persistence, TypeScript and architecture.
+  React Doctor reported zero errors and 15 warnings, including complexity,
+  effect usage and the existing same-origin preview iframe.
+- On mobocom-app port 3000 the saved preview used the public renderer.
+  Chromium, Firefox and WebKit each passed 13 CSS widths including both
+  sides of the custom and standard boundaries, pointer effects and a
+  reduced motion check. WebKit's scrollbar required measuring media width.
+  Physical touch devices and full cross-engine path coverage remain open.
+- Signed-in Chromium verified width entry, presets, zoom without iframe reload,
+  validation, reset, undo and redo, live CSS, comparison at 561, 1440 and
+  561 pixels, no overflow, no scoped axe findings or page errors.
+  Local evidence in var/studio-widths-{chromium,firefox,webkit,live}.json.
+  Source parity covered 6392 files with the expected runtime tsconfig exception.
+- Correction to earlier local cleanup reports. The old fixture filter skipped
+  page templates. Matched and removed 22 test-only drafts, 56 revisions and
+  29 scoped settings by fixture IDs and authors. No matching leftovers on
+  recheck. The current harness also cleans up page templates.
 
 ## Product specifications and article taxonomy in templates — 2026-12-29
 
