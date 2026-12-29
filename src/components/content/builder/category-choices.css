@@ -1,0 +1,36 @@
+.bri-choice .bri-facets {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  color: var(--text);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.bri-facets summary {
+  min-block-size: 44px;
+  padding: .65rem 1rem;
+  cursor: pointer;
+}
+.bri-facets fieldset { margin: 0; padding: .5rem .875rem; min-inline-size: 0; border: none; }
+.bri-facets legend { padding: 0; font-weight: 600; }
+.bri-facet-options { max-block-size: 15rem; overflow: auto; overscroll-behavior: contain; }
+.bri-facet-options label, .bri-facet-actions {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-block-size: 44px;
+}
+.bri-facet-options label { padding-inline: .375rem; cursor: pointer; }
+.bri-facet-options label:has(:checked) { background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: .5rem; }
+.bri-choice .bri-facets .bri-facet-options input[type=checkbox] {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.bri-facets :is(summary,button,input):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.bri-facet-actions { flex-wrap: wrap; justify-content: space-between; padding-block-start: .5rem; border-block-start: 1px solid var(--border); }
+.bri-choice:has(.bri-facets[open]) { align-items: flex-start; }

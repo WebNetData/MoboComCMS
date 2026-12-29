@@ -54,7 +54,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters and Journal matching across multiple categories, paging and recovery states. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Tag and author filters, query relationships, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
@@ -553,13 +553,22 @@ loops and page-load animations keep running on their own clocks. Choose
 3. Choose Server to query the selected source on the current route. Each request
    returns up to 12 cards, with one extra row to establish whether Next is available.
    Filters apply before the configured offset. Titles are searched in both stored
-   languages. The dropdown lists up to 100 primary categories with public entries
+   languages. The server offers up to 100 categories from public entries
    in scope, before the visitor filter. Changing a filter resets the page.
 4. The URL keeps up to six active grid states with terms up to 80 characters
    and page numbers through 10,000. Search terms appear in the address, so use
    public terms. The proxy replaces client-supplied state headers, skips guest
    page caching and marks variants private. Grid state cannot select templates,
    sources, sort order, row limits, module or audience policy.
+5. For Journal lists, enable category filtering under **Within this list**.
+   **Category matching** defaults to the primary category. Include secondary
+   assignments for a single choice, or allow up to five choices. **Any** finds
+   articles in at least one selected category. **All** requires every choice on
+   the same article. Local lists filter the cards already loaded. Server lists
+   use the same membership rules across pages after the visitor submits.
+   The setting follows a linked query unless overridden. Existing saved queries
+   and earlier revisions retain the primary-only default. Shop filters stay
+   single-choice.
 
 ## Comparative acceptance
 

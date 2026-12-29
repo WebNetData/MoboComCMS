@@ -76,6 +76,51 @@ async function singlePreviewChecks(cat, group) {
   }
 }
 
+async function journalFacets(grid,cat,posts,query) {
+  const owned=[]
+  const make=async name=>{
+    const category=await db.postCategory.create({data:{name,slug:stamp+'-'+name}})
+    owned.push(category.id)
+    return category.id
+  }
+  try {
+    const x=await make('one'), y=await make('two'), secret=await make('private')
+    const excluded = await db.post.findMany({where:{categoryId:cat.id,title:{in:['Hidden','Draft','Ordinary']}},select:{id:true}})
+    const future=await db.post.create({data:{slug:stamp+'-future',categoryId:cat.id,featured:true,title:'Future',content:stamp,
+      status:'PUBLISHED',publishedAt:new Date(Date.now()+3600000)}})
+    await db.postCategoryAssignment.createMany({data:[
+      ...[cat.id,x,y].map(categoryId=>({postId:posts[0].id,categoryId})),
+      {postId:posts[1].id,categoryId:x},
+      ...[...excluded,future].map(row=>({postId:row.id,categoryId:secret})),
+    ]})
+    const request={page:1,group:x,facets:true,term:''}
+    const primary=await grid.getPostPage(query,request)
+    assert.deepEqual(primary.rows,[])
+    assert.deepEqual(primary.groups.map(g=>g.id),[cat.id])
+    const selected=await grid.getPostPage({...query,facetMode:'assigned'},request)
+    assert.deepEqual(selected.rows.map(r=>r.title),['A','B'])
+    assert.deepEqual(new Set(selected.groups.map(g=>g.id)),new Set([cat.id,x,y]))
+    const multi={...request,groups:[x,y]}
+    const any=await grid.getPostPage({...query,facetMode:'any',limit:1},multi)
+    assert.deepEqual(any.rows.map(row=>row.title),['A'])
+    assert.equal(any.more,true)
+    const rest=await grid.getPostPage({...query,facetMode:'any',limit:1},{...multi,page:2})
+    assert.deepEqual(rest.rows.map(row=>row.title),['B'])
+    const all={...query,facetMode:'all'}
+    assert.deepEqual((await grid.getPostPage(all,multi)).rows.map(row=>row.title),['A'])
+    assert.deepEqual((await grid.getPostPage(all,{...multi,term:'B'})).rows,[])
+    assert.deepEqual((await grid.getPostPage({...all,exclude:posts[0].id},multi)).rows,[])
+    assert.deepEqual((await grid.getPostPage(all,{...request,group:secret})).rows,[])
+    const local=await grid.getBuilderPosts(all)
+    assert.deepEqual(local[0].groups.map(g=>g.id),[cat.id,x,y])
+    assert.equal(posts[0].groups,undefined)
+    assert.notEqual(grid.postQueryKey(query),grid.postQueryKey(all))
+  } finally {
+    await db.postCategory.deleteMany({where:{id:{in:owned}}})
+    await db.post.deleteMany({where:{categoryId:cat.id,slug:stamp+'-future'}})
+  }
+}
+
 async function liveGrid() {
   const cat = await db.postCategory.create({ data:{ name:stamp,slug:stamp } })
   let group
@@ -122,6 +167,7 @@ async function liveGrid() {
       assert.deepEqual((await load(query,{...first,group:2147483647})).rows,[])
     }
     const literal = '100%_off'
+    await journalFacets(grid,cat,posts,query)
     await db.post.update({where:{slug:rows[0].slug},data:{title:literal}})
     await db.product.update({where:{slug:rows[0].slug},data:{name:literal}})
     for (const [load, field] of [[grid.getPostPage,'title'],[grid.getProductPage,'name']]) {

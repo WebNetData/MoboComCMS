@@ -8,9 +8,9 @@ import type { LandingPost, LandingProduct } from '@/modules/site/domain/homepage
 import type { BuilderWidget } from '@/modules/site/domain/builder'
 import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import { GRID_HEADER, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
-import { getPostPage, getProductPage, postQueryKey, productQueryKey, postQueryOf, productQueryOf, type BuilderContext } from '@/modules/site/server/builder-data'
+import { getPostPage, getProductPage, postQueryKey, productQueryKey, postQueryOf, productQueryOf, type BuilderContext, type GridPost } from '@/modules/site/server/builder-data'
 import type { BuilderLocale } from './BuilderRenderer'
-import GridControls from './LiveGrid'
+import GridControls, { FeedCover } from './LiveGrid'
 import GridNavigator from './GridNavigator'
 
 function LiveGrid(props: React.ComponentProps<typeof GridControls>) {
@@ -29,7 +29,7 @@ type FeedProps = {
   preview?: boolean
   alternate?: (values: BuilderValues) => ReactNode
   renderCard?: (values: BuilderValues) => ReactNode
-  posts: Map<string, LandingPost[]>
+  posts: Map<string, GridPost[]>
   products: Map<string, LandingProduct[]>
 }
 
@@ -49,7 +49,7 @@ function cardValues(row: LandingProduct | LandingPost, fa: boolean) {
 
 function defaultCard(values: ReturnType<typeof cardValues>, post: boolean) {
   const { title, cover, category, price, excerpt, date } = values
-  const art = cover ? <img src={cover} alt="" loading="lazy" /> : <span dir="ltr">{post ? 'HAPP / JOURNAL' : 'HAPP STORE'}</span>
+  const art = <FeedCover key={cover} source={cover} fallback={post ? 'HAPP / JOURNAL' : 'HAPP STORE'} />
   return post ? <>
     <div className="br-post-art">{art}</div>
     <div className="br-post-copy">
@@ -69,8 +69,9 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
   const fa = locale === 'fa', journal = kind === 'posts'
   const heading = fa ? props.title || props.titleEn : props.titleEn || props.title
   const key = path ? createHash('sha256').update(JSON.stringify([path, id])).digest('hex').slice(0, 24) : id
+  const facetMode = journal ? props.facetMode : undefined
   const request = props.paging === 'server'
-    ? gridRequest(new URLSearchParams((await headers()).get(GRID_HEADER) || ''), key, props.filter) : null
+    ? gridRequest(new URLSearchParams((await headers()).get(GRID_HEADER) || ''), key, props.filter, facetMode) : null
   const page = request ? (journal
     ? await getPostPage(postQueryOf(widget, context), request)
     : await getProductPage(productQueryOf(widget, context), request)) : null
@@ -92,9 +93,12 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
   return <>
     {heading && <h2 className="br-h br-h-section">{heading}</h2>}
     {preview && ((props.cardId && !renderCard) || (props.alternateCardId && !alternate)) && <p role="status">{fa ? 'قالب کارت در دسترس نیست. کارت پیش‌فرض نمایش داده می‌شود.' : 'Card template unavailable. Showing default cards.'}</p>}
-    {request && page ? <GridNavigator gridId={key} fa={fa} kind={kind} request={request}
+    {request && page ? <GridNavigator gridId={key} fa={fa} kind={kind} request={request} facetMode={facetMode}
       filter={props.filter} groups={page.groups} more={page.more} failed={page.failed} count={items.length}>{cards}</GridNavigator>
-      : <LiveGrid kind={kind} fa={fa} filter={props.filter} pageSize={Number(props.pageSize)}
-        entries={items.map(({ values: { title, category } }) => ({ title, category }))}>{cards}</LiveGrid>}
+      : <LiveGrid key={facetMode} kind={kind} fa={fa} filter={props.filter} facetMode={facetMode} pageSize={Number(props.pageSize)}
+        entries={items.map(({ values: { title, category } }, index) => {
+          const row = rows[index]
+          return { title, category, ...('groups' in row && { groups: row.groups }) }
+        })}>{cards}</LiveGrid>}
   </>
 }

@@ -1,12 +1,21 @@
 'use client'
 
-import { useTransition, type ReactNode } from 'react'
+import { useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { gridLocation, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import { gridLocation, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import CategoryChoices from './CategoryChoices'
 import './interactive-design.css'
 
+function ServerChoices({ groups, request, mode, fa }: {
+  groups: GridGroup[]; request: GridRequest; mode: string; fa: boolean
+}) {
+  const [selected, setSelected] = useState(request.groups ?? (request.group ? [request.group] : []))
+  return <CategoryChoices fa={fa} mode={mode} selected={selected} groups={groups} change={setSelected} />
+}
+
 /** Change only this instance's query and let the existing route render its own authorized data. */
-export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children }: {
+export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children, facetMode }: {
+  facetMode?: string
   gridId: string
   kind: 'posts' | 'products'
   fa: boolean
@@ -29,21 +38,23 @@ export default function GridNavigator({ gridId, kind, fa, filter, request, group
   const search = filter === 'both' || filter === 'search'
   const categories = request.facets && groups.length > 0
   return <div className="bri-page" aria-busy={pending}>
-    {(search || categories || group > 0) && <form className="bri-choice" key={term + ':' + group}
+    {(search || categories || group > 0) && <form className="bri-choice" key={JSON.stringify([term, group, request.groups, facetMode])}
       onSubmit={event => {
         event.preventDefault()
         const data = new FormData(event.currentTarget)
-        go({ page: 1, term: String(data.get('term') || ''), group: Number(data.get('group')) || 0 })
+        const chosen = multiFacet(facetMode) ? data.getAll('groups').map(Number) : undefined
+        go({ page: 1, term: String(data.get('term') || ''), group: chosen?.[0] || Number(data.get('group')) || 0, groups: chosen })
       }}>
       {search && <input className="input" type="search" maxLength={80} name="term" defaultValue={term}
         aria-label={name} placeholder={fa ? 'جست‌وجو در ' + name : 'Search ' + name} />}
-      {categories && <select className="select" name="group" defaultValue={group} aria-label={fa ? 'دسته‌بندی ' + name : name + ' category'}>
+      {categories && facetMode && facetMode !== 'primary' && <ServerChoices groups={groups} request={request} mode={facetMode} fa={fa} />}
+      {categories && (!facetMode || facetMode === 'primary') && <select className="select" name="group" defaultValue={group} aria-label={fa ? 'دسته‌بندی ' + name : name + ' category'}>
         <option value="0">{fa ? 'همهٔ دسته‌ها' : 'All categories'}</option>
         {groups.map(row => <option key={row.id} value={row.id}>{fa ? row.name || row.nameEn : row.nameEn || row.name}</option>)}
       </select>}
       <button className="btn btn-primary" type="submit" disabled={pending}>{search ? (fa ? 'جست‌وجو' : 'Search') : (fa ? 'اعمال' : 'Apply')}</button>
       {(term || group > 0) && <button className="btn btn-ghost" type="button" disabled={pending}
-        onClick={() => go({ page: 1, term: '', group: 0 })}>{fa ? 'پاک کردن' : 'Clear'}</button>}
+        onClick={() => go({ page: 1, term: '', group: 0, groups: undefined })}>{fa ? 'پاک کردن' : 'Clear'}</button>}
     </form>}
     <div className={'br-' + kind}>{children}</div>
     <div className="bri-caption">

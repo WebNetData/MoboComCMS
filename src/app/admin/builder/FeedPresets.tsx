@@ -36,6 +36,13 @@ function navigationRows(props: FeedPreset['props'], L: Props['L'], count: (value
     : props.pageSize === '0' ? L('None', 'بدون صفحه‌بندی') : L('Local', 'محلی')])
   if (props.paging !== 'server' && props.pageSize !== '0') rows.push([L('Cards per page', 'تعداد کارت در هر صفحه'), count(props.pageSize)])
   rows.push([L('List filters', 'فیلترهای فهرست'), L(...filterLabels[props.filter])])
+  if (props.facetMode && ['category', 'both'].includes(props.filter)) {
+    const modes: Record<string, [string, string]> = {
+      primary: ['Primary only', 'فقط دستهٔ اصلی'], assigned: ['One assigned category', 'یک دستهٔ اصلی یا فرعی'],
+      any: ['Any selected category', 'حداقل یکی از دسته‌های انتخابی'], all: ['All selected categories', 'همهٔ دسته‌های انتخابی'],
+    }
+    rows.push([L('Category matching', 'روش تطبیق دسته‌ها'), L(...modes[props.facetMode])])
+  }
   return rows
 }
 

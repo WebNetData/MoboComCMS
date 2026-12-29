@@ -1,6 +1,7 @@
+import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
-import { MAX_GRID_PAGE, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
+import { MAX_GRID_PAGE, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
 import { categoryDescendants } from '@/modules/site/domain/categories'
@@ -11,10 +12,11 @@ import { publicProductWhere } from '@/modules/catalog/domain/product-publication
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
 type FeedOptions = { sort?: string; skip?: number; featured?: boolean }
-export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null }
+export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string }
+export type GridPost = LandingPost & { groups?: GridGroup[] }
 export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
+export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}`
 export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
@@ -34,6 +36,7 @@ export function postQueryOf(widget: BuilderWidget, context: BuilderContext): Pos
     sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.postCategoryId ?? null : null,
+    facetMode: ['category', 'both'].includes(widget.props.filter) ? widget.props.facetMode : undefined,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentPostId ?? null,
   }
@@ -75,11 +78,11 @@ function windowOf(q: PostQuery | ProductQuery, grid?: GridRequest) {
   return { skip, take: size + (grid ? 1 : 0), finish }
 }
 
-export async function getBuilderPosts(q: PostQuery): Promise<LandingPost[]> {
+export async function getBuilderPosts(q: PostQuery): Promise<GridPost[]> {
   return (await getPostPage(q)).rows
 }
 
-export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<FeedPage<LandingPost>> {
+export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<FeedPage<GridPost>> {
   return postPage(q, grid).catch(() => empty(true))
 }
 
@@ -95,21 +98,44 @@ async function postPage(q: PostQuery, grid?: GridRequest) {
   if (q.featured) where = { ...where, featured: true }
   const { skip, take, finish } = windowOf(q, grid)
   const scope = where
-  if (grid?.group) where = { AND: [scope, { categoryId: grid.group }] }
+  const multiple = multiFacet(q.facetMode)
+  const assigned = multiple || q.facetMode === 'assigned'
+  const localGroups = assigned && !grid
+  const ids = multiple && grid?.groups ? gridGroups(grid.groups) : grid?.group ? [grid.group] : []
+  if (ids.length) {
+    const conditions = q.facetMode === 'all' ? ids.map(id => categoryMembership([id]))
+      : [assigned ? categoryMembership(ids) : { categoryId: ids[0] }]
+    where = { AND: [scope, ...conditions] }
+  }
   if (grid?.term) {
     const search = match(grid.term)
     where = { AND: [where, { OR: [{ title: search }, { titleEn: search }] }] }
   }
+  const args = {
+    where, skip, take,
+    orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
+      : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
+      : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
+  } satisfies Prisma.PostFindManyArgs
+  const fields = { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true } as const
+  if (localGroups) {
+    const rows = await db.post.findMany({ ...args, select: {
+      ...fields, category: { select: groupFields },
+      categories: { select: { category: { select: groupFields } }, orderBy: { categoryId: 'asc' }, take: 100 },
+    } })
+    const entries = rows.map(({ categories, ...row }) => {
+      const choices = new Map<number, GridGroup>()
+      if (row.category) choices.set(row.category.id, row.category)
+      for (const { category } of categories) choices.set(category.id, category)
+      return { ...row, groups: Array.from(choices.values()) }
+    })
+    return finish(entries, [])
+  }
   const [rows, groups] = await Promise.all([
-    db.post.findMany({
-      where, skip, take,
-      orderBy: q.sort === 'popular' ? [{ views: 'desc' }, { id: 'desc' }]
-        : q.sort === 'title' ? [{ title: 'asc' }, { id: 'asc' }]
-        : q.sort === 'oldest' ? [{ publishedAt: 'asc' }, { id: 'asc' }] : [{ publishedAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, slug: true, title: true, titleEn: true, excerpt: true, excerptEn: true, cover: true, publishedAt: true, category: { select: { name: true, nameEn: true } } },
-    }),
+    db.post.findMany({ ...args, select: { ...fields, category: { select: { name: true, nameEn: true } } } }),
     grid?.facets ? db.postCategory.findMany({
-      where: { posts: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
+      where: assigned ? { OR: [{ posts: { some: scope } }, { assignments: { some: { post: scope } } }] }
+        : { posts: { some: scope } }, select: groupFields, orderBy: groupOrder, take: 100,
     }) : [],
   ])
   return finish(rows, groups)

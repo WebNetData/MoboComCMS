@@ -388,6 +388,13 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'facetMode', en: 'Category matching', fa: 'روش تطبیق دسته‌ها', kind: 'select', options: [
+      { value: 'primary', en: 'Primary category only', fa: 'فقط دستهٔ اصلی' },
+      { value: 'assigned', en: 'One category, including secondary', fa: 'انتخاب یک دستهٔ اصلی یا فرعی' },
+      { value: 'any', en: 'Any selected category', fa: 'حداقل یکی از دسته‌های انتخابی' },
+      { value: 'all', en: 'All selected categories', fa: 'همهٔ دسته‌های انتخابی' },
+    ], hint: ['Enable category filtering in this list. Visitors can choose up to five categories in multi-select modes.',
+      'فیلتر دسته‌بندی را در همین فهرست فعال کنید. در حالت چندانتخابی، بازدیدکننده می‌تواند تا پنج دسته را انتخاب کند.'] },
     { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'latest', en: 'Latest', fa: 'تازه‌ترین' }, { value: 'oldest', en: 'Oldest', fa: 'قدیمی‌ترین' }, { value: 'popular', en: 'Most viewed', fa: 'پربازدیدترین' }, { value: 'title', en: 'Title', fa: 'عنوان' }] },
     ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },

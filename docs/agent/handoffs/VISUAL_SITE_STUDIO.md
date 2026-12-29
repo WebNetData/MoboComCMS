@@ -1,5 +1,40 @@
 # Visual site studio — 2026-11-07
 
+## Journal category filters — 2026-12-29
+
+In the Posts inspector enable category filtering and choose Category
+matching. Primary remains the default. Opt in to one assigned category,
+any selected category or all selected categories. Local and server lists
+use distinct category IDs and accept up to five choices. Shared queries,
+history, overrides and copies include the mode. Earlier kit entries default
+to primary. The public route retains native parameters, other lists and the
+fragment. Only opted-in local lists fetch extra memberships. The server
+compares membership inside the public scope and offers up to 100 relevant
+categories. Unavailable card covers use the existing fallback in the
+original image area.
+
+All 26 interactive tests, connected visual-studio and builder-history,
+Docker TypeScript and architecture checks passed. Connected cases covered
+primary and secondary membership, duplicates, intersection, union, paging,
+search, exclusions, hidden, scheduled and draft posts. React Doctor
+analyzed seven components with zero errors or skips and 12 warnings
+including component complexity and the existing form submission pattern.
+
+Authenticated Chromium on mobocom-app:3000 saved a disposable private
+template. Two real public Journal categories matched four local posts
+with Any and the same two posts locally and on the server with All.
+Verified keyboard selection, five choices, reset, single-category paging
+and independent grid states on the same URL. On a 390 px viewport all
+four filter areas fit 359 px. Scoped axe returned no violations, no page
+errors or broken covers remained. Temporary account and template removed.
+Local evidence var/studio-secondary-facets-browser.json and
+var/studio-secondary-facets-mobile.png. No public template was activated.
+English and physical touch devices remain unverified.
+
+Choose Primary and save to roll back the filter mode. No schema changes,
+new permissions or production deployment. Numbered navigation and more
+taxonomy types remain open in the capability matrix.
+
 ## Named queries for Journal and Shop lists — 2026-12-29
 
 Editors can copy or link a saved content selection, override individual
