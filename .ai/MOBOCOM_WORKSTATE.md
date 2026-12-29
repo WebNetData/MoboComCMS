@@ -1,13 +1,43 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
-Active 0e28c3663b17c3c2eebb4d22071ce5f543c3d4b75fc08071d3624bb2171a08dc.
-Pending none. Next add editable background slideshows under the same
-media, device, motion and data-saving rules. First map the existing owners
-with `rg -n "BuilderSlides|SectionVideo|data-br-reduce" src/components/content/builder`.
-Reuse var/studio-video-browser.cjs for the signed-in fixture and write
-var/studio-slideshow-browser.json after parity. Independent fallback
-check unverified published route defaults against PRO_CAPABILITY_MATRIX.md.
+Active 1ec1e01b7114a37083245f17a82e6ccbcfa4acc7bfbd549436f9441f8f1220db.
+Pending none. Next add preset masks to the section background stack
+with separate scale, position and mirror controls, leaving content,
+navigation and dividers intact. Inspect the existing geometry contract
+with `rg -n "clip-path|mask-|br-background" src/app/builder-render.css src/modules/site/domain/builder-edges.ts`.
+Reuse var/studio-slideshow-browser.cjs for the signed-in fixture and
+record var/studio-mask-browser.json. Independent fallback review missing
+public default routes against PRO_CAPABILITY_MATRIX.md.
+
+## Editable section background slideshows — 2026-12-30
+
+In the existing layer inspector choose **اسلایدشو**. Add up to twelve
+photos, choose a focal point per photo, reorder or remove them, then
+configure fit, timing and motion. The first nonempty photo remains the
+poster. Choose a finite or repeating sequence, optional shuffle, fade,
+directional slide or cut, and slow zoom in or out. The preview and visitor
+renderer share keyboard-operable navigation. Manual changes pause the timer.
+The low-data setting and reduced motion keep the initial presentation still.
+
+- Four background and recovery tests, the connected visual-studio PostgreSQL
+  check including design file inspection, architecture and TypeScript passed.
+  React Doctor completed five files with zero errors and two complexity
+  warnings. Of 6421 files, only the existing runtime tsconfig.json differed.
+- Signed-in Chromium on mobocom-app:3000 used a temporary template with
+  three local photos. Checked order and position in the personal draft,
+  upward transition, contain, zoom, keyboard pause and reverse, editor and
+  system motion reduction, finite playback and restart. Deleting the first
+  photo promoted the second. Undo restored the ordered list. The low-data
+  preview requested only the first image. Both panel widths (390 and 1440)
+  passed scoped axe and overflow checks, and the navigation passed axe.
+  Fixture removed. Local receipt var/studio-slideshow-browser.json.
+
+Earlier runs recovered from a development reload and corrected the
+expected first photo after deletion. Other engines, hardware, remote media
+and every transition combination remain unverified. No automatic
+publication or migration. Remove the layer or restore a revision to undo.
+Export first before reverting the code or using an older editor.
 
 ## Background video, clip range and contrast — 2026-12-30
 

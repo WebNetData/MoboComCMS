@@ -117,7 +117,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const pager = node.closest('nav[data-grid-pages] button[type="button"][data-grid-page], nav[data-grid-pages] button[type="button"][data-grid-page-action], nav[data-grid-pages] input[data-grid-page-jump]')
       const more = node.closest('.br-grid-more > button[type="button"]')
       const photo = node.closest('.bri-collection > .bri-choice > button[type="button"], .bri-collection .bri-photo[type="button"], .bri-collection dialog.bri-lightbox button[type="button"]')
-      const film = node.closest('.br-section > button.br-film-toggle[type="button"]')
+      const film = node.closest('.br-section > button.br-film-toggle[type="button"], .br-section > .br-show-nav > button[type="button"]')
       if ((!tab && !point && !pager && !more && !photo && !film) || node.closest('a, form')) {
         event.preventDefault()
         event.stopPropagation()

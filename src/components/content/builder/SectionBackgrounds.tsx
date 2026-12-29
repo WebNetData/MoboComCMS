@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { safeSrc } from '@/modules/site/domain/builder'
 import { layerImage, layerVideo, type BackgroundLayer } from '@/modules/site/domain/builder-backgrounds'
 import SectionVideo from './SectionVideo'
+import SectionSlideshow from './SectionSlideshow'
 import { colorValue } from '@/modules/site/domain/builder-color'
 import { gradientCss } from '@/modules/site/domain/builder-gradient'
 
@@ -15,6 +16,12 @@ export default function SectionBackgrounds({ layers, locale }: { layers: Backgro
       '--br-layer-alpha': layer.opacity / 100,
       '--br-layer-hover': (layer.hover ?? layer.opacity) / 100,
     } as CSSProperties
+    if (layer.kind === 'slideshow') {
+      const slides = layer.slides.filter(item => layerImage(item.src, safeSrc))
+      if (!slides.length) return null
+      const key = JSON.stringify([layer.id, layer.autoplay, layer.loop, layer.shuffle, slides.map(item => [item.id, item.src])])
+      return <SectionSlideshow key={key} layer={{ ...layer, slides }} className={className} style={style} locale={locale} />
+    }
     if (layer.kind === 'video') {
       const src = layerVideo(layer.src, safeSrc)
       const poster = layerImage(layer.poster, safeSrc)

@@ -30,6 +30,62 @@
   object-position:var(--br-position,center);
   opacity:var(--br-layer-alpha);
 }
+.br-show { overflow:hidden }
+.br-show>div, .br-show>div>img {
+  position:absolute;
+  inset:0;
+  inline-size:100%;
+  block-size:100%;
+  object-fit:cover;
+}
+.br-show>[data-photo="pending"] { opacity:0 }
+.br-section>.br-show-nav {
+  position:relative;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.25rem;
+  inline-size:fit-content;
+  max-inline-size:calc(100% - 1.5rem);
+  margin-inline:auto .75rem;
+  margin-block:.5rem;
+  border-radius:1.5rem;
+  background:var(--card);
+  color:var(--text);
+  border:1px solid var(--border);
+  font-size:.8125rem;
+  font-variant-numeric:tabular-nums;
+}
+.br-show-nav>button {
+  display:grid;
+  place-items:center;
+  inline-size:44px;
+  block-size:44px;
+  cursor:pointer;
+  border:0;
+  border-radius:50%;
+  color:inherit;
+  background:transparent;
+  font-size:1.125rem;
+}
+.br-show-nav>button:hover { background:var(--bg-soft) }
+.br-show-nav>button:focus-visible { outline:3px solid var(--primary); outline-offset:2px }
+@keyframes br-show-fade { from { opacity:0 } to { opacity:1 } }
+@keyframes br-show-enter { from { transform:translate(var(--br-show-x,0%),var(--br-show-y,0%)) } to { transform:none } }
+@keyframes br-show-scale { from { transform:scale(1) } to { transform:scale(1.12) } }
+@media(prefers-reduced-motion:no-preference) {
+  .br-show:is([data-effect="slide"],[data-effect="left"]) { --br-show-x:100% }
+  .br-show[data-effect="slide"]:dir(rtl), .br-show[data-effect="right"] { --br-show-x:-100% }
+  .br-show[data-effect="up"] { --br-show-y:100% }
+  .br-show[data-effect="down"] { --br-show-y:-100% }
+  .br-show:not([data-effect="fade"]):not([data-effect="cut"])>[data-changing="true"] { animation:br-show-enter var(--br-show-time) ease-out both }
+  .br-show[data-effect="fade"]>[data-changing="true"] { animation:br-show-fade var(--br-show-time) ease-out both }
+  .br-show:not([data-zoom="none"])>[data-photo="current"]>img { animation:br-show-scale var(--br-show-zoom) linear both }
+  .br-show[data-zoom="out"]>[data-photo="current"]>img { animation-direction:reverse }
+  .br-show[data-running="false"]>[data-photo="current"]>img { animation-play-state:paused }
+  [data-br-reduce] .br-section>.br-show>div, [data-br-reduce] .br-section>.br-show>div>img { animation:none }
+}
 .br-section>.br-film>img, .br-section>.br-film>video {
   position:absolute;
   inset:0;

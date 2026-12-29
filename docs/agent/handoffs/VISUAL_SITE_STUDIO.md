@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Editable section background slideshows — 2026-12-30
+
+In the existing layer inspector choose **اسلایدشو**. Add up to twelve
+photos, choose a focal point per photo, reorder or remove them, then
+configure fit, timing and motion. The first nonempty photo remains the
+poster. Choose a finite or repeating sequence, optional shuffle, fade,
+directional slide or cut, and slow zoom in or out. The preview and visitor
+renderer share keyboard-operable navigation. Manual changes pause the timer.
+The low-data setting and reduced motion keep the initial presentation still.
+
+- Four background and recovery tests, the connected visual-studio PostgreSQL
+  check including design file inspection, architecture and TypeScript passed.
+  React Doctor completed five files with zero errors and two complexity
+  warnings. Of 6421 files, only the existing runtime tsconfig.json differed.
+- Signed-in Chromium on mobocom-app:3000 used a temporary template with
+  three local photos. Checked order and position in the personal draft,
+  upward transition, contain, zoom, keyboard pause and reverse, editor and
+  system motion reduction, finite playback and restart. Deleting the first
+  photo promoted the second. Undo restored the ordered list. The low-data
+  preview requested only the first image. Both panel widths (390 and 1440)
+  passed scoped axe and overflow checks, and the navigation passed axe.
+  Fixture removed. Local receipt var/studio-slideshow-browser.json.
+
+Earlier runs recovered from a development reload and corrected the
+expected first photo after deletion. Other engines, hardware, remote media
+and every transition combination remain unverified. No automatic
+publication or migration. Remove the layer or restore a revision to undo.
+Export first before reverting the code or using an older editor.
+
 ## Background video, clip range and contrast — 2026-12-30
 
 In the section inspector add a video layer and choose a direct MP4 or

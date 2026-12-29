@@ -367,6 +367,31 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('background slideshow preserves order, timing and positions and rejects unsafe or ambiguous slides', () => {
+  const { parseBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const first = { id: 'first', src: '/images/network-earth.webp', x: 0, y: 50 }
+  const second = { id: 'last', src: 'https://example.invalid/photo.webp', x: 100, y: 40 }
+  const show = { id: 'photos', kind: 'slideshow', device: 'all', opacity: 80, blend: 'normal',
+    seconds: 2, duration: 1900, transition: 'slide', zoom: 'in', shuffle: true, autoplay: false, loop: true, slides: [second, first] }
+  const read = (...layers) => {
+    section.style.layers = layers
+    return parseBuilderDoc({ ...emptyDoc(), sections: [section] }, 'submission').sections[0].style.layers
+  }
+  assert.deepEqual(read(show), [show])
+  const custom = { ...show, seconds: 2.05, transition: 'down', fit: 'contain' }
+  assert.deepEqual(read(custom), [custom])
+  assert.throws(() => read({ ...custom, fit: 'url(/other)' }))
+  assert.throws(() => read(show, { ...show, id: 'other' }))
+  const slides = Array.from({ length: 12 }, (_, i) => ({ ...first, id: 's' + i }))
+  assert.deepEqual(read({ ...show, slides })[0].slides, slides)
+  for (const invalid of [{ seconds: 1 }, { duration: 2000 }, { transition: 'css' }, { zoom: 'url(/x)' }, { loop: 1 },
+    { slides: [first, first] }, { slides: [...slides, first] }, { slides: [{ ...first, y: 101 }] },
+    { slides: [{ ...first, src: 'javascript:alert(1)' }] }, { slides: [{ ...first, src: '//example.invalid/photo.png' }] }]) {
+    assert.throws(() => read({ ...show, ...invalid }))
+  }
+})
+
 test('background video uses one direct asset, preserves a poster and rejects malformed edits before persistence', () => {
   const { parseBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
   const section = createSection(1)

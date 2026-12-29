@@ -754,6 +754,13 @@ async function main(){
   const badVideo=structuredClone(file)
   badVideo.sections[0].style.layers[0].src='/api/media/transfers/bad.mp4'
   assert.equal((await inspect(badVideo)).status,422)
+  const slideshow=structuredClone(file)
+  const photos={id:'photos',kind:'slideshow',device:'all',opacity:100,blend:'normal',seconds:3,duration:400,zoom:'out',
+    transition:'fade',loop:true,autoplay:true,shuffle:false,slides:[{id:'a',src:'/images/network-earth.webp',x:55,y:20},{id:'b',src:'/images/nova/forum.webp',x:10,y:40}]}
+  slideshow.sections[0].style.layers=[photos]
+  assert.equal((await inspect(slideshow)).status,200)
+  photos.slides[1].src='javascript:alert(1)'
+  assert.equal((await inspect(slideshow)).status,422)
   assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])
   const imported=await inspect(file,'home')
   assert.equal(imported.status,200)

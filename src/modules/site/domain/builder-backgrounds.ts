@@ -33,7 +33,22 @@ export type VideoLayer = LayerBase & {
   end?: number
   stillOnPhone?: boolean
 }
+export const MAX_BACKGROUND_SLIDES = 12
+export type BackgroundSlide = { id: string; src: string; x: number; y: number }
+export type SlideshowLayer = LayerBase & {
+  kind: 'slideshow'
+  slides: BackgroundSlide[]
+  seconds: number
+  transition: 'fade' | 'cut' | 'slide' | 'left' | 'right' | 'up' | 'down'
+  fit?: 'contain' | 'none' | 'scale-down'
+  duration: number
+  zoom: 'none' | 'in' | 'out'
+  autoplay: boolean
+  loop: boolean
+  shuffle: boolean
+}
 export type BackgroundLayer = PictureLayer
+  | SlideshowLayer
   | VideoLayer
   | LayerBase & { kind: 'solid'; bg: string }
   | LayerBase & { kind: 'gradient'; bg: string; bg2: string; bgAngle: number; gradient?: Gradient }
@@ -84,6 +99,25 @@ export function layerVideo(src: unknown, safeSrc: (src: string) => string) {
   } catch { return '' }
 }
 
+function readShow(input: SlideshowLayer, safeSrc: (src: string) => string) {
+  const { slides, seconds, duration, transition, zoom, autoplay, loop, shuffle } = input
+  if (!Array.isArray(slides) || slides.length > MAX_BACKGROUND_SLIDES) throw new Error('Invalid slide count')
+  if (typeof seconds !== 'number' || seconds < 2 || seconds > 60 || !Number.isInteger(seconds * 20) ||
+    bounded(duration, 1900) % 50 !== 0) throw new Error('Invalid slide timing')
+  if (input.fit !== undefined && !['contain', 'none', 'scale-down'].includes(input.fit)) throw new Error('Invalid photo size')
+  if (!['cut', 'fade', 'slide', 'left', 'right', 'up', 'down'].includes(transition) || !['none', 'in', 'out'].includes(zoom) ||
+    [autoplay, loop, shuffle].some(value => typeof value !== 'boolean')) throw new Error('Invalid slide options')
+  const ids = new Set<string>()
+  return { seconds, duration, transition, zoom, autoplay, loop, shuffle, ...(input.fit && { fit: input.fit }), slides: slides.map(slide => {
+    if (!slide || typeof slide !== 'object' || Array.isArray(slide)) throw new Error('Invalid slide')
+    const { id, src, x, y } = slide
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || ids.has(id)) throw new Error('Invalid slide ID')
+    ids.add(id)
+    if (src !== '' && !layerImage(src, safeSrc)) throw new Error('Invalid slide image')
+    return { id, src, x: bounded(x), y: bounded(y) }
+  }) }
+}
+
 /** A malformed saved decoration must not erase its host section. Reject a bad
  * submission before it can overwrite the last good stack. */
 export function backgroundFields(input: unknown, safeSrc: (src: string) => string, source: 'storage' | 'submission'): { layers?: BackgroundLayer[] } {
@@ -98,6 +132,7 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
   if (!input.length) return {}
   const ids = new Set<string>()
   let hasVideo = false
+  let hasShow = false
   const layers = input.map((raw): BackgroundLayer => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid background layer')
     const { id, kind, blend, device, opacity, hover } = raw
@@ -114,6 +149,11 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
       }
       return { ...base, kind, bg: colour(raw.bg), bg2: colour(raw.bg2), bgAngle: bounded(raw.bgAngle, 360),
         ...(gradient && { gradient }) }
+    }
+    if (kind === 'slideshow') {
+      if (hasShow) throw new Error('Only one background slideshow per section')
+      hasShow = true
+      return { ...base, kind, ...readShow(raw, safeSrc) }
     }
     if (kind === 'video') {
       if (hasVideo) throw new Error('Only one background video per section')

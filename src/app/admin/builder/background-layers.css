@@ -60,6 +60,27 @@
 }
 .bld-media-contrast button[data-layer-contrast="dark"] { background: #0a1a2b; color: #eaf6ff; }
 .bld-media-contrast button:disabled { opacity: .6; cursor: default; }
+.bld-background-actions > [data-add-background="slideshow"] { grid-column: 1 / -1; }
+.bld-show { display:grid; gap:.5rem; min-inline-size:0; }
+.bld-slide-strip { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.375rem; }
+.bld-slide-strip button {
+  border:2px solid var(--border);
+  background:var(--card);
+  border-radius:.5rem;
+  padding:0;
+  position:relative;
+  overflow:hidden;
+  cursor:pointer;
+}
+.bld-slide-strip button[aria-pressed="true"] { border-color:var(--primary); }
+.bld-slide-strip img { position:absolute; inset:0; inline-size:100%; block-size:100%; object-fit:cover; }
+.bld-slide-strip span {
+  position:relative;
+  color:var(--text);
+  background:var(--card);
+  padding-inline:.375rem;
+  border-radius:.25rem;
+}
 .bld-film-range {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
