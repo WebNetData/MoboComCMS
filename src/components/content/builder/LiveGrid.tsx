@@ -2,6 +2,9 @@
 
 import SiteImage from '@/components/media/SiteImage'
 import type { GridGroup } from '@/modules/site/domain/builder-grid'
+import type { DeckOptions } from '@/modules/site/domain/builder-deck'
+import FeedCarousel from './FeedCarousel'
+import FeedMasonry from './FeedMasonry'
 import CategoryChoices from './CategoryChoices'
 import GridPages from './GridPages'
 import { useState, type CSSProperties, type ReactNode } from 'react'
@@ -10,7 +13,9 @@ import './interactive-design.css'
 const normalize = (value: string) => value.trim().toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '')
 
 /** Only the server-authorized list is filtered. Card markup stays with its original renderer. */
-export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, numbered, label }: {
+export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, numbered, label, deck, masonry }: {
+  deck?: DeckOptions
+  masonry?: boolean
   numbered?: boolean
   label?: string
   facetMode?: string
@@ -18,7 +23,7 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
   fa: boolean
   filter: string
   pageSize: number
-  entries: { title: string; category: string; groups?: GridGroup[] }[]
+  entries: { id: number; title: string; category: string; groups?: GridGroup[] }[]
   children: ReactNode[]
 }) {
   const [query, setQuery] = useState('')
@@ -56,7 +61,9 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
         {groups.map(group => <option key={group} value={group}>{group}</option>)}
       </select>}
     </div>}
-    <div className={'br-' + kind}>{current.map(row => row.card)}</div>
+    {deck ? <FeedCarousel rows={current} label={label || name} fa={fa} options={deck} />
+      : masonry ? <FeedMasonry kind={kind}>{current.map(row => row.card)}</FeedMasonry>
+        : <div className={'br-' + kind}>{current.map(row => row.card)}</div>}
     {!rows.length && <p role="status">{fa ? 'موردی پیدا نشد.' : 'No matches.'}</p>}
     {numbered && count > 1 && <GridPages fa={fa} label={label || name} page={page + 1} pages={count} go={n => setRequested(n - 1)} />}
     {!numbered && count > 1 && <div className="bri-caption">

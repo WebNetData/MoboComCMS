@@ -399,6 +399,40 @@ test('grid track numeric sizing keeps requested values with bounded redistributi
   assert.deepEqual(widths, [50, 400, 200, 350])
 })
 
+test('feed layouts keep query, card and grid choices separate from presentation', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {deckOptions}=load('src/modules/site/domain/builder-deck')
+  const {linkQuery,editFeedField,resolveQuery}=load('src/modules/site/domain/builder-queries')
+  const shared={paging:'server',filter:'both',limit:'6',paginationStyle:'numbers',columnsD:'4',alternateWidth:'wide',cardId:'t-card'}
+  const slides={presentation:'slides',slidesD:'3',slidesT:'2',slidesM:'1',slidePager:'dots',slideStep:'2',
+    slideLoop:'off',slideGap:'16',slideDuration:'600',slideEffect:'slide',swipe:'on'}
+  for(const type of ['posts','products']){
+    const [legacy,block,invalid]=doc([sec([col([w(type,shared),w(type,{...shared,...slides}),
+      w(type,{presentation:'script',slidesD:'200',slideEffect:'raw'})])])]).sections[0].columns[0].widgets
+    assert.equal(legacy.props.presentation,'grid')
+    assert.equal(invalid.props.presentation,'grid')
+    assert.deepEqual(deckOptions(invalid.props),deckOptions({}))
+    assert.equal(block.props.presentation,'slides')
+    assert.deepEqual(deckOptions(block.props),{desktop:3,tablet:2,mobile:1,pager:'dots',step:2,
+      loop:false,gap:16,duration:600,effect:'slide',swipe:true})
+    const query={id:'fq_'+'7'.repeat(24),name:'Cards',version:1,type,values:readFeedQuery(type,legacy.props,true)}
+    assert.deepEqual(readFeedQuery(type,block.props,true),query.values)
+    assert.equal(query.values.presentation,undefined)
+    assert.equal(query.values.slidePager,undefined)
+    const linked={...block,props:linkQuery(block,query)}
+    linked.props=editFeedField(linked,'presentation','masonry')
+    const packed=doc([sec([col([linked])])]).sections[0].columns[0].widgets[0]
+    assert.equal(packed.props.presentation,'masonry')
+    assert.equal(packed.props.alternateWidth,'wide')
+    assert.deepEqual(readFeedQuery(type,packed.props,true),query.values)
+    linked.props=editFeedField(linked,'presentation','grid')
+    assert.equal(linked.props.queryOverrides,undefined)
+    const updated=resolveQuery(linked,{...query,values:{...query.values,limit:'8'}})
+    assert.deepEqual([updated.props.columnsD,updated.props.cardId,updated.props.alternateWidth,updated.props.limit,
+      updated.props.presentation,updated.props.slidePager],['4','t-card','wide','8','grid','dots'])
+  }
+})
+
 test('numbered navigation keeps a bounded window and never travels with a shared query', () => {
   const { gridPageNumbers } = load('src/modules/site/domain/builder-grid')
   const { readFeedQuery } = load('src/modules/site/domain/builder')

@@ -68,4 +68,16 @@
   .br-widget.br-grid-custom :is(.br-posts,.br-products){grid-template-columns:var(--br-grid-m,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
 }
 .br-loop-full{grid-column:1 / -1}
+.br-masonry { align-items: start; }
+.br-masonry > a { min-inline-size: 0; overflow-wrap: anywhere; }
+.br-deck[data-feed-carousel] > .br-deck-track { margin-block-start: .85rem; }
+.br-deck[data-feed-carousel] > .br-deck-nav:not(:has(> button)) { display: none; }
+.br-deck[data-feed-carousel] > .br-deck-nav:not(:has(> button)) + .br-deck-track { margin-block-start: 0; }
+.br-feed-slide { min-inline-size: 0; overflow-wrap: anywhere; }
+.br-feed-slide > a { block-size: 100%; min-inline-size: 0; }
+:is(.br-masonry, .br-feed-slide) > .br-product strong { color: color-mix(in srgb, var(--accent-ink, currentColor) 80%, currentColor); }
+.br-feed-slide > a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .br-feed-slide > a:is(.br-post,.br-product) { transition: none; transform: none; }
+}
 @media(min-width:1025px){.br-loop-wide{grid-column:span 2}}

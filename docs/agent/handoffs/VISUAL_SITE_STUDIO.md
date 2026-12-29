@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Journal and Shop card layouts — 2026-12-29
+
+Use List presentation on a posts or products block. Grid is the existing
+default and the rollback option. Carousel reuses BuilderDeck for the
+current page of approved cards. Change the visible count on each device,
+gap, step, indicators, transition, duration, loop and swipe. Masonry keeps
+the server grid until card sizes are available and observes the intrinsic
+border boxes of the original links. The browser packs rows in two-pixel
+increments without changing keyboard order. Both modes preserve alternate
+designs and remember grid-only spans. Neither changes named query values,
+permissions, public defaults or data storage. No migration or automatic
+publication.
+
+Passed 28 interactive tests, connected visual-studio and builder-history
+checks, TypeScript in mobocom-app and architecture boundaries. React Doctor
+reviewed all seven changed React files with zero skips, zero errors and 12
+warnings including component complexity, labels and index keys. Runtime
+parity differed only in the generated tsconfig.json.
+
+Authenticated Chromium on mobocom-app:3000 used disposable staff and a
+private template. Checked saved inspector settings, the canvas, server
+markup and preview with local and server lists. Verified alternate cards,
+empty results, page changes, RTL keyboard navigation, focus recovery across
+breakpoints, reduced motion, emulated touch swipes, disabled swipe and
+opening a card by tap. Verified masonry after a card height change, local
+filtering and server pagination. At 1440, 900 and 390 pixels the measured
+columns were 3, 2 and 1 with no horizontal overflow or scoped axe findings.
+Local receipt `var/studio-grid-layouts-browser.json`. The fixture was
+removed. A development WebSocket reconnect during editor startup
+required a page retry before interaction. Physical touch hardware, other browser engines and public
+publication remain outside this preview check.
+
 ## Numbered navigation for Journal and Shop — 2026-12-29
 
 Enable local paging or choose Server in a posts or products block and

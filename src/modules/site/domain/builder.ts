@@ -192,6 +192,8 @@ type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: '
 const TEXT = (max: number): PropRule => ({ max })
 
 const FEED_CONTROLS = {
+  presentation: { enum: ['grid', 'slides', 'masonry'] },
+  ...deckFields,
   paging: { enum: ['local', 'server'] },
   paginationStyle: { enum: ['arrows', 'numbers'] },
   cardId: TEXT(80),

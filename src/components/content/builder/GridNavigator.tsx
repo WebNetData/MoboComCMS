@@ -59,7 +59,7 @@ export default function GridNavigator({ gridId, kind, fa, filter, request, group
       {(term || group > 0) && <button className="btn btn-ghost" type="button" disabled={pending}
         onClick={() => go({ page: 1, term: '', group: 0, groups: undefined })}>{fa ? 'پاک کردن' : 'Clear'}</button>}
     </form>}
-    <div className={'br-' + kind}>{children}</div>
+    {children}
     {pages !== undefined && !failed && (count > 0 || page > pages && page > 1)
       ? <GridPages fa={fa} label={label || name} page={page} pages={pages} pending={pending} go={n => go({ page: n })} />
       : <div className="bri-caption">
