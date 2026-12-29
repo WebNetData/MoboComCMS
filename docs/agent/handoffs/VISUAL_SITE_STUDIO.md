@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Recover nested groups and product data bindings — 2026-12-29
+
+When two authors edit a design, compare versions and open individual fields.
+Select a nested container by column, position and name. Recover its layout,
+grid placement and span, name, tone, padding or corner radius independently.
+The selection is scoped to the same section, column, group and parent.
+Children and order stay local. Each product binding now carries or clears
+its specification key together with its source, even on a key-only change.
+A dynamic value also offers separate label, fallback and text element choices.
+
+- All 13 builder-merge tests passed including identical group IDs across
+  columns, stale choices, invalid data and atomic specification recovery.
+  TypeScript, architecture and connected PostgreSQL visual-studio passed.
+  React Doctor completed with zero errors and two warnings on the existing
+  DraftComparison complexity and a lookup.
+- Two signed-in test editors on mobocom-app port 3000 verified saved-only
+  preview, keyboard selection, clear, selective private recovery, undo, redo,
+  another author's intervening change (409) and explicit save after review.
+  Chromium at 390 and 1440 px found no horizontal overflow, scoped axe
+  findings or page errors. See var/studio-nested-browser.json locally.
+  Temporary records removed and verified. Source parity covered 6392 files
+  with the expected runtime tsconfig exception.
+- No migrations, new permissions or publication. Revert this change to remove
+  the choices. Group moves, individual collection rows and three-way merge
+  remain outside this change.
+
 ## Exact preview widths and per-layer motion limits — 2026-12-29
 
 In the live builder, set a width between 240 and 2560 CSS pixels using the

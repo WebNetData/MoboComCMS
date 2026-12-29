@@ -1,12 +1,37 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-widths-1748.
-Active 54f18acac5e24199177d6f2d19a53a6e13a90f5076e8a63296e092d2e50028bd.
-Pending none. Next inspect selective recovery with
-`git grep -n -e groupKeys -e changedSettings -- src/modules/site/domain/builder-merge.ts`.
-Receipts var/studio-widths-{chromium,firefox,webkit,live}.json from
-`node var/studio-widths-browser.cjs`, `node var/studio-widths-webkit.cjs` and `node var/studio-widths-live.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-nested-recovery-1748.
+Active 2b7417bc2e9acddb00d6abe5090a52e4422ce3b62b3b1bbe09037f0f3e0aa16a.
+Pending none. Next inspect on-demand preview quality checks with
+`git grep -n -e data-bid -e data-sid -- src/components/content/builder/BuilderRenderer.tsx`.
+Receipt var/studio-nested-browser.json from `node var/studio-nested-browser.cjs`.
 Independent fallback `node --test scripts/builder-merge.test.cjs`.
+
+## Recover nested groups and product data bindings — 2026-12-29
+
+When two authors edit a design, compare versions and open individual fields.
+Select a nested container by column, position and name. Recover its layout,
+grid placement and span, name, tone, padding or corner radius independently.
+The selection is scoped to the same section, column, group and parent.
+Children and order stay local. Each product binding now carries or clears
+its specification key together with its source, even on a key-only change.
+A dynamic value also offers separate label, fallback and text element choices.
+
+- All 13 builder-merge tests passed including identical group IDs across
+  columns, stale choices, invalid data and atomic specification recovery.
+  TypeScript, architecture and connected PostgreSQL visual-studio passed.
+  React Doctor completed with zero errors and two warnings on the existing
+  DraftComparison complexity and a lookup.
+- Two signed-in test editors on mobocom-app port 3000 verified saved-only
+  preview, keyboard selection, clear, selective private recovery, undo, redo,
+  another author's intervening change (409) and explicit save after review.
+  Chromium at 390 and 1440 px found no horizontal overflow, scoped axe
+  findings or page errors. See var/studio-nested-browser.json locally.
+  Temporary records removed and verified. Source parity covered 6392 files
+  with the expected runtime tsconfig exception.
+- No migrations, new permissions or publication. Revert this change to remove
+  the choices. Group moves, individual collection rows and three-way merge
+  remain outside this change.
 
 ## Exact preview widths and per-layer motion limits — 2026-12-29
 
