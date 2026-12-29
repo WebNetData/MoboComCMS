@@ -571,6 +571,7 @@ async function main(){
   const nested = d1.sections[0].columns[0]
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
+  nested.widgets[0].props.textSource='director'
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
@@ -585,6 +586,8 @@ async function main(){
   assert.equal(stored.containers[0].layout.tracks.desktop,4)
   assert.deepEqual(stored.containers[0].layout.breakpoints,nested.containers[0].layout.breakpoints)
   assert.equal(stored.widgets[0].containerId,'inner')
+  assert.equal(stored.widgets[0].props.textSource,'director')
+  assert.equal(stored.widgets[0].props.text,'first')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)
   assert.equal(stored.containers[1].parentId,'outer')

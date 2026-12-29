@@ -129,7 +129,11 @@ export default async function SoftwarePage({ params, preview }: Props) {
   ]
 
   return (
-    <MediaShell design={{ surface: 'software', entryId: s.id, preview, values: { title: name, cover: s.cover || '', excerpt: '', author: s.developer, url: designContentPath('software', s.slug) } }} section="software">
+    <MediaShell design={{ surface: 'software', entryId: s.id, preview, values: {
+      title: name, cover: s.cover || '', excerpt: '', author: s.developer, url: designContentPath('software', s.slug),
+      developer: s.developer || '', publisher: s.publisher || '', version: s.version || '',
+      platforms: s.platforms.join('، '),
+    } }} section="software">
       <ManageBar title="مدیریت نرم‌افزار" anyOf={['software.manage']} links={[{ href: `/admin/software/titles?edit=${s.id}`, label: 'ویرایش نرم‌افزار' }, { href: '/admin/software/titles', label: 'همهٔ نرم‌افزارها' }]} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <header className="sp-hero-band">

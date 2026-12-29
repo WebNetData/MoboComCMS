@@ -68,6 +68,8 @@ export default async function TitlePage({ params, preview }: Props) {
   const paywall = await paywallView(viewer, [{ ownerType: 'title', ownerId: ti.id }])
   const locked = paywall ? !paywall.open : ti.access === 'MEMBERS' && !viewer.opens
   const trailer = trailerSource(ti.trailerUrl, toEmbedUrl)
+  const creditNames = (value: string) => creditsOf({ director: value, cast: [] })
+    .map(credit => credit.name).join(fa ? '، ' : ', ')
   const num = (n: number) => n.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const seasons: SeasonView[] = data.seasons.map((season) => ({
     number: season.number,
@@ -108,7 +110,13 @@ export default async function TitlePage({ params, preview }: Props) {
   }
 
   return (
-    <MediaShell design={{ surface: ti.kind === 'SERIES' ? 'series' : 'movie', entryId: ti.id, preview, values: { title: name, cover: ti.poster || '', excerpt: '', author: '', url: designContentPath('title', ti.slug) } }} section="cinema" active={ti.kind === 'SERIES' ? 'series' : 'movies'} nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}>
+    <MediaShell design={{ surface: ti.kind === 'SERIES' ? 'series' : 'movie', entryId: ti.id, preview, values: {
+      title: name, cover: ti.poster || '', excerpt: '', author: '', url: designContentPath('title', ti.slug),
+      genre: ti.genres.join(fa ? '، ' : ', '), originalTitle: ti.originalTitle || '',
+      year: ti.year ? yr(ti.year, fa) : '', duration: ti.runtime && ti.runtime > 0 ? formatRuntime(ti.runtime, fa) : '',
+      director: creditNames(ti.director), producer: creditNames(ti.producer),
+      country: ti.countries.join(fa ? '، ' : ', '), language: ti.languages.join(fa ? '، ' : ', '),
+    } }} section="cinema" active={ti.kind === 'SERIES' ? 'series' : 'movies'} nav={cinemaNav(fa)} search={{ action: '/cinema/browse', placeholder: fa ? 'نام فیلم، سریال یا کارگردان…' : 'Film, series or director…' }}>
       <ManageBar title={ti.kind === 'SERIES' ? 'مدیریت سریال' : 'مدیریت فیلم'} anyOf={['cinema.manage']} links={[{ href: `/admin/cinema/titles?edit=${ti.id}`, label: 'ویرایش' }, { href: '/admin/cinema/titles', label: 'همهٔ فیلم‌ها و سریال‌ها' }]} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <section className="cn-detail-hero">

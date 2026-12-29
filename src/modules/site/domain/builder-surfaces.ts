@@ -123,10 +123,19 @@ export const DASHBOARD_PARTS = ['profile', 'shortcuts', 'metrics', 'activity', '
 export type DashboardPart = typeof DASHBOARD_PARTS[number]
 export const DASHBOARD_LABELS: Record<DashboardPart, string> = { profile: 'پروفایل و خوشامد', shortcuts: 'دسترسی سریع', metrics: 'آمار و کیف پول', activity: 'فعالیت‌ها', community: 'جامعه و دنبال‌شده‌ها', orders: 'سفارش‌های اخیر', inbox: 'اعلان‌ها و پشتیبانی', games: 'کتابخانهٔ بازی', favorites: 'علاقه‌مندی‌ها', prompts: 'پرامپت‌ها', services: 'سرویس‌های فعال' }
 
-export const DYNAMIC_FIELDS = ['title', 'excerpt', 'cover', 'url', 'author', 'date', 'price', 'kind', 'category'] as const
+export const BASE_DYNAMIC_FIELDS = ['title', 'excerpt', 'cover', 'url', 'author', 'date', 'price', 'kind', 'category'] as const
+export const MEDIA_DYNAMIC_FIELDS = [
+  'genre', 'duration', 'year', 'originalTitle', 'director', 'producer', 'country', 'language',
+  'artist', 'album', 'trackCount', 'developer', 'publisher', 'platforms', 'version',
+] as const
+export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
 export type BuilderValues = Partial<Record<DynamicField, string>>
-export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان همین محتوا', excerpt: 'توضیح کوتاه', cover: 'تصویر شاخص', url: 'نشانی محتوا', author: 'نویسنده یا سازنده', date: 'تاریخ', price: 'قیمت عمومی', kind: 'نوع محتوا', category: 'دستهٔ کارت' }
+export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان همین محتوا', excerpt: 'توضیح کوتاه', cover: 'تصویر شاخص', url: 'نشانی محتوا', author: 'نویسنده یا سازنده', date: 'تاریخ', price: 'قیمت عمومی', kind: 'نوع محتوا', category: 'دستهٔ کارت',
+  genre: 'ژانر', duration: 'مدت پخش', year: 'سال انتشار', originalTitle: 'عنوان اصلی', director: 'کارگردان',
+  producer: 'تهیه‌کننده', country: 'کشور', language: 'زبان', artist: 'هنرمند', album: 'نام آلبوم',
+  trackCount: 'تعداد قطعه‌ها', developer: 'سازنده', publisher: 'ناشر', platforms: 'پلتفرم‌ها', version: 'نسخه',
+}
 
 export function surfaceCondition(target: string) { return target === 'all' || /^entry:[1-9]\d{0,8}$/.test(target) }
 export function currentSurfaceScore(target: string, entryId?: number) { return target === 'all' ? 1 : /^entry:[1-9]\d{0,8}$/.test(target) && Number(target.slice(6)) === entryId ? 6 : 0 }

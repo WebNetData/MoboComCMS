@@ -74,7 +74,11 @@ export default async function TrackPage({ params, preview }: Props) {
   const jsonLd = { '@context': 'https://schema.org', '@type': 'MusicRecording', name, byArtist: { '@type': 'MusicGroup', name: artistName }, ...(track.duration ? { duration: `PT${Math.floor(track.duration / 60)}M${track.duration % 60}S` } : {}), ...(track.album ? { inAlbum: { '@type': 'MusicAlbum', name: track.album.title } } : {}), ...(track.cover ? { image: track.cover } : {}) }
 
   return (
-    <MediaShell design={{ surface: 'track', entryId: track.id, preview, values: { title: name, cover: track.cover || '', excerpt: '', author: track.artist.name, url: designContentPath('track', track.slug, {artist:track.artist.slug}) } }} section="music" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
+    <MediaShell design={{ surface: 'track', entryId: track.id, preview, values: {
+      title: name, cover: track.cover || '', excerpt: '', author: track.artist.name, url: designContentPath('track', track.slug, {artist:track.artist.slug}),
+      artist: artistName, language: language?.name || '', genre: track.genre || '', duration: track.duration > 0 ? formatDuration(track.duration) : '',
+      album: track.album ? (fa ? track.album.title : track.album.titleEn || track.album.title) : '',
+    } }} section="music" nav={musicNav(fa)} search={{ action: '/music/browse', placeholder: fa ? 'جست‌وجوی آهنگ یا خواننده…' : 'Search songs or artists…' }}>
       <ManageBar title="مدیریت آهنگ" anyOf={['music.manage']} links={[{ href: `/admin/music/library?tab=tracks&edit=${track.id}`, label: 'ویرایش آهنگ' }, { href: '/admin/music/library?tab=tracks', label: 'همهٔ آهنگ‌ها' }]} />
       <script nonce={nonce} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />
       <section className="mu-detail-hero">

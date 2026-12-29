@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Dynamic media text on detail templates — 2026-12-29
+
+Choose a public media field in a text binding or the dynamic value
+widget. The grouped selectors include 15 fields from film, series, track,
+album, game and software details. The owners supply already available
+display strings. No extra queries, arbitrary record paths, new image or
+link sources, loop fields, migrations or changes to published defaults.
+See the [capability matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+for availability. For rollback, replace these bindings with ordinary
+text or restore the previous template revision before reverting the patch.
+
+Four binding and loop checks passed, along with connected PostgreSQL
+visual-studio, TypeScript, architecture and whitespace checks. React Doctor
+reviewed eight files with zero errors and 17 warnings including complexity,
+keys, labels and existing async patterns. Chromium at localhost:3000 on
+mobocom-app checked saved previews for two public entries in each of six
+surfaces, heading affixes, fallback and sample switching. Across those
+samples, 14 keys showed real values. Producer had only fallback and some
+optional values were absent for individual types. The album editor checked
+both grouped selectors, private draft isolation and a live field change
+after the development preview settled. Scoped axe found no violations on
+either picker. Temporary templates and account removed. No cross-engine
+or published route proof in this run.
+
 ## Link scroll effects across sections — 2026-12-29
 
 In Advanced → Motion timing, choose another section by number, heading

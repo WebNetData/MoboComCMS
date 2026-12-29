@@ -1,11 +1,35 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-linked-motion-1748.
-Active f4b4b6d2136cf9f97ab9ffcfa51ba83b9fef5acf28ae2d49d88bb00c0eb955c9.
-Pending none. Next inspect public media field bindings with
-`git grep -n "MediaShell design" -- src/app`. Receipt
-var/studio-linked-browser.json from `node var/studio-linked-browser.cjs`.
-Independent fallback `node --test scripts/builder-bulk.test.cjs scripts/builder-motion.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-media-values-1748.
+Active 50e632ae0254da501137d05d36de069504b5e3280de5242034a08d092d1ea2ea.
+Pending none. Next inspect entry display conditions with
+`git grep -n visibleDesign -- src`. Receipt var/studio-values-browser.json
+from `node var/studio-values-browser.cjs`. Independent fallback
+`node --test --test-name-pattern=binding scripts/builder-interactive.test.cjs`.
+
+## Dynamic media text on detail templates — 2026-12-29
+
+Choose a public media field in a text binding or the dynamic value
+widget. The grouped selectors include 15 fields from film, series, track,
+album, game and software details. The owners supply already available
+display strings. No extra queries, arbitrary record paths, new image or
+link sources, loop fields, migrations or changes to published defaults.
+See the [capability matrix](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md)
+for availability. For rollback, replace these bindings with ordinary
+text or restore the previous template revision before reverting the patch.
+
+Four binding and loop checks passed, along with connected PostgreSQL
+visual-studio, TypeScript, architecture and whitespace checks. React Doctor
+reviewed eight files with zero errors and 17 warnings including complexity,
+keys, labels and existing async patterns. Chromium at localhost:3000 on
+mobocom-app checked saved previews for two public entries in each of six
+surfaces, heading affixes, fallback and sample switching. Across those
+samples, 14 keys showed real values. Producer had only fallback and some
+optional values were absent for individual types. The album editor checked
+both grouped selectors, private draft isolation and a live field change
+after the development preview settled. Scoped axe found no violations on
+either picker. Temporary templates and account removed. No cross-engine
+or published route proof in this run.
 
 ## Link scroll effects across sections — 2026-12-29
 
