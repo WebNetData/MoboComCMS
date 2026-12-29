@@ -55,6 +55,17 @@ export function gridLocation(current: string, id: string, { page, group, groups,
   return url.pathname.replace(/^\/+/, '/') + url.search + url.hash
 }
 
+/** Keep both ends reachable without building a button per result page. */
+export function gridPageNumbers(page: number, pages: number): (number | 'gap')[] {
+  const last = Math.min(MAX_GRID_PAGE, Math.trunc(pages))
+  if (!Number.isFinite(last) || last < 1 || !Number.isFinite(page)) return []
+  if (last <= 7) return Array.from({ length: last }, (_, i) => i + 1)
+  const current = Math.trunc(page)
+  if (current <= 4) return [1, 2, 3, 4, 5, 'gap', last]
+  if (current >= last - 3) return [1, 'gap', last - 4, last - 3, last - 2, last - 1, last]
+  return [1, 'gap', current - 1, current, current + 1, 'gap', last]
+}
+
 /** The pattern follows the result sequence across server pages. */
 export function alternateCard(index: number, every: string) {
   return every === 'first' ? index === 0 : index % Number(every) === 0

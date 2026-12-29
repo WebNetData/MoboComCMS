@@ -94,8 +94,9 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
     {heading && <h2 className="br-h br-h-section">{heading}</h2>}
     {preview && ((props.cardId && !renderCard) || (props.alternateCardId && !alternate)) && <p role="status">{fa ? 'قالب کارت در دسترس نیست. کارت پیش‌فرض نمایش داده می‌شود.' : 'Card template unavailable. Showing default cards.'}</p>}
     {request && page ? <GridNavigator gridId={key} fa={fa} kind={kind} request={request} facetMode={facetMode}
-      filter={props.filter} groups={page.groups} more={page.more} failed={page.failed} count={items.length}>{cards}</GridNavigator>
+      filter={props.filter} groups={page.groups} pages={page.pages} label={heading} more={page.more} failed={page.failed} count={items.length}>{cards}</GridNavigator>
       : <LiveGrid key={facetMode} kind={kind} fa={fa} filter={props.filter} facetMode={facetMode} pageSize={Number(props.pageSize)}
+        numbered={props.paginationStyle === 'numbers'} label={heading}
         entries={items.map(({ values: { title, category } }, index) => {
           const row = rows[index]
           return { title, category, ...('groups' in row && { groups: row.groups }) }

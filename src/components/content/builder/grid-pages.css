@@ -1,0 +1,80 @@
+.br-grid-pages {
+  container: grid-pages / inline-size;
+  display: grid;
+  justify-items: center;
+  min-inline-size: 0;
+  gap: .65rem;
+  margin-block-start: 1.25rem;
+}
+.br-grid-page-row, .br-grid-page-numbers, .br-grid-jump-fields {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: .25rem;
+}
+.br-grid-page-numbers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.br-grid-pages button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--bg);
+  white-space: normal;
+}
+.br-grid-pages button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.br-grid-pages button[aria-current="page"] {
+  border-color: var(--text);
+  color: var(--bg);
+  background: var(--text);
+  font-weight: 700;
+}
+.br-grid-page-numbers button { padding-inline: .35rem; font-variant-numeric: tabular-nums; }
+.br-grid-page-gap { padding-inline: .2rem; color: var(--muted); }
+@container grid-pages (max-width: 34rem) {
+  .br-grid-page-row { inline-size: 100%; row-gap: .5rem; }
+  .br-grid-page-numbers { order: -1; flex-basis: 100%; }
+  .br-grid-page-row > button { flex: 1 1 6rem; max-inline-size: 10rem; }
+  .br-grid-jump-fields { gap: .7rem; }
+  .br-grid-jump .br-grid-jump-fields > label { gap: .7rem; }
+}
+.br-grid-jump { display: grid; min-inline-size: 0; gap: .3rem; }
+.br-grid-jump-fields > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .35rem;
+  color: var(--text);
+  font-size: .875rem;
+}
+.br-grid-jump input {
+  min-block-size: 44px;
+  inline-size: 5.25rem;
+  max-inline-size: 100%;
+  text-align: center;
+}
+.br-grid-jump p, .br-grid-page-status {
+  margin: .35rem 0 0;
+  color: var(--text);
+  font-size: .875rem;
+  text-align: center;
+}
+.br-grid-page-status[data-grid-page-status-hidden]:not(:focus) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.br-grid-pages :is(button, input):focus-visible, .br-grid-page-status:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

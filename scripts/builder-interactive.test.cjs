@@ -399,6 +399,28 @@ test('grid track numeric sizing keeps requested values with bounded redistributi
   assert.deepEqual(widths, [50, 400, 200, 350])
 })
 
+test('numbered navigation keeps a bounded window and never travels with a shared query', () => {
+  const { gridPageNumbers } = load('src/modules/site/domain/builder-grid')
+  const { readFeedQuery } = load('src/modules/site/domain/builder')
+  assert.deepEqual(gridPageNumbers(1,0),[])
+  assert.deepEqual(gridPageNumbers(4,7),[1,2,3,4,5,6,7])
+  assert.deepEqual(gridPageNumbers(50,100),[1,'gap',49,50,51,'gap',100])
+  for(const pages of [8,9,10,18,10000]) for(const page of [1,4,5,pages-4,pages-3,pages]){
+    const choices=gridPageNumbers(page,pages)
+    assert(choices.length<=7)
+    assert.equal(choices[0],1)
+    assert.equal(choices.at(-1),pages)
+    assert.equal(choices.filter(n=>n===page).length,1)
+    const numbers=choices.filter(Number.isInteger)
+    assert(numbers.every((n,i)=>i===0||n>numbers[i-1]))
+  }
+  for(const type of ['posts','products']){
+    const widgets = doc([sec([col([w(type,{paginationStyle:'numbers'}),w(type,{}),w(type,{paginationStyle:'invalid'})])])]).sections[0].columns[0].widgets
+    assert.deepEqual(widgets.map(widget=>widget.props.paginationStyle),['numbers','arrows','arrows'])
+    assert.equal(readFeedQuery(type,widgets[0].props,true).paginationStyle,undefined)
+  }
+})
+
 test('grid navigation isolates instances and native route filters and clamps untrusted requests', () => {
   const {gridHeader,gridRequest,gridLocation,nativeFilterKeys,alternateCard}=load('src/modules/site/domain/builder-grid')
   assert.deepEqual([0,1,2,3,4,5,6].filter(index=>alternateCard(index,'3')),[0,3,6])

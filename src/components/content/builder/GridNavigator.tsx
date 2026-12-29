@@ -4,6 +4,7 @@ import { useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { gridLocation, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import CategoryChoices from './CategoryChoices'
+import GridPages from './GridPages'
 import './interactive-design.css'
 
 function ServerChoices({ groups, request, mode, fa }: {
@@ -14,7 +15,9 @@ function ServerChoices({ groups, request, mode, fa }: {
 }
 
 /** Change only this instance's query and let the existing route render its own authorized data. */
-export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children, facetMode }: {
+export default function GridNavigator({ gridId, kind, fa, filter, request, groups, more, count, failed, children, facetMode, pages, label }: {
+  pages?: number
+  label?: string
   facetMode?: string
   gridId: string
   kind: 'posts' | 'products'
@@ -57,7 +60,9 @@ export default function GridNavigator({ gridId, kind, fa, filter, request, group
         onClick={() => go({ page: 1, term: '', group: 0, groups: undefined })}>{fa ? 'پاک کردن' : 'Clear'}</button>}
     </form>}
     <div className={'br-' + kind}>{children}</div>
-    <div className="bri-caption">
+    {pages !== undefined && !failed && (count > 0 || page > pages && page > 1)
+      ? <GridPages fa={fa} label={label || name} page={page} pages={pages} pending={pending} go={n => go({ page: n })} />
+      : <div className="bri-caption">
       {page > 1 && <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => go({ page: page - 1 })}>{fa ? 'قبلی' : 'Previous'}</button>}
       <span role="status">{pending ? (fa ? 'در حال دریافت…' : 'Loading…')
         : failed ? (fa ? 'دریافت فهرست ممکن نشد.' : 'Could not load results.')
@@ -66,6 +71,6 @@ export default function GridNavigator({ gridId, kind, fa, filter, request, group
       {failed && <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => start(() => router.refresh())}>{fa ? 'تلاش دوباره' : 'Retry'}</button>}
       {more && <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => go({ page: page + 1 })}>{fa ? 'بعدی' : 'Next'}</button>}
       {page > 2 && <button className="btn btn-ghost" type="button" disabled={pending} onClick={() => go({ page: 1 })}>{fa ? 'صفحهٔ اول' : 'First page'}</button>}
-    </div>
+    </div>}
   </div>
 }

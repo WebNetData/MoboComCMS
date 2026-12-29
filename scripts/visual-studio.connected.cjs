@@ -108,6 +108,8 @@ async function journalFacets(grid,cat,posts,query) {
     assert.deepEqual(rest.rows.map(row=>row.title),['B'])
     const all={...query,facetMode:'all'}
     assert.deepEqual((await grid.getPostPage(all,multi)).rows.map(row=>row.title),['A'])
+    assert.equal((await grid.getPostPage({...all,numbered:true,limit:1},multi)).pages,1)
+    assert.equal((await grid.getPostPage({...all,numbered:true,limit:1,facetMode:'any'},multi)).pages,2)
     assert.deepEqual((await grid.getPostPage(all,{...multi,term:'B'})).rows,[])
     assert.deepEqual((await grid.getPostPage({...all,exclude:posts[0].id},multi)).rows,[])
     assert.deepEqual((await grid.getPostPage(all,{...request,group:secret})).rows,[])
@@ -132,8 +134,15 @@ async function liveGrid() {
       await db.product.create({ data:{ ...common, name:title, categoryId:group.id, approval:'APPROVED', active:index!==3, price:1, priceMinor:100n, currency:'USD' } })
     }
     let storeEnabled = 'true'
+    const counts=[]
+    const measured=db.$extends({query:{
+      $allModels:{async count({model,args,query}){
+        counts.push({model,take:args.take})
+        return query(args)
+      }},
+    }})
     const grid = require('./connected-source-loader.cjs')({
-      '@/platform/database/prisma':{db}, '@/modules/settings/server':{getSettings:async()=>({storeEnabled})},
+      '@/platform/database/prisma':{db:measured}, '@/modules/settings/server':{getSettings:async()=>({storeEnabled})},
     })('src/modules/site/server/builder-data.ts')
     const query = {category:stamp,limit:12,featured:true,sort:'title'}
     const posts = await grid.getBuilderPosts(query)
@@ -148,7 +157,26 @@ async function liveGrid() {
     await db.product.createMany({data:rows.map((entry,i)=>({...entry,name:label(i),categoryId:group.id,approval:'APPROVED',active:true,price:1,priceMinor:100n,currency:'USD'}))})
     for (const [load, field, categoryId] of [[grid.getPostPage,'title',cat.id],[grid.getProductPage,'name',group.id]]) {
       const first = {page:1,term:'',group:0,facets:true}
+      const before=counts.length
       const top = await load(query, first)
+      assert.equal(top.pages,undefined)
+      const numbered={...query,numbered:true,limit:4,skip:1}
+      assert.equal((await load(numbered)).pages,undefined)
+      assert.equal(counts.length,before,'local and default navigation never count')
+      const last=await load(numbered,{...first,page:4})
+      assert.deepEqual(counts.slice(before),[{model:field==='title'?'Post':'Product',take:40001}])
+      assert.deepEqual([last.pages,last.rows.length,last.more],[4,4,false])
+      const partial=await load({...numbered,skip:0},{...first,page:5})
+      assert.deepEqual([partial.pages,partial.rows.length,partial.more],[5,1,false])
+      const beyond=await load(numbered,{...first,page:10000})
+      assert.deepEqual([beyond.pages,beyond.rows,beyond.more],[4,[],false])
+      const narrowed=await load({...numbered,exclude:top.rows[0].id,limit:2},{...first,group:categoryId,term:'Zed 1'})
+      assert.deepEqual([narrowed.pages,narrowed.rows.map(row=>row[field]),narrowed.more],[2,[label(11),label(12)],true])
+      const none=await load(numbered,{...first,term:'Hidden'})
+      assert.deepEqual([none.pages,none.rows,none.more],[0,[],false])
+      const removed=await load({...numbered,limit:1,exclude:top.rows[0].id},first)
+      assert.equal(removed.pages,15)
+      assert.equal((await load(numbered,{...first,group:2147483647})).pages,0)
       assert.equal(top.rows.length,12)
       assert.equal(top.more,true)
       assert.deepEqual(top.groups.map(item=>item.id),[categoryId])
@@ -178,6 +206,9 @@ async function liveGrid() {
     }
     await singlePreviewChecks(cat,group)
     storeEnabled='false'
+    const countBefore=counts.length
+    assert.equal((await grid.getProductPage({...query,numbered:true},{page:1,term:'',group:0,facets:true})).pages,undefined)
+    assert.equal(counts.length,countBefore)
     assert.deepEqual((await grid.getProductPage(query,{page:2,term:'',group:0,facets:true})).rows,[])
     assert.notEqual(grid.postQueryKey(query),grid.postQueryKey({...query,skip:1}))
     assert.notEqual(grid.productQueryKey(query),grid.productQueryKey({...query,featured:false}))

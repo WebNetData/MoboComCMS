@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Numbered navigation for Journal and Shop — 2026-12-29
+
+Enable local paging or choose Server in a posts or products block and
+choose Page numbers and jump. Each block owns the control style, even
+when its content query is linked. Local lists use the filtered card count.
+Numbered server lists count only the final public selection, subtract the
+initial offset and cap navigation at 10,000 pages. A stale page can return
+to the last available page. More than seven pages expose direct entry
+with Persian, Arabic or Latin digits. Restore Previous and next to roll
+back. No migration, new permission, automatic publication or changes to
+existing public defaults.
+
+Passed 27 interactive tests, connected visual-studio and builder-history,
+Docker TypeScript, architecture boundaries and source parity except the
+generated tsconfig.json. Prisma instrumentation confirmed zero count
+calls for local lists, arrows or disabled Shop, and one bounded count for
+each numbered server list. Connected coverage included exclusions,
+restricted rows, search, combined category filters, skips, exact and
+partial final pages, stale page numbers and empty results. React Doctor
+analyzed six files with no skips or errors and 12 warnings including
+complexity, inspector labels and form handling.
+
+Authenticated Chromium on mobocom-app:3000 saved a disposable private
+template and exercised the pager in the canvas with card links blocked.
+In the standalone preview 12 local cards produced six pages. The Journal
+had 12 server pages with one final item. Shop had 10 full pages after an
+offset of one. Verified keyboard focus, invalid input, three digit sets,
+search reset, multi-category filtering, recovery from page 234, other
+grid state and native query and fragment retention. All three pagers fit
+359 px at a 390 px viewport. No scoped axe violations or page errors.
+Removed temporary records. Local evidence var/studio-grid-pages-browser.json
+and var/studio-grid-pages-mobile.png. This was a Persian Chromium check.
+No physical device, additional locale or publication was exercised.
+
 ## Journal category filters — 2026-12-29
 
 In the Posts inspector enable category filtering and choose Category

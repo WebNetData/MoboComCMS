@@ -193,6 +193,7 @@ const TEXT = (max: number): PropRule => ({ max })
 
 const FEED_CONTROLS = {
   paging: { enum: ['local', 'server'] },
+  paginationStyle: { enum: ['arrows', 'numbers'] },
   cardId: TEXT(80),
   alternateCardId: TEXT(80),
   alternateEvery: { enum: ['first', '2', '3', '4', '5', '6'] },

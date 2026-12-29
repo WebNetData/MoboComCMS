@@ -3,13 +3,16 @@
 import SiteImage from '@/components/media/SiteImage'
 import type { GridGroup } from '@/modules/site/domain/builder-grid'
 import CategoryChoices from './CategoryChoices'
+import GridPages from './GridPages'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import './interactive-design.css'
 
 const normalize = (value: string) => value.trim().toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\s\u200c]/g, '')
 
 /** Only the server-authorized list is filtered. Card markup stays with its original renderer. */
-export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode }: {
+export default function GridControls({ kind, fa, filter, pageSize, entries, children, facetMode, numbered, label }: {
+  numbered?: boolean
+  label?: string
   facetMode?: string
   kind: 'products' | 'posts'
   fa: boolean
@@ -55,7 +58,8 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
     </div>}
     <div className={'br-' + kind}>{current.map(row => row.card)}</div>
     {!rows.length && <p role="status">{fa ? 'موردی پیدا نشد.' : 'No matches.'}</p>}
-    {count > 1 && <div className="bri-caption">
+    {numbered && count > 1 && <GridPages fa={fa} label={label || name} page={page + 1} pages={count} go={n => setRequested(n - 1)} />}
+    {!numbered && count > 1 && <div className="bri-caption">
       <button type="button" className="btn btn-ghost" disabled={!page} onClick={() => setRequested(page - 1)}>{fa ? 'قبلی' : 'Previous'}</button>
       <span role="status">{fa ? `صفحهٔ ${page + 1} از ${count}` : `Page ${page + 1} of ${count}`}</span>
       <button type="button" className="btn btn-ghost" disabled={page >= count - 1} onClick={() => setRequested(page + 1)}>{fa ? 'بعدی' : 'Next'}</button>

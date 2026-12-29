@@ -1,15 +1,49 @@
 ## Visual studio continuation — 2026-12-29
 
 Work in .mobocom/perf-platform-1748, feat/studio-secondary-facets-1748 based on ae471406.
-Active 60ef2ddc7389d43e933d310740b34bc5b35ea073da2de2b3ee05eedeffa57698. No pending candidate.
-Last result var/studio-secondary-facets-browser.json passed on mobocom-app:3000.
-Next offer numbered navigation for Journal and Shop grids. Keep existing
-previous/next controls as default. Count only on opt-in requests and use
-the exact public scope, initial offset and applied filters for totals.
-Inspect `git grep -n -E "windowOf|GridNavigator|gridLocation|gridFields" -- src/modules/site src/components/content/builder src/app/admin/builder`.
+Active 57cd33088fa1779cc19c279856c2284947c7da69f5c41399b10cd71ed7327335. No pending candidate.
+Last result var/studio-grid-pages-browser.json on mobocom-app:3000.
+Next add opt-in carousel presentation for Journal and Shop cards using
+the existing BuilderDeck, including responsive counts, gaps, motion and
+navigation. Keep source selection, template links and visibility checks.
+Inspect `git grep -n -E "BuilderDeck|deckOptions|slide-settings|LiveGrid" -- src/components/content/builder src/app/admin/builder src/modules/site/domain`.
 Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-after parity and sync. Expected browser receipt var/studio-grid-pages-browser.json.
+after parity and sync. Expected browser receipt var/studio-grid-carousel-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Numbered navigation for Journal and Shop — 2026-12-29
+
+Enable local paging or choose Server in a posts or products block and
+choose Page numbers and jump. Each block owns the control style, even
+when its content query is linked. Local lists use the filtered card count.
+Numbered server lists count only the final public selection, subtract the
+initial offset and cap navigation at 10,000 pages. A stale page can return
+to the last available page. More than seven pages expose direct entry
+with Persian, Arabic or Latin digits. Restore Previous and next to roll
+back. No migration, new permission, automatic publication or changes to
+existing public defaults.
+
+Passed 27 interactive tests, connected visual-studio and builder-history,
+Docker TypeScript, architecture boundaries and source parity except the
+generated tsconfig.json. Prisma instrumentation confirmed zero count
+calls for local lists, arrows or disabled Shop, and one bounded count for
+each numbered server list. Connected coverage included exclusions,
+restricted rows, search, combined category filters, skips, exact and
+partial final pages, stale page numbers and empty results. React Doctor
+analyzed six files with no skips or errors and 12 warnings including
+complexity, inspector labels and form handling.
+
+Authenticated Chromium on mobocom-app:3000 saved a disposable private
+template and exercised the pager in the canvas with card links blocked.
+In the standalone preview 12 local cards produced six pages. The Journal
+had 12 server pages with one final item. Shop had 10 full pages after an
+offset of one. Verified keyboard focus, invalid input, three digit sets,
+search reset, multi-category filtering, recovery from page 234, other
+grid state and native query and fragment retention. All three pagers fit
+359 px at a 390 px viewport. No scoped axe violations or page errors.
+Removed temporary records. Local evidence var/studio-grid-pages-browser.json
+and var/studio-grid-pages-mobile.png. This was a Persian Chromium check.
+No physical device, additional locale or publication was exercised.
 
 ## Journal category filters — 2026-12-29
 
