@@ -1,5 +1,25 @@
 # Visual site studio — 2026-11-07
 
+## Shared section scroll progress — 2026-12-29
+
+Motion timing can follow the containing section instead of each layer's
+own viewport pass. Only opted-in sections declare a named CSS view timeline.
+Layer-specific ranges, device suppression and focus behavior stay intact.
+Load and repeat effects retain their clock. A layer falls back to its own
+view timeline if the named timeline feature is unavailable. Switch back to
+This layer to opt out. Existing designs and published defaults are unchanged.
+
+All ten motion tests, connected visual-studio and builder-history, architecture
+and Docker TypeScript passed. React Doctor checked two components without
+skips or errors and flagged one complexity warning in MotionTiming.
+Chromium on mobocom-app:3000 measured three differently positioned layers
+at 35%, 50% and 65% of one section's scroll pass. They matched at each
+position (-58.49, -44.99, -31.49 px). Switching one to independent progress
+changed its displacement. Undo, focus, reduced motion and save/reload
+passed. Scoped axe found no violations. The temporary draft and user were
+removed. Local receipt var/studio-timeline-browser.json. Cross-browser and
+physical device coverage remains open.
+
 ## Connected motion paths — 2026-12-29
 
 MotionPath now supports splitting a cubic segment into two with a shared

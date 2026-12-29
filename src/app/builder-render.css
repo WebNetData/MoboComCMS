@@ -1,6 +1,9 @@
 /* Public renderer styles for the v2 page builder (logical properties only). */
 .br-doc{display:block}
 .br-section{position:relative;isolation:isolate}
+@supports (view-timeline-name: --br-section) {
+  .br-section-clock { view-timeline-name: --br-section; --br-section-clock: --br-section; }
+}
 /* The site frame: as wide as the rest of the site (the theme's chrome width), not capped at a fixed size. */
 .br-container{inline-size:var(--mb-chrome,min(97%,100% - 32px));margin-inline:auto}
 .br-container.br-width-narrow{inline-size:min(900px,100% - 2.5rem)}

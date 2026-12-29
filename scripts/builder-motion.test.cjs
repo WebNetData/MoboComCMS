@@ -88,6 +88,22 @@ test('multi-segment curves preserve legacy trajectories and reach each waypoint 
   }
 })
 
+test('section progress only applies to scroll tracks and respects exclusions and fallbacks', () => {
+  const timing = { timeline:'section', trigger:'load', disabledByEffect:{ parallax:['mobile'] } }
+  const style = validate({ motion:'fade', parallax:25, loop:'float', timing })
+  assert.equal(style.timing.timeline, 'section')
+  const css = advancedCss('layer', style)
+  assert.ok(css.includes('animation-timeline: auto, var(--br-section-clock, view()), auto;'))
+  assert.ok(css.includes('animation-range: normal, cover 0% cover 100%, normal;'))
+  assert.equal(advancedCss('layer', validate({ motion:'fade', timing })).includes('--br-section-clock'), false)
+  assert.deepEqual(validate({ motion:'fade', timing }).timing, { trigger:'load' })
+  assert.equal(validate({ parallax:12, timing:{ timeline:'--untrusted' } }).timing, undefined)
+  const plain = advancedCss('layer', validate({ parallax:12 }))
+  assert.ok(plain.includes('animation-timeline: view();'))
+  const path = { trigger:'view', points:[[85,5],[68,3],[12,4]] }
+  assert.ok(advancedCss('path', validate({motionPath:path, timing})).includes('var(--br-section-clock, view())'))
+})
+
 test('path composition and focus follow the actual tracks across load and scroll fallbacks', () => {
   const path = { trigger:'load', points:[[0,40],[-50,-80],[60,20]], delay:120, duration:850 }
   const css = advancedCss('both', validate({ motion:'fade', motionPath:path, loop:'float', parallax:18, timing:{entry:[10,70]} }))

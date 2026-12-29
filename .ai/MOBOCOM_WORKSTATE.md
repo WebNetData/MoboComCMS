@@ -1,12 +1,32 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-motion-segments-1748 based on c5832be2.
-Active fc60d13fa2912a5b537eff7834cdf409349365a5ef06f59812d00231b1536e25. No pending candidate.
-Next add a section-based scroll timeline for several descendant layers.
-Keep independent defaults, device exclusions, focus and reduced motion.
-Inspect `git grep -n -E "animation-timeline|view-timeline|motionPath" -- src/modules/site/domain/builder-motion.ts src/components/content/builder src/app/admin/builder`.
-Expected var/studio-timeline-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder-motion.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-section-timeline-1748 based on 1c56cdb2.
+Active 48e92a52ab2ef055e0e784f103f6ac184fbb741aa70f9d856e8cc2522209e21a. No pending candidate.
+Next extend owner-supplied dynamic data to Hero and CTA blocks, including
+title, body, buttons and accessible cover fallback. Keep manual values and
+sample isolation. Inspect `git grep -n -E "bindingTargets|resolveBindings|DynamicFields" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
+Expected var/studio-hero-bindings-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-interactive.test.cjs`.
+
+## Shared section scroll progress — 2026-12-29
+
+Motion timing can follow the containing section instead of each layer's
+own viewport pass. Only opted-in sections declare a named CSS view timeline.
+Layer-specific ranges, device suppression and focus behavior stay intact.
+Load and repeat effects retain their clock. A layer falls back to its own
+view timeline if the named timeline feature is unavailable. Switch back to
+This layer to opt out. Existing designs and published defaults are unchanged.
+
+All ten motion tests, connected visual-studio and builder-history, architecture
+and Docker TypeScript passed. React Doctor checked two components without
+skips or errors and flagged one complexity warning in MotionTiming.
+Chromium on mobocom-app:3000 measured three differently positioned layers
+at 35%, 50% and 65% of one section's scroll pass. They matched at each
+position (-58.49, -44.99, -31.49 px). Switching one to independent progress
+changed its displacement. Undo, focus, reduced motion and save/reload
+passed. Scoped axe found no violations. The temporary draft and user were
+removed. Local receipt var/studio-timeline-browser.json. Cross-browser and
+physical device coverage remains open.
 
 ## Connected motion paths — 2026-12-29
 
