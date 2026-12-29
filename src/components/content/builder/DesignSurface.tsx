@@ -2,20 +2,22 @@ import type { ReactNode } from 'react'
 import BuilderRenderer, { type BuilderSlots } from './BuilderRenderer'
 import { resolveSurfaceTemplate } from '@/modules/site/server/builder-surfaces'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import { editableFor, type BuilderPreview } from '@/modules/site/server/builder-preview'
 
 export type SurfaceDesign = { surface: BuilderSurface; entryId: number; values?: BuilderValues; preview?: BuilderPreview }
+
 /** Mounted by the owner only after its content/access decisions; never fetches private data. */
 export default async function DesignSurface({ design, children, locale, slots }: {
   design: SurfaceDesign; children: ReactNode; locale: 'fa' | 'en'; slots?: BuilderSlots
 }) {
   const template = await resolveSurfaceTemplate(design.surface, design.entryId, design.preview)
   if (!template) return children
-  const doc = ownerSurfaceDoc(template.doc, design.surface === 'account' || design.surface === 'content-page')
+  const browse = isBrowseSurface(design.surface)
+  const doc = browse ? template.doc : ownerSurfaceDoc(template.doc, design.surface === 'account' || design.surface === 'content-page')
   return <div className={`br-surface br-surface-${design.surface}`}>
-    <BuilderRenderer doc={doc} locale={locale} preview={!!design.preview} values={design.values}
+    <BuilderRenderer doc={doc} preserveListing={browse} locale={locale} preview={!!design.preview} values={design.values}
       editable={editableFor(design.preview, template.meta.id)} slots={{ 'surface-content': children, ...slots }} />
-    {design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
+    {!browse && design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
   </div>
 }

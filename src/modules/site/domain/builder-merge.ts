@@ -1,5 +1,16 @@
 import { validateBuilderDoc, type BuilderDoc, type BuilderSection, type BuilderWidget } from './builder'
 
+const layoutFields = ['header', 'footer', 'postStyle'] as const
+export type DraftLayoutField = typeof layoutFields[number]
+
+export function draftLayoutOptions(local: BuilderDoc, remote: BuilderDoc) {
+  if (local.mode !== 'builder' || remote.mode !== 'builder') return []
+  return layoutFields.filter(key => {
+    const fallback = key === 'postStyle' ? '' : 'default'
+    return (local.layout?.[key] ?? fallback) !== (remote.layout?.[key] ?? fallback)
+  })
+}
+
 export type DraftChoice = { sectionId: string; widgetId?: string; key?: string }
 type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string }
 type Difference = {
@@ -81,8 +92,11 @@ function copyField(widget: BuilderWidget, saved: BuilderWidget, key: string) {
 
 /** Stage selected saved values in a copy of the author's draft. The editor owns
  * history, revision checks and the separate, permission-checked save action. */
-export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices: DraftChoice[]): BuilderDoc | null {
-  if (!choices.length || local.mode !== 'builder' || remote.mode !== 'builder') return null
+export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices: DraftChoice[],
+  layout: readonly DraftLayoutField[] = []): BuilderDoc | null {
+  if ((!choices.length && !layout.length) || local.mode !== 'builder' || remote.mode !== 'builder') return null
+  const options = draftLayoutOptions(local, remote)
+  if (new Set(layout).size !== layout.length || layout.some(key => !options.includes(key))) return null
   const allowed = new Map(draftMergeOptions(local, remote).map(row => [row.section.id, row]))
   const whole = new Set<string>()
   const fields: DraftChoice[] = []
@@ -111,6 +125,15 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
   const anchors = sections.map(section => section.anchor).filter(Boolean)
   if (new Set(anchors).size !== anchors.length) return null
   const draft = structuredClone({ ...local, sections })
+  if (layout.length) {
+    const settings = draft.layout ?? { header: 'default', footer: 'default' }
+    for (const key of layout) {
+      if (key !== 'postStyle') settings[key] = remote.layout?.[key] ?? 'default'
+      else if (remote.layout?.postStyle) settings.postStyle = remote.layout.postStyle
+      else delete settings.postStyle
+    }
+    draft.layout = settings
+  }
   for (const { sectionId, widgetId, key } of fields) {
     if (whole.has(sectionId) || !key) return null
     const from = saved.get(sectionId)
@@ -122,7 +145,9 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
   }
   try {
     // Reject invalid element collisions and limits, without normalizing unrelated unsaved edits.
-    validateBuilderDoc(draft)
+    const checked = validateBuilderDoc(draft)
+    // Do not accept a malformed reference that validation would silently replace.
+    if (layout.some(key => checked.layout?.[key] !== draft.layout?.[key])) return null
     return draft
   } catch {
     return null

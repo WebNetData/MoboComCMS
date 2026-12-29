@@ -186,7 +186,7 @@ test('distance is counted in calendar days, not in 24-hour spans', () => {
 test('episode code and wiring', () => {
   assert.deepEqual([c.episodeCode(1, 2), c.episodeCode(12, 104)], ['S01E02', 'S12E104'])
   assert.match(fs.readFileSync(path.join(calendarRoot, 'src/components/media/nav.ts'), 'utf8'), /key: 'calendar', href: '\/cinema\/calendar'/)
-  const page = fs.readFileSync(path.join(calendarRoot, 'src/app/cinema/calendar/page.tsx'), 'utf8')
+  const page = fs.readFileSync(path.join(calendarRoot, 'src/app/cinema/calendar/BrowseView.tsx'), 'utf8')
   assert.match(page, /await requireModule\('cinema'\)/)
   for (const schema of ['prisma/schema.postgresql.prisma', 'prisma/schema.prisma']) assert.match(fs.readFileSync(path.join(calendarRoot, schema), 'utf8'), /model CinemaEpisode \{[\s\S]*?@@index\(\[airDate\]\)[\s\S]*?\n\}/)
 })

@@ -1,15 +1,146 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-journal-authors-1748 based on 8e44624a.
-Active 0fe9371c1ac798e9c86df9041d3c0a16bfaac093c554a6b12093cf0cc25f7255. No pending candidate.
-Last receipt var/studio-grid-author-browser.json on mobocom-app:3000.
-Next extend independent design defaults to media browse routes with native
-filtering and results preserved. Start with Cinema and Games. Inspect
-`git grep -n -E "PageDestination|SectionFrame|SurfaceFrame|browseCinema|browseGames" -- src/modules/site src/app/cinema/browse src/app/games/browse src/components/content`.
-Keep section permissions, preview samples, the original URLs and the fallback.
-After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
-Expected browser receipt var/studio-media-browse-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 after 39ce75db.
+Active 3ba887666113b9f6bed63cc8f9073d247fb7d80acb5984e9f9c5ae376a0dea3b. No pending candidate.
+Last receipt var/studio-layout-merge-browser.json on mobocom-app:3000.
+Check PR 704 before editing. Next implement Journal tag selection and
+current-entry tag matching in reusable feed queries. Start with
+`git grep -n -E "authorMode|journal-authors|model PostTag|model Tag" -- prisma/schema.prisma src/modules/site src/app/admin/builder scripts/visual-studio.connected.cjs`.
+Preserve public access predicates and exclusions in preview, facets and paging.
+Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+after sync. Adapt var/studio-grid-author-browser.cjs to cover tag choices.
+Expected browser receipt var/studio-grid-tags-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Selective recovery of page settings — 2026-12-29
+
+During draft conflict review, compare the current and saved header,
+footer and eligible article style independently. Select settings alone
+or combine with section and block choices. A missing saved choice
+restores the site default or plain article style. The editor shows only
+settings supported by that type of page. Unselected values, page code
+and the local design marker stay in the draft. Use Undo or discard the
+private draft to revert before saving. No migration or automatic save
+to the shared page.
+
+Seven merge cases passed, including layout-only recovery, removal of
+article style, no code transfer, stale and invalid settings. Connected
+builder-history and visual-studio, TypeScript, architecture and source
+parity passed (6,368 files, generated tsconfig.json excepted). React
+Doctor completed both files with zero errors and 13 warnings on complexity,
+lookups, component size and loading effects.
+
+Two temporary admins on mobocom-app:3000 verified isolated drafts, saved
+preview, keyboard selection and clearing, merging the saved header while
+keeping the local footer, mixed field and section changes, undo, redo,
+a further 409 conflict and explicit save. Chromium measured zero horizontal
+overflow and scoped axe reported no violations at 390 and 1440 px. The
+first run reloaded during development compilation. Preloading the preview
+and waiting for the editor to settle resolved it. Receipt
+var/studio-layout-merge-browser.json. Temporary fixtures removed.
+Article style recovery has unit coverage only. Three-way comparison
+and individual collection rows remain open.
+
+## Public Forum layouts and destination search — 2026-12-29
+
+The design manager now offers 58 destinations. Forum moderation access
+is required alongside the existing design manager permissions for these
+13 new defaults. They cover members, categories, rankings, badges, clubs,
+search, activity, groups, the public staff directory and four public topic
+lists. The latest list also serves the original paginated Forum URL.
+The Forum owner still controls each viewer's queries and actions.
+Navigation and sidebar stay outside the editable main column. Scoped
+category and tag lists, personal feeds, private messages and staff tools
+are unchanged. Restore the native page in the picker to roll back. No
+migration or live publication.
+
+The search box uses the editor's Persian text normalization. It filters
+only permitted destinations by name, group and path. Enter selects a
+single result. Escape restores the options. Filtering does not switch
+the active design. Forum and member search accept a sample query.
+Native member names use lowercase. The scoped builder width fix keeps
+content inside the Forum column when the sidebar is present.
+
+Five unit cases passed. Connected site-identity-homepages covered denied
+selection and reset without forum.moderate, target isolation, selection,
+removal and document retention. Connected visual-studio, forum-board-index,
+forum-members-groups and forum-activity-stream passed, including member
+and guest visibility rules. TypeScript, architecture and source parity
+passed with generated tsconfig.json the sole difference in 6,368 files.
+React Doctor checked 24 files, zero errors, ten warnings on complexity,
+fetching, date formatting and list keys.
+
+Authenticated Chromium on mobocom-app:3000 verified all 13 previews,
+390 and 1440 px layouts, native controls, hidden or duplicate placements,
+keyboard and Persian destination search, search sample apply/reset
+and scoped axe checks for destination and sample controls. The original
+category preview exceeded its column by 152 px. After correction the
+viewport checks passed. A development server disconnect split the run
+after five previews. The next run resumed at Forum search. See
+var/studio-forum-directories-live.log and var/studio-forum-directories-browser.json.
+All 13 unassigned routes returned native content. Temporary fixtures
+removed. Published appearance and full paging in browsers remain open.
+
+## Media directories and calendars — 2026-12-29
+
+Eight more independent layouts bring the manager to 45 destinations.
+Music albums, public playlists and software releases keep their own
+searches. Game rankings, franchises, game release dates, episode air
+dates and film release dates use native filters. Only searchable pages
+offer a sample query. The Cinema owner chooses the layout with the same
+normalized kind as its data. Previews dispatch to the exact public view
+after module and maintenance checks. Artist and cast redirects remain
+with /celebrities. The personal playlist manager stays separate.
+No migration or publication. Restore the original design in the picker
+to roll back without losing the template.
+
+Passed five destination/identity cases, two owner wiring and section
+name checks, connected site-identity-homepages and visual-studio,
+TypeScript, architecture and parity across 6,358 files except generated
+tsconfig.json. React Doctor completed all 17 affected React files with
+zero errors and three warnings for complexity and date formatting.
+
+Authenticated Chromium on mobocom-app:3000 verified eight draft previews,
+unassigned public pages, local directory searches, the personal playlist
+link, game ranking and month links, film and episode calendar links,
+hidden and duplicate slots, album editor apply/reset and scoped axe on
+picker and sample controls. Viewports included 390 and 1440 px. Temporary
+fixtures removed. Session fetch warnings recurred near preview navigation
+without an observed logout or missed save. Receipt var/studio-directories-browser.json. Public
+activation was exercised in isolated PostgreSQL. Published browser
+appearance, full pagination and other locales remain open.
+
+## Independent media browse layouts — 2026-12-29
+
+The destination picker now covers 37 targets. Six new surfaces reuse the
+existing section permissions and public views. Assign one layout per list
+for Cinema, movies, series, games, music and software. The exact Cinema
+kind selects the corresponding surface. Each defaults to its native page.
+Entry conditions are rejected. No migration or new public URL. To roll
+back, restore the original layout in the destination picker. Documents
+remain available. Native filters, listing and pager move as one unit.
+Grouped, hidden or missing slots fall back to the original body below the
+layout. Samples change the preview query only.
+
+Passed five destination/identity tests and the section-name regression,
+connected site-identity-homepages and visual-studio, TypeScript,
+architecture and source parity (6,350 files, generated tsconfig.json
+excepted). PostgreSQL covered selection, removal, document retention,
+denied Cinema access and mismatched surfaces. React Doctor reviewed 16
+files with no skipped checks, zero errors and 30 warnings including
+complexity and effect/fetch findings.
+
+Authenticated Chromium on mobocom-app:3000 checked all six draft previews
+and unassigned public responses, including Cinema kinds, 390 and 1440 px
+viewports, a hidden music slot, duplicate game slots and movie editor
+search apply/reset. Scoped axe found no violations in the picker or sample
+controls. The first run hit a Next development worker memory restart.
+The rerun separated public requests from browser previews and waited for
+the picker to reload. Two client session fetch warnings appeared on
+leaving the editor. Login, save and preview succeeded. Temporary fixtures
+removed. No local publication.
+Browser receipt var/studio-media-browse-browser.json. Published visual
+coverage and live pagination remain open.
 
 ## Journal author filters — 2026-12-29
 

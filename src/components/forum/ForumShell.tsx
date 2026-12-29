@@ -2,6 +2,8 @@ import SectionName from '@/components/site/SectionName'
 import Link from '@/components/AppLink'
 import { categoryTree } from '@/modules/forum/domain/tree'
 import type { ReactNode } from 'react'
+import DesignSurface, { type SurfaceDesign } from '@/components/content/builder/DesignSurface'
+import { getServerLocale } from '@/i18n/server'
 import MediaShell from '@/components/media/MediaShell'
 import { moderatesAnything, type Viewer } from '@/modules/forum/domain/community'
 import { popularTags, viewerCounts, visibleCategories } from '@/modules/forum/server/forum'
@@ -19,7 +21,15 @@ export type ForumNavKey = 'home' | 'activity' | 'latest' | 'new' | 'unread' | 't
  * categories, tags, people) and a top bar with search, notifications and the
  * viewer's avatar. On narrow screens the sidebar folds into a disclosure.
  */
-export default async function ForumShell({ viewer, active = '', category, wide = false, children }: { viewer: Viewer; active?: ForumNavKey; category?: string; wide?: boolean; children: ReactNode }) {
+export default async function ForumShell({ viewer, active = '', category, wide = false, design, children }: {
+  viewer: Viewer
+  active?: ForumNavKey
+  category?: string
+  wide?: boolean
+  design?: SurfaceDesign
+  children: ReactNode
+}) {
+  const body = design ? <DesignSurface design={design} locale={await getServerLocale()}>{children}</DesignSurface> : children
   const [categories, counts, tags, me] = await Promise.all([
     visibleCategories(viewer),
     viewerCounts(viewer),
@@ -111,7 +121,7 @@ export default async function ForumShell({ viewer, active = '', category, wide =
               {link('staff', '/forum/staff', 'تیم تالار', '🛡')}
               {moderatesAnything(viewer) && link('review', '/forum/review', 'صف بررسی', '⚖', counts.review)}
             </nav>
-            <div className="fx-main">{children}</div>
+            <div className="fx-main">{body}</div>
           </div>
         ) : (
           <div className="container fx-layout">
@@ -119,7 +129,7 @@ export default async function ForumShell({ viewer, active = '', category, wide =
               <details className="fx-side-toggle"><summary>منوی تالار</summary><div className="fx-side-inner">{sidebar}</div></details>
               <div className="fx-side-inner fx-side-desktop">{sidebar}</div>
             </aside>
-            <div className="fx-main">{children}</div>
+            <div className="fx-main">{body}</div>
           </div>
         )}
         <GlobalShortcuts />

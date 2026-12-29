@@ -9,6 +9,7 @@ const labels = {
   'single-product': ['Sample product', 'محصول نمونه'],
   surface: ['Sample entry', 'محتوای نمونه'],
   archive: ['Sample archive', 'نمونهٔ بایگانی'],
+  browse: ['Sample search', 'جست‌وجوی نمونه'],
   search: ['Sample search', 'عبارت نمونهٔ جست‌وجو'],
 } as const
 
@@ -19,13 +20,14 @@ type Props = {
 } & (
   | { type: 'archive'; options: ArchiveOption[] }
   | { type: 'search'; options: ArchiveOption[] }
+  | { type: 'browse'; options: ArchiveOption[] }
   | { type: 'surface' | 'single-post' | 'single-product'; options: DetailOption[] }
 )
 
 export default function PreviewSampleFields({ type, options, value, onChange, L }: Props) {
   const [draft, setDraft] = useState<{ value: string; text: string } | null>(null)
   const id = useId()
-  const search = type === 'search'
+  const search = type === 'search' || type === 'browse'
   const text = draft?.value === value ? draft.text : value
   const active = options.some(option => option.key === value) ? value : ''
   const [en, fa] = labels[type]
@@ -50,7 +52,7 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
         </optgroup>
       })}
     </select> : <input id={id} className="input bld-sample-field" type="search" dir="auto" maxLength={80}
-      value={text} placeholder={L('Automatic · موبوکام', 'خودکار · موبوکام')}
+      value={text} placeholder={type === 'browse' ? L('All results', 'همهٔ نتایج') : L('Automatic · موبوکام', 'خودکار · موبوکام')}
       onChange={event => setDraft({ value, text: event.currentTarget.value })}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {

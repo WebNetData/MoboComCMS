@@ -1,6 +1,6 @@
 'use client'
 
-import { BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { useState } from 'react'
 import {
   conditionsScore,
@@ -48,6 +48,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   const [productKind, setProductKind] = useState('')
   const labels = (persian: string, english: string) => (fa ? persian : english)
   const [surface,setSurface]=useState<BuilderSurface>('dashboard')
+  const surfaceHasEntry = surface !== 'dashboard' && surface !== 'account' && !isBrowseSurface(surface)
   const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
   const [slug,setSlug]=useState('')
   const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
@@ -63,7 +64,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   }
   const ctx: RenderContext = {
     route,
-    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:Number(entry)||undefined}:{}),
+    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry ? Number(entry)||undefined : undefined}:{}),
     ...(route === 'post'
       ? { postId: Number(entry) || undefined, postCategoryIds: [...ancestors] }
       : route === 'product'
@@ -114,7 +115,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
             <option value="posts">{labels('مجله','Journal')}</option><option value="products">{labels('فروشگاه','Store')}</option>
           </select>
         </label>}
-        {(route === 'product' || route === 'post' || route==='archive' || (route==='surface' && !['dashboard','account'].includes(surface))) && (
+        {(route === 'product' || route === 'post' || route==='archive' || (route==='surface' && surfaceHasEntry)) && (
           <>
             {route!=='archive' && <label>
               {labels('شناسه', 'ID')}

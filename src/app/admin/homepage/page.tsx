@@ -1,7 +1,9 @@
 'use client'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
+import { isBrowseSurface, isForumBrowse } from '@/modules/site/domain/builder-surfaces'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -27,7 +29,9 @@ const destinationGroups = [
   { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !!target.frame },
   { label: 'پیشخوان و حساب کاربری', matches: memberDestination },
   { label: 'صفحه‌های سفارشی', matches: (target: PageDestination) => target.surface === 'content-page' },
-  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && target.surface !== 'content-page' && !memberDestination(target)) },
+  { label: 'صفحه‌های مرور رسانه', matches: (target: PageDestination) => isBrowseSurface(target.surface) && !isForumBrowse(target.surface) },
+  { label: 'صفحه‌های انجمن', matches: (target: PageDestination) => isForumBrowse(target.surface) },
+  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && target.surface !== 'content-page' && !memberDestination(target) && !isBrowseSurface(target.surface)) },
   { label: 'بایگانی مجله و فروشگاه', matches: (target: PageDestination) => target.ownerFrame === 'archive' },
   { label: 'جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => target.ownerFrame === 'search' || target.ownerFrame === 'not-found' },
 ]
@@ -43,6 +47,8 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
+  if (isForumBrowse(target.surface)) return 'با بلوک «محتوای اصلی همین بخش» جای فهرست و ابزارهای آن را در صفحه تعیین کنید. هر بازدیدکننده فقط محتوایی را می‌بیند که به آن دسترسی دارد.'
+  if (isBrowseSurface(target.surface)) return 'چیدمان این صفحهٔ مرور را مستقل از سایر صفحه‌های رسانه طراحی کنید. بلوک «محتوای اصلی همین بخش» جای نتایج، فیلترها و صفحه‌بندی همین فهرست را مشخص می‌کند.'
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
   if (target.frame) return 'بلوک «محتوای اصلی همین بخش» را یک‌بار در جای دلخواه بگذارید. بدون این بلوک، ابزار اصلی پس از طرح شما نمایش داده می‌شود. صفحه‌های فیلترشده تغییر نمی‌کنند.'
   return 'برای هر بخش یک طرح مستقل انتخاب کنید. تا وقتی آن را منتشر نکنید، بازدیدکننده همان طرح قبلی را می‌بیند.'
@@ -54,19 +60,52 @@ function DestinationPicker({ id, destinations, disabled, onSelect }: {
   disabled: boolean
   onSelect: (id: string) => void
 }) {
+  const [query, setQuery] = useState('')
+  const terms = discoveryTerms(query)
   const allowed = new Set(destinations.map(entry => entry.id))
-  const groups = destinationGroups.map(group => ({ label: group.label, items: DESIGN_DESTINATIONS.filter(target => allowed.has(target.id) && group.matches(target)) }))
+  const groups = destinationGroups.map(group => ({
+    label: group.label,
+    items: DESIGN_DESTINATIONS.filter(target => allowed.has(target.id) && group.matches(target)
+      && matchesDiscovery(terms, target.name, target.href, group.label)),
+  })).filter(group => group.items.length)
+  const results = groups.flatMap(group => group.items)
   const current = DESIGN_DESTINATIONS.find(target => target.id === id)
-  return <label className={styles.field}>مقصد طراحی
-    <select className="input" data-design-destination-picker disabled={disabled} value={id} onChange={event => onSelect(event.target.value)}>
-      {!allowed.has(id) && <option value={id} disabled>{current?.name}</option>}
-      {groups.filter(group => group.items.length).map(group => <optgroup key={group.label} label={group.label}>
-        {group.items.map(target => <option key={target.id} value={target.id}>
-          {target.surface || target.ownerFrame ? target.name : `${target.name} · ${'\u2066' + target.href + '\u2069'}`}
-        </option>)}
-      </optgroup>)}
-    </select>
-  </label>
+  const selected = results.some(target => target.id === id)
+  const choose = (value: string) => {
+    if (!disabled && allowed.has(value)) {
+      setQuery('')
+      onSelect(value)
+    }
+  }
+  return <div className={styles.destinations} data-destination-controls>
+    <label className={styles.field}>جست‌وجوی مقصد
+      <input type="search" className="input" value={query} disabled={disabled} dir="auto"
+        placeholder="نام یا نشانی صفحه" aria-describedby="hp-match-count"
+        onChange={event => setQuery(event.currentTarget.value)}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Escape') setQuery('')
+          if (event.key === 'Enter' && results.length === 1) {
+            event.preventDefault()
+            choose(results[0].id)
+          }
+        }} />
+    </label>
+    <label className={styles.field}>مقصد طراحی
+      <select className="input" data-design-destination-picker disabled={disabled || !results.length}
+        value={selected ? id : ''} onChange={event => choose(event.target.value)}>
+        {!selected && <option value="" disabled>{!results.length ? 'بدون نتیجه' : terms.length ? 'انتخاب از نتیجه‌ها' : current?.name}</option>}
+        {groups.map(group => <optgroup key={group.label} label={group.label}>
+          {group.items.map(target => <option key={target.id} value={target.id}>
+            {target.surface || target.ownerFrame ? target.name : `${target.name} · ${'\u2066' + target.href + '\u2069'}`}
+          </option>)}
+        </optgroup>)}
+      </select>
+    </label>
+    <span className={styles.matches} id="hp-match-count" role="status">
+      {results.length ? `${results.length.toLocaleString('fa-IR')} مقصد` : 'مقصدی پیدا نشد'}
+    </span>
+  </div>
 }
 
 export default function HomepageSettings() {
@@ -167,7 +206,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
             data-design-archive-preview="blog">مشاهدهٔ بایگانی مجله</Link>}
           {target.archiveTarget !== 'blog' && <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer"
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
-        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
+        </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         {target.surface === 'content-page' && <Link className="btn btn-ghost" href="/admin/pages">مدیریت صفحه‌ها</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>
