@@ -1,11 +1,12 @@
 'use client'
 import dynamic from 'next/dynamic'
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { AI_WORKSPACE_EVENT, workspaceKey, workspacePath, type AiWorkspaceKind } from '@/modules/ai/domain/workspace'
 import { operationContextForPage, operationPageTools } from '@/modules/ai/domain/operations'
-import { useAiPageSelection } from './PageContext'
+import { useAiLauncher, useAiPageSelection } from './PageContext'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import Icon from '@/components/site/Icon'
 import './workspace.css'
@@ -13,6 +14,7 @@ import './workspace.css'
 const Operations = dynamic(() => import('./Operations'), { loading: () => <p role="status">در حال دریافت ابزارهای دستیار…</p> })
 const PageAssistant = dynamic(() => import('./PageAssistant'), { loading: () => <p role="status">در حال دریافت دستیار صفحه…</p> })
 export default function AiWorkspace({ canGo }: { canGo: (href: string) => boolean }) {
+  const launcher = useAiLauncher()
   const pathname = usePathname(), router = useRouter(), searchParams = useSearchParams(), { data: session } = useSession()
   const target = useAiPageSelection(), enabled = useModuleEnabled('ai-assistant')
   const dialog = useRef<HTMLDialogElement>(null), trigger = useRef<HTMLButtonElement>(null)
@@ -39,8 +41,14 @@ export default function AiWorkspace({ canGo }: { canGo: (href: string) => boolea
     close(); router.push(href)
   }
   if (!enabled || !canGo('/admin')) return null
+  const button = <button ref={trigger} type="button"
+    className={launcher ? 'btn btn-ghost ai-workspace-trigger' : 'btn btn-primary ai-workspace-trigger'}
+    aria-label="دستیار هوش مصنوعی" title="دستیار هوش مصنوعی" aria-haspopup="dialog"
+    onClick={() => { setInstruction(''); setContent(scoped); setMode(scoped ? 'tools' : 'chat'); setOpen(true) }}>
+    <Icon name="sparkles" size={18} /><span>دستیار هوش مصنوعی</span>
+  </button>
   return <>
-    <button ref={trigger} type="button" className="btn btn-primary ai-workspace-trigger" aria-label="دستیار هوش مصنوعی" aria-haspopup="dialog" onClick={() => { setInstruction(''); setContent(scoped); setMode(scoped ? 'tools' : 'chat'); setOpen(true) }}><Icon name="sparkles" size={18} /><span>دستیار هوش مصنوعی</span></button>
+    {launcher ? createPortal(button, launcher) : button}
     <dialog ref={dialog} className="ai-workspace" aria-labelledby="ai-workspace-title" onCancel={event => { event.preventDefault(); close() }} onClose={() => setOpen(false)}>
       {open && <div className="ai-workspace-body" dir="rtl">
         <header><div><h2 id="ai-workspace-title">دستیار شما در همین بخش</h2><p>دربارهٔ صفحهٔ فعلی بپرسید یا درخواست را در ابزارهای موجود ادامه بدهید.</p></div><button type="button" className="btn btn-ghost btn-sm" onClick={close}>بستن دستیار</button></header>

@@ -10,7 +10,7 @@
 .bri-choice,.bri-caption,.bri-reader{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .bri-choice{margin-block-end:18px}
 .bri-choice button,.bri-toc button{font:inherit;border:1px solid var(--border);background:var(--bg);color:var(--text);padding:8px 18px;min-block-size:44px;border-radius:100px;cursor:pointer}
-.bri-grid{display:grid;grid-template-columns:repeat(var(--bri-cols),minmax(0,1fr));gap:clamp(8px,2cqw,20px)}
+.bri-grid{display:grid;grid-template-columns:repeat(var(--bri-cols),minmax(0,1fr));gap:var(--bri-gap,clamp(8px,2cqw,20px))}
 .bri-photo{position:relative;display:block;overflow:hidden;padding:0;cursor:zoom-in;border:none;background:var(--bg);border-radius:14px;aspect-ratio:4/3;font:inherit}
 .bri-grid[data-shape=square] .bri-photo{aspect-ratio:1}.bri-grid[data-shape=portrait] .bri-photo{aspect-ratio:3/4}
 .bri-photo img{width:100%;height:100%;object-fit:cover;display:block}
@@ -22,7 +22,68 @@
 .bri-dialog[data-position=start]{margin-inline-start:0}.bri-dialog[data-position=end]{margin-inline-end:0}
 .bri-dialog[data-position=bottom]{margin-block-end:0;border-end-end-radius:0;border-end-start-radius:0}
 .bri-close{margin-inline-start:auto;margin-block-end:10px;font-size:1.5rem;position:sticky;top:0;z-index:2}
-.bri-lightbox{width:min(96vw,72rem)}.bri-lightbox>img{width:100%;max-height:65dvh;object-fit:contain}
+.bri-lightbox{width:min(96vw,72rem)}
+.bri-lightbox-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-block-end:12px;
+}
+.bri-lightbox-head .bri-close{position:static;margin:0}
+.bri-lightbox-head button,.bri-lightbox .bri-caption button{min-block-size:44px;min-inline-size:44px}
+.bri-lightbox-head button[aria-pressed=true]{
+  color:var(--bg);
+  background:var(--text);
+  border-color:var(--text);
+}
+.bri-lightbox-stage{
+  max-block-size:65dvh;
+  touch-action:pan-y pinch-zoom;
+}
+.bri-lightbox-stage>img{
+  display:block;
+  inline-size:100%;
+  max-block-size:65dvh;
+  object-fit:contain;
+}
+.bri-lightbox-stage[data-zoomed=true]{
+  overflow:auto;
+  overscroll-behavior:contain;
+  touch-action:auto;
+}
+.bri-lightbox-stage[data-zoomed=true]>img{
+  inline-size:200%;
+  max-inline-size:none;
+  block-size:auto;
+  max-block-size:none;
+}
+.bri-lightbox-thumbs{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  max-inline-size:100%;
+  overflow-x:auto;
+  overscroll-behavior-inline:contain;
+  padding:6px;
+  margin-block-start:8px;
+}
+.bri-lightbox-thumbs button{
+  flex:0 0 56px;
+  overflow:hidden;
+  min-inline-size:44px;
+  min-block-size:44px;
+  padding:2px;
+  border:2px solid var(--border);
+  border-radius:8px;
+  color:inherit;
+  background:var(--bg);
+  cursor:pointer;
+}
+.bri-lightbox-thumbs button[aria-current=true]{border-color:var(--accent)}
+.bri-lightbox-thumbs img{display:block;inline-size:100%;block-size:36px;object-fit:cover;border-radius:4px}
+.bri-lightbox-stage:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .bri-caption{justify-content:space-between;margin-block-start:12px;overflow-wrap:anywhere}
 .bri-progress{display:block;border:0;width:100%;height:5px;accent-color:var(--accent);pointer-events:none}
 .bri-progress:not([data-edge=inline]){position:fixed;inset-inline:0;z-index:60}.bri-progress[data-edge=top]{top:0}.bri-progress[data-edge=bottom]{bottom:0}
@@ -31,8 +92,8 @@
 .bri-toc button{background:transparent;color:inherit;padding:5px;text-align:start;border:none;border-radius:6px}
 .bri-toc button:hover{text-decoration:underline}
 :is(.bri-map,.bri-collection,.bri-switch,.bri-dialog,.bri-toc) :is(a,button):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-@container(max-width:620px){.bri-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container(max-width:310px){.bri-grid{grid-template-columns:1fr}}
+@container(max-width:620px){.bri-grid{grid-template-columns:repeat(var(--bri-cols-compact,2),minmax(0,1fr))}}
+@container(max-width:310px){.bri-grid{grid-template-columns:repeat(var(--bri-cols-narrow,1),minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference) and (hover:hover){.bri-photo img{transition:transform .28s ease}.bri-photo:hover img{transform:scale(1.045)}}
 .bri-choice :is(input,select){max-inline-size:100%;min-inline-size:0;flex:1 1 12rem}.bri-caption{margin-block:14px}.bri-caption button{min-block-size:44px}
 .bri-progress::-webkit-progress-bar{background:var(--bg-soft)}.bri-progress::-webkit-progress-value{background:var(--accent)}

@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode, type TouchEvent } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { deckWindow, type DeckOptions, type SlideEffect } from '@/modules/site/domain/builder-deck'
+import { useHorizontalSwipe } from './use-horizontal-swipe'
 
 type Entry = { id?: number; title: string; effect?: SlideEffect; className: string; body: ReactNode }
 type Props = { entries: Entry[]; initial: number; label: string; fa: boolean; options: DeckOptions; feed?: boolean }
@@ -18,6 +19,7 @@ function subscribe(refresh: () => void) {
 
 function canSwipe(target: EventTarget, track: HTMLDivElement, feed: boolean) {
   if (!(target instanceof Element) || target.closest('.br-deck-track') !== track) return false
+  if (target.closest('[data-gallery-viewer]')) return false
   const link = target.closest('a')
   if (link && !(feed && link.matches('.br-feed-slide > a'))) return false
   if (target.closest('button, input, textarea, select, form, label, video, audio, summary, [contenteditable], [role="button"], [role="slider"], .br-carousel, .br-slides, .br-tabs-list')) return false
@@ -25,40 +27,6 @@ function canSwipe(target: EventTarget, track: HTMLDivElement, feed: boolean) {
     if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return false
   }
   return true
-}
-
-function useDeckSwipe(enabled: boolean, move: (step: number) => void, feed: boolean) {
-  const start = useRef<{ id: number; x: number; y: number } | null>(null)
-  const suppressUntil = useRef(0)
-  function cancel() { start.current = null }
-  function begin(event: TouchEvent<HTMLDivElement>) {
-    cancel()
-    suppressUntil.current = 0
-    if (!enabled || event.touches.length !== 1 || !canSwipe(event.target, event.currentTarget, feed)) return
-    const finger = event.touches[0]
-    start.current = { id: finger.identifier, x: finger.clientX, y: finger.clientY }
-  }
-  function finish(event: TouchEvent<HTMLDivElement>) {
-    const from = start.current
-    cancel()
-    if (!from || !enabled || event.touches.length || event.changedTouches.length !== 1 || event.defaultPrevented) return
-    const finger = event.changedTouches[0]
-    const dx = finger.clientX - from.x
-    const dy = finger.clientY - from.y
-    if (finger.identifier !== from.id || Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy) * 1.5) return
-    if (window.getSelection()?.type === 'Range') return
-    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
-    if (feed) suppressUntil.current = performance.now() + 500
-    move((dx > 0) === rtl ? 1 : -1)
-  }
-  function guardClick(event: MouseEvent<HTMLDivElement>) {
-    // Leave a keyboard activation or a fresh tap alone.
-    if (!event.detail || performance.now() >= suppressUntil.current) return
-    suppressUntil.current = 0
-    event.preventDefault()
-    event.stopPropagation()
-  }
-  return { onTouchStart: begin, onTouchCancel: cancel, onTouchEnd: finish, onClickCapture: feed ? guardClick : undefined }
 }
 
 function enter(panel: HTMLElement, effect: SlideEffect, duration: number, step: number) {
@@ -156,7 +124,12 @@ export default function BuilderDeck({ entries, initial, label, fa, options, feed
   const end = loop ? active + 1 : Math.min(entries.length, active + options[size])
   const range = localNumber(active + 1, fa) + (end > active + 1 ? '–' + localNumber(end, fa) : '')
   const move = (step: number) => go(step > 0 ? next : previous, step)
-  const swipe = useDeckSwipe(options.swipe && last > 0, move, feed)
+  const swipe = useHorizontalSwipe<HTMLDivElement>({
+    enabled: options.swipe && last > 0,
+    move,
+    canStart: (target, currentTrack) => canSwipe(target, currentTrack, feed),
+    guardTap: feed,
+  })
   return <div ref={root} tabIndex={-1} className="br-tabs br-deck" role="region" aria-roledescription={fa ? 'اسلایدر' : 'Carousel'}
     data-feed-carousel={feed ? '' : undefined}
     aria-label={label || (fa ? 'اسلایدهای محتوا' : 'Content slides')}>

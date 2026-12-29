@@ -367,6 +367,97 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('background layers preserve order, responsive positions and blend choices without accepting raw styles or URLs', () => {
+  const { validateBuilderDoc, emptyDoc, createSection } = load('src/modules/site/domain/builder.ts')
+  const section = createSection(1)
+  const read = layers => {
+    section.style.bg = '#123456'
+    section.style.layers = layers
+    const saved = validateBuilderDoc({ ...emptyDoc(), sections: [section] })
+    assert.equal(saved.sections[0].style.bg, '#123456')
+    return saved.sections[0].style.layers
+  }
+  const image = { id: 'photo', kind: 'image', src: '/images/cover.png', fit: 'cover', x: 0, y: 100, phone: { x: 83, y: 67 }, opacity: 90, device: 'wide', blend: 'screen' }
+  const solid = { id: 'wash', kind: 'solid', bg: 'kit:c8', opacity: 0, hover: 100, device: 'phone', blend: 'soft-light' }
+  const gradient = { ...solid, id: 'sky', kind: 'gradient', bg2: '#22112266', bgAngle: 90, gradient: { kind: 'radial', x: 0, y: 45, stops: [{ at: 88, color: '#aabbcc' }] } }
+  const layers = [solid, gradient, image, { ...image, id: 'extra', device: 'hidden', src: 'https://example.invalid/a.webp' }]
+  assert.deepEqual(read(layers), layers)
+  const phone = { ...image.phone, src: '/images/phone.webp' }
+  const pattern = { repeat: 'repeat-y', width: 1024, phoneWidth: 8 }
+  assert.deepEqual(read([{ ...image, pattern, phone }])[0], { ...image, pattern, phone })
+  for (const change of [{ width: 0 }, { width: 8.5 }, { phoneWidth: 1025 }, { repeat: 'url(/other)' }]) {
+    assert.equal(read([{ ...image, pattern: { ...pattern, ...change } }]), undefined)
+  }
+  assert.deepEqual(read([{ ...image, phone }])[0].phone, phone)
+  assert.equal(read([{ ...image, phone: { ...phone, src: '//example.invalid' } }]), undefined)
+  assert.equal(read([...layers, { ...image, id: 'fifth' }]), undefined)
+  assert.equal(read([solid, solid]), undefined)
+  assert.equal(read([]), undefined)
+  assert.equal(read(undefined), undefined)
+  assert.deepEqual(read([{ ...solid, style: 'url(/bad)', onclick: 'ignored' }]), [solid])
+  for (const bad of [
+    { opacity: 1.2 }, { opacity: -1 }, { hover: 101 }, { blend: 'normal, url(/bad)' }, { id: 'unsafe id' },
+    { device: 'external' }, { kind: 'markup' }, { x: 101 }, { phone: { x: 1 } }, { fit: 'repeat' },
+    ...['//example.invalid', 'javascript:test()', 'data:image/png,x', 'http://example.invalid/p.png',
+      'https://user:password@example.invalid/a.png', '/bad"quote', '/x\\bad', 'https://', '/test\u0000.png'].map(src => ({ src })),
+  ]) assert.equal(read([{ ...image, ...bad }]), undefined)
+  assert.equal(read([{ ...solid, bg: 'url(/local)' }]), undefined)
+  assert.equal(read([{ ...gradient, gradient: { ...gradient.gradient, stops: [{ at: 0, color: 'red' }] } }]), undefined)
+})
+
+test('section dividers preserve independent edges and reject arbitrary paths, dimensions and colour expressions', () => {
+  const { validateBuilderDoc, emptyDoc, createSection, cloneSections } = load('src/modules/site/domain/builder.ts')
+  const { EDGE_PATHS } = load('src/modules/site/domain/builder-edges.ts')
+  const section = createSection(1)
+  const read = edges => {
+    section.style.edges = edges
+    return validateBuilderDoc({ ...emptyDoc(), sections: [section] }).sections[0].style
+  }
+  const top = { shape: 'wave', color: 'kit:c8', height: 240, mobile: 0, flip: true }
+  const bottom = { shape: 'arch', color: '#12345680', height: 0, mobile: 96, flip: false }
+  assert.deepEqual(read({ top: { ...top, width: 135, mobileWidth: 300 } }).edges.top, { ...top, width: 135, mobileWidth: 300 })
+  for (const width of [100, 99, 301, 150.5, '150%']) {
+    assert.deepEqual(read({ top: { ...top, width, mobileWidth: 145 } }).edges.top, { ...top, mobileWidth: 145 })
+  }
+  assert.equal('edges' in read(undefined), false)
+  for (const shape of Object.keys(EDGE_PATHS)) {
+    const edges = { top: { ...top, shape }, bottom }
+    assert.deepEqual(read(edges).edges, edges)
+    assert.deepEqual(cloneSections([section])[0].style.edges, edges)
+  }
+  for (const invalid of [{ shape: '__proto__' }, { shape: 'M0 0Z' }, { height: 241 }, { mobile: -1 },
+    { height: '5px' }, { mobile: 2.5 }, { color: 'url(/bad)' }, { color: 'kit:c9' }, { flip: 1 }]) {
+    assert.deepEqual(read({ top: { ...top, ...invalid }, bottom }).edges, { bottom })
+  }
+  assert.equal('edges' in read({ top: {}, bottom: false }), false)
+})
+
+test('multi-stop gradients keep palette references, reject unsafe stops and replace a shared fill as one choice', () => {
+  const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style.ts')
+  const { sharedValues, patchLinkedStyle, detachStyle } = load('src/modules/site/domain/builder-linked-styles.ts')
+  const base = { bg: '#112233', bg2: '#aabbcc', bgAngle: 70 }
+  const gradient = { kind: 'radial', x: 14, y: 95, stops: [{ at: 23, color: 'kit:c4' }, { at: 82, color: '#556677aa' }] }
+  const values = { ...base, gradient }
+  assert.deepEqual(sharedValues(values), values)
+  assert.deepEqual(transferableStyle(values), values)
+  assert.ok(advancedCss('x', values).includes('radial-gradient(circle at 14% 95%, #112233, var(--bk-c4, var(--primary)) 23%, #556677aa 82%, #aabbcc)'))
+  assert.ok(advancedCss('x', { ...base, gradient: { ...gradient, kind: 'conic' } }).includes('conic-gradient(from 70deg at 14% 95%'))
+  assert.ok(advancedCss('x', { ...base, gradient: { ...gradient, kind: 'linear' } }).includes('linear-gradient(70deg, #112233, var('))
+  assert.deepEqual(validateAdvancedStyle({ ...values, bg2: undefined }), { bg: base.bg })
+  const stop = gradient.stops[0]
+  for (const invalid of [
+    { kind: 'other' }, { x: 110 }, { y: -1 }, { stops: [stop, stop] }, { stops: [...gradient.stops].reverse() },
+    { stops: [{ ...stop, color: 'url(/local)' }] }, { stops: [{ ...stop, at: 100 }] },
+    { stops: [1, 2, 3, 4, 5].map(at => ({ ...stop, at })) },
+  ]) assert.deepEqual(validateAdvancedStyle({ ...base, gradient: { ...gradient, ...invalid } }), base)
+  const source = { id: 'preset_panel', name: 'Fill', version: 1, values }
+  const local = { linkedStyle: source.id }
+  assert.deepEqual(detachStyle(local, source), values)
+  const reset = { kind: 'linear', x: 50, y: 50, stops: [] }
+  assert.deepEqual(patchLinkedStyle(local, { ...source, values: base }, { gradient: reset }), local)
+  assert.deepEqual(detachStyle(patchLinkedStyle(local, source, { bg2: undefined }), source), { bg: base.bg })
+})
+
 test('advanced style: only bounded values are stored, and the CSS written from them holds nothing a writer typed', () => {
   const style = load('src/modules/site/domain/builder-style.ts')
   // Nothing set stores nothing; defaults are dropped so a document stays small.

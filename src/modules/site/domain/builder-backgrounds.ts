@@ -1,0 +1,98 @@
+import { KIT_REF } from './builder-color'
+import { readGradient, type Gradient } from './builder-gradient'
+
+export const MAX_BACKGROUNDS = 4
+export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'soft-light', 'hard-light', 'difference', 'color', 'luminosity'] as const
+export const BACKGROUND_DEVICES = ['all', 'wide', 'phone', 'hidden'] as const
+type LayerBase = {
+  id: string
+  blend: typeof BLEND_MODES[number]
+  device: typeof BACKGROUND_DEVICES[number]
+  opacity: number
+  hover?: number
+}
+export type PictureLayer = LayerBase & {
+  kind: 'image'
+  src: string
+  fit: 'cover' | 'contain'
+  pattern?: { repeat: 'repeat' | 'repeat-x' | 'repeat-y'; width: number; phoneWidth?: number }
+  x: number
+  y: number
+  phone?: { x: number; y: number; src?: string }
+}
+export type BackgroundLayer = PictureLayer
+  | LayerBase & { kind: 'solid'; bg: string }
+  | LayerBase & { kind: 'gradient'; bg: string; bg2: string; bgAngle: number; gradient?: Gradient }
+
+function bounded(value: unknown, max = 100): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) throw new Error('Invalid background value')
+  return value
+}
+
+function tileWidth(input: unknown) {
+  const width = bounded(input, 1024)
+  if (width < 8) throw new Error('Invalid tile size')
+  return width
+}
+
+function patternFields(input: unknown): Pick<PictureLayer, 'pattern'> {
+  if (input === undefined) return {}
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid background pattern')
+  const { repeat, width, phoneWidth } = input as Record<string, unknown>
+  if (repeat !== 'repeat' && repeat !== 'repeat-x' && repeat !== 'repeat-y') throw new Error('Invalid tile repeat')
+  return { pattern: { repeat, width: tileWidth(width), ...(phoneWidth !== undefined && { phoneWidth: tileWidth(phoneWidth) }) } }
+}
+
+function colour(value: unknown) {
+  if (typeof value !== 'string' || (!KIT_REF.test(value) && !/^#[a-f0-9]{6}(?:[a-f0-9]{2})?$/i.test(value))) throw new Error('Invalid background colour')
+  return value.toLowerCase()
+}
+
+export function layerImage(src: unknown, safeSrc: (src: string) => string) {
+  if (typeof src !== 'string' || !src || src.length > 2048 || src !== safeSrc(src) || /[\u0000-\u001f\u007f]/.test(src)) return ''
+  if (src.startsWith('/')) return src
+  try {
+    const url = new URL(src)
+    return url.protocol === 'https:' && !url.username && !url.password ? src : ''
+  } catch { return '' }
+}
+
+/** A malformed saved decoration must not erase its host section. Reject a bad
+ * submission before it can overwrite the last good stack. */
+export function backgroundFields(input: unknown, safeSrc: (src: string) => string, source: 'storage' | 'submission'): { layers?: BackgroundLayer[] } {
+  if (source === 'submission') return readStack(input, safeSrc)
+  try { return readStack(input, safeSrc) } catch { return {} }
+}
+
+/** Layers are ordered front to back. IDs are unique inside one section. */
+function readStack(input: unknown, safeSrc: (src: string) => string): { layers?: BackgroundLayer[] } {
+  if (input === undefined) return {}
+  if (!Array.isArray(input) || input.length > MAX_BACKGROUNDS) throw new Error('Invalid background stack')
+  if (!input.length) return {}
+  const ids = new Set<string>()
+  const layers = input.map((raw): BackgroundLayer => {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid background layer')
+    const { id, kind, blend, device, opacity, hover } = raw
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || ids.has(id)) throw new Error('Invalid background ID')
+    ids.add(id)
+    if (!BLEND_MODES.includes(blend) || !BACKGROUND_DEVICES.includes(device)) throw new Error('Invalid background mode')
+    const base = { id, blend, device, opacity: bounded(opacity), ...(hover !== undefined ? { hover: bounded(hover) } : {}) }
+    if (kind === 'solid') return { ...base, kind, bg: colour(raw.bg) }
+    if (kind === 'gradient') {
+      const gradient = readGradient(raw.gradient)
+      if (raw.gradient !== undefined && !gradient && !(raw.gradient?.kind === 'linear' &&
+        raw.gradient.x === 50 && raw.gradient.y === 50 && Array.isArray(raw.gradient.stops) && !raw.gradient.stops.length)) {
+        throw new Error('Invalid gradient')
+      }
+      return { ...base, kind, bg: colour(raw.bg), bg2: colour(raw.bg2), bgAngle: bounded(raw.bgAngle, 360),
+        ...(gradient && { gradient }) }
+    }
+    if (kind !== 'image' || (raw.fit !== 'cover' && raw.fit !== 'contain')) throw new Error('Invalid background type')
+    const { src, fit, phone } = raw
+    if (src !== '' && !layerImage(src, safeSrc)) throw new Error('Invalid background image')
+    if (phone?.src !== undefined && !layerImage(phone.src, safeSrc)) throw new Error('Invalid phone background image')
+    return { ...base, kind, src, fit, x: bounded(raw.x), y: bounded(raw.y), ...patternFields(raw.pattern),
+      ...(phone !== undefined ? { phone: { x: bounded(phone?.x), y: bounded(phone?.y), ...(phone?.src && { src: phone.src }) } } : {}) }
+  })
+  return { layers }
+}

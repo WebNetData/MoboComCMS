@@ -1,11 +1,257 @@
-## Visual studio continuation — 2026-12-29
+## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-nested-recovery-1748.
-Active 2b7417bc2e9acddb00d6abe5090a52e4422ce3b62b3b1bbe09037f0f3e0aa16a.
-Pending none. Next inspect on-demand preview quality checks with
-`git grep -n -e data-bid -e data-sid -- src/components/content/builder/BuilderRenderer.tsx`.
-Receipt var/studio-nested-browser.json from `node var/studio-nested-browser.cjs`.
-Independent fallback `node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
+Active 6989d0025dd60b8973e96b14e60936b62756556763e70c29833b0a215b0f1ed0.
+Pending none. Next assess background video support with a static poster,
+accessible pause and reduced motion. First check the existing media and
+motion owners with `rg -n "video|reduced-motion|pause" src/components/media src/components/content/builder src/app/builder-render.css`.
+Use the findings to extend the existing renderer and record actual playback
+evidence in var/studio-video-browser.json. Independent fallback audit the
+next uncovered public default against PRO_CAPABILITY_MATRIX.md.
+
+## Repeatable picture layers — 2026-12-30
+
+In a section's image layer choose **تکرار تصویر** for a texture, one row
+or one column. Width is 8–1024 CSS pixels and the image keeps its ratio.
+The phone follows the shared width unless overridden. Each pattern keeps
+the existing layer's phone art, position, visibility, opacity and blending.
+Old documents keep cover and contain. The existing URL guard runs before
+building any picture or pattern, and the repeat values use a closed list.
+
+- Background layer bounds and invalid modes passed. The connected
+  visual-studio PostgreSQL check round-tripped a tiled layer with an
+  independent phone width through the design file. TypeScript and
+  architecture passed. React Doctor completed seven files with zero
+  errors and nine warnings in existing components.
+- Chromium checked a saved private draft on mobocom-app:3000. It rendered
+  different phone and desktop photos, a 161 px row and an 8 px mobile
+  override, restored width inheritance, switched to contain and undid
+  the switch. No overflow or scoped axe violations in the panel at 390
+  and 1440 px. Temporary fixtures removed. The first attempt lost the
+  editor when the Next development worker restarted at its memory
+  threshold. Chromium returned an explicit auto height for background-size.
+  The width assertion accepts both equivalent serializations. All four
+  layer actions fit on one line each after scoping their padding. Local receipt
+  var/studio-pattern-browser.json.
+
+To undo, choose Cover or Contain, or restore the preceding revision.
+Export before reverting the code. Older editors omit pattern settings
+on save. No migration, production publication or physical device run.
+
+## Responsive section backgrounds and divider widths — 2026-12-30
+
+Use the section inspector to layer up to four colours, gradients or photos
+over an existing fill. Each layer has a device range, one of eleven blend
+modes and normal and hover opacity. Pick a point on a photo or use the
+sliders. Phones can use a separate photo and position. Each divider has
+independent desktop and phone widths from 100% to 300%.
+
+The site document owns these optional fields. Draft, template and page
+submissions reject malformed stacks. Reading a malformed stored decoration
+keeps the section and omits the stack. Recovery preserves layer order and
+ignores differences in JSON object key order. The renderer keeps blends
+inside the section and decorations behind the controls and content.
+
+- Four focused background and divider tests and the 15-test merge suite
+  passed, with overlap. The connected visual-studio PostgreSQL check
+  covered invalid saves, draft versions and design file transfer, including
+  rejection of an unsafe image URL. TypeScript and architecture passed.
+- React Doctor completed seven files with no errors and nine warnings in
+  the existing inspector, draft comparison and renderer. The picture's
+  accessibility attribute belongs on its image. The first CSS pass also
+  exposed a selector collision with the layer tree, now scoped separately.
+- Signed-in Chromium on mobocom-app:3000 used a temporary unpublished
+  template. Checked rejected input, three swatches, four-layer cap, copy,
+  move, delete, Undo, click and keyboard positioning, hover, saved draft
+  and unchanged page revision. The browser loaded different local files
+  at desktop and phone widths. The divider scaled to 300% and 101%
+  without horizontal overflow. Scoped axe checks at 1440 and 390 px
+  passed. Preview decorations also passed scoped axe. Fixtures removed. Local receipt var/studio-background-browser.json.
+
+No migration or automatic publication. To roll back, export affected
+designs before reverting this slice. Older editors discard unfamiliar
+fields on save. Reload old editor tabs before editing. Physical devices,
+other engines, video and image tiling remain open.
+
+## Unobstructed inspector and independent divider recovery — 2026-12-30
+
+The existing assistant button moves to the fullscreen editor toolbar so it
+cannot cover the inspector. Normal Admin pages keep the shell launcher.
+The same guard, modal and focus target remain in use. During draft recovery
+select the saved top or bottom divider independently. Removing a saved edge
+does not discard the other edge, local background, layout or content.
+
+- Signed-in Chromium on mobocom-app:3000 verified a single 44 px button
+  clear of the inspector, keyboard open, Escape and focus return, the normal
+  launcher outside the builder and no AI writes. An icon sizing correction
+  was verified at 20 px. Two separate page editors then recovered only the
+  saved top divider on an actual conflicting private draft. The saved version
+  and local bottom edge, other content and background stayed intact. Private
+  writes, Undo and Redo were read back from PostgreSQL. Both scoped axe
+  checks and width checks passed at 390 and 1440 px. Fixtures removed.
+  Local receipts var/studio-launcher-browser.json and
+  var/studio-edge-recovery-browser.json. A dev-server reload interrupted the
+  first two-user run before controls loaded. The complete retry passed.
+- Fourteen focused merge tests, TypeScript and architecture passed. React
+  Doctor reviewed four files with zero errors and sixteen warnings in
+  recovery, editor and assistant for complexity, state and fetch patterns.
+  Parity covered 6,413 files except runtime tsconfig. No migration, privilege
+  or provider change. Revert UI placement and recovery choices to roll back.
+  The capability matrix includes the remaining overlay and sizing scenarios.
+
+## Independent section shape dividers — 2026-12-30
+
+Six built-in shapes for either edge with desktop and phone heights, mirroring,
+alpha and kit colours. Choose a shape, copy it to the other edge, adjust or
+remove it independently and undo. No arbitrary SVG markup. Shapes ignore
+pointer events, remain hidden from assistive technology and do not allocate
+layout space. Existing sections render without decorative nodes.
+
+- The focused divider test checked all presets, invalid data, cloning and
+  independent edges. Connected visual-studio PostgreSQL verified persistence,
+  export and inspection. React Doctor covered five files, zero errors and
+  nine warnings on labels, keys, fetching and complexity. Architecture passed.
+- Signed-in Chromium on mobocom-app:3000 exercised shape choice, keyboard
+  sizing, alpha, flip, copy, independent edits, removal and undo. Both
+  desktop edges measured 65 px and the phone measured 31 and 0. No change
+  to desktop section height. No scoped axe findings or overflow at 390 and
+  1440 px. Personal draft readback matched, saved revision unchanged and
+  fixture removed. Local var/studio-edges-browser.json. Screenshot inspection
+  found the existing AI launcher overlaps the lower inspector on desktop.
+- The first type check found the new optional field on WidgetStyle. Moved
+  it to BuilderSectionStyle with no runtime change. Container TypeScript then
+  passed and parity covered 6,413 files except runtime tsconfig. No migration.
+  Remove the two shapes to revert. Older editors can drop these settings.
+
+## Multi-stop background gradients — 2026-12-30
+
+Advanced style supports linear, radial and conic fills with two to six
+colours. Add, reverse, position, remove and reset intermediate stops, adjust
+the centre and angle, enter alpha hex or keep kit references. Existing
+two-colour output is unchanged. A section with a conflicting base colour
+or image offers explicit clearing with undo. Shared fills propagate together.
+
+- Four focused builder tests covered bounds, palette output, linked styles
+  and returning to the inherited fill. Connected visual-studio PostgreSQL
+  persisted a conic fill with kit and alpha. Container TypeScript and
+  architecture passed. Runtime parity matched 6,409 tracked files except
+  runtime tsconfig. Domain review covered linked overrides and validation.
+- Authenticated Chromium on localhost:3000 verified the section conflict
+  action, legacy linear output, focus and keyboard positions, six-colour
+  limit, mirroring, removal, reset, invalid colour cancellation, alpha
+  preservation, correct personal draft and unchanged saved version. Computed
+  radial and conic images matched the swatch. No scoped axe violations or
+  overflow at 390 and 1440 px. Local var/studio-gradient-browser.json and
+  screenshots. Temporary account and draft removed.
+- React Doctor covered all three changed components, zero errors and ten
+  warnings on complexity, keys, labels and fetching. No other browser
+  engine tested for the new controls. No migration. Revert client and
+  validator together. Older software falls back to endpoint colours and
+  can discard new settings on save. Back up designs before downgrading.
+
+## Portable design files in the Blocks panel — 2026-12-29
+
+Download all sections, a selected section, column, group or widget. Review
+a 600,000-byte versioned JSON file and choose insert or append. The existing
+read-only editor route checks origin, bounded request, current permission and
+exact export revision. The server resolves shared styles and rejects files
+that change under validation or sanitization. No local forms, feeds, code,
+protected slots or linked designs. No auto-publication. Duplicate anchors
+block insertion. Media URLs remain addresses. Files may contain private
+content. The destination kit supplies palette slots.
+
+- Five focused transfer tests, connected visual-studio PostgreSQL including
+  cross-destination read-only inspection, personal drafts, stale revisions,
+  unauthorized access, forged HTML, iframe and request limits, container
+  TypeScript and architecture passed. Independent review identified streaming
+  limits, embedded frames and anchor collisions, addressed before acceptance.
+- Authenticated Chromium on mobocom-app:3000 with page permission verified
+  all-sections, group and single widget downloads, malformed and oversized
+  files, review before insertion, group append and undo, insert at selection,
+  unique IDs, personal draft persistence and unchanged saved version.
+  At 1440 and 390 px the review controls had no overflow or scoped axe findings.
+  Local receipt var/studio-portable-browser.json. Temporary account and draft
+  removed. The test used one installation. Cross-host media migration and
+  a second independent installation are unverified.
+- React Doctor examined both changed components. Zero errors, five warnings
+  including complexity, async state and URL cleanup. The download URL is
+  revoked in a delayed finally callback. Runtime parity covered 6,406 tracked
+  files except runtime tsconfig. Revert the file UI and transfer handler
+  together to roll back. Inserted designs use ordinary builder sections.
+
+## Selective brand appearance files and concurrent edits — 2026-12-29
+
+In the global kit, download the current appearance, compare a versioned JSON
+file (16 KiB maximum) and select individual colors, typography and control
+styles for the preview. Saving is explicit. Shared style and query definitions
+stay local. The private PUT checks the loaded appearance inside the serializable
+write and returns 409 on a missing or stale baseline. Reload older tabs before
+saving. On conflict export unsaved changes before reloading the latest kit.
+
+- Two kit transfer tests, connected visual-studio PostgreSQL (including real
+  competing 200/409 updates, origin, permission, audit rollback and preserved
+  definitions), architecture and container TypeScript passed.
+- React Doctor examined two components with zero errors and six warnings in
+  kit-panel. Container parity covered 6,402 files except runtime tsconfig.
+- Authenticated Chromium at localhost:3000, 390 and 1440 px, exercised a real
+  download, file chooser, invalid file, selective preview without writes,
+  keyboard focus return and reload. Scoped axe found no violations. The
+  browser simulated 409 to avoid changing local branding. PostgreSQL exercised
+  the real handler. Receipts in var/studio-kit-browser.json and screenshots
+  are local. The test draft was removed. No cross-browser claim.
+
+Rollback by restoring an exported appearance or reverting client and handler
+together. No schema changes. No whole-site asset or query migration.
+
+## Mobile photo collections and nested navigation — 2026-12-29
+
+Filterable galleries now support column counts at gallery widths up to
+620 and 310 px and a fixed gap or the existing automatic spacing. Filter the
+collection directly in live preview. Enable thumbnails in the photo viewer,
+swipe within a category, zoom and scroll or navigate with the keyboard.
+The photo viewer only mounts images on opening and returns focus to the tile
+on close. Deck gestures ignore the viewer, including when swipe is off.
+
+- Three focused gallery and slide tests, connected PostgreSQL visual-studio,
+  TypeScript and architecture passed. React Doctor covered seven files with
+  zero errors and ten warnings including viewer complexity, labels and keys.
+- Authenticated Chromium on mobocom-app port 3000 verified live filtering,
+  navigation, private spacing edits, focus restoration, thumbnail selection,
+  RTL and LTR touch emulation, keyboard, vertical movement, zoom and opt-out.
+  At widths 980, 560 and 290 the custom gallery used 4/3/2 columns and
+  unchanged defaults used 4/2/1. Mobile dialog had no overflow or scoped
+  axe findings. Nested galleries with swipe on and off kept their outer
+  slide still, including during zoom. Swiping the outer slide advanced it.
+  Local receipts in var/studio-gallery-{browser,nested}.json. No physical
+  touch device test. Test fixtures removed. Runtime parity covered 6397
+  tracked files with the expected tsconfig exception.
+- No migration or new permissions. Turn off swipe and thumbnails or revert
+  the change to restore the earlier viewer. Original grid defaults remain.
+
+## Inspect rendered designs at the current viewport — 2026-12-29
+
+Choose Review design in live preview. Check block DOM counts, images,
+viewport overflow, image failures and missing alternatives, empty headings,
+multiple main headings and skipped levels. Jump to the inspector from a
+finding or one of the five largest blocks. The browser stores optional
+per-page advisory thresholds only when requested. Defaults of 1000 elements
+and 20 images are starting values. No page writes or publication gates.
+This does not measure loading time or give a complete accessibility audit.
+
+The scanner checks the same-origin frame, page, sample, stored revision,
+private version and editable IDs. It rejects mismatched snapshots while the
+preview refreshes. The authenticated preview carries the revision it rendered.
+No schema or permission changes. Revert these files to remove the feature.
+
+- TypeScript, architecture and connected PostgreSQL visual-studio passed,
+  including separate saved and private markers. React Doctor completed for
+  three files with zero errors and 11 warnings in the editor.
+- Signed-in Chromium on mobocom-app port 3000 reported the seeded heading
+  problems and failed image. Verified limit validation, localized digits,
+  persistence, reset, rejection of a stale marker, rescan and keyboard jump
+  with no iframe reload or design writes. At 390 and 1440 px the dialog had
+  zero horizontal overflow and no scoped axe findings. No page errors.
+  Local evidence in var/studio-review-browser.json and var/studio-review-{390,1440}.png.
 
 ## Recover nested groups and product data bindings — 2026-12-29
 

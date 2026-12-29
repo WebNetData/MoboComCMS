@@ -3,6 +3,7 @@ import type { BuilderColumn, BuilderSection, BuilderSectionStyle } from './build
 
 const styles = {
   background: ['bg', 'bgImage', 'tone'],
+  layers: ['layers'],
   spacing: ['gap', 'paddingY', 'valign'],
   width: ['width', 'widthPct'],
   mobile: ['stackM', 'reverseM'],
@@ -12,19 +13,34 @@ const sectionKeys = ['anchor', 'adv', 'display'] as const
 const columnKeys = ['width', 'layout', 'adv', 'display'] as const
 const containerKeys = ['name', 'layout', 'span', 'tone', 'inset', 'radius'] as const
 type Setting = { position: number; containerId?: string } & (
-  | { scope: 'section'; columnId?: never; key: keyof typeof styles | typeof sectionKeys[number] }
+  | { scope: 'section'; columnId?: never; key: keyof typeof styles | typeof sectionKeys[number] | 'topEdge' | 'bottomEdge' }
   | { scope: 'column'; columnId: string; key: typeof columnKeys[number] }
   | { scope: 'container'; columnId: string; containerId: string; columnPosition: number; name: string; key: typeof containerKeys[number] }
 )
 
 const different = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
 
+// JSONB and validation may return object keys in another order. Array order
+// still determines which layer paints in front and which stop comes first.
+function layerSnapshot(value: unknown) {
+  return JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]))
+    : item)
+}
+
 /** Match columns by ID, even if the author reordered or inserted siblings. */
 export function changedSettings(local: BuilderSection, remote: BuilderSection, position: number) {
   const changes: Setting[] = []
   for (const key of Object.keys(styles) as Array<keyof typeof styles>) {
-    if (styles[key].some(name => different(local.style[name], remote.style[name]))) {
+    if (styles[key].some(name => name === 'layers'
+      ? layerSnapshot(local.style.layers) !== layerSnapshot(remote.style.layers)
+      : different(local.style[name], remote.style[name]))) {
       changes.push({ scope: 'section', position, key })
+    }
+  }
+  for (const side of ['top', 'bottom'] as const) {
+    if (different(local.style.edges?.[side], remote.style.edges?.[side])) {
+      changes.push({ scope: 'section', position, key: side === 'top' ? 'topEdge' : 'bottomEdge' })
     }
   }
   for (const key of sectionKeys) {
@@ -72,6 +88,14 @@ export function applySetting(target: BuilderSection, source: BuilderSection, set
       if (!saved || !draft || saved.parentId !== draft.parentId) return false
       copy(draft, saved, setting.key)
     }
+  } else if (setting.key === 'topEdge' || setting.key === 'bottomEdge') {
+    const side = setting.key === 'topEdge' ? 'top' : 'bottom'
+    const edges = { ...target.style.edges }
+    const saved = source.style.edges?.[side]
+    if (saved) edges[side] = { ...saved }
+    else delete edges[side]
+    if (edges.top || edges.bottom) target.style.edges = edges
+    else delete target.style.edges
   } else if (setting.key === 'anchor' || setting.key === 'adv' || setting.key === 'display') {
     copy(target, source, setting.key)
   } else {

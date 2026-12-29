@@ -1,6 +1,66 @@
 /* Public renderer styles for the v2 page builder (logical properties only). */
 .br-doc{display:block}
 .br-section{position:relative;isolation:isolate}
+.br-section>.br-edge {
+  position:absolute;
+  inset-inline-start:0;
+  inline-size:100%;
+  block-size:var(--br-edge-height);
+  max-block-size:100%;
+  overflow:hidden;
+  pointer-events:none;
+}
+.br-edge-top { inset-block-start:0 }
+.br-edge-bottom { inset-block-end:0 }
+.br-section>.br-edge>g {
+  transform-box:view-box;
+  transform-origin:center;
+  transform:scaleX(var(--br-edge-width,1));
+}
+.br-section>.br-edge~.br-container,
+.br-section>.br-background~.br-container { position:relative }
+.br-section>.br-background {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  user-select:none;
+  border-radius:inherit;
+  inline-size:100%;
+  block-size:100%;
+  object-position:var(--br-position,center);
+  opacity:var(--br-layer-alpha);
+}
+.br-section>.br-pattern {
+  background-image:var(--br-tile);
+  background-size:var(--br-tile-size) auto;
+  background-position:var(--br-position);
+}
+.br-section>picture.br-background>img {
+  inline-size:100%;
+  block-size:100%;
+  object-fit:inherit;
+  object-position:inherit;
+  border-radius:inherit;
+  display:block;
+}
+@media(hover:hover) {
+  .br-section:hover>.br-background { opacity:var(--br-layer-hover) }
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .br-section>.br-background { transition:opacity .2s ease }
+}
+@media(max-width:767px) {
+  .br-section>.br-edge { block-size:var(--br-edge-phone) }
+  .br-section>.br-edge>g { transform:scaleX(var(--br-edge-phone-width,1)) }
+  .br-section>.br-background-wide { display:none }
+  .br-section>.br-pattern {
+    background-image:var(--br-tile-phone);
+    background-size:var(--br-tile-phone-size) auto;
+    background-position:var(--br-position-phone);
+  }
+  .br-section>.br-background { object-position:var(--br-position-phone,center) }
+}
+@media(min-width:768px) { .br-section>.br-background-phone { display:none } }
 .br-clock-scope { --br-guard-unsupported: view(); }
 @supports (timeline-scope: --br-test) and (view-timeline-name: --br-test) {
   .br-clock-scope { --br-guard-unsupported: initial; }
@@ -111,7 +171,7 @@
 /* theme builder chrome + built single layouts */
 .br-theme-header{position:relative;z-index:30}
 .br-theme-header.is-sticky{position:sticky;inset-block-start:0;backdrop-filter:blur(12px)}
-.br-theme-header .br-section,.br-theme-footer .br-section{isolation:auto}
+.br-theme-header .br-section:not(.br-layered),.br-theme-footer .br-section:not(.br-layered){isolation:auto}
 .br-site-chrome{inline-size:100%}
 .br-slot{min-inline-size:0}
 .journal-post-built{padding-block-end:3rem}

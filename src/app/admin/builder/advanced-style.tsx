@@ -1,12 +1,13 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { detachStyle, patchLinkedStyle, STARTER_STYLES } from '@/modules/site/domain/builder-linked-styles'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
 import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
+import GradientFields from './GradientFields'
 import MotionPath from './MotionPath'
 import MotionTiming, { type MotionContext } from './MotionTiming'
 import StickyFields from './StickyFields'
@@ -48,24 +49,62 @@ function BoxField({ label, value, min, max, onChange, L }: { label: string; valu
 }
 
 /** A colour: a hex code, or one of the global kit's colours (kept as `kit:cN`, so changing the kit changes it everywhere). */
-function Colour({ label, value, onChange, L }: { label: string; value: string | undefined; onChange: (next: string | undefined) => void; L: L }) {
+export function Colour({ label, value, onChange, L, clearable = true }: {
+  label: string; value: string | undefined; onChange: (next: string | undefined) => void; L: L; clearable?: boolean
+}) {
   const kit = useKit()
   const swatches = (kit?.colors || []).filter((entry) => entry.hex)
   const fromKit = value?.startsWith('kit:') ? swatches.find((entry) => `kit:${entry.id}` === value) : undefined
+  const error = useId()
+  const [edit, setEdit] = useState<{ base: string | undefined; text: string; invalid: boolean } | null>(null)
+  const current = edit?.base === value ? edit : null
+  if (edit && !current) setEdit(null)
+  const hex = value?.startsWith('#') ? value : ''
+  const picker = fromKit?.hex || hex.slice(0, 7) || '#ffffff'
+
+  function choose(next: string | undefined) {
+    setEdit(null)
+    onChange(next)
+  }
+
+  function commit() {
+    if (!current) return
+    const digits = current.text.trim().replace(/^#/, '')
+    if (!/^(?:[0-9a-f]{6}|[0-9a-f]{8})$/i.test(digits)) {
+      if (!digits && !hex) setEdit(null)
+      else setEdit({ ...current, invalid: true })
+      return
+    }
+    const next = '#' + digits.toLowerCase()
+    if (next === hex) setEdit(null)
+    else choose(next)
+  }
+
   return <div className="bld-field"><span>{label}</span>
     <div className="bld-color" dir="ltr">
-      <input type="color" aria-label={label} value={fromKit?.hex || (value && !value.startsWith('kit:') ? value : '#ffffff')} onChange={(event) => onChange(event.target.value)} />
-      <input aria-label={L('Colour code', 'کد رنگ')} className="input mono" dir="ltr" placeholder="#RRGGBB" value={fromKit ? '' : value || ''} onChange={(event) => onChange(/^#[0-9a-fA-F]{6}$/.test(event.target.value) ? event.target.value : value)} />
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(undefined)}>{L('Clear', 'حذف')}</button>
+      <input type="color" aria-label={label} data-style-colour-picker="" value={picker}
+        onChange={event => choose(event.currentTarget.value + hex.slice(7))} />
+      <input aria-label={L('Colour code · ', 'کد رنگ · ') + label} data-style-colour-code="" className="input mono"
+        dir="ltr" placeholder={fromKit?.hex || '#RRGGBB'} maxLength={16} value={current?.text ?? hex}
+        aria-invalid={current?.invalid || undefined} aria-describedby={current?.invalid ? error : undefined}
+        onChange={event => setEdit({ base: value, text: event.currentTarget.value, invalid: false })}
+        onBlur={commit} onKeyDown={event => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter') { event.preventDefault(); commit() }
+          if (event.key === 'Escape' && current) { event.preventDefault(); event.stopPropagation(); setEdit(null) }
+        }} />
+      {clearable && <button type="button" className="btn btn-ghost btn-sm" onClick={() => choose(undefined)}>{L('Clear', 'حذف')}</button>}
     </div>
+    {current?.invalid && <small id={error} role="status">{L('Enter 6 or 8 hexadecimal digits.', '۶ یا ۸ رقم هگزادسیمال وارد کنید.')}</small>}
     {swatches.length > 0 && <div className="bld-swatches" role="group" aria-label={L('Kit colours', 'رنگ‌های کیت')}>
-      {swatches.map((entry) => <button key={entry.id} type="button" className={value === `kit:${entry.id}` ? 'is-on' : ''} aria-pressed={value === `kit:${entry.id}`} style={{ background: entry.hex }} title={entry.name || entry.id} aria-label={L(`Kit colour ${entry.name || entry.id}`, `رنگ کیت ${entry.name || entry.id}`)} onClick={() => onChange(`kit:${entry.id}`)} />)}
+      {swatches.map((entry) => <button key={entry.id} type="button" className={value === `kit:${entry.id}` ? 'is-on' : ''} aria-pressed={value === `kit:${entry.id}`} style={{ background: entry.hex }} title={entry.name || entry.id} aria-label={L(`Kit colour ${entry.name || entry.id}`, `رنگ کیت ${entry.name || entry.id}`)} onClick={() => choose(`kit:${entry.id}`)} />)}
     </div>}
   </div>
 }
 
-export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext }: {
+export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext, clearBackground }: {
   value: AdvancedStyle | undefined
+  clearBackground?: () => void
   onChange: (next: AdvancedStyle | undefined, history?: boolean) => void
   L: L
   section?: boolean
@@ -138,10 +177,19 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       <h4>{L('Colours', 'رنگ‌ها')}</h4>
       <Colour label={L('Text colour', 'رنگ متن')} value={adv.color} onChange={(color) => patch({ color })} L={L} />
       <h4>{L('Background', 'پس‌زمینه')}</h4>
-      <Colour label={L('Colour', 'رنگ')} value={adv.bg} onChange={(bg) => patch(bg ? { bg } : { bg: undefined, bg2: undefined, bgAngle: undefined })} L={L} />
+      <Colour label={L('Colour', 'رنگ')} value={adv.bg}
+        onChange={bg => patch(bg ? { bg } : { bg: undefined, bg2: undefined, bgAngle: undefined, gradient: undefined })} L={L} />
       {adv.bg && <>
-        <Colour label={L('Second colour (gradient)', 'رنگ دوم (گرادیان)')} value={adv.bg2} onChange={(bg2) => patch({ bg2 })} L={L} />
-        {adv.bg2 && <label className="bld-field"><span>{L('Angle', 'زاویه')} · {adv.bgAngle ?? 135}°</span><input type="range" min={0} max={360} step={5} value={adv.bgAngle ?? 135} onChange={(event) => number('bgAngle', event.target.value)} /></label>}
+        <Colour label={L('Second colour (gradient)', 'رنگ دوم (گرادیان)')} value={adv.bg2}
+          onChange={bg2 => patch(bg2 ? { bg2 } : { bg2: undefined, bgAngle: undefined, gradient: undefined })} L={L} />
+        {clearBackground && <div className="bld-field" data-style-background-conflict="">
+          <p className="muted">{L('The section colour or image covers this background. Clear both to show it.', 'رنگ یا تصویر خود بخش این پس‌زمینه را می‌پوشاند. برای نمایش، رنگ و تصویر بخش را پاک کنید.')}</p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={clearBackground}>
+            {L('Clear section colour and image', 'پاک کردن رنگ و تصویر بخش')}
+          </button>
+        </div>}
+        {adv.bg2 && <GradientFields bg={adv.bg} bg2={adv.bg2} angle={adv.bgAngle} gradient={adv.gradient}
+          colors={kit?.colors} Colour={Colour} patch={patch} L={L} />}
       </>}
 
       <h4>{L('Border and corners', 'حاشیه و گوشه‌ها')}</h4>

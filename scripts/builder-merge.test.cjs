@@ -7,6 +7,44 @@ const section = text => sec([col([w('heading', { text, level: 'h2' })])])
 const block = design => design.sections[0].columns[0].widgets[0]
 const pick = (design, key) => ({ sectionId: design.sections[0].id, widgetId: block(design).id, key })
 
+test('recover background layers as one ordered group without changing base image, dividers or content', () => {
+  const local = doc([section('mine')]), remote = structuredClone(local)
+  const saved = remote.sections[0].style
+  const mine = local.sections[0].style
+  mine.bgImage = '/keep.webp'
+  mine.edges = { top: { shape: 'tilt', color: '#13579a', height: 60, mobile: 30, flip: false } }
+  const layer = { id: 'first', kind: 'solid', bg: 'kit:c2', blend: 'multiply', device: 'all', opacity: 28 }
+  saved.layers = [layer, { ...layer, id: 'second', bg: '#123456' }]
+  block(remote).props.text = 'other'
+  const choice = { sectionId: local.sections[0].id, scope: 'section', key: 'layers' }
+  assert.ok(draftMergeOptions(local, remote)[0].settings.some(row => row.key === 'layers'))
+  const applied = mergeBuilderDraft(local, remote, [choice])
+  assert.deepEqual(applied.sections[0].style, { ...mine, layers: saved.layers })
+  assert.equal(block(applied).props.text, 'mine')
+  assert.deepEqual(mergeBuilderDraft(applied, local, [choice]).sections[0].style, mine)
+  assert.equal(mine.layers, undefined)
+})
+
+test('recover either section divider without replacing a local background, the opposite edge or the content', () => {
+  const local = doc([section('mine')]), remote = structuredClone(local)
+  const top = { shape: 'wave', color: '#111111', height: 60, mobile: 30, flip: false }
+  const bottom = { ...top, shape: 'arch', mobile: 0 }
+  local.sections[0].style.edges = { bottom }
+  local.sections[0].style.bg = '#ff00ff'
+  remote.sections[0].style.edges = { top }
+  block(remote).props.text = 'remote'
+  assert.deepEqual(draftMergeOptions(local, remote)[0].settings.map(item => item.key), ['background', 'topEdge', 'bottomEdge'])
+  const choice = key => ({ sectionId: local.sections[0].id, scope: 'section', key })
+  const onlyTop = mergeBuilderDraft(local, remote, [choice('topEdge')])
+  assert.deepEqual(onlyTop.sections[0].style.edges, { top, bottom })
+  assert.equal(onlyTop.sections[0].style.bg, '#ff00ff')
+  assert.equal(block(onlyTop).props.text, 'mine')
+  assert.equal('edges' in mergeBuilderDraft(local, remote, [choice('bottomEdge')]).sections[0].style, false)
+  assert.deepEqual(mergeBuilderDraft(local, remote, [choice('topEdge'), choice('bottomEdge')]).sections[0].style.edges, { top })
+  assert.deepEqual(local.sections[0].style.edges, { bottom })
+  assert.equal(mergeBuilderDraft(local, remote, [choice('edges')]), null)
+})
+
 test('layout choices are independent of content, code and internal version markers', () => {
   const local = doc([section('mine')]), remote = structuredClone(local)
   local.layout = { header: 'none', footer: 'tpl-footer-abcd', postStyle: 'ps-news', designVersion: 1 }

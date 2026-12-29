@@ -1,0 +1,102 @@
+.builder-workspace .bld-review-dialog {
+  box-sizing: border-box;
+  inline-size: min(46rem, calc(100% - 1.5rem));
+  max-block-size: 95dvh;
+  min-inline-size: 0;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line, var(--border));
+  border-radius: var(--radius, .75rem);
+  background: var(--panel, var(--card));
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.bld-review-dialog[open] { display: flex; flex-direction: column; }
+.bld-review-dialog::backdrop { background: rgb(8 15 29 / .62); }
+body:has(.bld-review-dialog[open]) { overflow: hidden; }
+.bld-review-dialog .bld-review-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem .75rem;
+  padding: .65rem .85rem;
+  border-block-end: 1px solid var(--line, var(--border));
+}
+.bld-review-dialog :is(h2, h3, p) { margin: 0; }
+.bld-review-dialog .bld-review-body {
+  display: grid;
+  align-content: start;
+  gap: .8rem;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: .75rem .85rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bld-review-dialog .bld-review-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .4rem;
+  margin: 0;
+}
+.bld-review-metrics > div {
+  min-inline-size: 0;
+  padding: .4rem .55rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .4rem;
+}
+.bld-review-metrics dt { color: var(--muted); font-size: .75rem; }
+.bld-review-metrics dd {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.bld-review-dialog .bld-review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bld-review-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .65rem;
+  padding-block: .35rem;
+}
+.bld-review-list > li + li { border-block-start: 1px solid var(--line, var(--border)); }
+.bld-review-list > li > :not(button, a) { min-inline-size: 0; }
+.bld-review-dialog .bld-review-limits {
+  display: grid;
+  gap: .45rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .5rem;
+}
+.bld-review-limits legend { padding-inline: .2rem; font-weight: 600; }
+.bld-review-limits .bld-review-limit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .4rem;
+  min-inline-size: 0;
+}
+.bld-review-limits label { display: grid; gap: .25rem; min-inline-size: 0; margin: 0; }
+.bld-review-limits input { inline-size: 100%; min-inline-size: 0; }
+.bld-review-dialog .bld-review-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.bld-review-dialog :is(button, a) { max-inline-size: 100%; white-space: normal; }
+.bld-review-dialog :is(button, input, select, a):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+.bld-review-dialog :is(.bld-review-warning, [data-review-warning], [role="alert"]) {
+  color: var(--sds-color-text-warning-default, var(--text));
+}
+@media (pointer: coarse) {
+  .bld-review-dialog :is(button, input, select, a.btn) { min-block-size: 44px; }
+}

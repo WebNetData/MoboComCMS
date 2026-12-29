@@ -13,6 +13,8 @@ import {
 import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
+import PreviewReview from './PreviewReview'
+import { reviewPreview } from './preview-review-data'
 import PreviewSampleFields from './PreviewSampleFields'
 import { validSpecKey } from '@/modules/site/domain/builder-surfaces'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
@@ -27,6 +29,7 @@ import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
+import { AiLauncherSlot } from '@/components/admin/ai/PageContext'
 import { workspaceInstruction } from '@/modules/ai/domain/workspace'
 import { useBuilderLivePreview } from './use-live-preview'
 import './studio.css'
@@ -557,6 +560,27 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
   }
 
+  function reviewFrame() {
+    const current = docRef.current
+    if (!current || refreshPending.current || !revision || live.state !== 'ready'
+      || busy || uploading || conflict || tabConflict || (dirty && !live.comparisonVersion)) return null
+    return reviewPreview(iframeRef.current, current, { pageId, sample, revision, version: dirty ? live.comparisonVersion : '' })
+  }
+
+  function inspectReviewedWidget(widgetId: string) {
+    const current = docRef.current
+    const target = current && locateWidget(current, widgetId)
+    if (!target || !reviewFrame()?.widgets.has(widgetId)) return false
+    if (bulk.active) bulk.setActive(false)
+    setSel({ kind: 'widget', ...target })
+    togglePanel('right', true)
+    requestAnimationFrame(() => {
+      const title = document.querySelector<HTMLElement>('.builder-inspector h2')
+      if (title) { title.tabIndex = -1; title.focus() }
+    })
+    return true
+  }
+
   const findLayer = useCallback(() => {
     if (docRef.current?.mode !== 'builder') return
     const narrow = window.matchMedia('(max-width: 900px)').matches
@@ -568,7 +592,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
-      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog]')) return
+      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog]')) return
       if (!isTyping(event.target)) {
         const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
@@ -710,6 +734,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         </p>
       </div>
       <div className="builder-head-actions"><span className={`bld-sync is-${live.state}`} role="status">{tabConflict ? L('Previewing the saved version', 'نمایش نسخهٔ ذخیره‌شده') : conflict && !revision ? L('Review the draft before previewing it.', 'برای پیش‌نمایش، نسخه را انتخاب کنید.') : live.state === 'syncing' ? 'همگام‌سازی پیش‌نمایش…' : live.state === 'error' ? 'پیش‌نمایش همگام نیست' : 'پیش‌نمایش همگام است'}</span>
+        <AiLauncherSlot />
         <button type="button" className="btn btn-ghost" aria-pressed={showAi} onClick={() => setShowAi(value => !value)}>دستیار طراحی</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || uploading || !!conflict || !dirty}>
           {busy ? L('Saving…', 'در حال ذخیره…') : uploading ? L('Uploading…', 'در حال بارگذاری…') : dirty ? meta?.status === 'DRAFT' ? L('Save draft', 'ذخیره پیش‌نویس') : L('Save', 'ذخیره') : L('Saved ✓', 'ذخیره شد ✓')}
         </button><details className="bld-tool-menu" ref={toolMenu}><summary>ابزارها و تنظیمات</summary><div className="bld-tool-content">
@@ -864,6 +889,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         onClick={() => setDevice(entry)}
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
+                    <PreviewReview pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
                     <PreviewComparison pageId={pageId} sample={sample} width={previewWidth} L={L}
                       revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}

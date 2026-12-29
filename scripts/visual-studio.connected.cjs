@@ -373,6 +373,8 @@ async function verifyLinkedStyles(owner,editor) {
     const created=await patch(sample)
     assert.equal(created.status,200)
     const {id,version,values}=created.body.style
+    const {kitAppearance}=load('src/modules/site/domain/builder-kit-transfer')
+    const originalAppearance=kitAppearance(created.body.kit)
     historyType='builder-style:'+id
     const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
     const feed={kind:'query',action:'create',type:'posts',name:stamp,
@@ -429,7 +431,29 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
     const winner=results.find(r=>r.status===200).body.style
     assert.equal(winner.version,2)
-    const palette=await call(kit.PUT,'PUT',path,{kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
+    const base=kitAppearance((await call(kit.GET,'GET',path)).body.kit)
+    assert.deepEqual(base,originalAppearance,'linked style and query edits keep the appearance baseline valid')
+    const changeKit=(radius,expectedAppearance=JSON.stringify(base),origin=true)=>
+      call(kit.PUT,'PUT',path,{kit:{...base,radius},expectedAppearance},origin)
+    viewer=editor
+    assert.equal((await changeKit('soft')).status,403)
+    viewer=owner
+    assert.equal((await changeKit('soft',JSON.stringify(base),false)).status,403)
+    const radii=['round','soft','pill'].filter(value=>value!==base.radius).slice(0,2)
+    assert.equal((await call(kit.PUT,'PUT',path,{kit:{radius:radii[0]}})).status,409)
+    fault=true
+    try { await assert.rejects(changeKit(radii[0]),/owned audit outage/) } finally { fault=false }
+    assert.deepEqual(kitAppearance((await call(kit.GET,'GET',path)).body.kit),base)
+    const concurrent=await Promise.all(radii.map(value=>changeKit(value)))
+    assert.deepEqual(concurrent.map(item=>item.status).sort(),[200,409])
+    const accepted=concurrent.find(item=>item.status===200).body.kit
+    assert.equal((await changeKit(base.radius)).status,409)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit,accepted)
+    assert.deepEqual(accepted.queries.find(q=>q.id===query.id),restoredQuery)
+    assert.deepEqual(accepted.styles.find(s=>s.id===id),winner)
+    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(accepted)),
+      kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
+    assert.equal(palette.status,200)
     assert.deepEqual(palette.body.kit.queries.find(q=>q.id===query.id),restoredQuery)
     assert.deepEqual((await revisionsOfQuery()).body.history.map(row=>row.version),[4,3,2,1])
     assert.deepEqual((await revisionsOfQuery('&revision=1')).body.query,query)
@@ -569,17 +593,27 @@ async function main(){
   await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]
+  d1.sections[0].style.edges={top:{shape:'wave',color:'kit:c3',height:80,mobile:22,flip:true,width:177,mobileWidth:218},bottom:{shape:'arch',color:'#ffeeaa',height:64,mobile:0,flip:false}}
+  d1.sections[0].style.layers=[
+    {id:'wash',kind:'solid',bg:'kit:c2',device:'wide',opacity:30,hover:50,blend:'screen'},
+    {id:'pattern',kind:'image',src:'/images/nova/forum.webp',pattern:{repeat:'repeat-x',width:160,phoneWidth:96},x:30,y:80,device:'all',opacity:70,blend:'overlay',fit:'contain'},
+    {id:'picture',kind:'image',src:'/images/network-earth.webp',phone:{x:90,y:45,src:'/images/nova/ridge.webp'},x:70,y:50,device:'all',opacity:100,blend:'normal',fit:'cover'},
+  ]
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].props.textSource='director'
   nested.widgets[0].display={entry:{field:'director',test:'present'}}
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
+  nested.adv={bg:'#112233',bg2:'kit:c2',bgAngle:26,gradient:{kind:'conic',x:75,y:35,stops:[{at:40,color:'kit:c3'},{at:80,color:'#33445588'}]}}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
   const withMap=structuredClone(d1)
-  withMap.sections[0].columns[0].widgets.push(map)
+  const gallery = domain.createWidget('filter-gallery')
+  gallery.props = {columns:'4',compact:'3',narrow:'2',galleryGap:'0',swipe:'off',thumbnails:'on',
+    shape:'square',items:JSON.stringify([{src:'/images/network-earth.webp',alt:'Earth'}])}
+  withMap.sections[0].columns[0].widgets.push(map,gallery)
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:withMap,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
@@ -589,9 +623,11 @@ async function main(){
   assert.equal(stored.widgets[0].containerId,'inner')
   assert.equal(stored.widgets[0].props.textSource,'director')
   assert.deepEqual(stored.widgets[0].display,nested.widgets[0].display)
+  assert.deepEqual(stored.adv,nested.adv)
   assert.equal(stored.widgets[0].props.text,'first')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)
+  assert.deepEqual(stored.widgets[2].props,gallery.props)
   assert.equal(stored.containers[1].parentId,'outer')
   viewer=editor
   const injected=structuredClone(d1)
@@ -636,8 +672,18 @@ async function main(){
   const blank=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:domain.emptyDoc(),draftVersion:''})
   assert.equal(blank.status,200)
   assert.equal((await read()).draft.doc.sections.length,0,'intentionally empty design is a draft')
-  assert.equal((await preview.resolvePreviewDoc(pageId,editor.id)).sections.length,0)
+  const privatePreview=await preview.resolvePreviewSnapshot(pageId,editor.id)
+  assert.equal(privatePreview.doc.sections.length,0)
+  assert.equal(privatePreview.version,blank.body.version)
+  const publicPreview=await preview.resolvePreviewSnapshot(pageId,editor.id,true)
+  assert.equal(publicPreview.revision,before.revision)
+  assert.equal(publicPreview.version,'')
   assert.equal((await preview.resolvePreviewDoc(pageId,owner.id)).sections[0].columns[0].widgets[0].props.text,'newer draft')
+  const badLayer=structuredClone(d1)
+  badLayer.sections[0].style.layers[0].blend='invalid'
+  assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:badLayer,draftVersion:blank.body.version})).status,400)
+  assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:badLayer,expectedRevision:before.revision})).status,400)
+  assert.equal((await read()).revision,before.revision)
   const update=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d1,draftVersion:blank.body.version})
   assert.equal(update.status,200)
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+blank.body.version)).status,409)
@@ -691,12 +737,45 @@ async function main(){
   const copy=(source,version,selection)=>call(transfer,'POST',path,{action:'copy',pageId:source,version,selection})
   const paste=(target,reference)=>call(transfer,'POST',path,{action:'paste',pageId:target,reference})
   const source=await read(), selection={kind:'section',id:source.doc.sections[0].id}
+  const download=(version,selected=selection,origin=true)=>call(transfer,'POST',path,{action:'export',pageId,version,selection:selected},origin)
+  const inspect=(file,target=pageId)=>call(transfer,'POST',path,{action:'import',pageId:target,file:JSON.stringify(file)})
+  assert.equal((await download(source.revision,selection,false)).status,403)
+  assert.equal((await call(transfer,'POST',path,{action:'import',pageId,file:'',padding:'x'.repeat(1201025)})).status,413)
+  assert.equal((await download('obsolete')).status,409)
+  const exported=await download(source.revision)
+  assert.equal(exported.status,200)
+  const file=exported.body
+  assert.deepEqual(file.sections[0].style.edges,d1.sections[0].style.edges)
+  assert.deepEqual(file.sections[0].style.layers,d1.sections[0].style.layers)
+  const badStack=structuredClone(file)
+  badStack.sections[0].style.layers[1].src='javascript:alert(1)'
+  assert.equal((await inspect(badStack)).status,422)
+  assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])
+  const imported=await inspect(file,'home')
+  assert.equal(imported.status,200)
+  assert.deepEqual(imported.body.fragment.sections,file.sections)
+  assert.equal(imported.body.fragment.code.js,'')
+  const forged=structuredClone(file)
+  forged.sections[0].columns[0].widgets[0].type='unknown'
+  const unsafe=structuredClone(file)
+  unsafe.sections[0].columns[0].widgets[0]=domain.createWidget('text')
+  unsafe.sections[0].columns[0].widgets[0].props.html='<script>void 0</script>'
+  const embed=structuredClone(unsafe)
+  embed.sections[0].columns[0].widgets[0].props.html='<iframe src="https://example.invalid/"></iframe>'
+  assert.equal((await inspect(embed)).status,422)
+  for (const invalid of [forged,unsafe,{...file,version:2},{...file,code:{}},{...file,kind:'widget'},{...file,pad:'آ'.repeat(300000)}]) {
+    assert.equal((await inspect(invalid)).status,422)
+  }
+  assert.equal((await read()).revision,source.revision)
+  assert.equal((await read()).draft,null)
   const link=await copy(pageId,source.revision,selection)
   assert.equal(link.status,200);assert.deepEqual(Object.keys(link.body),['reference'])
   assert.deepEqual(Object.keys(link.body.reference).sort(),['selection','sourceId','tag'])
   assert.equal((await paste('home',link.body.reference)).status,200)
   viewer=editor
   assert.equal((await paste('home',link.body.reference)).status,403)
+  assert.equal((await inspect(file,'home')).status,403)
+  assert.equal((await inspect(file)).status,200)
   assert.equal((await paste(pageId,link.body.reference)).status,409,'references are account-specific')
   assert.equal((await paste(pageId,{...link.body.reference,sourceId:'blog'})).status,403)
   const personal=await copy(pageId,source.revision,selection)
@@ -709,6 +788,9 @@ async function main(){
   const draftCopy=await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:d2,draftVersion:'',baseRevision:source.revision})
   const unsaved=await copy(pageId,draftCopy.body.version,{kind:'widget',id:d2.sections[0].columns[0].widgets[0].id})
   assert.equal(unsaved.status,200)
+  const personalFile=await download(draftCopy.body.version,{kind:'widget',id:d2.sections[0].columns[0].widgets[0].id})
+  assert.equal(personalFile.status,200)
+  assert.equal(personalFile.body.sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await paste(pageId,unsaved.body.reference)).body.fragment.sections[0].columns[0].widgets[0].props.text,'second')
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+draftCopy.body.version)).status,200)
   assert.equal((await paste(pageId,unsaved.body.reference)).status,409,'missing draft does not return stale content')
@@ -718,6 +800,7 @@ async function main(){
   for (const blocked of [guarded,injected]) {
     const version=await builder.saveBuilderDraft(pageId,blocked,owner.id,source.revision)
     assert.equal((await copy(pageId,version,{kind:'design',id:''})).status,422)
+    assert.equal((await download(version,{kind:'design',id:''})).status,422)
   }
   const referenceDoc=structuredClone(d2)
   const panel=domain.createWidget('panel')

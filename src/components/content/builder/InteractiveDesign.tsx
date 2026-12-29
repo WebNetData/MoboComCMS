@@ -2,47 +2,65 @@
 
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import SiteImage from '@/components/media/SiteImage'
+import PhotoViewer, { type GalleryPhoto } from './PhotoViewer'
 import './interactive-design.css'
 
-type Photo = { src: string; alt: string; title: string; group: string }
+type CollectionProps = {
+  photos: GalleryPhoto[]
+  columns: number
+  shape: string
+  fa: boolean
+  compact?: number
+  narrow?: number
+  gap?: number
+  thumbnails?: boolean
+  swipe?: boolean
+}
 
-export function PhotoCollection({ photos, columns, shape, fa }: { photos: Photo[]; columns: number; shape: string; fa: boolean }) {
+export function PhotoCollection({
+  photos, columns, shape, fa, compact, narrow, gap, thumbnails = false, swipe = true,
+}: CollectionProps) {
   const [group, setGroup] = useState('')
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState<number | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
   const groups = Array.from(new Set(photos.map(item => item.group).filter(Boolean)))
   const selected = groups.includes(group) ? group : ''
   const shown = selected ? photos.filter(photo => photo.group === selected) : photos
-  const current = shown[index] ?? shown[0]
-  const move = (offset: number) => setIndex(position => (position + offset + shown.length) % shown.length)
-  const close = fa ? 'بستن تصویر' : 'Close photo'
+  const style = {
+    '--bri-cols': columns,
+    '--bri-cols-compact': compact,
+    '--bri-cols-narrow': narrow,
+    '--bri-gap': gap === undefined ? undefined : gap + 'px',
+  } as CSSProperties
+
+  function openPhoto(position: number, button: HTMLButtonElement) {
+    trigger.current = button
+    setIndex(position)
+    dialog.current?.showModal()
+  }
+
+  function closeViewer() {
+    setIndex(null)
+    trigger.current?.focus({ preventScroll: true })
+    trigger.current = null
+  }
+
   return <div className="bri-collection">
     {groups.length > 0 && <div className="bri-choice" role="group" aria-label={fa ? 'فیلتر تصاویر' : 'Filter photos'}>
-      {['', ...groups].map(value => <button type="button" key={value} aria-pressed={value === selected} onClick={() => { setGroup(value); setIndex(0) }}>{value || (fa ? 'همه' : 'All')}</button>)}
+      {['', ...groups].map(value => <button type="button" key={value} aria-pressed={value === selected}
+        onClick={() => setGroup(value)}>{value || (fa ? 'همه' : 'All')}</button>)}
     </div>}
-    <div className="bri-grid" data-shape={shape} style={{ '--bri-cols': columns } as CSSProperties}>
-      {shown.map((photo, i) => <button key={photo.src + i} type="button" className="bri-photo" aria-haspopup="dialog"
-        aria-label={photo.title || photo.alt || (fa ? 'نمایش تصویر ' : 'View photo ') + (i + 1)}
-        onClick={() => { setIndex(i); dialog.current?.showModal() }}>
+    <div className="bri-grid" data-shape={shape} style={style}>
+      {shown.map((photo, i) => <button key={photo.src + i} type="button" className="bri-photo" data-gallery-photo={i}
+        aria-haspopup="dialog" aria-label={photo.title || photo.alt || (fa ? 'نمایش تصویر ' : 'View photo ') + (i + 1)}
+        onClick={event => openPhoto(i, event.currentTarget)}>
         <SiteImage source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
         {photo.title && <span>{photo.title}</span>}
       </button>)}
     </div>
-    {current && <dialog ref={dialog} className="bri-dialog bri-lightbox" aria-label={fa ? 'نمایش تصویر' : 'Photo viewer'}
-      onKeyDown={event => {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-          event.preventDefault()
-          move((event.key === 'ArrowLeft') === fa ? 1 : -1)
-        }
-      }}>
-      <button className="bri-close" type="button" aria-label={close} onClick={() => dialog.current?.close()}>×</button>
-      <SiteImage source={current.src} requestWidth={1600} alt={current.alt} loading="lazy" decoding="async" />
-      <div className="bri-caption">
-        {shown.length > 1 && <button className="btn btn-ghost" type="button" onClick={() => move(-1)}>{fa ? 'قبلی' : 'Previous'}</button>}
-        <span aria-live="polite">{current.title || current.alt} <bdi>{index + 1} / {shown.length}</bdi></span>
-        {shown.length > 1 && <button className="btn btn-ghost" type="button" onClick={() => move(1)}>{fa ? 'بعدی' : 'Next'}</button>}
-      </div>
-    </dialog>}
+    <PhotoViewer dialog={dialog} photos={shown} index={index} onSelect={setIndex} onClose={closeViewer}
+      fa={fa} thumbnails={thumbnails} swipe={swipe} />
   </div>
 }
 

@@ -8,6 +8,7 @@ export type Box = { t: number; r: number; b: number; l: number }
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
 import { KIT_REF, colorValue } from './builder-color'
+import { gradientCss, readGradient, type Gradient } from './builder-gradient'
 import { readMotionPath, type MotionPathSpec } from './builder-motion-path'
 import { animationCss, readTiming, disabledDevices, onMotionDevices, type MotionTiming } from './builder-motion'
 
@@ -31,7 +32,7 @@ export const LINKED_STYLE_ID = /^(?:ls_[a-f0-9]{24}|preset_(?:card|title|panel))
 
 // Each group is one override. A solid local fill must also replace an inherited gradient.
 export const SHARED_GROUPS = [
-  ['bg', 'bg2', 'bgAngle'], ['color'], ['borderWidth', 'borderStyle', 'borderColor'],
+  ['bg', 'bg2', 'bgAngle', 'gradient'], ['color'], ['borderWidth', 'borderStyle', 'borderColor'],
   ['radius'], ['shadow'], ['padding'], ['paddingT'], ['paddingM'],
   ['fontSize'], ['fontSizeT'], ['fontSizeM'], ['fontWeight'], ['letterSpacing'], ['lineHeight'],
 ] as const
@@ -49,6 +50,7 @@ export type AdvancedStyle = {
   fontSize?: number; fontSizeM?: number; fontWeight?: typeof FONT_WEIGHTS[number]; lineHeight?: number; letterSpacing?: number
   /** Background colour; with a second colour it becomes a gradient at `bgAngle` degrees. */
   bg?: string; bg2?: string; bgAngle?: number
+  gradient?: Gradient
   /** Text colour. Every colour here is a hex code or a kit colour (`kit:c1` … `kit:c8`). */
   color?: string
   borderWidth?: number; borderStyle?: typeof BORDER_STYLES[number]; borderColor?: string
@@ -125,7 +127,12 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('fontWeight', pick(typeof raw.fontWeight === 'string' ? Number(raw.fontWeight) : raw.fontWeight, FONT_WEIGHTS))
   set('lineHeight', int(raw.lineHeight, 80, 400)); set('letterSpacing', int(raw.letterSpacing, -50, 200), 0)
   set('color', hex(raw.color))
-  set('bg', hex(raw.bg)); if (out.bg) { set('bg2', hex(raw.bg2)); if (out.bg2) set('bgAngle', int(raw.bgAngle, 0, 360) ?? 135) }
+  set('bg', hex(raw.bg))
+  if (out.bg) set('bg2', hex(raw.bg2))
+  if (out.bg2) {
+    set('bgAngle', int(raw.bgAngle, 0, 360) ?? 135)
+    set('gradient', readGradient(raw.gradient))
+  }
   const width = int(raw.borderWidth, 0, 20)
   if (width) { out.borderWidth = width; out.borderStyle = pick(raw.borderStyle, BORDER_STYLES) ?? 'solid'; out.borderColor = hex(raw.borderColor) ?? '#888888' }
   set('radius', box(raw.radius, 0, 300))
@@ -221,7 +228,10 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   const sel = `.${name}`, base: string[] = [], text: string[] = [], phone: string[] = [], phoneText: string[] = [], tablet: string[] = [], tabletText: string[] = []
   if (adv.margin) base.push(sides('margin', adv.margin))
   if (adv.padding) base.push(sides('padding', adv.padding))
-  if (adv.bg) base.push(adv.bg2 ? `background: linear-gradient(${adv.bgAngle ?? 135}deg, ${colorValue(adv.bg)}, ${colorValue(adv.bg2)});` : `background: ${colorValue(adv.bg)};`)
+  if (adv.bg) {
+    const fill = adv.bg2 ? gradientCss(adv.bg, adv.bg2, adv.bgAngle ?? 135, adv.gradient) : colorValue(adv.bg)
+    base.push('background: ' + fill + ';')
+  }
   if (adv.borderWidth) base.push(`border: ${adv.borderWidth}px ${adv.borderStyle} ${colorValue(adv.borderColor || '#888888')};`)
   if (adv.color) text.push(`color: ${colorValue(adv.color)};`)
   if (adv.radius) base.push(`border-start-start-radius: ${adv.radius.t}px; border-start-end-radius: ${adv.radius.r}px; border-end-end-radius: ${adv.radius.b}px; border-end-start-radius: ${adv.radius.l}px; overflow: clip;`)

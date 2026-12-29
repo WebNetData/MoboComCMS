@@ -6,7 +6,7 @@ import { parsePermissions, hasPermission } from '@/modules/identity/rbac'
 import { revisionSnapshot, RevisionError } from '@/modules/content/server/revisions'
 import {
   BUILDER_PAGE_ID, builderHistoryType, builderVersionDoc, docUsesScripts,
-  getBuilderDoc, getBuilderDraft, readBuilderState, permFor,
+  getBuilderDraft, readBuilderState, permFor,
 } from '@/modules/site/server/builder'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { templateTypeOf, type ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -41,11 +41,18 @@ export async function canPreviewBuilder(pageId: string, userId: number): Promise
 }
 
 /** Draft wins over the stored document so the iframe mirrors unsaved edits. */
+export async function resolvePreviewSnapshot(pageId: string, editorId: number, savedOnly = false) {
+  if (!savedOnly) {
+    const draft = await getBuilderDraft(pageId, editorId)
+    if (draft.present && !draft.legacy) {
+      return { doc: draft.doc, revision: draft.baseRevision ?? '', version: draft.version ?? '' }
+    }
+  }
+  return { ...await readBuilderState(pageId), version: '' }
+}
+
 export async function resolvePreviewDoc(pageId: string, editorId: number, savedOnly = false): Promise<BuilderDoc | null> {
-  if (savedOnly) return getBuilderDoc(pageId)
-  const draft = await getBuilderDraft(pageId, editorId)
-  if (draft.present && !draft.legacy) return draft.doc
-  return getBuilderDoc(pageId)
+  return (await resolvePreviewSnapshot(pageId, editorId, savedOnly)).doc
 }
 
 /** A comparison is tied to both snapshots. Never fall back to another editor's

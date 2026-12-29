@@ -33,6 +33,12 @@ until a published design works under its owning module's real rules.
   and [element transfer](https://elementor.com/help/how-do-i-copy-elements-from-one-site-to-another/)
   inform separate scenarios for keyboard reordering, same-installation reuse
   and portable designs across different installations.
+- [Elementor background and divider controls](https://elementor.com/help/inner-section-widget/)
+  cover overlay blending, hover states and divider sizing. Check shape width
+  separately from height, direction and edge placement.
+- [The Plus Addons Row Background](https://theplusaddons.com/docs/create-an-elementor-background-overlay/)
+  separates layer composition from overlay colour, gradient, texture and
+  transparency. Test readability and interaction over the rendered layers.
 - [Essential Addons](https://essential-addons.com/) includes interactive images,
   filterable galleries, navigation, comparison, forms and marketing widgets.
 - [JetEngine](https://crocoblock.com/plugins/jetengine/) covers data relationships,
@@ -48,17 +54,18 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
-| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison and individual list rows. |
+| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. | Video backgrounds, slideshows, masks and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. | Collaborative review, annotations, accessibility and performance budgets per page, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
+| Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
 
@@ -160,6 +167,27 @@ private playlist manager.
 7. The missing page preview shows the real recovery links without setting
    the public missing-page marker. The visitor route keeps its 404.
 
+## Transfer a brand appearance
+
+Open Global kit with the site settings permission. Download a JSON file of
+the current preview, including unsaved choices. It contains up to eight
+named colour slots, heading and body fonts, heading weight and scale,
+corner shape and button treatment. Queries, linked styles, uploaded assets,
+site identifiers and executable code stay outside this format.
+
+Open the file in another kit and compare individual slots and settings.
+Start with no changes selected. Choosing a missing source slot removes that
+slot from the preview. Applying the selection updates the preview only.
+Review affected brand colours, then explicitly save to update built pages.
+Download the original appearance first to keep a rollback file. If another
+manager saved a different appearance, export your edits, reload and choose
+again. Unrelated linked style and query changes do not cause a conflict.
+
+The private kit PUT expects the normalized original appearance in
+`expectedAppearance`. Older open editors must reload before saving.
+Missing or changed baselines return 409. The check runs inside the existing
+serializable setting update. The same authorization and audit apply.
+
 ## Linked styles and shared appearance history
 
 The inspector links sections, columns and widgets to one of three starter
@@ -222,6 +250,19 @@ appearance until the editor chooses which fields to reset.
    Public rendering also checks visibility and limits repeated content.
    Items in closed panels can still load data. Visibility is not access control.
 
+## Design a responsive photo gallery
+
+Use Filterable gallery for a set of up to 48 images. Choose a default column
+count, then set independent counts for containers up to 620 and 310 CSS
+pixels wide. Use automatic spacing or choose a fixed gap, including zero.
+The original defaults keep two columns and one column in narrow spaces.
+Filter the collection in live preview. Open a photo and use the arrow keys
+or swipe across the image to navigate within that group. Direction follows
+the gallery. Optional thumbnails select an image directly. Zoom allows
+scrolling across the enlarged image without changing photos by touch.
+Close with Escape to return to the tile that opened the viewer. Verify
+the controls in a narrow column as well as a narrow viewport.
+
 ## Image point placement
 
 1. Insert **Image hotspots** and choose a picture. The selected point appears
@@ -262,6 +303,74 @@ appearance until the editor chooses which fields to reset.
 4. Save and reopen. The numbered caption remains the default. Changing
    modes preserves valid labels and icons while only the displayed label
    contributes to extracted text. No raw HTML or remote icon source is used.
+
+## Stack backgrounds behind a section
+
+Choose **لایه‌های پس‌زمینه** in the section inspector. Add up to four colours,
+gradients or pictures. A new layer goes in front of the others. Choose its
+row to move, duplicate or delete it. The section's original fill and image
+stay underneath. The first row sits closest to the text. Dividers appear
+between the backgrounds and the content.
+
+For a photograph with dark text, add the picture first, then a light colour.
+Keep normal blending and raise opacity until the text is legible. Check the
+actual result at both widths and on hover. Do not rely on hover to reveal
+important content. The opacity transition follows reduced-motion preferences.
+
+Use the media picker, a site path or an HTTPS image address. Cover crops
+the picture to fill the area. Contain fits the whole image. Position is
+measured from the left and top, including in RTL. Click the subject on the
+photo or use the two sliders. Enter on the photo resets it to the centre.
+The crop depends on the section's dimensions. Review it in the actual layout.
+Enable **تصویر و موقعیت مستقل در موبایل** to use separate coordinates and an
+optional replacement image below 768 CSS pixels. Leaving its address blank
+uses the primary image. Turning the option off removes both overrides.
+Visibility can be limited to one size range or
+turned off without losing the layer. Visibility is presentational. Keep
+private data out of the design. A transferred file references the original
+media, so check paths and licences at the destination.
+
+Choose **تکرار تصویر** for a texture. Fill both axes, display one horizontal
+row or use a single vertical column. Tile widths run from 8 to 1024 CSS
+pixels. Height follows the image proportions. The phone width follows the
+main value until you choose a separate one. Turning off the separate width
+restores that link. The position controls align the pattern. A single row
+or column can leave part of the base visible. Switching to Cover or Contain
+removes the pattern settings. Undo brings them back.
+
+During draft recovery choose the complete ordered background list as a unit.
+The base fill and the two dividers remain separate choices.
+
+## Shape dividers
+
+Select a section and expand **جداکننده‌های شکل‌دار**. Choose a wave, rolling
+curve, arch, slope, peaks or steps at the top or bottom. Set the colour or a
+kit reference, mirror the shape, and set the heights for desktop and phone.
+Each width runs from 100% to 300%. Increasing it crops the sides symmetrically
+and keeps the centre in view. Both widths default to 100%.
+The phone value applies below 768 CSS pixels. The two edges are independent.
+Copying to the opposite edge replaces its settings. Undo reverses that change.
+
+Set a height to zero to hide an edge at one width, or remove the shape
+entirely. A divider is decorative and occupies no layout space. Increase the
+section padding when a tall shape competes with the text. The stored document
+contains validated choices. It cannot supply markup, path data or scripts.
+
+## Design a gradient
+
+In Advanced, select Desktop and set both background colours. Open the
+gradient controls to choose linear, radial or conic. Adjust the angle for
+linear and conic fills and the centre from the physical top and left for
+radial and conic. If the section has a separate base colour or cover image,
+clear those settings explicitly to reveal the advanced fill.
+
+Add up to four intermediate colours. Each appears halfway across the largest
+gap. Move its position with the arrow keys, pick a kit swatch or type a
+six- or eight-digit hex value. Enter or leaving the field commits a valid
+value. Escape cancels editing. Reverse swaps endpoints and mirrors every stop.
+Reset keeps the endpoints and gradient type. Clearing the second endpoint
+returns to a solid colour. A local override replaces the entire linked fill.
+Existing two-colour gradients retain their original angle and CSS.
 
 ## Sticky edges by device
 
@@ -457,6 +566,23 @@ Restore archived queries to the active list before choosing a version.
 If another manager edits the query first, review the refreshed settings
 before retrying.
 
+## Review a rendered design
+
+1. In live preview, select a width and choose Review design. Wait for the
+   matching saved or private draft version. Scan again after changing the
+   sample, resizing or loading content. This action does not save the design.
+2. Inspect DOM element and image counts in editable block subtrees. Counts
+   include hidden and nested markup in these blocks. Overflow is measured
+   across the preview viewport. Image checks distinguish a missing alt
+   attribute from an intentional empty alternative. A failed image may
+   reflect a local network or preview restriction. Check visible headings
+   for missing names, jumps in level or multiple h1 elements.
+3. Use the block number to open its settings. The five largest blocks are
+   ranked by element count. Set advisory limits in this browser for the
+   current page or restore 1000 elements and 20 images. These are editable
+   starting values. The review does not measure load time, network transfer
+   or complete accessibility compliance and cannot block publication.
+
 ## Test a specific width in the editor
 
 In live preview, enter a width from 240 to 2560 px or drag the slider.
@@ -580,7 +706,7 @@ clipboard never imports a source ID from another page.
    group moves the outermost fully selected group, even for one member.
    A boundary or protected neighbor cancels the entire operation, including
    moves in other columns. Ctrl/Cmd + Z undoes one move from the checkbox.
-2. Select a layer and expand **Copy between pages** in the Blocks panel.
+2. Select a layer and expand **Copy between pages and design files** in the Blocks panel.
    Copy a section, column, widget, immediate parent group or all sections.
    Wait for preview sync when using an unsaved design.
 3. In a second design on the same installation, use the same signed-in
@@ -595,7 +721,30 @@ clipboard never imports a source ID from another page.
    Forms and registered components remain references. No forms are created.
 5. The copy keeps nested layouts, grid spans and local group membership.
    Conflicting section anchors are cleared. Review links to those anchors.
-   Browser storage is required. This is not a cross-site import format.
+   Browser storage is required for this clipboard.
+
+## Transfer a visual design file
+
+In the Blocks panel expand **کپی بین صفحه‌ها و فایل طرح** then
+**ورود یا خروجی فایل طرح**. Download all sections, a selected layer or
+its parent group. Wait for draft sync first. Protect the file like other
+unpublished content. It can contain private text and addresses.
+
+Choose a version 1 MoboCom design JSON file up to 600,000 UTF-8 bytes.
+Review section, column, group and widget counts and widget types before
+inserting at the current selection or appending a new section. Review is
+read-only. Inserting uses the personal draft and undo history. The file
+cannot set the destination's page code, header, footer or publication.
+Rename conflicting section anchors before insertion. Check links, image
+addresses and dynamic fields on the destination before saving.
+
+Linked styles become individual values. Palette slots use the destination
+kit. Media binaries are separate. Forms, feeds, saved templates, linked tabs,
+site components, protected slots, custom classes, custom CSS, embedded rich
+text frames and HTML blocks are excluded. A mixed selection fails as a whole.
+The clipboard remains available for local references. No browser storage is
+required for file transfer. Testing used separate drafts and destinations on
+one installation. A second installation and asset migration remain open.
 
 ## Personal drafts and recovery
 
@@ -626,7 +775,10 @@ clipboard never imports a source ID from another page.
    dynamic value, choose its source and key together. The label, fallback
    and text element are separate choices. For a nested container in the
    same column and parent, choose a name, layout, grid position and span,
-   surface, inner padding or corner radius. Group membership and local
+   surface, inner padding or corner radius. Select the saved top divider
+   or bottom divider independently, including a removal. Keeping one
+   edge or the local background does not require replacing the section.
+   Group membership and local
    ordering stay intact. Collections and each of base
    appearance, advanced appearance and visibility transfer as groups.
    The comparison lists block field names without embedding code or raw

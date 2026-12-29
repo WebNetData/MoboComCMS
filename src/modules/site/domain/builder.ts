@@ -1,4 +1,6 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { edgeFields, type SectionEdges } from './builder-edges'
+import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
@@ -68,6 +70,8 @@ export type BuilderSectionStyle = {
   bg: string
   bgImage: string
   paddingY: number
+  edges?: SectionEdges
+  layers?: BackgroundLayer[]
   tone: 'none' | 'dark' | 'light' | 'accent'
   /** Content width: boxed (site container), narrow (reading width) or full-bleed. */
   width: typeof SECTION_WIDTHS[number]
@@ -216,6 +220,14 @@ const FEED_CONTROLS = {
 }
 
 export const TAB_LIMIT = 10
+export const galleryFields = {
+  compact: { enum: ['2', '1', '3', '4'] },
+  narrow: { enum: ['1', '2'] },
+  galleryGap: { enum: ['auto', '0', '4', '8', '12', '16', '24', '32'] },
+  thumbnails: { enum: ['off', 'on'] },
+  swipe: { enum: ['on', 'off'] },
+} as const
+
 const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   'surface-content': {},
   'dashboard-part': { part: { enum: DASHBOARD_PARTS } },
@@ -232,7 +244,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   faq: { items: { json: 24 }, title: TEXT(300), titleEn: TEXT(300) },
   html: { html: TEXT(60000), css: TEXT(40000), js: TEXT(30000), advanced: { enum: ['', '1'] } },
   hotspots: { src: { url: 'image' }, alt: TEXT(180), items: { json: HOTSPOT_LIMIT } },
-  'filter-gallery': { items: { json: 48 }, columns: { enum: ['3', '2', '4', '5'] }, shape: { enum: ['landscape', 'square', 'portrait'] } },
+  'filter-gallery': { ...galleryFields, items: { json: 48 }, columns: { enum: ['3', '2', '4', '5'] }, shape: { enum: ['landscape', 'square', 'portrait'] } },
   'content-switch': { templateId: TEXT(80), otherId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), other: TEXT(90), otherEn: TEXT(90) },
   panel: { templateId: TEXT(80), label: TEXT(90), labelEn: TEXT(90), position: { enum: ['center', 'start', 'end', 'bottom'] }, size: { enum: ['medium', 'compact', 'wide'] } },
   toc: { title: TEXT(120), titleEn: TEXT(120), depth: { enum: ['3', '2', '4'] } },
@@ -536,7 +548,7 @@ function validatePageChrome(input: unknown): BuilderPageLayout {
   return { header: choice(l.header, 'header'), footer: choice(l.footer, 'footer'), ...(postStyle ? { postStyle } : {}), ...(l.designVersion === 1 ? { designVersion: 1 as const } : {}) }
 }
 
-export function validateBuilderDoc(input: unknown): BuilderDoc {
+export function validateBuilderDoc(input: unknown, source: 'storage' | 'submission' = 'storage'): BuilderDoc {
   const doc = (input && typeof input === 'object' && !Array.isArray(input) ? input : null) as Record<string, unknown> | null
   if (!doc || doc.v !== BUILDER_VERSION) throw new Error('Invalid builder document')
   const mode = enumOf(doc.mode, ['builder', 'code'] as const, 'builder')
@@ -594,6 +606,8 @@ export function validateBuilderDoc(input: unknown): BuilderDoc {
         bg: typeof st.bg === 'string' && HEX.test(st.bg) ? st.bg : '',
         bgImage: st.bgImage ? safeUrl(st.bgImage, 2048) : '',
         paddingY: numberIn(st.paddingY, 0, 200, 72),
+        ...edgeFields(st.edges),
+        ...backgroundFields(st.layers, safeSrc, source),
         tone: enumOf(st.tone, ['none', 'dark', 'light', 'accent'] as const, 'none'),
         width: enumOf(st.width, SECTION_WIDTHS, 'boxed'),
         valign: enumOf(st.valign, COLUMN_ALIGNS, 'start'),
@@ -663,7 +677,7 @@ export function migratePageBlocks(blocks: PageBlock[]): BuilderDoc {
 }
 
 /** Accepts a v2 document or a legacy v1 block array and always returns a v2 doc. */
-export function parseBuilderDoc(input: unknown): BuilderDoc {
+export function parseBuilderDoc(input: unknown, source: 'storage' | 'submission' = 'storage'): BuilderDoc {
   if (Array.isArray(input)) return migratePageBlocks(validatePageBlocks(input))
-  return validateBuilderDoc(input)
+  return validateBuilderDoc(input, source)
 }

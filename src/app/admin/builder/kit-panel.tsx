@@ -1,6 +1,9 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
+import KitTransfer from './KitTransfer'
+import { FONT_NAMES, SCALE_NAMES, RADIUS_NAMES, BUTTON_NAMES } from './kit-appearance-labels'
 import { DEFAULT_KIT, KIT_BUTTONS, KIT_COLOR_IDS, KIT_FONTS, KIT_RADII, KIT_SCALES, KIT_WEIGHTS, kitCss, validateKit, type BuilderKit } from '@/modules/site/domain/builder-kit'
 
 type L = (en: string, fa: string) => string
@@ -55,10 +58,6 @@ export function useKit() {
   return kit
 }
 
-const FONT_NAMES: Record<typeof KIT_FONTS[number], [string, string]> = { theme: ['Like the site', 'مثل قالب سایت'], vazir: ['Vazirmatn', 'وزیرمتن'], inter: ['Inter with Vazirmatn', 'اینتر با وزیرمتن'], system: ['System font', 'فونت سیستم'] }
-const SCALE_NAMES: Record<typeof KIT_SCALES[number], [string, string]> = { theme: ['Like the site', 'مثل قالب سایت'], compact: ['Compact', 'جمع‌وجور'], normal: ['Normal', 'معمولی'], large: ['Large and bold', 'درشت و پرقدرت'] }
-const RADIUS_NAMES: Record<typeof KIT_RADII[number], [string, string]> = { theme: ['Like the site', 'مثل قالب سایت'], sharp: ['Sharp', 'تیز'], soft: ['Soft', 'نرم'], round: ['Round', 'گرد'], pill: ['Very round', 'خیلی گرد'] }
-const BUTTON_NAMES: Record<typeof KIT_BUTTONS[number], [string, string]> = { solid: ['Like the site', 'مثل قالب سایت'], gradient: ['Gradient', 'گرادیان'], glow: ['Glowing', 'درخشان'], outline: ['Outline', 'دورخط'], glass: ['Glass', 'شیشه‌ای'] }
 
 /**
  * The global kit: brand colours, type and shapes for every built page. Changing it changes every page made with the
@@ -77,8 +76,15 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
+  const [conflict, setConflict] = useState(false)
   const live = useRef(false)
   const saving = useRef(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const panel = dialog.current
+    panel?.showModal()
+    return () => panel?.close()
+  }, [])
   useEffect(() => {
     live.current = true
     let current = true
@@ -95,6 +101,7 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
   const canManage = ready && loaded.canManage === true
   const locked = !canManage || busy
   const retry = () => {
+    setConflict(false)
     setError('')
     setLoaded(null)
     setAttempt(current => current + 1)
@@ -109,12 +116,16 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
     <select className="select" disabled={locked} value={kit[key] as string} onChange={(event) => setKit(validateKit({ ...kit, [key]: event.target.value }))}>{list.map((entry) => <option key={entry} value={entry}>{L(names[entry][0], names[entry][1])}</option>)}</select>
   </label>
   async function save() {
-    if (!canManage || saving.current) return
+    if (!canManage || !loaded || conflict || saving.current) return
     saving.current = true
     setBusy(true); setError('')
     try {
       const response = await fetch('/api/admin/builder/kit', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kit: { ...kit, styles: undefined, queries: undefined, canManage: undefined } }) })
+        body: JSON.stringify({ kit: kitAppearance(kit), expectedAppearance: JSON.stringify(kitAppearance(loaded)) }) })
+      if (response.status === 409) {
+        if (live.current) setConflict(true)
+        return
+      }
       if (response.status === 403) {
         if (live.current) setLoaded(current => current && { ...current, canManage: false })
         return
@@ -143,9 +154,9 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
       if (live.current) setBusy(false)
     }
   }
-  return <div className="bld-modal" role="dialog" aria-modal="true" aria-label={L('Global kit', 'کیت سراسری')}
+  return <dialog ref={dialog} className="bld-modal bld-kit-dialog" aria-label={L('Global kit', 'کیت سراسری')}
     data-kit-state={!loaded ? 'loading' : loaded.unavailable ? 'unavailable' : canManage ? 'editable' : 'read-only'}
-    onKeyDown={event => { if (event.key === 'Escape' && !busy) onClose() }}>
+    onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
     <div className="bld-modal-box bld-kit">
       <header className="bld-kit-head"><div><h2>{L('Global kit', 'کیت سراسری')}</h2><p className="muted text-sm">{L('Brand colours, type and shapes shared by every page made with the builder.', 'رنگ‌های برند، تایپوگرافی و فرم‌هایی که همهٔ صفحه‌های ساخته‌شده با صفحه‌ساز از آن‌ها استفاده می‌کنند.')}</p></div><button type="button" className="btn btn-ghost btn-sm" onClick={onClose} disabled={busy} aria-label={L('Close', 'بستن')}>×</button></header>
       {!loaded && <p role="status">{L('Loading the global kit…', 'در حال بارگیری کیت سراسری…')}</p>}
@@ -156,6 +167,7 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
       {ready && !canManage && <p role="status">{L('Read only. Editing requires permission to manage site settings.', 'فقط خواندنی. ویرایش به مجوز مدیریت تنظیمات سایت نیاز دارد.')}</p>}
       {ready && <div className="bld-kit-body">
         <div className="bld-kit-form">
+          {canManage && <KitTransfer kit={kit} busy={busy} onApply={setKit} L={L} />}
           <h3>{L('Colours', 'رنگ‌ها')}</h3>
           <p className="muted text-xs">{L('The first colour becomes the accent of every block. Pick any of them in a block\'s advanced style.', 'رنگ اول، رنگ اصلی همهٔ بلوک‌ها می‌شود. هر کدام را در استایل پیشرفتهٔ بلوک‌ها انتخاب کنید.')}</p>
           <div className="bld-kit-colors">
@@ -187,7 +199,12 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
         </div>
       </div>}
       {error && <p className="bld-kit-error" role="alert">{error}</p>}
-      {canManage && <footer className="bld-kit-foot"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setKit(DEFAULT_KIT)}>{L('Reset to defaults', 'بازگشت به پیش‌فرض')}</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy}>{busy ? L('Saving…', 'در حال ذخیره…') : L('Save kit', 'ذخیرهٔ کیت')}</button></footer>}
+      {conflict && <div role="alert" className="bld-kit-error">
+        <p>{L('The kit changed. Export your edits before reloading. Reloading discards this unsaved preview.',
+          'کیت تغییر کرده است. برای نگه داشتن تغییراتتان ابتدا خروجی بگیرید. بارگیری نسخهٔ جدید، پیش‌نمایش ذخیره‌نشده را کنار می‌گذارد.')}</p>
+        <button type="button" className="btn btn-ghost" data-kit-reload="" onClick={retry}>{L('Reload saved kit', 'بارگیری کیت ذخیره‌شده')}</button>
+      </div>}
+      {canManage && <footer className="bld-kit-foot"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setKit(DEFAULT_KIT)}>{L('Reset to defaults', 'بازگشت به پیش‌فرض')}</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || conflict}>{busy ? L('Saving…', 'در حال ذخیره…') : L('Save kit', 'ذخیرهٔ کیت')}</button></footer>}
     </div>
-  </div>
+  </dialog>
 }
