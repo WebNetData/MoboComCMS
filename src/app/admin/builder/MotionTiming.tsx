@@ -2,8 +2,10 @@
 
 import { useId, useState } from 'react'
 import { EASINGS, LOOP_MS, hasScrollMotion, motionEffects, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
+import type { BuilderSection } from '@/modules/site/domain/builder'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import MotionDevices from './MotionDevices'
+import { sectionName } from './motion-section-name'
 import './motion-timing.css'
 
 type L = (en: string, fa: string) => string
@@ -11,6 +13,7 @@ type Change = (change: Partial<Timing>, history?: boolean) => void
 type TimingFields = { timing: Timing; change: Change; L: L }
 type Range = 'entry' | 'exit' | 'depth'
 type Device = NonNullable<Timing['disabled']>[number]
+export type MotionContext = { sectionId: string; sections: BuilderSection[] }
 
 type NumericProps = {
   field: string
@@ -124,21 +127,45 @@ function DeviceTargets({ timing, change, L }: TimingFields) {
   </fieldset>
 }
 
-function ScrollSource({ timing, change, L }: TimingFields) {
+function ScrollSource({ timing, change, L, context }: TimingFields & { context?: MotionContext }) {
   const hint = useId()
+  const warning = useId()
+  const source = timing.timeline === 'linked' ? timing.sourceSection : undefined
+  const choices = context?.sections.flatMap((section, index) => section.id === context.sectionId
+    ? []
+    : [{ id: section.id, name: sectionName(section, index + 1, L) }]) ?? []
+  const missing = timing.timeline === 'linked' && !choices.some(item => item.id === source)
+  const value = timing.timeline === 'linked' ? 'linked:' + (source ?? '') : timing.timeline ?? 'layer'
+
+  const choose = (value: string) => {
+    const target = choices.find(item => value === 'linked:' + item.id)
+    const timeline = target ? 'linked' : value === 'section' ? 'section' : undefined
+    change({ timeline, sourceSection: target?.id }, true)
+  }
+
   return <div className="bld-field">
     <label className="bld-field">
       <span>{L('Scroll progress', 'مبنای پیشرفت حرکت')}</span>
-      <select className="select" data-motion-field="timeline" value={timing.timeline ?? 'layer'} aria-describedby={hint}
-        onChange={event => change({ timeline: event.currentTarget.value === 'section' ? 'section' : undefined }, true)}>
+      <select className="select" data-motion-field="timeline" value={value} aria-describedby={missing ? hint + ' ' + warning : hint}
+        onChange={event => choose(event.currentTarget.value)}>
         <option value="layer">{L('This layer', 'همین لایه')}</option>
         <option value="section">{L('Shared section', 'بخش مشترک')}</option>
+        {missing && <option value={value} disabled>{L('Unavailable linked section', 'بخش متصل در دسترس نیست')}</option>}
+        {choices.length > 0 && <optgroup label={L('Other sections on this page', 'بخش‌های دیگر این صفحه')}>
+          {choices.map(item => <option key={item.id} value={'linked:' + item.id}>{item.name}</option>)}
+        </optgroup>}
       </select>
     </label>
     <small className="bld-motion-note" id={hint}>
-      {L('Choose the same section on several layers to sync their scroll effects. Each keeps its own range.',
-        'برای هماهنگی حرکت چند لایه در یک بخش، روی هرکدام «بخش مشترک» را انتخاب کنید. بازهٔ هر لایه مستقل می‌ماند.')}
+      {choices.length || missing
+        ? L('Layers can follow the same section and keep their own scroll ranges. If a linked section is hidden or missing, this layer’s effects follow its own scroll progress.',
+          'لایه‌ها می‌توانند از پیمایش یک بخش پیروی کنند و بازهٔ خود را داشته باشند. اگر بخش متصل پنهان باشد یا در دسترس نباشد، حرکت بر اساس همین لایه انجام می‌شود.')
+        : L('Choose the same section on several layers to sync their scroll effects. Each keeps its own range.',
+          'برای هماهنگی حرکت چند لایه در یک بخش، روی هرکدام «بخش مشترک» را انتخاب کنید. بازهٔ هر لایه مستقل می‌ماند.')}
     </small>
+    {missing && <small id={warning} data-motion-source-missing="" role="status">
+      {L('Select an available source to replace the saved link.', 'برای جایگزینی اتصال ذخیره‌شده، یک منبع در دسترس انتخاب کنید.')}
+    </small>}
   </div>
 }
 
@@ -175,10 +202,11 @@ function ParallaxTiming(fields: TimingFields) {
   </>
 }
 
-export default function MotionTiming({ style, onChange, L }: {
+export default function MotionTiming({ style, onChange, L, context }: {
   style: AdvancedStyle
   onChange: (next: Timing | undefined, history: boolean) => void
   L: L
+  context?: MotionContext
 }) {
   const title = useId()
   const effects = motionEffects(style)
@@ -189,7 +217,7 @@ export default function MotionTiming({ style, onChange, L }: {
   return <section className="bld-motion-timing" aria-labelledby={title} data-motion-timing="">
     <h4 id={title}>{L('Motion timing', 'زمان‌بندی حرکت')}</h4>
     {style.motion && <EntranceTiming {...fields} />}
-    {hasScrollMotion(style, timing.trigger) && <ScrollSource {...fields} />}
+    {hasScrollMotion(style, timing.trigger) && <ScrollSource {...fields} context={context} />}
     {style.scrollFx && <ScrollWindow {...fields} range="exit" label={L('Exit range', 'بازهٔ خروج')} />}
     {!!style.parallax && <ParallaxTiming {...fields} />}
     {style.loop && <LoopTiming {...fields} loop={style.loop} />}

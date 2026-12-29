@@ -8,7 +8,7 @@ import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
 import MotionPath from './MotionPath'
-import MotionTiming from './MotionTiming'
+import MotionTiming, { type MotionContext } from './MotionTiming'
 import StickyFields from './StickyFields'
 import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POINTERS, SCROLL_FX, SHADOWS, SURFACES, TEXT_EFFECTS, transferableStyle, validateAdvancedStyle, type AdvancedStyle, type Box } from '@/modules/site/domain/builder-style'
 
@@ -64,7 +64,13 @@ function Colour({ label, value, onChange, L }: { label: string; value: string | 
   </div>
 }
 
-export default function AdvancedStyleFields({ value, onChange, L, section = false }: { value: AdvancedStyle | undefined; onChange: (next: AdvancedStyle | undefined, history?: boolean) => void; L: L; section?: boolean }) {
+export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext }: {
+  value: AdvancedStyle | undefined
+  onChange: (next: AdvancedStyle | undefined, history?: boolean) => void
+  L: L
+  section?: boolean
+  motionContext?: MotionContext
+}) {
   const kit = useKit()
   const linked = value?.linkedStyle && [...STARTER_STYLES, ...(kit?.styles ?? [])].find(item => item.id === value.linkedStyle)
   const adv = (linked && value ? detachStyle(value, linked) : value) ?? {}
@@ -162,7 +168,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       {choice('scrollFx', L('While leaving the screen', 'هنگام خارج شدن از صفحه'), SCROLL_FX, { fade: L('Fade out', 'محو شدن'), shrink: L('Shrink', 'کوچک شدن'), blur: L('Blur', 'تار شدن'), rotate: L('Rotate away', 'چرخیدن') })}
       {choice('pointer', L('Follow the pointer', 'دنبال کردن نشانگر'), POINTERS, { tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), magnet: L('Magnet', 'آهنربایی'), spotlight: L('Spotlight', 'نور دنبال‌کننده') })}
       <MotionPath value={value?.motionPath} onChange={motionPath => patch({ motionPath }, true)} L={L} />
-      <MotionTiming style={adv} L={L} onChange={(timing, history) => patch({ timing }, history)} />
+      <MotionTiming style={adv} L={L} context={motionContext} onChange={(timing, history) => patch({ timing }, history)} />
 
       <h4>{L('Layout', 'چیدمان')}</h4>
       <label className="bld-field"><span>{L('Max width (px)', 'حداکثر عرض (px)')}</span><input className="input num" dir="ltr" type="number" min={0} max={2400} step={10} value={adv.maxWidth || ''} placeholder={L('auto', 'خودکار')} onChange={(event) => number('maxWidth', event.target.value)} /></label>

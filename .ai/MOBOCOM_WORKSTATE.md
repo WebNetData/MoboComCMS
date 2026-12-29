@@ -1,11 +1,41 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-container-grids-1748.
-Active ab7e5bfc00dab069df48f1a858851bc611ae00500accd1a0b4ae1c22d2c6d667.
-Pending none. Next inspect cross-section scroll triggers with
-`git grep -n scrollProgress -- src/components/content/builder src/modules/site/domain`.
-Receipt var/studio-bands-browser.json from `node var/studio-bands-browser.cjs`.
-Independent fallback `node --test --test-name-pattern=grid scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-linked-motion-1748.
+Active f4b4b6d2136cf9f97ab9ffcfa51ba83b9fef5acf28ae2d49d88bb00c0eb955c9.
+Pending none. Next inspect public media field bindings with
+`git grep -n "MediaShell design" -- src/app`. Receipt
+var/studio-linked-browser.json from `node var/studio-linked-browser.cjs`.
+Independent fallback `node --test scripts/builder-bulk.test.cjs scripts/builder-motion.test.cjs`.
+
+## Link scroll effects across sections — 2026-12-29
+
+In Advanced → Motion timing, choose another section by number, heading
+or anchor. The editor stores the stable ID. For a selection of blocks,
+use Entrance sequence → On scroll to keep individual sources, reset to
+the layer or its parent, or use a single section for the whole sequence.
+The chosen source drives the other scroll effects of those layers too.
+A source much further down the page can delay an entrance.
+
+The renderer scopes named CSS view timelines to each design and derives
+the clocks from visible sections. Missing or device-hidden sources fall
+back to the layer. The same fallback works where a view timeline is
+available without timeline scope. Load and loop tracks keep their own
+timing. No new scroll listeners. Template copies remap internal references,
+partial transfers drop external references, and the style clipboard
+cannot import another document's source. Reverting this patch returns
+to layer timing for linked effects. No migrations or default changes.
+
+22 motion and bulk tests, connected PostgreSQL visual-studio, TypeScript,
+architecture and whitespace checks passed. React Doctor reviewed five
+files with zero errors and ten warnings around complexity, inspector
+labels, keys and an effect. Chromium on mobocom-app at localhost:3000
+verified source selection, undo/redo, missing-link recovery, a saved
+three-layer sequence and actual section, column and block timelines.
+The two measured animations shared the same subject and reached 31.32%
+and 66.96% together. Hidden sources at 820 and 390 px used local timelines.
+Reduced motion suppressed animation. Scoped axe found no violations in
+timing or bulk controls. The temporary account and template were removed.
+Other browser engines and physical touch devices remain unverified.
 
 ## Grid breakpoints by container or viewport — 2026-12-29
 

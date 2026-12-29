@@ -1,6 +1,13 @@
 /* Public renderer styles for the v2 page builder (logical properties only). */
 .br-doc{display:block}
 .br-section{position:relative;isolation:isolate}
+.br-clock-scope { --br-guard-unsupported: view(); }
+@supports (timeline-scope: --br-test) and (view-timeline-name: --br-test) {
+  .br-clock-scope { --br-guard-unsupported: initial; }
+}
+@media (max-width:760px) { .br-clock-scope { --br-guard-mobile:view(); } }
+@media (min-width:761px) { .br-clock-scope { --br-guard-desktop:view(); } }
+@media (min-width:768px) and (max-width:1024px) { .br-clock-scope { --br-guard-tablet:view(); } }
 @supports (view-timeline-name: --br-section) {
   .br-section-clock { view-timeline-name: --br-section; --br-section-clock: --br-section; }
 }

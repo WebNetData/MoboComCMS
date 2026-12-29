@@ -16,6 +16,30 @@ function fixture() {
   return { doc: { ...emptyDoc(), sections: [section] }, section, first, second, heading, space, note, slot }
 }
 
+test('scroll sequences can share one section, keep existing clocks, or reset individually in one edit', () => {
+  const { defaultSequence } = load('src/app/admin/builder/motion-sequence')
+  const { doc, heading, note } = fixture()
+  const other = createSection(1)
+  const remote = createWidget('heading')
+  other.columns[0].widgets = [remote]
+  doc.sections.push(other)
+  const ids = new Set([heading.id,remote.id])
+  heading.adv = { parallax:12, timing:{ axis:'x' } }
+  const apply = (doc, source) => applyBulkAction(doc, ids, { kind:'sequence', options:{ ...defaultSequence('view'), source } }).doc
+  const linked = apply(doc, 'linked:' + other.id)
+  const first = d => d.sections[0].columns[0].widgets[0]
+  const last = d => d.sections[1].columns[0].widgets[0]
+  assert.deepEqual(first(linked).adv.timing,{ axis:'x', timeline:'linked', sourceSection:other.id })
+  assert.deepEqual(last(linked).adv.timing,{ timeline:'section',entry:[12,57] })
+  assert.equal(linked.sections[0].columns[0].widgets[2],note)
+  assert.equal(apply(linked, 'keep'), linked)
+  assert.equal(apply(linked, 'linked:gone'),linked)
+  assert.equal(first(apply(linked,'section')).adv.timing.timeline,'section')
+  const reset = apply(linked, 'layer')
+  assert.deepEqual(first(reset).adv.timing,{ axis:'x' })
+  assert.deepEqual(last(reset).adv.timing,{ entry:[12,57] })
+})
+
 test('motion sequences keep layer order across nested groups and columns, or respect checkbox order', () => {
   const { defaultSequence } = load('src/app/admin/builder/motion-sequence')
   const { doc, first, second, heading, note, space, slot } = fixture()

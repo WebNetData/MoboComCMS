@@ -107,7 +107,7 @@ export function duplicateWidget(doc: BuilderDoc, ref: WidgetRef): { doc: Builder
 export function duplicateSection(doc: BuilderDoc, sectionId: string): { doc: BuilderDoc; sel: Sel } {
   const index = doc.sections.findIndex((section) => section.id === sectionId)
   if (index < 0) return { doc, sel: { kind: 'section', sectionId } }
-  const [copy] = cloneSections([doc.sections[index]])
+  const [copy] = cloneSections([doc.sections[index]], 'duplicate')
   const sections = [...doc.sections]
   sections.splice(index + 1, 0, { ...copy, anchor: '' })
   return { doc: { ...doc, sections }, sel: { kind: 'section', sectionId: copy.id } }
@@ -120,7 +120,7 @@ export function duplicateColumn(doc: BuilderDoc, sectionId: string, columnId: st
   if (!section || index < 0 || section.columns.length >= 4) return { doc, sel }
 
   const source = section.columns[index]
-  const [copy] = cloneSections([{ ...section, columns: [source] }])[0].columns
+  const [copy] = cloneSections([{ ...section, columns: [source] }], 'layers')[0].columns
   const columns = [...section.columns]
   const firstWidth = Math.max(5, Math.floor(source.width / 2))
   const secondWidth = Math.max(5, source.width - firstWidth)

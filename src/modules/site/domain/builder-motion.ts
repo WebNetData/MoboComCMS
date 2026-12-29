@@ -1,3 +1,4 @@
+import { isScrollSource, scrollSourceId } from './builder-scroll-source'
 import { pathFrames, readMotionPath } from './builder-motion-path'
 import type { AdvancedStyle } from './builder-style'
 
@@ -9,7 +10,8 @@ const EFFECTS = [...TRACKS, 'hover', 'pointer', 'surface', 'textFx'] as const
 export type MotionEffect = typeof EFFECTS[number]
 type Interval = [number, number]
 export type MotionTiming = {
-  timeline?: 'section'
+  timeline?: 'section' | 'linked'
+  sourceSection?: string
   trigger?: 'load' | 'view'
   duration?: number
   delay?: number
@@ -85,6 +87,10 @@ export function readTiming(input: unknown, style: AdvancedStyle): MotionTiming |
   if (!input || typeof input !== 'object' || Array.isArray(input)) return
   const raw = input as Record<string, unknown>, out: MotionTiming = {}
   if (raw.timeline === 'section' && hasScrollMotion(style, raw.trigger)) out.timeline = 'section'
+  if (raw.timeline === 'linked' && isScrollSource(raw.sourceSection) && hasScrollMotion(style, raw.trigger)) {
+    out.timeline = 'linked'
+    out.sourceSection = raw.sourceSection
+  }
   const animated = style.motionPath || style.motion || style.parallax || style.scrollFx || style.loop
   if (animated && EASINGS.some(e => e === raw.easing)) out.easing = raw.easing as MotionTiming['easing']
   if (style.motion && raw.trigger === 'load') {
@@ -146,7 +152,9 @@ function trackRules(sel: string, tracks: Track[], adv: AdvancedStyle) {
   if (adv.loop === 'gradient') css += ' background-size: 240% 240%;'
   if (view) {
     if (adv.parallax) css += ` --br-plx: ${adv.parallax}px;`
-    const timeline = adv.timing?.timeline === 'section' ? 'var(--br-section-clock, view())' : 'view()'
+    const source = scrollSourceId(adv)
+    const timeline = source ? `var(--br-clock-${source}, view())`
+      : adv.timing?.timeline === 'section' ? 'var(--br-section-clock, view())' : 'view()'
     css += ` animation-timeline: ${tracks.map(item => item.range ? timeline : 'auto').join(', ')};`
     css += ` animation-range: ${tracks.map(item => item.range ?? 'normal').join(', ')};`
   }

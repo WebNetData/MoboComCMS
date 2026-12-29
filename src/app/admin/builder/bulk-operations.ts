@@ -94,7 +94,7 @@ function duplicateWidgets(doc: BuilderDoc, selection: ReadonlySet<string>): Bulk
     const widgets = column.widgets.filter(widget => selection.has(widget.id))
     if (!widgets.length) return column
     const section = doc.sections.find(item => item.id === sectionId)!
-    const [cloned] = cloneSections([{ ...section, columns: [{ ...column, widgets }] }])
+    const [cloned] = cloneSections([{ ...section, columns: [{ ...column, widgets }] }], 'layers')
     const copies = cloned.columns[0].widgets
     const byId = new Map(widgets.map((widget, i) => [widget.id, copies[i]]))
     return {

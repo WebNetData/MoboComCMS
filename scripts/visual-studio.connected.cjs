@@ -572,7 +572,7 @@ async function main(){
   nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
-  nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
+  nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
