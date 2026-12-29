@@ -58,7 +58,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. | Collaborative review, annotations, accessibility and performance budgets per page, visual before/after, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
 
@@ -245,6 +245,16 @@ appearance until the editor chooses which fields to reset.
 
 Open scenarios include a shared scroll trigger across distant layers,
 multi-segment paths, effect-specific device targeting and comparative measurements.
+
+## Interrupted saves
+
+When a save transaction fails with P2028, the editor reports that it could
+not confirm the save. Review the current design before using **Retry
+saving current edits**. Retry uses the latest edit and the normal revision
+and private draft checks. It can update a published page. A conflict uses
+the existing comparison or separate-draft flow. No automatic replay is
+scheduled. A generic network failure can have an unknown outcome and
+still uses the standard save error.
 
 ## Reuse a feed query
 

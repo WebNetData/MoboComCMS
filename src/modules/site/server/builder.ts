@@ -229,7 +229,9 @@ export async function saveBuilderDoc(pageId: string, doc: BuilderDoc, actor: Act
     return builderRevision(value)
   }
   if (client) return work(client)
-  return db.$transaction(work)
+  // Keep the permission check, draft cleanup and strict audit inside the
+  // same bounded transaction, including during a slow editor save.
+  return db.$transaction(work, { timeout: 10_000 })
 }
 
 /**

@@ -89,6 +89,14 @@ export async function PUT(req: NextRequest) {
       cleared = await clearBuilderDraft(pageId, draftDoc, admin.id, tx, body.draftVersion)
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.update', targetType: 'Setting', targetId: pageId, metadata: { mode: doc.mode, sections: doc.sections.length, pageId, advancedCode: scripts } }, tx)
     })
-  } catch (error) { if (error instanceof RevisionError) return err(error.message, error.status); throw error }
+  } catch (error) {
+    if (error instanceof RevisionError) return err(error.message, error.status)
+    if ((error as { code?: string } | null)?.code === 'P2028') {
+      // Do not replay a write automatically. An explicit retry still has to
+      // claim the same document revision and respect newer private drafts.
+      return err('ذخیرهٔ طرح تأیید نشد. تغییرات را بررسی کنید و دوباره ذخیره کنید.', 503, { code: 'BUILDER_SAVE_INTERRUPTED' })
+    }
+    throw error
+  }
   return ok({ saved: true, pageId, revision, doc, cleared })
 }

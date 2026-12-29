@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Interrupted save recovery — 2026-12-29
+
+A development save failed at the strict audit write after 5604 ms. The
+standalone builder transaction now has a 10 s limit. Supplied transaction
+clients retain their caller's limit. The document claim, permissions,
+revision, draft cleanup and audit stay atomic. P2028 maps to a sanitized
+503 BUILDER_SAVE_INTERRUPTED. Other failures and revision conflicts keep
+their existing handling. The editor releases busy in finally, so the live
+preview can sync the latest private draft. Only an explicit save retries
+the public write, using the current document and version checks. Separate
+draft or revision conflicts keep their existing controls.
+
+Rollback by reverting this patch. No migration. A rollback restores the
+default transaction limit and generic failure handling. The extra time
+can hold locks longer. It cannot prevent every timeout or development
+server restart. A disconnected client may still need to compare versions.
+
+PostgreSQL visual-studio injected P2028 during strict audit with a pending
+private draft. All writes rolled back. Retry created one audit and revision
+and cleared the matched draft. Builder-history passed. TypeScript and
+architecture checks passed. React Doctor ran without skips and reported
+11 editor warnings for size, complexity, loading and effects. Of 6323
+runtime paths only Next's tsconfig differed. Local receipt in
+var/studio-save-recovery-browser.json.
+Authenticated Chromium on mobocom-app port 3000 received a synthetic
+interrupted response to the first save. A newer edit reached the real private
+draft without changing the saved design. An explicit keyboard retry used the
+correct revision and current draft token and persisted the newer edit. No
+automatic replay, no page exceptions or scoped axe violations, no overflow at
+390px. Temporary user and draft removed. Dev HMR messages were paused in the
+test client after editor load. A console hydration warning in preview showed
+a transparent caret style on a menu input during screenshot capture.
+
 ## Reuse feed queries — 2026-12-29
 
 Journal and Products inspectors offer direct feeds of the same type from
