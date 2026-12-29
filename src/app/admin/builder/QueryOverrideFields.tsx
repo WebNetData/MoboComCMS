@@ -8,6 +8,7 @@ const labels: Record<string, [string, string]> = {
   filter: ['List filters', 'فیلترهای فهرست'], paging: ['Pagination', 'روش صفحه‌بندی'],
   pageSize: ['Cards per page', 'تعداد کارت در هر صفحه'],
   facetMode: ['Category matching', 'روش تطبیق دسته‌ها'],
+  authors: ['Authors and matching', 'نویسندگان و روش تطبیق'],
 }
 
 export default function QueryOverrideFields({ widget, query, onApply, L }: {

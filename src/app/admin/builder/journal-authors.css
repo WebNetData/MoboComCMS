@@ -1,0 +1,52 @@
+.bld-journal-authors, .bld-journal-author-finder {
+  display: grid;
+  min-inline-size: 0;
+  gap: .55rem;
+  overflow-wrap: anywhere;
+}
+.bld-journal-authors {
+  margin: 0;
+  padding: .6rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+}
+.bld-journal-authors legend { padding-inline: .2rem; color: var(--text); font-size: .8rem; }
+.bld-journal-authors p, .bld-journal-author-list { margin: 0; font-size: .75rem; line-height: 1.65; }
+.bld-journal-authors .bld-field { margin: 0; min-inline-size: 0; }
+.bld-journal-authors :is(.input, .select, button) { max-inline-size: 100%; min-block-size: 36px; }
+.bld-journal-authors button { white-space: normal; }
+.bld-journal-authors button[aria-disabled="true"] { opacity: .65; cursor: default; }
+.bld-journal-author-search {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  align-items: end;
+  gap: .35rem;
+}
+.bld-journal-author-list {
+  display: grid;
+  gap: .2rem;
+  padding: 0;
+  list-style: none;
+}
+.bld-journal-author-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .3rem;
+  padding-block: .2rem;
+  border-block-end: 1px solid var(--border);
+}
+.bld-journal-author-results {
+  max-block-size: 13.5rem;
+  padding-inline: .2rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.bld-journal-authors :is(input, select, button):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-journal-authors :is(.input, .select, button) { min-block-size: 44px; }
+}

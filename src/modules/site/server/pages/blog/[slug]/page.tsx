@@ -133,7 +133,10 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   renderContext.postId = post.id
   const designDoc = await resolveEntryLayout('post', post.id, renderContext, preview?.pageId === `post-${post.id}` ? {id: preview.pageId, doc: preview.doc} : previewTemplate(preview, 'single-post'))
   const dress = postStyleAttributes(presentation.style)
-  const builderContext = { postCategoryId: post.category?.id ?? postCategories(post)[0]?.id ?? null, currentPostId: post.id }
+  const builderContext = {
+    postCategoryId: post.category?.id ?? postCategories(post)[0]?.id ?? null,
+    currentPostId: post.id, currentPostAuthorId: post.authorId,
+  }
 
   const anchor = post.publishedAt ?? post.createdAt
   const authorWhere = post.authorId ? { ...livePostWhere(now), authorId: post.authorId } : null

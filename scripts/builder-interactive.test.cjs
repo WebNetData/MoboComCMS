@@ -436,6 +436,35 @@ test('feed layouts keep query, card and grid choices separate from presentation'
   }
 })
 
+test('Journal author scope travels as a pair through presets, linked queries and older revisions', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {readNamedQuery,linkQuery,editFeedField,resolveQuery,resetQueryOverrides}=load('src/modules/site/domain/builder-queries')
+  const {applyFeedPreset}=load('src/app/admin/builder/feed-presets')
+  const values=readFeedQuery('posts',{authors:'22,15,22',authorMode:'exclude'},true)
+  assert.equal(values.authors,'15,22')
+  assert.equal(readFeedQuery('products',values,true).authors,undefined)
+  const named={id:'fq_'+'a'.repeat(24),name:'Writers',version:1,type:'posts',values}
+  const query=readNamedQuery(named)
+  const legacy={...values}
+  delete legacy.authorMode
+  delete legacy.authors
+  assert.equal(readNamedQuery({...named,values:legacy}).values.authors,'')
+  assert.equal(readNamedQuery({...named,values:{...legacy,authors:'4'}}),undefined)
+  for(const authors of ['@missing','1,2,3,4,5,6','9,-1','0','34x','2147483648','1,',null,5]){
+    assert.equal(readFeedQuery('posts',{authors}).authors,'@missing')
+    assert.equal(readNamedQuery({...named,values:{...values,authors}}),undefined)
+  }
+  const block=w('posts',{})
+  assert.equal(applyFeedPreset(block,{type:'posts',props:values}).authors,'15,22')
+  block.props=linkQuery(block,query)
+  block.props=editFeedField(block,'authors','@current')
+  const changed={...query,values:{...values,authors:'19',authorMode:'include'}}
+  const override=resolveQuery(block,changed)
+  assert.deepEqual([override.props.authors,override.props.authorMode],['@current','exclude'])
+  const restored=resetQueryOverrides(override,changed,'authors')
+  assert.deepEqual([restored.authors,restored.authorMode,restored.queryOverrides],['19','include',undefined])
+})
+
 test('progressive lists bound server windows, preserve offsets and keep navigation local to the widget', () => {
   const { gridWindow, MAX_APPEND_CARDS, appendsCards }=load('src/modules/site/domain/builder-grid')
   const { readFeedQuery }=load('src/modules/site/domain/builder')

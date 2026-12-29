@@ -270,7 +270,7 @@ async function verifyLinkedStyles(owner,editor) {
     historyType='builder-style:'+id
     const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
     const feed={kind:'query',action:'create',type:'posts',name:stamp,
-      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server'},true),cardId:'unrelated'}}
+      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server',authors:'@current',authorMode:'exclude'},true),cardId:'unrelated'}}
     viewer=editor
     assert.equal((await patch(feed)).status,403)
     viewer=owner
@@ -284,6 +284,7 @@ async function verifyLinkedStyles(owner,editor) {
     queryHistory='builder-query:'+query.id
     assert.equal(query.values.cardId,undefined)
     assert.equal(query.values.category,'@section')
+    assert.deepEqual([query.values.authors,query.values.authorMode],['@current','exclude'])
     assert.equal((await patch(feed)).status,409)
     const edit={...feed,action:'update',version:query.version,id:query.id}
     const raced=await Promise.all(['popular','oldest'].map(sort=>patch({...edit,values:{...feed.values,sort}})))
@@ -366,11 +367,79 @@ async function verifyLinkedStyles(owner,editor) {
   }
 }
 
+async function journalAuthors(owner,editor){
+  const templates=load('src/modules/site/server/http/builder/templates.ts')
+  const grid=load('src/modules/site/server/builder-data.ts')
+  const find=(pageId='blog',selected='',q=stamp)=>call(templates.GET,'GET',
+    '/api/admin/builder/templates?'+new URLSearchParams({pageId,options:'journal-authors',q,selected}))
+  const writers=[]
+  const category=await db.postCategory.create({data:{name:stamp,slug:stamp+'-byline'}})
+  let paid,restricted
+  try{
+    viewer=editor
+    assert.equal((await find()).status,403)
+    viewer=owner
+    disabled=true
+    assert.equal((await find()).status,404)
+    assert.deepEqual((await load('src/modules/site/server/builder-authors.ts').journalAuthors(new URLSearchParams())).authors,[])
+    disabled=false
+    for(let i=0;i<8;i++){
+      const user=await db.user.create({data:{email:stamp+'-writer-'+i+'@example.invalid',name:stamp+' Writer',passwordHash:'unused'}})
+      writers.push(user.id)
+      ids.push(user.id)
+    }
+    const rows=[]
+    for(const [i,authorId] of [...writers,null,writers[0]].entries()){
+      rows.push(await db.post.create({data:{slug:stamp+'-article-'+i,title:'Story '+i,content:stamp,
+        authorId,categoryId:category.id,status:i===2?'DRAFT':'PUBLISHED',access:i===3?'MEMBERS':'PUBLIC',
+        audienceGroups:i===4?'["scoped"]':'',publishedAt:new Date(Date.now()+(i===5?3600000:-10000))}}))
+    }
+    paid=rows[6].id
+    restricted=rows[7].id
+    await db.paidItem.create({data:{ownerType:'post',ownerId:paid,priceMinor:100n}})
+    await db.membershipRule.create({data:{ownerType:'post',ownerId:restricted,minRank:1}})
+    const found=await find('blog',[writers[1],writers[2],writers[4],writers[6],writers[7]].join(','))
+    assert.equal(found.status,200)
+    assert.deepEqual(found.body.authors,writers.slice(0,2).map(id=>({id,name:stamp+' Writer'})))
+    assert.deepEqual(found.body.selected,[found.body.authors[1]])
+    assert.deepEqual((await find('blog',String(writers[0]),stamp+'%')).body,{authors:[],selected:[found.body.authors[0]],next:null})
+    const by=(authors,authorMode='include',context={})=>grid.postQueryOf({props:{authors,authorMode,sort:'title',limit:'12',category:category.slug}},context)
+    const active={currentPostId:rows[0].id,currentPostAuthorId:writers[0]}
+    const selection=by(writers.slice(0,2).join(','))
+    const different=by(String(writers[1]))
+    assert.notEqual(grid.postQueryKey(selection),grid.postQueryKey(different))
+    assert.notEqual(grid.postQueryKey(selection),grid.postQueryKey({...selection,byline:{...selection.byline,exclude:true}}))
+    const local=async q=>(await grid.getBuilderPosts(q)).map(row=>row.id)
+    assert.deepEqual(await local(selection),[rows[0].id,rows[1].id,rows[9].id])
+    assert.deepEqual(await local(by('@current','include',active)),[rows[9].id])
+    assert.deepEqual(await local(by('@current','exclude')),[])
+    assert.deepEqual(await local(by('invalid')),[])
+    assert.deepEqual(await local(by(writers.slice(2,6).filter(id=>id!==writers[3]).join(','))),[])
+    const request={page:1,term:'Story',facets:true,group:category.id}
+    const page=await grid.getPostPage({...selection,limit:2,numbered:true},request)
+    assert.deepEqual([page.pages,page.rows.length,page.more,page.groups.map(g=>g.id)],[2,2,true,[category.id]])
+    assert(!Object.hasOwn(page.rows[0],'authorId'))
+    const rest=await grid.getPostPage({...selection,limit:2,append:true},{...request,page:2})
+    assert.deepEqual(rest.rows.map(row=>row.id),await local(selection))
+    const others=await grid.getPostPage(by('@current','exclude',active),request)
+    assert(others.rows.some(r=>r.id===rows[8].id)&&!others.rows.some(r=>r.id===rows[9].id))
+    assert.deepEqual((await grid.getPostPage(by('2147483647'),request)).groups,[])
+  }finally{
+    disabled=false
+    viewer=owner
+    if(paid)await db.paidItem.deleteMany({where:{ownerType:'post',ownerId:paid}})
+    if(restricted)await db.membershipRule.deleteMany({where:{ownerType:'post',ownerId:restricted}})
+    await db.post.deleteMany({where:{categoryId:category.id}})
+    await db.postCategory.delete({where:{id:category.id}})
+  }
+}
+
 async function main(){
   await liveGrid()
   const owner=await db.user.create({data:{email:stamp+'@invalid.test',name:'Owned designer',role:'ADMIN',passwordHash:'unused'}});ids.push(owner.id);viewer=owner
   const role=await db.role.create({data:{name:stamp,nameFa:'pages only',permissions:'dashboard.view,cms.pages'}})
   const editor=await db.user.create({data:{email:stamp+'-editor@invalid.test',role:'ADMIN',roleId:role.id,passwordHash:'unused'}});ids.push(editor.id)
+  await journalAuthors(owner,editor)
   await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]

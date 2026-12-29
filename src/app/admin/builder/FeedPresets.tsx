@@ -59,6 +59,12 @@ export function Summary({ preset, source, includeNavigation, server, L }: {
       : props.category || L('All categories', 'همهٔ دسته‌ها')],
     [L('Selection', 'انتخاب محتوا'), props.featured === 'only' ? L('Featured only', 'فقط ویژه‌ها') : L('All', 'همه')],
   ]
+  if (preset.type === 'posts') {
+    const selected = props.authors === '@current' ? L('Current article author', 'نویسندهٔ مطلب جاری')
+      : props.authors === '@missing' ? L('Unavailable', 'در دسترس نیست')
+      : props.authors ? props.authors.split(',').map(id => '#' + count(id)).join(L(', ', '، ')) : L('All authors', 'همهٔ نویسندگان')
+    rows.push([props.authors && props.authorMode === 'exclude' ? L('Excluded authors', 'نویسندگان مستثنا') : L('Authors', 'نویسندگان'), selected])
+  }
   if (preset.type === 'products') rows.push([L('Product type', 'نوع محصول'), props.kind === 'VIRTUAL'
     ? L('Digital only', 'فقط مجازی')
     : props.kind === 'PHYSICAL' ? L('Physical only', 'فقط فیزیکی') : L('All', 'همه')])

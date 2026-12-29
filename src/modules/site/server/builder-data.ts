@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { feedAuthorIds } from '@/modules/site/domain/builder-authors'
 import { MAX_GRID_PAGE, appendsCards, gridWindow, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
 import { getSettings } from '@/modules/settings/server'
@@ -12,11 +13,14 @@ import { publicProductWhere } from '@/modules/catalog/domain/product-publication
 
 /** Post query of a builder "posts" block. `categoryId` wins over `category` (slug). */
 type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean; append?: boolean }
-export type PostQuery = FeedOptions & { category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string }
+export type PostQuery = FeedOptions & {
+  category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string
+  byline?: { ids: number[]; exclude: boolean }
+}
 export type GridPost = LandingPost & { groups?: GridGroup[] }
 export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}`
+export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}|${q.byline ? (q.byline.exclude ? 'except:' : 'only:') + q.byline.ids.join(',') : ''}`
 export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
@@ -24,6 +28,7 @@ export type BuilderContext = {
   postCategoryId?: number | null
   productCategoryId?: number | null
   currentPostId?: number | null
+  currentPostAuthorId?: number | null
   currentProductId?: number | null
 }
 
@@ -32,7 +37,10 @@ const LIVE_SELECTOR = /^@(section|current)$/
 export function postQueryOf(widget: BuilderWidget, context: BuilderContext): PostQuery {
   const raw = String(widget.props.category || '').trim()
   const current = LIVE_SELECTOR.test(raw)
+  const authors = widget.props.authors
+  const selected = authors === '@current' ? String(context.currentPostAuthorId ?? '') : authors
   return {
+    ...(authors && { byline: { ids: feedAuthorIds(selected), exclude: widget.props.authorMode === 'exclude' } }),
     sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
     categoryId: current ? context.postCategoryId ?? null : null,
@@ -96,6 +104,7 @@ export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<Fee
 
 async function postPage(q: PostQuery, grid?: GridRequest) {
   let where: Record<string, unknown> = livePostWhere()
+  if (q.byline && !q.byline.ids.length) return empty()
   if (q.categoryId || q.category) {
     const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } })
     const selected = q.categoryId ? nodes.find((node) => node.id === q.categoryId) : nodes.find((node) => node.slug === q.category)
@@ -104,6 +113,12 @@ async function postPage(q: PostQuery, grid?: GridRequest) {
   }
   if (q.exclude) where = { ...where, id: { not: q.exclude } }
   if (q.featured) where = { ...where, featured: true }
+  if (q.byline) {
+    const { exclude, ids } = q.byline
+    // Keep uncredited stories when excluding named authors. SQL NOT IN alone drops NULL.
+    const byline = exclude ? { OR: [{ authorId: null }, { authorId: { notIn: ids } }] } : { authorId: { in: ids } }
+    where = { AND: [where, byline] }
+  }
   const { skip, take, countLimit, finish } = windowOf(q, grid)
   const scope = where
   const multiple = multiFacet(q.facetMode)
