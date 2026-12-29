@@ -1,7 +1,8 @@
 'use client'
 
-import { useId, useMemo } from 'react'
-import type { BuilderDoc, BuilderSection } from '@/modules/site/domain/builder'
+import { useId, useMemo, useState } from 'react'
+import { WIDGET_LABELS, type BuilderDoc, type BuilderSection } from '@/modules/site/domain/builder'
+import { draftMergeOptions, mergeBuilderDraft, type DraftChoice } from '@/modules/site/domain/builder-merge'
 import './draft-recovery.css'
 
 type Props = {
@@ -9,41 +10,49 @@ type Props = {
   remote: BuilderDoc
   onUseRemote: () => void
   onKeepLocal: () => void
+  onMerge: (doc: BuilderDoc) => void
+  savedPreview: string
   L: (en: string, fa: string) => string
   busy: boolean
-}
-
-type Difference = { state: 'local' | 'remote' | 'changed' | 'moved'; section: BuilderSection; position: number }
-
-function compareSections(local: BuilderSection[], remote: BuilderSection[]) {
-  const localIds = new Set(local.map(section => section.id))
-  const remoteById = new Map(remote.map(section => [section.id, section]))
-  // Inserting a section should not flag every later section as having moved.
-  const shared = remote.filter(section => localIds.has(section.id))
-  const changes: Difference[] = []
-  let commonIndex = 0
-  local.forEach((section, index) => {
-    const saved = remoteById.get(section.id)
-    if (!saved) {
-      changes.push({ state: 'local', section, position: index + 1 })
-      return
-    }
-    const reordered = shared[commonIndex++]?.id !== section.id
-    if (JSON.stringify(section) !== JSON.stringify(saved)) changes.push({ state: 'changed', section, position: index + 1 })
-    else if (reordered) changes.push({ state: 'moved', section, position: index + 1 })
-  })
-  remote.forEach((section, index) => {
-    if (!localIds.has(section.id)) changes.push({ state: 'remote', section, position: index + 1 })
-  })
-  return changes
 }
 
 function countBlocks(section: BuilderSection) {
   return section.columns.reduce((total, column) => total + column.widgets.length, 0)
 }
 
-function DraftComparison({ local, remote, L }: Pick<Props, 'local' | 'remote' | 'L'>) {
-  const changes = useMemo(() => compareSections(local.sections, remote.sections), [local.sections, remote.sections])
+type CompareProps = Pick<Props, 'local' | 'remote' | 'L' | 'busy' | 'onMerge'>
+type Difference = ReturnType<typeof draftMergeOptions>[number]
+type Field = Difference['fields'][number]
+type L = Props['L']
+const noChoices: DraftChoice[] = []
+const fieldLabels: Record<string, [string, string]> = {
+  text: ['Text', 'متن'], title: ['Title', 'عنوان'], eyebrow: ['Eyebrow', 'روتیتر'],
+  level: ['Heading level', 'سطح عنوان'], src: ['Image', 'تصویر'], alt: ['Image description', 'توضیح جایگزین تصویر'],
+  label: ['Label', 'برچسب'], href: ['Link address', 'نشانی پیوند'],
+  secondaryLabel: ['Secondary button label', 'متن دکمهٔ دوم'], secondaryHref: ['Secondary link address', 'نشانی پیوند دوم'],
+  variant: ['Variant', 'گونهٔ نمایش'], items: ['Items', 'موارد'], html: ['Rich text', 'متن غنی'],
+  style: ['Base appearance', 'ظاهر پایه'], adv: ['Advanced appearance', 'ظاهر پیشرفته'], display: ['Visibility rules', 'شرط‌های نمایش'],
+}
+
+function isChoice(left: DraftChoice, right: DraftChoice) {
+  return left.sectionId === right.sectionId && left.widgetId === right.widgetId && left.key === right.key
+}
+
+function fieldLabel({ widgetType, position, key }: Field, L: L) {
+  const widget = WIDGET_LABELS[widgetType]
+  const field = Object.hasOwn(fieldLabels, key) ? L(...fieldLabels[key]) : key
+  const reference = L(widget.en, widget.fa)
+  return `${reference} ${position.toLocaleString(L('en-US', 'fa-IR'))} · ${field}`
+}
+
+function SectionChoices({ change, choices, choose, disabled, L }: {
+  change: Difference
+  choices: DraftChoice[]
+  choose: (choice: DraftChoice, checked: boolean) => void
+  disabled: boolean
+  L: L
+}) {
+  const { section, state, position, fields } = change
   const labels = {
     local: L('Only in my draft', 'فقط در پیش‌نویس من'),
     remote: L('Only in the saved version', 'فقط در نسخهٔ ذخیره‌شده'),
@@ -51,27 +60,100 @@ function DraftComparison({ local, remote, L }: Pick<Props, 'local' | 'remote' | 
     moved: L('Different order', 'ترتیب متفاوت است'),
   }
   const format = (n: number) => n.toLocaleString(L('en-US', 'fa-IR'))
+  const whole = { sectionId: section.id }
+  const sectionChosen = choices.some(choice => isChoice(choice, whole))
+  const action = state === 'local' ? L('Remove this section from my draft', 'حذف این بخش از پیش‌نویس من')
+    : state === 'remote' ? L('Insert this saved section', 'افزودن این بخش ذخیره‌شده')
+    : L('Replace with the saved section', 'جایگزینی با بخش ذخیره‌شده')
+  const title = L('Section', 'بخش') + ' ' + format(position)
+  return <li className="bld-draft-section">
+    <div className="bld-draft-section-meta">
+      <strong>{title}</strong>
+      {section.anchor && <bdi dir="ltr">#{section.anchor}</bdi>}
+      <span>{labels[state]}</span>
+      <small>{L('Blocks', 'بلوک‌ها')} {format(countBlocks(section))}</small>
+    </div>
+    {state === 'moved' ? <p>{L('The draft order will be kept.', 'ترتیب پیش‌نویس حفظ می‌شود.')}</p> : <label className="bld-draft-choice">
+      <input type="checkbox" data-draft-merge="section" data-draft-section={section.id} disabled={disabled}
+        checked={sectionChosen} aria-label={`${title} · ${action}`}
+        onChange={event => choose(whole, event.currentTarget.checked)} />
+      <span>{action}</span>
+    </label>}
+    {state === 'changed' && fields.length > 0 && <details className="bld-draft-fields">
+      <summary data-draft-merge="fields">{L('Choose individual fields', 'انتخاب فیلدهای جداگانه')} · {format(fields.length)}</summary>
+      <div>
+        {fields.map(item => {
+          const choice = { sectionId: section.id, widgetId: item.widgetId, key: item.key }
+          const label = fieldLabel(item, L)
+          return <label key={`${item.widgetId}:${item.key}`} className="bld-draft-choice">
+            <input type="checkbox" data-draft-merge="field" data-draft-section={section.id}
+              data-draft-widget={item.widgetId} data-draft-key={item.key}
+              checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen}
+              aria-label={`${title} · ${label}`} onChange={event => choose(choice, event.currentTarget.checked)} />
+            <span>{label}</span>
+          </label>
+        })}
+      </div>
+    </details>}
+  </li>
+}
+
+function useDraftChoices(local: BuilderDoc, remote: BuilderDoc) {
+  const [picked, setPicked] = useState({ local, remote, choices: noChoices })
+  const sameDocuments = picked.local === local && picked.remote === remote
+  if (!sameDocuments) setPicked({ local, remote, choices: noChoices })
+  const choices = sameDocuments ? picked.choices : noChoices
+  const changes = useMemo(() => draftMergeOptions(local, remote), [local, remote])
+  const canMerge = local.mode === 'builder' && remote.mode === 'builder'
+  const merged = useMemo(() => canMerge && choices.length ? mergeBuilderDraft(local, remote, choices) : null,
+    [canMerge, local, remote, choices])
+  const choose = (choice: DraftChoice, checked: boolean) => {
+    const remaining = choices.filter(picked => !isChoice(picked, choice) &&
+      !(checked && !choice.widgetId && picked.sectionId === choice.sectionId))
+    setPicked({ local, remote, choices: checked ? [...remaining, choice] : remaining })
+  }
+  const clear = () => setPicked({ local, remote, choices: noChoices })
+  return { changes, choices, choose, merged, canMerge, clear }
+}
+
+function DraftComparison({ local, remote, L, busy, onMerge }: CompareProps) {
+  const { changes, choices, choose, merged, canMerge, clear } = useDraftChoices(local, remote)
+  const count = choices.length.toLocaleString(L('en-US', 'fa-IR'))
   const codeChanged = local.code.html !== remote.code.html || local.code.css !== remote.code.css ||
     local.code.js !== remote.code.js || local.code.advanced !== remote.code.advanced
   return <details className="bld-draft-compare">
-    <summary>{L('Compare versions', 'مقایسهٔ نسخه‌ها')}</summary>
+    <summary data-draft-merge="toggle">{L('Compare versions', 'مقایسهٔ نسخه‌ها')}</summary>
     {local.mode !== remote.mode && <p>{L('The editing mode differs.', 'حالت ویرایش متفاوت است.')}</p>}
     {JSON.stringify(local.layout) !== JSON.stringify(remote.layout) && <p>{L('Page layout settings differ.', 'تنظیمات چیدمان صفحه متفاوت است.')}</p>}
     {codeChanged && <p>{L('Page code or its execution settings differ.', 'کد صفحه یا تنظیمات اجرای آن متفاوت است.')}</p>}
-    {changes.length > 0 && <ul>
-      {changes.map(({ section, state, position }) => <li key={section.id}>
-        <strong>{L('Section', 'بخش')} {format(position)}</strong>
-        {section.anchor && <bdi dir="ltr">#{section.anchor}</bdi>}
-        <span>{labels[state]}</span>
-        <small>{L('Blocks', 'بلوک‌ها')} {format(countBlocks(section))}</small>
-      </li>)}
+    {canMerge && changes.some(change => change.state !== 'moved') && <div className="bld-draft-merge-help">
+      <p>{L(
+        'Apply selected changes to your draft. Page settings, page code, existing section order and other edits stay in place. Undo restores the previous draft.',
+        'تغییرات انتخابی فقط روی پیش‌نویس شما اعمال می‌شوند. تنظیمات و کد صفحه، ترتیب بخش‌های موجود و سایر ویرایش‌ها حفظ می‌شوند. با «بازگردانی» به پیش‌نویس قبلی برمی‌گردید.',
+      )}</p>
+      <div className="bld-draft-actions">
+        <span role="status">{L(`${count} selected`, `${count} انتخاب`)}</span>
+        <button type="button" className="btn btn-primary btn-sm" data-draft-merge="apply" disabled={busy || !merged}
+          onClick={() => { if (merged && !busy) onMerge(merged) }}>{L('Apply to draft', 'اعمال در پیش‌نویس')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" data-draft-merge="clear" disabled={busy || !choices.length}
+          onClick={clear}>{L('Clear choices', 'پاک‌کردن انتخاب‌ها')}</button>
+      </div>
+      {choices.length > 0 && !merged && <p role="alert">{L(
+        'These choices cannot be combined. Change the selection or clear it.',
+        'این انتخاب‌ها با هم قابل اعمال نیستند. انتخاب را تغییر دهید یا پاک کنید.',
+      )}</p>}
+    </div>}
+    {!canMerge && <p>{L('Selective merge is available when both versions use the visual builder.', 'ترکیب انتخابی زمانی در دسترس است که هر دو نسخه از صفحه‌ساز بصری استفاده کنند.')}</p>}
+    {changes.length > 0 && <ul className="bld-draft-sections">
+      {changes.map(change => <SectionChoices key={change.section.id} change={change}
+        choices={choices} choose={choose} disabled={busy || !canMerge} L={L} />)}
     </ul>}
     {!changes.length && <p>{L('Both versions have the same sections.', 'بخش‌های هر دو نسخه یکسان است.')}</p>}
   </details>
 }
 
 /** The owner decides how to rebase the draft. This panel only displays safe metadata. */
-export default function DraftRecovery({ local, remote, onUseRemote, onKeepLocal, L, busy }: Props) {
+export default function DraftRecovery({ local, remote, onUseRemote, onKeepLocal, onMerge, savedPreview, L, busy }: Props) {
   const heading = useId()
   const instructions = useId()
   const sectionCount = (count: number) => L(`${count.toLocaleString('en-US')} ${count === 1 ? 'section' : 'sections'}`, `${count.toLocaleString('fa-IR')} بخش`)
@@ -90,11 +172,14 @@ export default function DraftRecovery({ local, remote, onUseRemote, onKeepLocal,
       <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onUseRemote}>
         {L('Use latest saved version', 'استفاده از آخرین نسخهٔ ذخیره‌شده')}
       </button>
+      <a href={savedPreview} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm" data-draft-merge="preview">
+        {L('Preview latest saved in new tab ↗', 'نمایش آخرین نسخهٔ ذخیره‌شده در زبانهٔ جدید ↗')}
+      </a>
     </div>
     <p id={instructions}>
       {L('Your draft stays unpublished until you explicitly save. If you open the saved version, Undo brings back your edits.',
         'می‌توانید ویرایش پیش‌نویس را ادامه دهید. تا زمانی که خودتان ذخیره نکنید، تغییرات منتشر نمی‌شود. اگر نسخهٔ ذخیره‌شده را باز کنید، با «بازگردانی» به ویرایش‌های خود برمی‌گردید.')}
     </p>
-    <DraftComparison local={local} remote={remote} L={L} />
+    <DraftComparison local={local} remote={remote} L={L} busy={busy} onMerge={onMerge} />
   </section>
 }

@@ -1,17 +1,38 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-hotspot-interaction-1748 based on 60dc3e64.
-Active 3aace0075d0eac6246ab228840ddc4d5155126f4fbb78cf4d3cd0744183750b8. No pending candidate.
-Next let authors resolve a stale draft by selecting saved sections or
-individual block fields. Preserve local document code, order and undo,
-validate the merged document and keep publication explicit.
-Inspect `git grep -n -E "resolveConflict|compareSections|validateBuilderDoc" -- src/app/admin/builder src/modules/site/domain`.
-Expected var/studio-merge-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-draft-merge-1748 based on ac1c3999.
+Active edbbdf72fda5ce16fc8fe4fea189ccce47ae8b6ccfc6d207dc459d8d53233da8. No pending candidate.
+Next extend the current motion path editor with multiple cubic segments.
+Preserve existing single curves, device switches and reduced motion.
+Inspect `git grep -n -E "pathFrames|readMotionPath|PathDiagram" -- src`.
+Expected var/studio-segments-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder-motion.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Selective draft recovery — 2026-12-29
+
+The editor keeps its own draft and accepts selected saved sections or groups
+of fields on matching widgets. The comparison shows names and opens the
+latest authorized saved preview separately. Whole-document recovery remains
+available. The merge stages one undoable change using the reviewed revision,
+with no new write endpoint, publication or migration. Use Undo to restore
+the previous draft or revert this slice to remove selective controls.
+
+Five merge tests cover identity, bindings, incompatible fields, section
+placement, comparison tables and limits. Connected visual-studio and
+builder-history, architecture and Docker TypeScript passed. React Doctor
+checked two files with no errors, no skips and 12 warnings. Chromium on
+mobocom-app:3000 used two temporary administrators and a draft template.
+Verified saved-only preview, keyboard choice and clear, one field plus one
+added section, draft isolation, Undo/Redo, a later 409 and explicit save.
+No axe violations or horizontal overflow in the panel at 390 and 1440px.
+Dev reload messages were filtered in the final test after route compilation
+interrupted an earlier run. Temporary fixtures removed. See local receipt
+var/studio-merge-browser.json. More granular table rows, layout fields and
+automatic three-way conflict inference remain open.
 
 ## Hotspot interaction — 2026-12-29
 

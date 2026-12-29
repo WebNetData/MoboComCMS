@@ -48,7 +48,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The manager supports 31 destinations. Nine landings, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
-| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts and conflict recovery protect concurrent editors. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, field-level comparison and selective merging. |
+| Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and layout properties. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, custom breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
@@ -427,7 +427,19 @@ scroll timeline for several layers remain open.
    Tabs under one account share a draft. A stale write or cleanup cannot
    replace a newer draft. A conflicting window pauses synchronization and
    previews only the saved design. Independent tab previews, offline
-   recovery, comments, and merging individual fields remain open.
+   recovery and collaborative comments remain open.
+4. With two visual documents, open the latest saved preview in another tab.
+   Compare versions and choose saved sections or fields on matching blocks.
+   Select a local-only section to remove it, a saved-only section to insert
+   it, or a shared section to replace it. The draft keeps its other edits,
+   page layout, page code and relative section order. Text includes its
+   translations, source and decorations. Collections and each of base
+   appearance, advanced appearance and visibility transfer as groups.
+   The comparison lists field names without embedding code or raw values.
+5. Apply to the private draft. Verify that Undo and Redo cover the whole
+   selection. A subsequent change by another author still requires review
+   before an explicit save. The saved preview reads the latest authorized
+   version and can advance if another author saves during review.
 
 ## Resize grid columns
 
