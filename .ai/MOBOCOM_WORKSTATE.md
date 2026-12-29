@@ -1,11 +1,37 @@
-## Visual studio continuation — 2026-12-29
+## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-design-files-1748.
-Active 6467174fd403382b06468706468704e926ab509618f5c6d714cdcec09c46d7ae.
-Pending none. Next inspect background controls with
-`git grep -n bgAngle -- src/app/admin/builder/advanced-style.tsx src/modules/site/domain/builder-style.ts`.
-Receipt var/studio-portable-browser.json from `node var/studio-portable-browser.cjs`.
-Independent fallback `node --test scripts/builder-transfer.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-gradient-editor-1748.
+Active f64a10d16d72b963c79cc8bd06845718cb6637134f10e4444698d0024fedccbc.
+Pending none. Next inspect independent top and bottom section decorations with
+`git grep -n paddingY -- src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx`.
+Receipt var/studio-gradient-browser.json from `node var/studio-gradient-browser.cjs`.
+Independent fallback `node --test --test-name-pattern="advanced style|multi-stop gradients|global kit|linked style" scripts/builder.test.cjs`.
+
+## Multi-stop background gradients — 2026-12-30
+
+Advanced style supports linear, radial and conic fills with two to six
+colours. Add, reverse, position, remove and reset intermediate stops, adjust
+the centre and angle, enter alpha hex or keep kit references. Existing
+two-colour output is unchanged. A section with a conflicting base colour
+or image offers explicit clearing with undo. Shared fills propagate together.
+
+- Four focused builder tests covered bounds, palette output, linked styles
+  and returning to the inherited fill. Connected visual-studio PostgreSQL
+  persisted a conic fill with kit and alpha. Container TypeScript and
+  architecture passed. Runtime parity matched 6,409 tracked files except
+  runtime tsconfig. Domain review covered linked overrides and validation.
+- Authenticated Chromium on localhost:3000 verified the section conflict
+  action, legacy linear output, focus and keyboard positions, six-colour
+  limit, mirroring, removal, reset, invalid colour cancellation, alpha
+  preservation, correct personal draft and unchanged saved version. Computed
+  radial and conic images matched the swatch. No scoped axe violations or
+  overflow at 390 and 1440 px. Local var/studio-gradient-browser.json and
+  screenshots. Temporary account and draft removed.
+- React Doctor covered all three changed components, zero errors and ten
+  warnings on complexity, keys, labels and fetching. No other browser
+  engine tested for the new controls. No migration. Revert client and
+  validator together. Older software falls back to endpoint colours and
+  can discard new settings on save. Back up designs before downgrading.
 
 ## Portable design files in the Blocks panel — 2026-12-29
 

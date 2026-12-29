@@ -1,0 +1,92 @@
+.bld-adv .bld-gradient-fields {
+  display: grid;
+  gap: .625rem;
+  min-inline-size: 0;
+}
+
+.bld-adv .bld-gradient-fields h4 { margin-block: .25rem 0; }
+.bld-adv .bld-gradient-fields .bld-field { min-inline-size: 0; margin: 0; }
+
+.bld-gradient-swatch {
+  min-block-size: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+  background-color: var(--bg-soft);
+}
+
+.bld-gradient-centre {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr));
+  gap: .375rem .625rem;
+  min-inline-size: 0;
+}
+
+.bld-gradient-stops {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+}
+
+.bld-gradient-stops legend {
+  padding-inline: .25rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.bld-gradient-stop {
+  display: grid;
+  gap: .375rem;
+  min-inline-size: 0;
+}
+
+.bld-gradient-stop + .bld-gradient-stop {
+  padding-block-start: .5rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.bld-gradient-fields .bld-color {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+.bld-gradient-fields .bld-color input[type="color"] {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+}
+
+.bld-gradient-fields .bld-color .input { flex: 1 1 6rem; }
+
+.bld-gradient-fields :is(button, input, select) {
+  min-block-size: 44px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.bld-gradient-fields button {
+  min-inline-size: min(44px, 100%);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bld-gradient-range input[type="range"] {
+  direction: ltr;
+  margin-inline: 0;
+  accent-color: var(--primary);
+}
+
+.bld-gradient-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  min-inline-size: 0;
+}
+
+.bld-adv .bld-gradient-fields :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}

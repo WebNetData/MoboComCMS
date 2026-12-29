@@ -598,6 +598,7 @@ async function main(){
   nested.widgets[0].props.textSource='director'
   nested.widgets[0].display={entry:{field:'director',test:'present'}}
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
+  nested.adv={bg:'#112233',bg2:'kit:c2',bgAngle:26,gradient:{kind:'conic',x:75,y:35,stops:[{at:40,color:'kit:c3'},{at:80,color:'#33445588'}]}}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
@@ -616,6 +617,7 @@ async function main(){
   assert.equal(stored.widgets[0].containerId,'inner')
   assert.equal(stored.widgets[0].props.textSource,'director')
   assert.deepEqual(stored.widgets[0].display,nested.widgets[0].display)
+  assert.deepEqual(stored.adv,nested.adv)
   assert.equal(stored.widgets[0].props.text,'first')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)

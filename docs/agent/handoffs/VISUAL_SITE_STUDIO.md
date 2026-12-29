@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Multi-stop background gradients — 2026-12-30
+
+Advanced style supports linear, radial and conic fills with two to six
+colours. Add, reverse, position, remove and reset intermediate stops, adjust
+the centre and angle, enter alpha hex or keep kit references. Existing
+two-colour output is unchanged. A section with a conflicting base colour
+or image offers explicit clearing with undo. Shared fills propagate together.
+
+- Four focused builder tests covered bounds, palette output, linked styles
+  and returning to the inherited fill. Connected visual-studio PostgreSQL
+  persisted a conic fill with kit and alpha. Container TypeScript and
+  architecture passed. Runtime parity matched 6,409 tracked files except
+  runtime tsconfig. Domain review covered linked overrides and validation.
+- Authenticated Chromium on localhost:3000 verified the section conflict
+  action, legacy linear output, focus and keyboard positions, six-colour
+  limit, mirroring, removal, reset, invalid colour cancellation, alpha
+  preservation, correct personal draft and unchanged saved version. Computed
+  radial and conic images matched the swatch. No scoped axe violations or
+  overflow at 390 and 1440 px. Local var/studio-gradient-browser.json and
+  screenshots. Temporary account and draft removed.
+- React Doctor covered all three changed components, zero errors and ten
+  warnings on complexity, keys, labels and fetching. No other browser
+  engine tested for the new controls. No migration. Revert client and
+  validator together. Older software falls back to endpoint colours and
+  can discard new settings on save. Back up designs before downgrading.
+
 ## Portable design files in the Blocks panel — 2026-12-29
 
 Download all sections, a selected section, column, group or widget. Review

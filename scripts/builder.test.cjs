@@ -367,6 +367,32 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('multi-stop gradients keep palette references, reject unsafe stops and replace a shared fill as one choice', () => {
+  const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style.ts')
+  const { sharedValues, patchLinkedStyle, detachStyle } = load('src/modules/site/domain/builder-linked-styles.ts')
+  const base = { bg: '#112233', bg2: '#aabbcc', bgAngle: 70 }
+  const gradient = { kind: 'radial', x: 14, y: 95, stops: [{ at: 23, color: 'kit:c4' }, { at: 82, color: '#556677aa' }] }
+  const values = { ...base, gradient }
+  assert.deepEqual(sharedValues(values), values)
+  assert.deepEqual(transferableStyle(values), values)
+  assert.ok(advancedCss('x', values).includes('radial-gradient(circle at 14% 95%, #112233, var(--bk-c4, var(--primary)) 23%, #556677aa 82%, #aabbcc)'))
+  assert.ok(advancedCss('x', { ...base, gradient: { ...gradient, kind: 'conic' } }).includes('conic-gradient(from 70deg at 14% 95%'))
+  assert.ok(advancedCss('x', { ...base, gradient: { ...gradient, kind: 'linear' } }).includes('linear-gradient(70deg, #112233, var('))
+  assert.deepEqual(validateAdvancedStyle({ ...values, bg2: undefined }), { bg: base.bg })
+  const stop = gradient.stops[0]
+  for (const invalid of [
+    { kind: 'other' }, { x: 110 }, { y: -1 }, { stops: [stop, stop] }, { stops: [...gradient.stops].reverse() },
+    { stops: [{ ...stop, color: 'url(/local)' }] }, { stops: [{ ...stop, at: 100 }] },
+    { stops: [1, 2, 3, 4, 5].map(at => ({ ...stop, at })) },
+  ]) assert.deepEqual(validateAdvancedStyle({ ...base, gradient: { ...gradient, ...invalid } }), base)
+  const source = { id: 'preset_panel', name: 'Fill', version: 1, values }
+  const local = { linkedStyle: source.id }
+  assert.deepEqual(detachStyle(local, source), values)
+  const reset = { kind: 'linear', x: 50, y: 50, stops: [] }
+  assert.deepEqual(patchLinkedStyle(local, { ...source, values: base }, { gradient: reset }), local)
+  assert.deepEqual(detachStyle(patchLinkedStyle(local, source, { bg2: undefined }), source), { bg: base.bg })
+})
+
 test('advanced style: only bounded values are stored, and the CSS written from them holds nothing a writer typed', () => {
   const style = load('src/modules/site/domain/builder-style.ts')
   // Nothing set stores nothing; defaults are dropped so a document stays small.

@@ -1082,6 +1082,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         </div>
         <DisplayRules key={'display-' + section.id} value={section.display} L={L} onChange={display => onChange(patchSection(doc, section.id, { display }), sel, true)} />
         <AdvancedStyleFields key={section.id} section value={section.adv} L={L}
+          clearBackground={section.style.bg || section.style.bgImage
+            ? () => onChange(patchSectionStyle(doc, section.id, { bg: '', bgImage: '' }), sel, true)
+            : undefined}
           motionContext={{ sectionId: section.id, sections: doc.sections }}
           onChange={(adv, history) => onChange(patchAdvanced(doc, { sectionId: section.id }, adv), sel, !!history)} />
       </div>
