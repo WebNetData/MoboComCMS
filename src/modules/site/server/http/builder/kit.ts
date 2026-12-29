@@ -11,6 +11,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { updateJsonSetting } from '@/modules/settings/server'
 import { KIT_KEY, validateKit } from '@/modules/site/domain/builder-kit'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
+import { patchQuery, queryHistory } from './kit-queries'
 
 const historyType = (id: string) => 'builder-style:' + id
 const snapshot = (style: LinkedStyle) => ({
@@ -38,8 +39,14 @@ export async function GET(req: NextRequest) {
   if (!['cms.pages', 'cms.posts', 'cms.products', 'settings.manage'].some(p => currentAdminHasPermission(admin, p))) return err('forbidden', 403)
   const canManage = currentAdminHasPermission(admin, 'settings.manage')
   const id = req.nextUrl.searchParams.get('styleHistory')
-  if (id !== null && !canManage) return err('forbidden', 403)
+  const queryId = req.nextUrl.searchParams.get('queryHistory')
+  if ((id !== null || queryId !== null) && !canManage) return err('forbidden', 403)
   const kit = await getBuilderKit(true)
+  if (queryId !== null) {
+    if (id !== null) return err('Choose one history')
+    const query = kit.queries?.find(item => item.id === queryId)
+    return query ? queryHistory(query, req.nextUrl.searchParams.get('revision')) : err('Unknown query', 404)
+  }
   if (id === null) return ok({ kit, canManage })
   if (!kit.styles?.some(style => style.id === id)) return err('Unknown style', 404)
   const revision = req.nextUrl.searchParams.get('revision')
@@ -65,8 +72,8 @@ export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== 'object' || JSON.stringify(body).length > 8000) return err('Invalid kit')
   if (!body.kit || typeof body.kit !== 'object' || Array.isArray(body.kit)) return err('Invalid kit')
-  const kit = validateKit({ ...body.kit, styles: undefined })
-  // Palette updates from older clients cannot remove or change named styles.
+  const kit = validateKit({ ...body.kit, styles: undefined, queries: undefined })
+  // Palette updates from older clients cannot remove or change shared definitions.
   const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
     Object.assign(value, kit)
     await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
@@ -88,6 +95,7 @@ export async function PATCH(req: NextRequest) {
   if (raw.length > 4096) return err('Invalid style', 413)
   let body
   try { body = JSON.parse(raw) } catch { return err('Invalid style') }
+  if (body?.kind === 'query') return patchQuery(req, admin, body)
   if (!body || !['create', 'update', 'rename', 'archive', 'restore', 'revert'].includes(body.action)) return err('Invalid style')
   const creating = body.action === 'create'
   const id = creating ? 'ls_' + randomBytes(12).toString('hex') : body.id

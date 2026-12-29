@@ -18,6 +18,9 @@ import DisplayRules from './DisplayRules'
 import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
+import NamedFeedQueries from './NamedFeedQueries'
+import { useKit } from './kit-panel'
+import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queries'
 import DynamicFields from './DynamicFields'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import './tab-items.css'
@@ -876,6 +879,7 @@ type InspectorProps = {
 }
 
 export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
+  const kit = useKit()
   if (!sel) return <div className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('Select a section, column or block on the canvas.', 'یک بخش یا بلوک را روی بوم انتخاب کنید.')}</p></div>
 
   if (sel.kind === 'section') {
@@ -1003,16 +1007,19 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
   }
 
   const ref: WidgetRef = { sectionId: sel.sectionId, columnId: sel.columnId, widgetId: sel.widgetId }
-  const widget = getWidget(doc, ref)
+  const stored = getWidget(doc, ref)
   const column = getSection(doc, ref.sectionId)?.columns.find((col) => col.id === ref.columnId)
-  if (!widget) return <aside className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('This element belongs to a template or the page layout and cannot be edited here.', 'این عنصر متعلق به قالب یا چیدمان صفحه است و اینجا قابل ویرایش نیست.')}</p></aside>
+  if (!stored) return <aside className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('This element belongs to a template or the page layout and cannot be edited here.', 'این عنصر متعلق به قالب یا چیدمان صفحه است و اینجا قابل ویرایش نیست.')}</p></aside>
+  const widget = resolveQuery(stored, kit?.queries?.find(query => query.id === stored.props.queryId))
   const label = WIDGET_LABELS[widget.type]
   return <aside className="builder-panel builder-inspector">
     <h2>{L(label.en, label.fa)}</h2>
     <div className="bld-fields">
       {column && <LayoutInspector column={column} widget={widget} L={L}
         change={(next, history) => onChange(patchColumn(doc, ref.sectionId, column.id, { ...next, containers: next.containers }), sel, history)} />}
-      <FeedPresets pageId={pageId} doc={doc} widget={widget} L={L}
+      {(widget.type === 'posts' || widget.type === 'products') && <NamedFeedQueries key={'queries-' + widget.id} widget={stored} L={L}
+        onApply={props => onChange(patchWidget(doc, ref, { props }), sel, true)} />}
+      <FeedPresets pageId={pageId} doc={doc} widget={stored} L={L} queries={kit?.queries}
         onApply={props => onChange(patchWidget(doc, ref, { props }), sel, true)} />
       <DynamicFields key={'bindings-' + widget.id} widget={widget} L={L}
         onApply={(props, history = true) => onChange(patchWidget(doc, ref, { props }), sel, history)} />
@@ -1023,7 +1030,7 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         L={L}
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
-          const next = patchWidget(doc, ref, { props: { ...widget.props, [key]: value } })
+          const next = patchWidget(doc, ref, { props: editFeedField(stored, key, value) })
           onChange(next, sel, history)
         }}
       />

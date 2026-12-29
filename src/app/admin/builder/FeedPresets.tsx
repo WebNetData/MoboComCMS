@@ -2,11 +2,13 @@
 
 import { useState } from 'react'
 import type { BuilderDoc, BuilderWidget } from '@/modules/site/domain/builder'
+import { resolveQuery, type NamedQuery } from '@/modules/site/domain/builder-queries'
 import { applyFeedPreset, feedPresets, sameFeedQuery, type FeedPreset } from './feed-presets'
 import { templateListing, type TemplateListing } from './template-listing'
 import './feed-presets.css'
 
 type Props = {
+  queries?: NamedQuery[]
   pageId: string
   doc: BuilderDoc
   widget: BuilderWidget
@@ -37,7 +39,7 @@ function navigationRows(props: FeedPreset['props'], L: Props['L'], count: (value
   return rows
 }
 
-function Summary({ preset, source, includeNavigation, server, L }: {
+export function Summary({ preset, source, includeNavigation, server, L }: {
   preset: FeedPreset; source: string; includeNavigation: boolean; server: boolean; L: Props['L']
 }) {
   const props = preset.props
@@ -64,14 +66,14 @@ function Summary({ preset, source, includeNavigation, server, L }: {
   </dl>
 }
 
-function presetGroups(doc: BuilderDoc, widget: BuilderWidget, listing: Listing, L: Props['L']) {
+function presetGroups(doc: BuilderDoc, widget: BuilderWidget, listing: Listing, L: Props['L'], queries?: NamedQuery[]) {
   if (listing.status === 'idle') return []
   const groups: Group[] = [
-    { id: 'current', label: L('This page', 'همین صفحه'), presets: feedPresets(doc, widget) },
+    { id: 'current', label: L('This page', 'همین صفحه'), presets: feedPresets(doc, widget, queries, true) },
   ]
   if (listing.status === 'ready') for (const template of listing.templates) {
     if (!template.doc || template.kind === 'post') continue
-    const presets = feedPresets(template.doc, widget)
+    const presets = feedPresets(template.doc, widget, queries)
     if (presets.length) groups.push({ id: 'saved:' + template.id, label: L(template.nameEn || template.name, template.name), presets })
   }
   return groups.filter(group => group.presets.length)
@@ -101,7 +103,7 @@ function PresetPicker({ available, value, L, onSelect }: {
   </label>
 }
 
-function FeedPresetPanel({ pageId, doc, widget, L, onApply }: Props) {
+function FeedPresetPanel({ pageId, doc, widget, L, onApply, queries }: Props) {
   const [listing, setListing] = useState<Listing>({ status: 'idle' })
   const [selected, setSelected] = useState('')
   const [includeNavigation, setIncludeNavigation] = useState(false)
@@ -116,11 +118,12 @@ function FeedPresetPanel({ pageId, doc, widget, L, onApply }: Props) {
       setListing({ status: 'failed' })
     }
   }
-  const available = presetGroups(doc, widget, listing, L)
+  const available = presetGroups(doc, widget, listing, L, queries)
   const group = available.find(group => group.presets.some(item => keyOf(group, item) === selected))
   const preset = group?.presets.find(item => keyOf(group, item) === selected)
-  const matches = preset ? sameFeedQuery(widget, preset, includeNavigation) : false
-  const server = (includeNavigation ? preset?.props.paging : widget.props.paging) === 'server'
+  const effective = resolveQuery(widget, queries?.find(query => query.id === widget.props.queryId))
+  const matches = preset ? sameFeedQuery(effective, preset, includeNavigation) : false
+  const server = (includeNavigation ? preset?.props.paging : effective.props.paging) === 'server'
   const name = widget.type === 'posts' ? L('Post query presets', 'الگوی انتخاب مطالب') : L('Product query presets', 'الگوی انتخاب محصولات')
   return <details className="bld-style bld-feed-presets"
     onToggle={event => { if (event.currentTarget.open && listing.status === 'idle') void load() }}>
@@ -134,6 +137,7 @@ function FeedPresetPanel({ pageId, doc, widget, L, onApply }: Props) {
         {L('No compatible query was found on this page or in saved page templates.', 'الگوی سازگار در این صفحه یا قالب‌های ذخیره‌شده پیدا نشد.')}
       </p>}
       {group && preset && <>
+        {widget.props.queryId && <p>{L('Copied fields override the shared query on this block.', 'فیلدهای کپی‌شده فقط در این بلوک جایگزین مقادیر الگوی مشترک می‌شوند.')}</p>}
         <label className="bld-feed-navigation">
           <input type="checkbox" data-feed-presets="navigation" checked={includeNavigation} onChange={event => setIncludeNavigation(event.currentTarget.checked)} />
           <span>{L('Copy pagination and filters too', 'کپی صفحه‌بندی و فیلترها')}</span>
@@ -143,7 +147,7 @@ function FeedPresetPanel({ pageId, doc, widget, L, onApply }: Props) {
       </>}
       <div className="bld-feed-preset-actions">
         {preset && <button type="button" className="btn btn-primary btn-sm" data-feed-presets="apply" disabled={matches}
-          onClick={() => onApply(applyFeedPreset(widget, preset, includeNavigation))}>{L('Apply preset', 'اعمال الگو')}</button>}
+          onClick={() => onApply(applyFeedPreset(widget, preset, includeNavigation, effective))}>{L('Apply preset', 'اعمال الگو')}</button>}
         <button type="button" className="btn btn-ghost btn-sm" data-feed-presets="reload" disabled={listing.status === 'loading'}
           onClick={() => void load()}>{listing.status === 'failed' ? L('Retry templates', 'تلاش دوبارهٔ بارگیری قالب‌ها') : L('Refresh templates', 'تازه‌کردن قالب‌ها')}</button>
       </div>

@@ -114,7 +114,7 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
     setBusy(true); setError('')
     try {
       const response = await fetch('/api/admin/builder/kit', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kit: { ...kit, styles: undefined, canManage: undefined } }) })
+        body: JSON.stringify({ kit: { ...kit, styles: undefined, queries: undefined, canManage: undefined } }) })
       if (response.status === 403) {
         if (live.current) setLoaded(current => current && { ...current, canManage: false })
         return

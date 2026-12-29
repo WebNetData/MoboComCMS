@@ -151,6 +151,7 @@ async function verifyLinkedStyles(owner,editor) {
   const original=await db.setting.findUnique({where:{key}})
   const patch=(data,origin=true)=>call(kit.PATCH,'PATCH',path,data,origin)
   let historyType
+  let queryHistory
   const sample={action:'create',name:stamp,values:{bg:'#112233',customCss:'display:none',hiddenT:true}}
   try {
     viewer=editor
@@ -165,6 +166,46 @@ async function verifyLinkedStyles(owner,editor) {
     assert.equal(created.status,200)
     const {id,version,values}=created.body.style
     historyType='builder-style:'+id
+    const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
+    const feed={kind:'query',action:'create',type:'posts',name:stamp,
+      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server'},true),cardId:'unrelated'}}
+    viewer=editor
+    assert.equal((await patch(feed)).status,403)
+    viewer=owner
+    assert.equal((await patch(feed,false)).status,403)
+    disabled=true
+    assert.equal((await patch(feed)).status,404)
+    disabled=false
+    const made=await patch(feed)
+    assert.equal(made.status,200)
+    const query=made.body.query
+    queryHistory='builder-query:'+query.id
+    assert.equal(query.values.cardId,undefined)
+    assert.equal(query.values.category,'@section')
+    assert.equal((await patch(feed)).status,409)
+    const edit={...feed,action:'update',version:query.version,id:query.id}
+    const raced=await Promise.all(['popular','oldest'].map(sort=>patch({...edit,values:{...feed.values,sort}})))
+    assert.deepEqual(raced.map(r=>r.status).sort(),[200,409])
+    const changed=raced.find(r=>r.status===200).body.query
+    assert.equal(changed.version,2)
+    const revisionsOfQuery=(tail='')=>call(kit.GET,'GET',path+'?queryHistory='+query.id+tail)
+    const undoQuery={...edit,action:'revert',version:2,revision:1,values:changed.values}
+    viewer=editor
+    assert.equal((await revisionsOfQuery()).status,403)
+    assert.equal((await revisionsOfQuery('&revision=1')).status,403)
+    assert.equal((await patch(undoQuery)).status,403)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit.queries.find(q=>q.id===query.id),changed)
+    assert.equal((await patch({...edit,version:2})).status,403)
+    viewer=owner
+    fault=true
+    await assert.rejects(patch({...edit,version:2,action:'archive'}),/owned audit outage/)
+    fault=false
+    assert.equal((await patch({...edit,version:2,action:'archive'})).body.query.archived,true)
+    assert.equal((await patch({...undoQuery,version:3})).status,409)
+    assert.equal((await patch({...edit,version:3,action:'rename'})).status,409)
+    const restoredQuery=(await patch({...edit,version:3,action:'restore'})).body.query
+    assert.equal(restoredQuery.version,4)
+    assert.equal(await db.contentRevision.count({where:{entityType:queryHistory,entityId:1}}),4)
     const history=(tail='')=>call(kit.GET,'GET',path+'?styleHistory='+id+tail)
     viewer=editor
     assert.equal((await history()).status,403)
@@ -177,7 +218,19 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual(results.map(r=>r.status).sort(),[200,409])
     const winner=results.find(r=>r.status===200).body.style
     assert.equal(winner.version,2)
-    const palette=await call(kit.PUT,'PUT',path,{kit:{colors:[],styles:[]}})
+    const palette=await call(kit.PUT,'PUT',path,{kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
+    assert.deepEqual(palette.body.kit.queries.find(q=>q.id===query.id),restoredQuery)
+    assert.deepEqual((await revisionsOfQuery()).body.history.map(row=>row.version),[4,3,2,1])
+    assert.deepEqual((await revisionsOfQuery('&revision=1')).body.query,query)
+    assert.equal((await revisionsOfQuery('&styleHistory='+id)).status,400)
+    assert.equal((await patch({...undoQuery,version:4,revision:0})).status,404)
+    assert.equal((await patch({...undoQuery,version:4,type:'products'})).status,404)
+    const renamedQuery=(await patch({...edit,action:'rename',name:stamp+' new',version:4})).body.query
+    assert.equal((await patch({...undoQuery,version:4})).status,409)
+    const reverted=(await patch({...undoQuery,version:5})).body.query
+    assert.deepEqual(reverted,{...renamedQuery,version:6,values:query.values})
+    assert.equal((await revisionsOfQuery()).body.history[0].source,'restore')
+    assert.deepEqual((await revisionsOfQuery('&revision=5')).body.query,renamedQuery)
     assert.deepEqual(palette.body.kit.styles.find(s=>s.id===id),winner)
     fault=true
     await assert.rejects(patch({action:'archive',id,version:2}),/owned audit outage/)
@@ -205,6 +258,7 @@ async function verifyLinkedStyles(owner,editor) {
   } finally {
     fault=false;disabled=false;viewer=owner
     if(historyType) await db.contentRevision.deleteMany({where:{entityType:historyType,entityId:1}})
+    if(queryHistory) await db.contentRevision.deleteMany({where:{entityType:queryHistory,entityId:1}})
     if(original) await db.setting.update({where:{key},data:{value:original.value}})
     else await db.setting.deleteMany({where:{key}})
   }
