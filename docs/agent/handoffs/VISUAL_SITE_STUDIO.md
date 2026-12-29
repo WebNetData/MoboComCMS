@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Repeatable picture layers — 2026-12-30
+
+In a section's image layer choose **تکرار تصویر** for a texture, one row
+or one column. Width is 8–1024 CSS pixels and the image keeps its ratio.
+The phone follows the shared width unless overridden. Each pattern keeps
+the existing layer's phone art, position, visibility, opacity and blending.
+Old documents keep cover and contain. The existing URL guard runs before
+building any picture or pattern, and the repeat values use a closed list.
+
+- Background layer bounds and invalid modes passed. The connected
+  visual-studio PostgreSQL check round-tripped a tiled layer with an
+  independent phone width through the design file. TypeScript and
+  architecture passed. React Doctor completed seven files with zero
+  errors and nine warnings in existing components.
+- Chromium checked a saved private draft on mobocom-app:3000. It rendered
+  different phone and desktop photos, a 161 px row and an 8 px mobile
+  override, restored width inheritance, switched to contain and undid
+  the switch. No overflow or scoped axe violations in the panel at 390
+  and 1440 px. Temporary fixtures removed. The first attempt lost the
+  editor when the Next development worker restarted at its memory
+  threshold. Chromium returned an explicit auto height for background-size.
+  The width assertion accepts both equivalent serializations. All four
+  layer actions fit on one line each after scoping their padding. Local receipt
+  var/studio-pattern-browser.json.
+
+To undo, choose Cover or Contain, or restore the preceding revision.
+Export before reverting the code. Older editors omit pattern settings
+on save. No migration, production publication or physical device run.
+
 ## Responsive section backgrounds and divider widths — 2026-12-30
 
 Use the section inspector to layer up to four colours, gradients or photos

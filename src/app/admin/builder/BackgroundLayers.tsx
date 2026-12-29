@@ -85,17 +85,49 @@ function PositionPicker({ src, point, change, L }: { src: string; point: Point; 
   </div>
 }
 
+type Tile = NonNullable<PictureLayer['pattern']>
+function PatternFields({ value, change, L }: { value: Tile; change: (tile: Tile, history?: boolean) => void; L: L }) {
+  const mobile = value.phoneWidth !== undefined
+  return <>
+    <label className="bld-field"><span>{L('Repeat direction', 'جهت تکرار')}</span>
+      <select className="select" value={value.repeat} data-pattern-axis=""
+        onChange={event => change({ ...value, repeat: event.target.value as Tile['repeat'] })}>
+        <option value="repeat">{L('Both directions', 'هر دو جهت')}</option>
+        <option value="repeat-x">{L('Horizontal row', 'یک ردیف افقی')}</option>
+        <option value="repeat-y">{L('Vertical column', 'یک ستون عمودی')}</option>
+      </select>
+    </label>
+    <label className="bld-field">
+      <span>{L('Tile width', 'عرض هر تکرار')} · <bdi>{value.width}px</bdi></span>
+      <input type="range" min={8} max={1024} dir="ltr" value={value.width} data-pattern-size="wide"
+        onChange={event => change({ ...value, width: event.currentTarget.valueAsNumber }, false)} />
+    </label>
+    <label className="sa-check"><input type="checkbox" checked={mobile} data-pattern-phone=""
+      onChange={event => change({ ...value, phoneWidth: event.target.checked ? value.width : undefined })} />
+      {L('Separate tile width on phones', 'عرض مستقل تکرار در موبایل')}</label>
+    {mobile && <label className="bld-field">
+      <span>{L('Phone tile width', 'عرض هر تکرار در موبایل')} · <bdi>{value.phoneWidth}px</bdi></span>
+      <input type="range" min={8} max={1024} dir="ltr" value={value.phoneWidth} data-pattern-size="phone"
+        onChange={event => change({ ...value, phoneWidth: event.currentTarget.valueAsNumber }, false)} />
+    </label>}
+  </>
+}
+
 function Picture({ layer, update, L }: { layer: PictureLayer; update: Update; L: L }) {
   const phone = layer.phone
   return <>
     <ImageSource value={layer.src} change={src => update({ ...layer, src })} L={L} />
     <label className="bld-field"><span>{L('Image size', 'اندازهٔ تصویر')}</span>
-      <select className="select" data-layer-fit="" value={layer.fit}
-        onChange={event => update({ ...layer, fit: event.target.value === 'contain' ? 'contain' : 'cover' })}>
+      <select className="select" data-layer-fit="" value={layer.pattern ? 'pattern' : layer.fit}
+        onChange={event => update(event.target.value === 'pattern'
+          ? { ...layer, pattern: { repeat: 'repeat', width: 160 } }
+          : { ...layer, pattern: undefined, fit: event.target.value === 'contain' ? 'contain' : 'cover' })}>
         <option value="cover">{L('Cover section', 'پوشاندن بخش')}</option>
         <option value="contain">{L('Show whole image', 'نمایش کامل تصویر')}</option>
+        <option value="pattern">{L('Repeat as pattern', 'تکرار تصویر')}</option>
       </select>
     </label>
+    {layer.pattern && <PatternFields value={layer.pattern} L={L} change={(pattern, history) => update({ ...layer, pattern }, history)} />}
     {layer.device !== 'hidden' && <PositionPicker src={layer.src} point={layer} L={L} change={point => update({ ...layer, ...point })} />}
     <Percent label={L('From left', 'از چپ')} name="x" value={layer.x} change={x => update({ ...layer, x }, false)} />
     <Percent label={L('From top', 'از بالا')} name="y" value={layer.y} change={y => update({ ...layer, y }, false)} />
@@ -223,8 +255,8 @@ export default function BackgroundLayers({ value = [], onChange, L }: Props) {
     </ol>}
     {active && <>
       <div className="bld-background-actions">
-        <button className="btn btn-ghost btn-sm" type="button" data-layer-up="" disabled={!index} onClick={() => move(-1)}>{L('Move up', 'بالاتر')}</button>
-        <button className="btn btn-ghost btn-sm" type="button" data-layer-down="" disabled={index === value.length - 1} onClick={() => move(1)}>{L('Move down', 'پایین‌تر')}</button>
+        <button className="btn btn-ghost btn-sm" type="button" data-layer-up="" disabled={!index} onClick={() => move(-1)}>{L('Move up', 'بالا')}</button>
+        <button className="btn btn-ghost btn-sm" type="button" data-layer-down="" disabled={index === value.length - 1} onClick={() => move(1)}>{L('Move down', 'پایین')}</button>
         <button className="btn btn-ghost btn-sm" type="button" data-layer-copy="" disabled={full}
           onClick={() => add({ ...active, id: newLayer(active.kind).id })}>{L('Duplicate', 'تکثیر')}</button>
         <button className="btn btn-ghost btn-sm" type="button" data-layer-delete="" onClick={remove}>{L('Remove', 'حذف')}</button>

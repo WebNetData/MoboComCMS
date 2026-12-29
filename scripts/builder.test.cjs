@@ -383,6 +383,11 @@ test('background layers preserve order, responsive positions and blend choices w
   const layers = [solid, gradient, image, { ...image, id: 'extra', device: 'hidden', src: 'https://example.invalid/a.webp' }]
   assert.deepEqual(read(layers), layers)
   const phone = { ...image.phone, src: '/images/phone.webp' }
+  const pattern = { repeat: 'repeat-y', width: 1024, phoneWidth: 8 }
+  assert.deepEqual(read([{ ...image, pattern, phone }])[0], { ...image, pattern, phone })
+  for (const change of [{ width: 0 }, { width: 8.5 }, { phoneWidth: 1025 }, { repeat: 'url(/other)' }]) {
+    assert.equal(read([{ ...image, pattern: { ...pattern, ...change } }]), undefined)
+  }
   assert.deepEqual(read([{ ...image, phone }])[0].phone, phone)
   assert.equal(read([{ ...image, phone: { ...phone, src: '//example.invalid' } }]), undefined)
   assert.equal(read([...layers, { ...image, id: 'fifth' }]), undefined)

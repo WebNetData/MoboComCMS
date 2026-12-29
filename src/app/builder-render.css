@@ -30,6 +30,11 @@
   object-position:var(--br-position,center);
   opacity:var(--br-layer-alpha);
 }
+.br-section>.br-pattern {
+  background-image:var(--br-tile);
+  background-size:var(--br-tile-size) auto;
+  background-position:var(--br-position);
+}
 .br-section>picture.br-background>img {
   inline-size:100%;
   block-size:100%;
@@ -48,6 +53,11 @@
   .br-section>.br-edge { block-size:var(--br-edge-phone) }
   .br-section>.br-edge>g { transform:scaleX(var(--br-edge-phone-width,1)) }
   .br-section>.br-background-wide { display:none }
+  .br-section>.br-pattern {
+    background-image:var(--br-tile-phone);
+    background-size:var(--br-tile-phone-size) auto;
+    background-position:var(--br-position-phone);
+  }
   .br-section>.br-background { object-position:var(--br-position-phone,center) }
 }
 @media(min-width:768px) { .br-section>.br-background-phone { display:none } }

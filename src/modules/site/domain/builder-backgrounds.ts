@@ -15,6 +15,7 @@ export type PictureLayer = LayerBase & {
   kind: 'image'
   src: string
   fit: 'cover' | 'contain'
+  pattern?: { repeat: 'repeat' | 'repeat-x' | 'repeat-y'; width: number; phoneWidth?: number }
   x: number
   y: number
   phone?: { x: number; y: number; src?: string }
@@ -26,6 +27,20 @@ export type BackgroundLayer = PictureLayer
 function bounded(value: unknown, max = 100): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) throw new Error('Invalid background value')
   return value
+}
+
+function tileWidth(input: unknown) {
+  const width = bounded(input, 1024)
+  if (width < 8) throw new Error('Invalid tile size')
+  return width
+}
+
+function patternFields(input: unknown): Pick<PictureLayer, 'pattern'> {
+  if (input === undefined) return {}
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid background pattern')
+  const { repeat, width, phoneWidth } = input as Record<string, unknown>
+  if (repeat !== 'repeat' && repeat !== 'repeat-x' && repeat !== 'repeat-y') throw new Error('Invalid tile repeat')
+  return { pattern: { repeat, width: tileWidth(width), ...(phoneWidth !== undefined && { phoneWidth: tileWidth(phoneWidth) }) } }
 }
 
 function colour(value: unknown) {
@@ -76,7 +91,7 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
     const { src, fit, phone } = raw
     if (src !== '' && !layerImage(src, safeSrc)) throw new Error('Invalid background image')
     if (phone?.src !== undefined && !layerImage(phone.src, safeSrc)) throw new Error('Invalid phone background image')
-    return { ...base, kind, src, fit, x: bounded(raw.x), y: bounded(raw.y),
+    return { ...base, kind, src, fit, x: bounded(raw.x), y: bounded(raw.y), ...patternFields(raw.pattern),
       ...(phone !== undefined ? { phone: { x: bounded(phone?.x), y: bounded(phone?.y), ...(phone?.src && { src: phone.src }) } } : {}) }
   })
   return { layers }

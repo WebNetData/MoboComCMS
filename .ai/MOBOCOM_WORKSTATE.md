@@ -1,15 +1,42 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-background-layers-1748.
-Active cb65a804aaa7c88732a5eecae746b27598812189a1b5f17f78d6b1bd4b61144c.
-Pending none. Next extend picture layers with repeatable image patterns
-and separate tile sizes. Keep existing cover and contain files unchanged.
-Add a round-trip and bounds case, then run
-`node --test --test-name-pattern="background layers" scripts/builder.test.cjs`
-for the focused TAP result. Extend var/studio-background-browser.cjs and
-run it after guarded sync for var/studio-background-browser.json.
-Independent fallback verify the next uncovered public default against
-docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+Active 6989d0025dd60b8973e96b14e60936b62756556763e70c29833b0a215b0f1ed0.
+Pending none. Next assess background video support with a static poster,
+accessible pause and reduced motion. First check the existing media and
+motion owners with `rg -n "video|reduced-motion|pause" src/components/media src/components/content/builder src/app/builder-render.css`.
+Use the findings to extend the existing renderer and record actual playback
+evidence in var/studio-video-browser.json. Independent fallback audit the
+next uncovered public default against PRO_CAPABILITY_MATRIX.md.
+
+## Repeatable picture layers — 2026-12-30
+
+In a section's image layer choose **تکرار تصویر** for a texture, one row
+or one column. Width is 8–1024 CSS pixels and the image keeps its ratio.
+The phone follows the shared width unless overridden. Each pattern keeps
+the existing layer's phone art, position, visibility, opacity and blending.
+Old documents keep cover and contain. The existing URL guard runs before
+building any picture or pattern, and the repeat values use a closed list.
+
+- Background layer bounds and invalid modes passed. The connected
+  visual-studio PostgreSQL check round-tripped a tiled layer with an
+  independent phone width through the design file. TypeScript and
+  architecture passed. React Doctor completed seven files with zero
+  errors and nine warnings in existing components.
+- Chromium checked a saved private draft on mobocom-app:3000. It rendered
+  different phone and desktop photos, a 161 px row and an 8 px mobile
+  override, restored width inheritance, switched to contain and undid
+  the switch. No overflow or scoped axe violations in the panel at 390
+  and 1440 px. Temporary fixtures removed. The first attempt lost the
+  editor when the Next development worker restarted at its memory
+  threshold. Chromium returned an explicit auto height for background-size.
+  The width assertion accepts both equivalent serializations. All four
+  layer actions fit on one line each after scoping their padding. Local receipt
+  var/studio-pattern-browser.json.
+
+To undo, choose Cover or Contain, or restore the preceding revision.
+Export before reverting the code. Older editors omit pattern settings
+on save. No migration, production publication or physical device run.
 
 ## Responsive section backgrounds and divider widths — 2026-12-30
 

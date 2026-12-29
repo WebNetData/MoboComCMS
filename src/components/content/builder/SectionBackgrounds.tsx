@@ -23,6 +23,18 @@ export default function SectionBackgrounds({ layers }: { layers: BackgroundLayer
         objectFit: layer.fit, '--br-position': position,
         '--br-position-phone': layer.phone ? layer.phone.x + '% ' + layer.phone.y + '%' : position,
       })
+      if (layer.pattern) {
+        // Both addresses passed layerImage, including the CSS string delimiter checks.
+        const { repeat, width, phoneWidth } = layer.pattern
+        Object.assign(style, {
+          backgroundRepeat: repeat,
+          '--br-tile': src ? 'url("' + src + '")' : 'none',
+          '--br-tile-phone': 'url("' + (phoneSrc || src) + '")',
+          '--br-tile-size': width + 'px',
+          '--br-tile-phone-size': (phoneWidth ?? width) + 'px',
+        })
+        return <div key={layer.id} aria-hidden="true" className={className + ' br-pattern'} style={style} />
+      }
       if (phoneSrc && src && layer.device === 'all') return <picture key={layer.id} className={className} style={style}>
         <source media="(max-width:767px)" srcSet={phoneSrc.replaceAll(',', '%2C')} />
         <img aria-hidden="true" alt="" draggable={false} decoding="async" loading="lazy" src={src} />
