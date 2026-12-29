@@ -1,10 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { gridBreakpoints, type GridBreakpoints } from '@/modules/site/domain/grid-breakpoints'
 import { trackTemplate } from '@/modules/site/domain/builder-tracks'
 import { DEFAULT_TRACKS, DEFAULT_SPAN, gridItem, gridRows, planGrid, type ColumnLayout, type LayoutItem } from '@/modules/site/domain/builder-layout'
 import './builder-layout.css'
 
 export function flowClass(layout?: ColumnLayout) {
+  const limits = layout?.dir === 'grid' && gridBreakpoints(layout.breakpoints)
+  if (limits) return ' br-grid-shell br-grid-' + limits.basis
   return layout ? ` br-flow-${layout.dir} br-cgap-${layout.gap} br-cjust-${layout.justify} br-calign-${layout.align}${layout.wrap && layout.dir === 'row' ? ' br-cwrap' : ''}` : ''
 }
 
@@ -40,7 +43,7 @@ type RenderWidget = (widget: BuilderWidget) => { className: string; content: Rea
 
 export function renderLayoutItems(items: LayoutItem[], layout: ColumnLayout | undefined, editable: boolean, render: RenderWidget): ReactNode {
   const styles = gridStyles(items, layout)
-  return items.map((item, index) => {
+  const children = items.map((item, index) => {
     if ('widget' in item) {
       const { widget } = item
       const { className, content } = render(widget)
@@ -56,4 +59,27 @@ export function renderLayoutItems(items: LayoutItem[], layout: ColumnLayout | un
       {renderLayoutItems(children, group.layout, editable, render)}
     </div>
   })
+  const limits = layout?.dir === 'grid' && gridBreakpoints(layout.breakpoints)
+  if (!limits || !layout) return children
+  const name = `br-bands-${limits.basis}-${limits.mobile}-${limits.tablet}`
+  return <>
+    <style>{breakpointRules(name, limits)}</style>
+    <div className={name + ' br-responsive-grid' + flowClass({ ...layout, breakpoints: undefined })}>
+      {children}
+    </div>
+  </>
+}
+
+// Only canonical integer limits and fixed tokens enter the stylesheet. Each
+// container query sees the nearest shell, including in a nested saved template.
+function breakpointRules(name: string, limits: GridBreakpoints) {
+  const selector = '.br-responsive-grid.br-flow-grid.' + name
+  function band(device: 'tablet' | 'mobile', suffix: 't' | 'm') {
+    return `${selector}{--bl-device:${device};grid-template-columns:var(--bl-live-${device},var(--bl-${suffix}))}` +
+      `${selector}>:is(.br-cell,.br-group){grid-column:var(--bl-column-${suffix},auto);grid-row:var(--bl-row-${suffix},auto)}`
+  }
+  const rules = (prefix: string) => `${prefix} (max-width:${limits.tablet}px){${band('tablet', 't')}}` +
+    `${prefix} (max-width:${limits.mobile}px){${band('mobile', 'm')}}`
+  if (limits.basis === 'viewport') return rules('@media')
+  return rules('@container br-grid') + `@supports not (container-type:inline-size){${rules('@media')}}`
 }

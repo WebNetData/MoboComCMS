@@ -49,7 +49,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section and column settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and nested container properties. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
+| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, shared section scroll progress, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom breakpoints, cross-section triggers, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
@@ -531,11 +531,27 @@ loops and page-load animations keep running on their own clocks. Choose
    before an explicit save. The saved preview reads the latest authorized
    version and can advance if another author saves during review.
 
+## Set the responsive limits for a grid
+
+In a column or a nested group, choose **Grid** and open its responsive
+settings. Measure the viewport for page-wide layouts. Measure the grid
+container for a reusable card or a sidebar that can be narrow on a wide
+screen. Each grid decides independently, even inside another grid.
+
+The mobile range includes its upper limit (240–1200 px). The tablet range
+ends at its own higher limit (320–1920 px). The desktop layout applies
+above both. Enter whole numbers and choose **Apply breakpoints**. A
+threshold change switches track widths, counts, spans and pinned cells
+together. Reset restores the 767 and 1024 px viewport limits. A browser
+without container query support uses the custom limits on the viewport.
+
 ## Resize grid columns
 
 1. Select the parent column in Layers. Choose **Grid** for the block direction.
    For a nested grid, select a child and open the named container instead.
-2. Choose a device in **Column widths**. This switches the live preview too.
+2. Choose a device in **Column widths**. With the default breakpoints this
+   switches the live preview too. A custom grid keeps the frame size fixed
+   while you edit the selected range. Only the active range renders live.
    With two or more tracks, drag a divider to redistribute space between its
    neighbors. Escape cancels the drag. Release commits a single undo step.
    Use arrows for one percentage point, Shift with an arrow for five, and

@@ -569,7 +569,7 @@ async function main(){
   await verifyLinkedStyles(owner,editor)
   const path='/api/admin/page-builder',pageId=stamp,d1=doc('first'),d2=doc('second'),d3=doc('newer draft')
   const nested = d1.sections[0].columns[0]
-  nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1}}},{id:'inner',parentId:'outer'}]
+  nested.containers = [{id:'outer',name:'Outer',layout:{dir:'grid',tracks:{desktop:4,tablet:2,mobile:1},breakpoints:{basis:'container',mobile:414,tablet:840}}},{id:'inner',parentId:'outer'}]
   nested.widgets[0].containerId='inner'
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,disabled:['mobile']}}
@@ -583,6 +583,7 @@ async function main(){
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
   const stored = (await builder.readBuilderState(pageId)).doc.sections[0].columns[0]
   assert.equal(stored.containers[0].layout.tracks.desktop,4)
+  assert.deepEqual(stored.containers[0].layout.breakpoints,nested.containers[0].layout.breakpoints)
   assert.equal(stored.widgets[0].containerId,'inner')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)
