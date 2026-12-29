@@ -117,10 +117,65 @@ async function journalFacets(grid,cat,posts,query) {
     assert.deepEqual(local[0].groups.map(g=>g.id),[cat.id,x,y])
     assert.equal(posts[0].groups,undefined)
     assert.notEqual(grid.postQueryKey(query),grid.postQueryKey(all))
+    const tagged=(tags,tagMode='any',ctx={})=>grid.postQueryOf({props:{
+      category:cat.slug,limit:'12',sort:'title',featured:'only',filter:'both',facetMode:'assigned',tags,tagMode,
+    }},ctx)
+    const titles=async q=>(await grid.getBuilderPosts(q)).map(row=>row.title)
+    const pair=[x,y].join(',')
+    assert.deepEqual(await titles(tagged(pair)),['A','B'])
+    assert.deepEqual(await titles(tagged(pair,'all')),['A'])
+    assert.deepEqual((await titles(tagged(String(y),'exclude')))[0],'B')
+    assert.deepEqual(await titles(tagged(String(secret))),[])
+    const current={currentPostId:posts[0].id,currentPostTagIds:[x,y,x]}
+    assert.deepEqual(await titles(tagged('@current','any',current)),['B'])
+    assert.deepEqual(await titles(tagged('@current','all',current)),[])
+    assert.deepEqual(await titles(tagged('@current','exclude')),[])
+    assert.deepEqual(await titles(tagged('2147483647','exclude')),[])
+    assert.deepEqual(await titles(tagged('1,broken','exclude')),[])
+    assert.notEqual(grid.postQueryKey(tagged(pair)),grid.postQueryKey(tagged(pair,'all')))
+    const scoped=await grid.getPostPage({...tagged(String(y),'exclude'),numbered:true,limit:1},request)
+    assert.deepEqual([scoped.pages,scoped.rows[0].title,new Set(scoped.groups.map(g=>g.id))],[1,'B',new Set([cat.id,x])])
+    const more=await grid.getPostPage({...tagged(pair),append:true,limit:1},{...request,page:2})
+    assert.deepEqual(more.rows.map(row=>row.title),['A','B'])
+    const many=[x,y,secret]
+    while(many.length<10)many.push(await make('extra'+many.length))
+    assert.deepEqual(await titles(tagged('@current','any',{currentPostTagIds:many})),['A','B'])
+    assert.deepEqual(await titles(tagged('@current','all',{currentPostTagIds:many})),[])
   } finally {
     await db.postCategory.deleteMany({where:{id:{in:owned}}})
     await db.post.deleteMany({where:{categoryId:cat.id,slug:stamp+'-future'}})
   }
+}
+
+async function relatedFeeds(grid,cat,group) {
+  const products=await db.product.findMany({where:{categoryId:group.id},orderBy:{id:'asc'},take:4})
+  const articles=await db.post.findMany({where:{categoryId:cat.id},orderBy:{id:'asc'},take:4})
+  const itemId=products[0].id
+  await db.postItemLink.createMany({data:articles.map(({id},index)=>({
+    postId:id,itemType:index===1?'game':'product',itemId,position:0,
+  }))})
+  const widget=relationship=>({props:{relationship,category:cat.slug,sort:'title',paginationStyle:'numbers'}})
+  const mentions=grid.postQueryOf(widget('product'),{currentProductId:itemId})
+  const request={page:1,facets:true,group:0,term:''}
+  const page=await grid.getPostPage(mentions,request)
+  assert.deepEqual([page.pages,page.rows.map(r=>r.id),page.groups.map(g=>g.id)],[1,[articles[0].id],[cat.id]])
+  assert.deepEqual(await grid.getBuilderPosts(grid.postQueryOf(widget('product'),{})),[])
+  const context={currentPostId:articles[0].id,currentPostItems:[
+    {type:'game',id:itemId},...products.slice(0,1).concat(products.slice(2)).map(({id})=>({type:'product',id})),
+  ]}
+  const shared=grid.postQueryOf(widget('shared'),context)
+  assert.deepEqual((await grid.getBuilderPosts(shared)).map(r=>r.id),[articles[1].id])
+  assert.notEqual(grid.postQueryKey(mentions),grid.postQueryKey(shared))
+  assert.deepEqual(await grid.getBuilderPosts(grid.postQueryOf(widget('shared'),{})),[])
+  const linked=grid.productQueryOf(widget('article'),context)
+  const empty=grid.productQueryOf(widget('article'),{})
+  assert.notEqual(grid.productQueryKey(empty),grid.productQueryKey(grid.productQueryOf(widget('none'),{})))
+  assert.deepEqual(await grid.getBuilderProducts(empty),[])
+  assert.deepEqual((await grid.getBuilderProducts(linked)).map(r=>r.id),[itemId])
+  const store=await grid.getProductPage(linked,request)
+  assert.deepEqual([store.pages,store.rows.map(r=>r.id),store.groups.map(g=>g.id)],[1,[itemId],[group.id]])
+  assert.deepEqual((await grid.getProductPage(linked,{...request,term:'A'})).rows,[])
+  return linked
 }
 
 async function liveGrid() {
@@ -151,6 +206,7 @@ async function liveGrid() {
     assert.deepEqual((await grid.getBuilderPosts({...query,exclude:posts[0].id})).map(row=>row.title),['B'])
     assert.deepEqual((await grid.getBuilderProducts(query)).map(row=>row.name),['A','B'])
     assert.deepEqual((await grid.getBuilderProducts({...query,sort:'newest',skip:1})).map(row=>row.name),['B'])
+    const linkedProducts=await relatedFeeds(grid,cat,group)
     const rows = Array.from({length:15}, (_,i) => ({slug:stamp+'-page-'+i,featured:true}))
     const label = i => 'Zed ' + String(i).padStart(2,'0')
     await db.post.createMany({data:rows.map((entry,i)=>({...entry,title:label(i),categoryId:cat.id,status:'PUBLISHED',publishedAt:new Date(Date.now()-10000),content:stamp}))})
@@ -230,6 +286,7 @@ async function liveGrid() {
       assert.equal(new Set([...full.rows,...tail.rows].map(row=>row.id)).size,52)
     }
     storeEnabled='false'
+    assert.deepEqual(await grid.getBuilderProducts(linkedProducts),[])
     const countBefore=counts.length
     assert.deepEqual((await grid.getProductPage({...query,append:true},{page:2,term:'',group:0,facets:false})).rows,[])
     assert.equal((await grid.getProductPage({...query,numbered:true},{page:1,term:'',group:0,facets:true})).pages,undefined)
@@ -270,7 +327,7 @@ async function verifyLinkedStyles(owner,editor) {
     historyType='builder-style:'+id
     const { readFeedQuery }=load('src/modules/site/domain/builder.ts')
     const feed={kind:'query',action:'create',type:'posts',name:stamp,
-      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server',authors:'@current',authorMode:'exclude'},true),cardId:'unrelated'}}
+      values:{...readFeedQuery('posts',{category:'@section',limit:'8',paging:'server',authors:'@current',authorMode:'exclude',tags:'@current',tagMode:'all'},true),cardId:'unrelated'}}
     viewer=editor
     assert.equal((await patch(feed)).status,403)
     viewer=owner
@@ -284,6 +341,7 @@ async function verifyLinkedStyles(owner,editor) {
     queryHistory='builder-query:'+query.id
     assert.equal(query.values.cardId,undefined)
     assert.equal(query.values.category,'@section')
+    assert.deepEqual([query.values.tags,query.values.tagMode],['@current','all'])
     assert.deepEqual([query.values.authors,query.values.authorMode],['@current','exclude'])
     assert.equal((await patch(feed)).status,409)
     const edit={...feed,action:'update',version:query.version,id:query.id}
@@ -424,12 +482,18 @@ async function journalAuthors(owner,editor){
     const others=await grid.getPostPage(by('@current','exclude',active),request)
     assert(others.rows.some(r=>r.id===rows[8].id)&&!others.rows.some(r=>r.id===rows[9].id))
     assert.deepEqual((await grid.getPostPage(by('2147483647'),request)).groups,[])
+    // Legacy rows with a nullable primary category may have only secondary tags or no tags at all.
+    await db.post.updateMany({where:{id:{in:[rows[0].id,rows[1].id]}},data:{categoryId:null}})
+    await db.postCategoryAssignment.create({data:{postId:rows[1].id,categoryId:category.id}})
+    const filtered=tagMode=>grid.postQueryOf({props:{authors:writers.slice(0,2).join(','),tags:String(category.id),tagMode,sort:'title'}},{})
+    assert.deepEqual(await local(filtered('exclude')),[rows[0].id])
+    assert.deepEqual(await local(filtered('any')),[rows[1].id,rows[9].id])
   }finally{
     disabled=false
     viewer=owner
     if(paid)await db.paidItem.deleteMany({where:{ownerType:'post',ownerId:paid}})
     if(restricted)await db.membershipRule.deleteMany({where:{ownerType:'post',ownerId:restricted}})
-    await db.post.deleteMany({where:{categoryId:category.id}})
+    await db.post.deleteMany({where:{slug:{startsWith:stamp+'-article-'}}})
     await db.postCategory.delete({where:{id:category.id}})
   }
 }

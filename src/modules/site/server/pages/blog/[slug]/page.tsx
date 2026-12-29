@@ -128,21 +128,19 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   const refused = !!refusal
   const paywall = paid && viewer ? await paywallView(viewer, [{ ownerType: 'post', ownerId: post.id }]) : null
   const locked = paywall ? !paywall.open : refused || (!!viewer && post.access === 'MEMBERS' && !viewer.opens)
-  const renderContext = await postContext(postCategories(post).map((c) => c.id))
+  const tagList = postCategories(post)
+  const currentPostTagIds = tagList.map(c => c.id)
+  const renderContext = await postContext(currentPostTagIds)
   const presentation = await resolvePostPresentation({ postId: post.id, format: post.format, ctx: renderContext, askedStyle })
   renderContext.postId = post.id
   const designDoc = await resolveEntryLayout('post', post.id, renderContext, preview?.pageId === `post-${post.id}` ? {id: preview.pageId, doc: preview.doc} : previewTemplate(preview, 'single-post'))
   const dress = postStyleAttributes(presentation.style)
-  const builderContext = {
-    postCategoryId: post.category?.id ?? postCategories(post)[0]?.id ?? null,
-    currentPostId: post.id, currentPostAuthorId: post.authorId,
-  }
 
   const anchor = post.publishedAt ?? post.createdAt
   const authorWhere = post.authorId ? { ...livePostWhere(now), authorId: post.authorId } : null
   const [related, newer, older, authorPosts, authorViews, linkedItems] = await Promise.all([
     db.post.findMany({
-      where: { ...livePostWhere(now), ...categoryMembership(postCategories(post).map((c) => c.id)), id: { not: post.id } },
+      where: { ...livePostWhere(now), ...categoryMembership(currentPostTagIds), id: { not: post.id } },
       take: 4,
       orderBy: { publishedAt: 'desc' },
       include: { category: true, categories: { include: { category: true } } },
@@ -162,6 +160,11 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
     publicPostLinkItems(post.id),
   ])
 
+  const builderContext = {
+    postCategoryId: post.category?.id ?? tagList[0]?.id ?? null, currentPostTagIds,
+    currentPostId: post.id, currentPostAuthorId: post.authorId,
+    currentPostItems: linkedItems.map(({ type, id }) => ({ type, id })),
+  }
   const title = isFa ? post.title : post.titleEn || post.title
   const content = post.content ? (isFa ? post.content : post.contentEn || post.content) : ''
   const lead = richTextToPlain(isFa ? post.excerpt : post.excerptEn || post.excerpt, 230)
@@ -175,7 +178,6 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
     ? await authorFollowState(followingViewer.userId, post.authorId, post.id) : null
   const authorPhoto = pictureOf(post.author)
   const authorAbout = (authorProfile?.bio || authorProfile?.headline || '').trim()
-  const tagList = postCategories(post)
   const coverImage = post.cover || FALLBACK
 
   const base = await siteBase()

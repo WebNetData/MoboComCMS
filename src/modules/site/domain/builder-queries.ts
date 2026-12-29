@@ -21,11 +21,14 @@ export function readNamedQuery(input: unknown): NamedQuery | undefined {
   const query = readFeedQuery(type, values, true)
   if (query.category && !/^(@section|@current|[a-zA-Z0-9-]{1,80})$/.test(query.category)) return
   // Missing or invalid settings must not silently broaden a linked public list.
-  // Older kit rows and revisions predate the Journal category and author selectors.
+  // Older kit rows and revisions predate the Journal category, tag and author selectors.
   const fields = values as Record<string, unknown>
   const legacyAuthors = !Object.hasOwn(fields, 'authors') && !Object.hasOwn(fields, 'authorMode')
-  if (query.authors === '@missing') return
+  const legacyTags = !Object.hasOwn(fields, 'tags') && !Object.hasOwn(fields, 'tagMode')
+  if (query.authors === '@missing' || query.tags === '@missing') return
   if (Object.entries(query).some(([key, value]) =>
+    !(key === 'relationship' && !Object.hasOwn(fields, key)) &&
+    !(legacyTags && (key === 'tags' || key === 'tagMode')) &&
     !(legacyAuthors && (key === 'authors' || key === 'authorMode')) &&
     !(key === 'facetMode' && !Object.hasOwn(fields, key)) && fields[key] !== value)) return
   return { id, name: label, type, version, values: query, ...(archived === true && { archived: true }) }
@@ -80,17 +83,22 @@ export function linkQuery(widget: BuilderWidget, query: NamedQuery) {
   return { ...copyQuery(widget, query), queryId: query.id }
 }
 
+/** Keep filters and their modes together when overriding or restoring a linked query. */
+export function feedFieldGroup(key: string) {
+  if (key === 'authors' || key === 'authorMode') return ['authors', 'authorMode']
+  if (key === 'tags' || key === 'tagMode') return ['tags', 'tagMode']
+  return [key]
+}
+
 export function resetQueryOverrides(widget: BuilderWidget, query: NamedQuery, field?: string) {
   if (widget.props.queryId !== query.id || widget.type !== query.type) return widget.props
   if (field !== undefined) {
     const overrides = new Set(widget.props.queryOverrides?.split(','))
     if (!Object.hasOwn(query.values, field) || !overrides.delete(field)) return widget.props
-    const props = { ...widget.props, [field]: query.values[field] }
-    if (field === 'authors' || field === 'authorMode') {
-      overrides.delete('authors')
-      overrides.delete('authorMode')
-      props.authors = query.values.authors
-      props.authorMode = query.values.authorMode
+    const props = { ...widget.props }
+    for (const key of feedFieldGroup(field)) {
+      overrides.delete(key)
+      props[key] = query.values[key]
     }
     if (overrides.size) props.queryOverrides = [...overrides].join(',')
     else delete props.queryOverrides
@@ -100,16 +108,14 @@ export function resetQueryOverrides(widget: BuilderWidget, query: NamedQuery, fi
 }
 
 /** Only an explicit edit of a query setting creates a local override. */
-export function editFeedField(widget: BuilderWidget, key: string, value: string) {
+export function editFeedField(widget: BuilderWidget, key: string, value: string, resolved = widget) {
   const props = { ...widget.props, [key]: value }
   if (!props.queryId || (widget.type !== 'posts' && widget.type !== 'products')) return props
   if (!Object.hasOwn(readFeedQuery(widget.type, widget.props, true), key)) return props
   const fields = new Set(props.queryOverrides?.split(','))
-  fields.add(key)
-  // The matching mode must never silently flip a locally selected byline.
-  if (key === 'authors' || key === 'authorMode') {
-    fields.add('authors')
-    fields.add('authorMode')
+  for (const field of feedFieldGroup(key)) {
+    fields.add(field)
+    if (field !== key) props[field] = resolved.props[field]
   }
   props.queryOverrides = [...fields].join(',')
   return props

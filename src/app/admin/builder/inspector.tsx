@@ -19,6 +19,7 @@ import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
 import JournalAuthors from './JournalAuthors'
+import JournalTags from './JournalTags'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
 import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queries'
@@ -30,7 +31,7 @@ type Field = {
   key: string
   en: string
   fa: string
-  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors'
+  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors' | 'journal-tags'
   hint?: [string, string]
   ltr?: boolean
   rows?: number
@@ -402,6 +403,13 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max plans', fa: 'حداکثر پلن', kind: 'select', options: limitOptions },
   ],
   posts: [
+    { key: 'relationship', en: 'Related articles', fa: 'ارتباط مقاله‌ها', kind: 'select', options: [
+      { value: 'none', en: 'No restriction', fa: 'بدون محدودیت' },
+      { value: 'product', en: 'Mentioning this product', fa: 'دارای پیوند به این محصول' },
+      { value: 'shared', en: 'Linked items in common', fa: 'پیوند مشترک با این مقاله' },
+    ], hint: ['Use on a product or article page. Without a matching public link, the list stays empty.',
+      'در صفحهٔ محصول یا مقاله استفاده کنید. اگر پیوند عمومی مرتبطی وجود نداشته باشد، فهرست خالی می‌ماند.'] },
+    { key: 'tags', en: 'Article tags', fa: 'برچسب‌های مقاله', kind: 'journal-tags' },
     { key: 'authors', en: 'Authors', fa: 'نویسندگان', kind: 'journal-authors' },
     { key: 'facetMode', en: 'Category matching', fa: 'روش تطبیق دسته‌ها', kind: 'select', options: [
       { value: 'primary', en: 'Primary category only', fa: 'فقط دستهٔ اصلی' },
@@ -418,6 +426,11 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'limit', en: 'Max posts', fa: 'حداکثر مطلب', kind: 'select', options: feedLimits },
   ],
   products: [
+    { key: 'relationship', en: 'Related products', fa: 'ارتباط محصولات', kind: 'select', options: [
+      { value: 'none', en: 'No restriction', fa: 'بدون محدودیت' },
+      { value: 'article', en: 'Linked from this article', fa: 'محصولات پیوندشده در این مقاله' },
+    ], hint: ['Uses the public product links of the current article. Without links the list stays empty.',
+      'از پیوندهای عمومی محصول در مقالهٔ جاری استفاده می‌کند. بدون پیوند، فهرست خالی می‌ماند.'] },
     { key: 'sort', en: 'Order', fa: 'ترتیب', kind: 'select', options: [{ value: 'default', en: 'Store order', fa: 'ترتیب فروشگاه' }, { value: 'newest', en: 'Newest', fa: 'جدیدترین' }, { value: 'title', en: 'Name', fa: 'نام محصول' }] },
     ...gridFields,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
@@ -695,15 +708,39 @@ type CategoryRow = { id: number; name: string; nameEn: string; slug: string }
 let catalogCache: Promise<{ post: CategoryRow[]; product: CategoryRow[] }> | null = null
 function loadCatalog() {
   catalogCache ||= fetch('/api/admin/theme-templates', { cache: 'no-store' })
-    .then((response) => (response.ok ? response.json() : null))
-    .then((data) => ({ post: data?.postCategories || [], product: data?.productCategories || [] }))
-    .catch(() => ({ post: [], product: [] }))
+    .then(response => {
+      if (!response.ok) throw new Error('Catalog unavailable')
+      return response.json()
+    })
+    .then(data => ({ post: data.postCategories, product: data.productCategories }))
+    .catch(error => { catalogCache = null; throw error })
   return catalogCache
 }
 
+function useCategoryRows(source: 'post' | 'product') {
+  const [attempt, setAttempt] = useState(0)
+  const [rows, setRows] = useState<CategoryRow[] | null>()
+  useEffect(() => {
+    let alive = true
+    void loadCatalog().then(data => {
+      if (alive) setRows(data[source] || [])
+    }, () => { if (alive) setRows(null) })
+    return () => { alive = false }
+  }, [source, attempt])
+  return { rows, retry: () => { setRows(undefined); setAttempt(n => n + 1) } }
+}
+
+function TagPicker(props: Omit<React.ComponentProps<typeof JournalTags>, 'categories'>) {
+  const { rows, retry } = useCategoryRows('post')
+  if (rows === undefined) return <p role="status">{props.L('Loading tags…', 'در حال دریافت برچسب‌ها…')}</p>
+  if (rows === null) return <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>
+    {props.L('Retry loading tags', 'تلاش دوباره برای دریافت برچسب‌ها')}
+  </button>
+  return <JournalTags {...props} categories={rows} />
+}
+
 function CategoryPicker({ source, value, L, onChange }: { source: 'post' | 'product'; value: string; L: L; onChange: (next: string) => void }) {
-  const [rows, setRows] = useState<CategoryRow[] | null>(null)
-  useEffect(() => { let alive = true; void loadCatalog().then((data) => { if (alive) setRows(data[source]) }); return () => { alive = false } }, [source])
+  const { rows } = useCategoryRows(source)
   const known = !value || value.startsWith('@') || !rows || rows.some((row) => row.slug === value)
   return <select aria-label={L('Item', 'انتخاب مورد')} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
     <option value="">{source === 'post' ? L('Latest from all categories', 'آخرین‌ها از همه دسته‌ها') : L('All categories', 'همه دسته‌ها')}</option>
@@ -851,7 +888,10 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (isServerList && field.key === 'pageSize') return null
     if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    if (field.kind === 'journal-authors') return <JournalAuthors key={pageId + ':' + widget.id} pageId={pageId}
+    if (field.kind === 'journal-tags') return <TagPicker key={pageId + ':tags:' + widget.id}
+      tags={widget.props.tags ?? ''} tagMode={widget.props.tagMode ?? 'any'} L={L}
+      onTags={value => onProp('tags', value, true)} onMode={value => onProp('tagMode', value, true)} />
+    if (field.kind === 'journal-authors') return <JournalAuthors key={pageId + ':authors:' + widget.id} pageId={pageId}
       authors={widget.props.authors ?? ''} authorMode={widget.props.authorMode ?? 'include'} L={L}
       onAuthors={value => onProp('authors', value, true)} onMode={value => onProp('authorMode', value, true)} />
     if (field.kind === 'slide-settings') return slides
@@ -1081,10 +1121,7 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         L={L}
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
-          const source = key === 'authors' || key === 'authorMode'
-            ? { ...stored, props: { ...stored.props, authors: widget.props.authors, authorMode: widget.props.authorMode } }
-            : stored
-          const next = patchWidget(doc, ref, { props: editFeedField(source, key, value) })
+          const next = patchWidget(doc, ref, { props: editFeedField(stored, key, value, widget) })
           onChange(next, sel, history)
         }}
       />
