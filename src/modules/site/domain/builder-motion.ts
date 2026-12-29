@@ -1,5 +1,6 @@
 import { isScrollSource, scrollSourceId } from './builder-scroll-source'
 import { pathFrames, readMotionPath } from './builder-motion-path'
+import { GRID_BREAKPOINT_DEFAULTS, viewportLimits, type ViewportLimits } from './grid-breakpoints'
 import type { AdvancedStyle } from './builder-style'
 
 export const EASINGS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out'] as const
@@ -23,15 +24,20 @@ export type MotionTiming = {
   loopDuration?: number
   iterations?: number
   hoverDuration?: number
+  breakpoints?: ViewportLimits
   disabled?: Device[]
   disabledByEffect?: Partial<Record<MotionEffect, Device[]>>
 }
 
 export const LOOP_MS = { float: 6000, pulse: 2400, breathe: 3000, spin: 14000, wiggle: 3500, gradient: 8000 } satisfies Record<NonNullable<AdvancedStyle['loop']>, number>
-export const MOTION_WIDTH: Record<Device, string> = {
-  desktop: '(min-width: 1025px)',
-  tablet: '(768px <= width < 1025px)',
-  mobile: '(width < 768px)',
+// Inclusive device limits become contiguous half-open ranges, including fractional widths.
+export function motionWidths(limits?: ViewportLimits): Record<Device, string> {
+  const { mobile, tablet } = viewportLimits(limits) ?? GRID_BREAKPOINT_DEFAULTS
+  return {
+    desktop: `(min-width: ${tablet + 1}px)`,
+    tablet: `(${mobile + 1}px <= width < ${tablet + 1}px)`,
+    mobile: `(width < ${mobile + 1}px)`,
+  }
 }
 
 function bounded(value: unknown, min: number, max: number, fallback?: number) {
@@ -63,6 +69,8 @@ function devices(input: unknown) {
 function readTargets(raw: Record<string, unknown>, style: AdvancedStyle, out: MotionTiming) {
   const effects = motionEffects(style)
   if (!effects.length) return
+  const limits = viewportLimits(raw.breakpoints)
+  if (limits) out.breakpoints = limits
   const disabled = devices(raw.disabled)
   if (disabled.length) out.disabled = disabled
   const overrides = raw.disabledByEffect
@@ -117,14 +125,16 @@ export function disabledDevices(timing: MotionTiming | undefined, effect: Motion
   return DEVICES.filter(device => timing?.disabled?.includes(device) || timing?.disabledByEffect?.[effect]?.includes(device))
 }
 
-function atWidths(css: string, enabled: Device[]) {
+function atWidths(css: string, enabled: Device[], timing?: MotionTiming) {
   if (!css || !enabled.length) return ''
-  return enabled.length === DEVICES.length ? css : `@media ${enabled.map(d => MOTION_WIDTH[d]).join(', ')} { ${css} }`
+  if (enabled.length === DEVICES.length) return css
+  const queries = motionWidths(timing?.breakpoints)
+  return `@media ${enabled.map(d => queries[d]).join(', ')} { ${css} }`
 }
 
 export function onMotionDevices(css: string, timing: MotionTiming | undefined, effect: MotionEffect) {
   const off = disabledDevices(timing, effect)
-  return off.length ? atWidths(css, DEVICES.filter(device => !off.includes(device))) : css
+  return off.length ? atWidths(css, DEVICES.filter(device => !off.includes(device)), timing) : css
 }
 
 function range(phase: 'entry' | 'exit' | 'cover', bounds: Interval = [0, 100]) {
@@ -224,7 +234,7 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
   const source = adv.motionPath ? { ...adv, motionPath: path } : adv
   if (!timing.disabledByEffect) {
     const css = animationsFor(sel, source, timing, frames?.name)
-    return css ? atWidths(`@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }`, enabled) : ''
+    return css ? atWidths(`@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }`, enabled, timing) : ''
   }
   const groups = new Map<string, { style: AdvancedStyle; devices: Device[] }>()
   for (const device of enabled) {
@@ -239,6 +249,6 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
     }
   }
   const css = [...groups.values()].map(group =>
-    atWidths(animationsFor(sel, group.style, timing, frames?.name), group.devices)).join('')
+    atWidths(animationsFor(sel, group.style, timing, frames?.name), group.devices, timing)).join('')
   return css ? `@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }` : ''
 }

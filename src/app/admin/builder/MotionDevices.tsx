@@ -46,13 +46,18 @@ export default function MotionDevices({ effects, timing, change, L }: Props) {
   }
   if (!effects.length) return null
   return <details className="bld-motion-devices">
-    <summary data-motion-devices="toggle">{L('Devices by effect', 'دستگاه‌های هر جلوه')}</summary>
+    <summary data-motion-devices="toggle">{timing.breakpoints
+      ? L('Widths by effect', 'بازه‌های عرض هر جلوه') : L('Devices by effect', 'دستگاه‌های هر جلوه')}</summary>
     <div className="bld-motion-device-body">
-      <small id={`${id}-priority`}>{L(
+      <small id={`${id}-priority`}>{timing.breakpoints ? L(
+        'Turning off a width range above pauses all effects in that range and keeps these choices.',
+        'خاموش‌کردن یک بازهٔ عرض در بالا، همهٔ جلوه‌های آن بازه را متوقف می‌کند و انتخاب‌های این جدول را نگه می‌دارد.',
+      ) : L(
         'Turning off a device above pauses all its effects and keeps these choices.',
         'خاموش‌کردن دستگاه در بالا، همهٔ جلوه‌های آن را متوقف می‌کند و انتخاب‌های این جدول را نگه می‌دارد.',
       )}</small>
-      <table className="bld-motion-device-matrix" aria-label={L('Effects by device', 'جلوه‌ها بر اساس دستگاه')} aria-describedby={`${id}-priority`}>
+      <table className="bld-motion-device-matrix" aria-label={timing.breakpoints
+        ? L('Effects by width', 'جلوه‌ها بر اساس عرض') : L('Effects by device', 'جلوه‌ها بر اساس دستگاه')} aria-describedby={`${id}-priority`}>
         <colgroup><col />{DEVICES.map(device => <col className="bld-motion-device-column" key={device} />)}</colgroup>
         <thead>
           <tr>

@@ -1,5 +1,61 @@
 # Visual site studio — 2026-11-07
 
+## Recover nested groups and product data bindings — 2026-12-29
+
+When two authors edit a design, compare versions and open individual fields.
+Select a nested container by column, position and name. Recover its layout,
+grid placement and span, name, tone, padding or corner radius independently.
+The selection is scoped to the same section, column, group and parent.
+Children and order stay local. Each product binding now carries or clears
+its specification key together with its source, even on a key-only change.
+A dynamic value also offers separate label, fallback and text element choices.
+
+- All 13 builder-merge tests passed including identical group IDs across
+  columns, stale choices, invalid data and atomic specification recovery.
+  TypeScript, architecture and connected PostgreSQL visual-studio passed.
+  React Doctor completed with zero errors and two warnings on the existing
+  DraftComparison complexity and a lookup.
+- Two signed-in test editors on mobocom-app port 3000 verified saved-only
+  preview, keyboard selection, clear, selective private recovery, undo, redo,
+  another author's intervening change (409) and explicit save after review.
+  Chromium at 390 and 1440 px found no horizontal overflow, scoped axe
+  findings or page errors. See var/studio-nested-browser.json locally.
+  Temporary records removed and verified. Source parity covered 6392 files
+  with the expected runtime tsconfig exception.
+- No migrations, new permissions or publication. Revert this change to remove
+  the choices. Group moves, individual collection rows and three-way merge
+  remain outside this change.
+
+## Exact preview widths and per-layer motion limits — 2026-12-29
+
+In the live builder, set a width between 240 and 2560 CSS pixels using the
+slider or keyboard. Compare the current draft with the saved version at that
+width or switch to a device preset. Width and zoom are local to the editor.
+Under motion timing, set inclusive mobile and tablet viewport limits on a
+section, column or widget. Reset restores 767 and 1024. These limits only
+affect motion on the selected layer. Grid container settings stay separate.
+No migration or new permission. To roll back, reset the optional limits or
+revert this change. Older renderers use their default thresholds.
+
+- Passed 14 motion tests, two focused grid tests, connected PostgreSQL
+  visual-studio including timing persistence, TypeScript and architecture.
+  React Doctor reported zero errors and 15 warnings, including complexity,
+  effect usage and the existing same-origin preview iframe.
+- On mobocom-app port 3000 the saved preview used the public renderer.
+  Chromium, Firefox and WebKit each passed 13 CSS widths including both
+  sides of the custom and standard boundaries, pointer effects and a
+  reduced motion check. WebKit's scrollbar required measuring media width.
+  Physical touch devices and full cross-engine path coverage remain open.
+- Signed-in Chromium verified width entry, presets, zoom without iframe reload,
+  validation, reset, undo and redo, live CSS, comparison at 561, 1440 and
+  561 pixels, no overflow, no scoped axe findings or page errors.
+  Local evidence in var/studio-widths-{chromium,firefox,webkit,live}.json.
+  Source parity covered 6392 files with the expected runtime tsconfig exception.
+- Correction to earlier local cleanup reports. The old fixture filter skipped
+  page templates. Matched and removed 22 test-only drafts, 56 revisions and
+  29 scoped settings by fixture IDs and authors. No matching leftovers on
+  recheck. The current harness also cleans up page templates.
+
 ## Product specifications and article taxonomy in templates — 2026-12-29
 
 Choose Brand, Category or Product specification on Shop details. Choose

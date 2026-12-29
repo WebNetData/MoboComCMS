@@ -1,0 +1,65 @@
+.builder-workspace .bld-zoom-row:has(.bld-preview-width) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: .35rem .75rem;
+  min-inline-size: 0;
+}
+.bld-zoom-row .bld-preview-width {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .6rem;
+  min-inline-size: 0;
+}
+.bld-zoom-row .bld-preview-width label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .4rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.bld-preview-width [data-preview-width-input] {
+  inline-size: 5.5rem;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+.bld-preview-width [data-preview-width-range] {
+  flex: 1 1 6rem;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  margin: 0;
+  direction: ltr;
+  accent-color: var(--accent, var(--primary));
+}
+.bld-zoom-row .bld-preview-width-error {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--sds-color-text-danger-default, var(--text));
+  overflow-wrap: anywhere;
+}
+.bld-zoom-row .bld-preview-zoom {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.bld-preview-zoom select { min-inline-size: 0; }
+.bld-preview-scale {
+  min-inline-size: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bld-zoom-row :is(.bld-preview-width, .bld-preview-zoom) :is(input, select):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .bld-zoom-row :is(.bld-preview-width, .bld-preview-zoom) :is(input, select) { min-block-size: 44px; }
+}

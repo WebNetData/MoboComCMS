@@ -48,9 +48,9 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
-| Authoring | Recover selected section and column settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and nested container properties. |
-| Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom motion breakpoints, cross-engine checks and touch hardware. |
+| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison and individual list rows. |
+| Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
+| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
@@ -58,7 +58,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, portable asset/kit packs, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and desktop, tablet and phone widths. | Collaborative review, annotations, accessibility and performance budgets per page, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. | Collaborative review, annotations, accessibility and performance budgets per page, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
 
@@ -457,13 +457,40 @@ Restore archived queries to the active list before choosing a version.
 If another manager edits the query first, review the refreshed settings
 before retrying.
 
+## Test a specific width in the editor
+
+In live preview, enter a width from 240 to 2560 px or drag the slider.
+The number field accepts Persian, Arabic and Latin digits. Use the arrow
+keys to move a pixel at a time. Enter or leaving the field applies a
+valid value. Escape discards unfinished input. The three device buttons
+return to 390, 820 and 1440 px. Zoom changes how the preview fits on the
+screen and leaves the frame width alone.
+
+Compare opens at the current width. Use the custom button in the dialog
+to return to that width after trying a preset. Both versions use the same
+size. The width is local to the editor. Changing it leaves the draft,
+revision and visitor layout untouched. A browser with a reserved scrollbar
+can evaluate media queries against a slightly smaller area.
+
 ## Device choices by effect
+
+Open **Advanced → Motion timing → Effect breakpoints** on a layer with
+an effect. Set the last mobile and tablet widths in viewport pixels.
+Apply both values together or press Enter. With limits of 560 and 900,
+the tablet column covers widths from 561 up to 901 pixels, exclusive.
+Desktop starts at 901. Turning off an entire column still takes priority
+over individual effect choices.
+
+Reset in the width editor restores the original 767 and 1024 limits.
+Changing these two numbers leaves layout, grid measurements, sticky
+edges, source-section visibility and neighboring layers alone.
+The editor device buttons keep their normal preview widths.
 
 Open **Advanced → Devices by effect** in the motion controls. A section,
 column or widget lists just its active effects. Keep entrance on a phone
 while turning off the path and parallax, for example. The grid supports
 entrance, path, parallax, exit, loop, hover, pointer, animated surfaces and
-shimmer text at the three existing widths. A device switch above the grid
+shimmer text at the three configured ranges. A switch above the grid
 temporarily pauses the entire column. Reset clears just the grid choices.
 Removing an effect also removes its overrides when saving.
 
@@ -595,7 +622,12 @@ clipboard never imports a source ID from another page.
    support them. Article templates also offer article style. Check only
    the settings to take from the saved version. This works even if every
    section is identical. Internal design markers stay local. Text includes its
-   translations, source and decorations. Collections and each of base
+   translations, source, product specification key and decorations. On a
+   dynamic value, choose its source and key together. The label, fallback
+   and text element are separate choices. For a nested container in the
+   same column and parent, choose a name, layout, grid position and span,
+   surface, inner padding or corner radius. Group membership and local
+   ordering stay intact. Collections and each of base
    appearance, advanced appearance and visibility transfer as groups.
    The comparison lists block field names without embedding code or raw
    block content. A missing layout name falls back to the reference ID.

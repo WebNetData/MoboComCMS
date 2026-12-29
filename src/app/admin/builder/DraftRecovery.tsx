@@ -34,6 +34,8 @@ const fieldLabels: Record<string, [string, string]> = {
   secondaryLabel: ['Secondary button label', 'متن دکمهٔ دوم'], secondaryHref: ['Secondary link address', 'نشانی پیوند دوم'],
   variant: ['Variant', 'گونهٔ نمایش'], items: ['Items', 'موارد'], html: ['Rich text', 'متن غنی'],
   style: ['Base appearance', 'ظاهر پایه'], adv: ['Advanced appearance', 'ظاهر پیشرفته'], display: ['Visibility rules', 'شرط‌های نمایش'],
+  field: ['Dynamic field and specification key', 'فیلد پویا و کلید مشخصه'], as: ['Text element', 'عنصر متن'],
+  fallback: ['Fallback text', 'متن جایگزین'],
 }
 
 const settingLabels: Record<string, [string, string]> = {
@@ -46,11 +48,16 @@ const settingLabels: Record<string, [string, string]> = {
   display: ['Visibility rules', 'شرط‌های نمایش'],
   anchor: ['Section anchor', 'لنگر بخش'],
   layout: ['Block layout', 'چیدمان بلوک‌ها'],
+  name: ['Name', 'نام'],
+  span: ['Grid position and span', 'جایگاه و اندازه در شبکه'],
+  tone: ['Surface', 'پس‌زمینه و حاشیه'],
+  radius: ['Corner radius', 'گردی گوشه‌ها'],
+  inset: ['Inner padding', 'فاصلهٔ داخلی'],
 }
 
 function isChoice(left: DraftChoice, right: DraftChoice) {
   return left.sectionId === right.sectionId && left.widgetId === right.widgetId &&
-    left.scope === right.scope && left.columnId === right.columnId && left.key === right.key
+    left.scope === right.scope && left.columnId === right.columnId && left.containerId === right.containerId && left.key === right.key
 }
 
 function fieldLabel({ widgetType, position, key }: Field, L: L) {
@@ -60,12 +67,18 @@ function fieldLabel({ widgetType, position, key }: Field, L: L) {
   return `${reference} ${position.toLocaleString(L('en-US', 'fa-IR'))} · ${field}`
 }
 
-function settingLabel({ scope, position, key }: Setting, L: L) {
+function settingLabel(item: Setting, L: L) {
+  const { scope, position, key } = item
   const label = scope === 'column' && key === 'width' ? L('Relative width', 'عرض نسبی')
     : Object.hasOwn(settingLabels, key) ? L(...settingLabels[key]) : key
-  const target = scope === 'section' ? L('Section', 'بخش')
-    : `${L('Column', 'ستون')} ${position.toLocaleString(L('en-US', 'fa-IR'))}`
-  return `${target} · ${label}`
+  const format = (number: number) => number.toLocaleString(L('en-US', 'fa-IR'))
+  if (scope === 'container') return {
+    target: `${L('Column', 'ستون')} ${format(item.columnPosition)} · ${L('Container', 'کانتینر')} ${format(position)}`,
+    name: item.name.trim(),
+    label,
+  }
+  const target = scope === 'section' ? L('Section', 'بخش') : `${L('Column', 'ستون')} ${format(position)}`
+  return { target, name: '', label }
 }
 
 function SectionChoices({ change, choices, choose, disabled, L }: {
@@ -107,15 +120,18 @@ function SectionChoices({ change, choices, choose, disabled, L }: {
       <summary data-draft-merge="fields">{L('Choose individual fields', 'انتخاب فیلدهای جداگانه')} · {format(fieldCount)}</summary>
       <div>
         {settings?.map(item => {
-          const choice = { sectionId: section.id, scope: item.scope, columnId: item.columnId, key: item.key }
-          const label = settingLabel(item, L)
-          return <label key={`setting:${item.scope}:${item.columnId ?? ''}:${item.key}`} className="bld-draft-choice">
+          const containerId = item.scope === 'container' ? item.containerId : undefined
+          const choice = { sectionId: section.id, scope: item.scope, columnId: item.columnId, containerId, key: item.key }
+          const { target, name, label } = settingLabel(item, L)
+          const description = [title, target, name, label].filter(Boolean).join(' · ')
+          return <label key={`setting:${item.scope}:${item.columnId ?? ''}:${containerId ?? ''}:${item.key}`} className="bld-draft-choice">
             <input type="checkbox" data-draft-merge="setting" data-draft-section={section.id}
               data-draft-scope={item.scope} data-draft-column={item.columnId} data-draft-key={item.key}
+              data-draft-container={containerId}
               checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen}
-              aria-label={`${title}, ${label}`}
+              aria-label={description}
               onChange={event => choose(choice, event.currentTarget.checked)} />
-            <span>{label}</span>
+            <span>{target}{name && <> · <bdi>{name}</bdi></>} · {label}</span>
           </label>
         })}
         {fields.map(item => {

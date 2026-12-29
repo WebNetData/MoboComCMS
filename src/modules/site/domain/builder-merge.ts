@@ -12,7 +12,7 @@ export function draftLayoutOptions(local: BuilderDoc, remote: BuilderDoc) {
   })
 }
 
-export type DraftChoice = { sectionId: string; widgetId?: string; key?: string; scope?: 'section' | 'column'; columnId?: string }
+export type DraftChoice = { sectionId: string; widgetId?: string; key?: string; scope?: 'section' | 'column' | 'container'; columnId?: string; containerId?: string }
 type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string }
 type Difference = {
   state: 'local' | 'remote' | 'changed' | 'moved'
@@ -29,7 +29,8 @@ const content = ['text', 'title', 'eyebrow', 'level', 'src', 'alt', 'label', 'hr
 function groupKeys(type: BuilderWidget['type'], key: string) {
   // Comparison-table rows only make sense alongside their original column names.
   if (type === 'comparison' && key === 'items') return ['items', 'names', 'highlight']
-  return ['', 'En', 'Source', 'Before', 'After'].map(suffix => key + suffix)
+  if (type === 'dynamic-value') return key === 'field' ? ['field', 'specKey'] : [key]
+  return ['', 'En', 'Source', 'Before', 'After', 'SpecKey'].map(suffix => key + suffix)
 }
 const appearance = ['style', 'adv', 'display'] as const
 const different = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
@@ -46,7 +47,7 @@ function changedFields(local: BuilderSection, remote: BuilderSection) {
       if (different(widget[key], other[key])) fields.push({ ...info, key })
     }
     if (widget.type === 'html' || widget.type === 'component') return
-    for (const key of content) {
+    for (const key of widget.type === 'dynamic-value' ? ['field', 'as', 'label', 'fallback'] : content) {
       if (key === 'html' && widget.type !== 'text') continue
       if (groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) fields.push({ ...info, key })
     }
@@ -108,15 +109,15 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const { sectionId, widgetId, key } = choice
     const row = allowed.get(sectionId)
     if (!row || row.state === 'moved') return null
-    const id = JSON.stringify([sectionId, choice.scope, choice.columnId, widgetId, key])
+    const id = JSON.stringify([sectionId, choice.scope, choice.columnId, choice.containerId, widgetId, key])
     if (seen.has(id)) return null
     seen.add(id)
     if (choice.scope !== undefined) {
       const item = row.settings?.find(entry => entry.scope === choice.scope
-        && entry.columnId === choice.columnId && entry.key === key)
+        && entry.columnId === choice.columnId && entry.containerId === choice.containerId && entry.key === key)
       if (!item || widgetId !== undefined) return null
       settings.push({ sectionId, item })
-    } else if (choice.columnId !== undefined) return null
+    } else if (choice.columnId !== undefined || choice.containerId !== undefined) return null
     else if (widgetId === undefined && key === undefined) whole.add(sectionId)
     else if (row.fields.some(field => field.widgetId === widgetId && field.key === key)) fields.push(choice)
     else return null
@@ -166,6 +167,17 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const checked = validateBuilderDoc(draft)
     // Do not accept a malformed reference that validation would silently replace.
     if (layout.some(key => checked.layout?.[key] !== draft.layout?.[key])) return null
+    for (const { sectionId, widgetId, key } of fields) {
+      if (!key) return null
+      const before = draft.sections.find(section => section.id === sectionId)
+      const after = checked.sections.find(section => section.id === sectionId)
+      const target = before && widgets(before).find(widget => widget.id === widgetId)
+      const normalized = after && widgets(after).find(widget => widget.id === widgetId)
+      if (!target || !normalized) return null
+      const spec = target.type === 'dynamic-value' ? 'specKey' : key + 'SpecKey'
+      if (target.props[spec] !== normalized.props[spec] ||
+        (target.type === 'dynamic-value' && target.props[key] !== normalized.props[key])) return null
+    }
     const checkedSettings = new Map<string, ReturnType<typeof changedSettings>>()
     for (const { sectionId, item } of settings) {
       let changes = checkedSettings.get(sectionId)
@@ -176,7 +188,9 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
         changes = changedSettings(before, after, item.position)
         checkedSettings.set(sectionId, changes)
       }
-      if (changes.some(entry => entry.scope === item.scope && entry.key === item.key && entry.columnId === item.columnId)) return null
+      if (item.scope === 'container' && !checked.sections.find(section => section.id === sectionId)?.columns
+        .find(column => column.id === item.columnId)?.containers?.some(group => group.id === item.containerId)) return null
+      if (changes.some(entry => entry.scope === item.scope && entry.key === item.key && entry.columnId === item.columnId && entry.containerId === item.containerId)) return null
     }
     return draft
   } catch {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { MOTION_WIDTH } from '@/modules/site/domain/builder-motion'
+import { motionWidths } from '@/modules/site/domain/builder-motion'
 
 let mounted = 0
 
@@ -12,13 +12,28 @@ let mounted = 0
  */
 function install() {
   const media = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)')
-  const desktop = matchMedia(MOTION_WIDTH.desktop)
-  const tablet = matchMedia(MOTION_WIDTH.tablet)
+  const ranges = (limits?: { mobile: number; tablet: number }) => {
+    const queries = motionWidths(limits)
+    return { desktop: matchMedia(queries.desktop), tablet: matchMedia(queries.tablet) }
+  }
+  const defaults = ranges()
+  // Cache just the last customized pair, including while the pointer is over a disabled layer.
+  let custom: { key: string; media: ReturnType<typeof ranges> } | undefined
+  const layerRanges = (el: HTMLElement) => {
+    const match = /(?:^|\s)br-ptr-limits-(\d{3,4})-(\d{3,4})(?=\s|$)/.exec(el.className)
+    if (!match) return defaults
+    if (custom?.key !== match[0]) {
+      custom = { key: match[0], media: ranges({ mobile: Number(match[1]), tablet: Number(match[2]) }) }
+    }
+    return custom.media
+  }
+
   let frame = 0, active: HTMLElement | null = null, x = 0, y = 0
   const reset = (el: HTMLElement) => { el.style.setProperty('--mx', '.5'); el.style.setProperty('--my', '.5'); el.style.setProperty('--ptr-on', '0') }
   const paint = () => {
     frame = 0
     if (!active) return
+    const { desktop, tablet } = layerRanges(active)
     const device = desktop.matches ? 'desktop' : tablet.matches ? 'tablet' : 'mobile'
     if (document.documentElement.hasAttribute('data-br-reduce') || active.classList.contains('br-ptr-off-' + device)) {
       leave()

@@ -23,6 +23,7 @@ import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
 import PreviewComparison from './PreviewComparison'
+import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
@@ -124,7 +125,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     setReduceMotion(!reduceMotion)
     try { sessionStorage.setItem('mobocom.builder.reduceMotion', reduceMotion ? '0' : '1') } catch {}
   }
-  const [device, setDevice] = useState<Device>('desktop')
+  const [previewWidth, setPreviewWidth] = useState<number>(PREVIEW_WIDTH.desktop)
+  const device = previewDevice(previewWidth)
+  const setDevice = useCallback((preset: Device) => setPreviewWidth(PREVIEW_WIDTH[preset]), [])
   const draftPushed = useRef(false)
   const draftVersion = useRef('')
   const [conflict, setConflict] = useState<{ doc: BuilderDoc; revision: string } | null>(null)
@@ -360,7 +363,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         sectionId: current?.sectionId, columnId: current && current.kind !== 'section' ? current.columnId : undefined, groupId,
       }, window.location.origin)
     },
-  }), [pageId, device, gridBand])
+  }), [pageId, device, gridBand, setDevice])
 
   const sendMotion = useCallback((replay = false) => {
     iframeRef.current?.contentWindow?.postMessage({
@@ -861,7 +864,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         onClick={() => setDevice(entry)}
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
-                    <PreviewComparison pageId={pageId} sample={sample} device={device} L={L}
+                    <PreviewComparison pageId={pageId} sample={sample} width={previewWidth} L={L}
                       revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
@@ -876,7 +879,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                   type="browse" options={[]} value={sample} onChange={setSample} L={L} />}
                 {meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields
                   type={templateKind} options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
-                <LivePreviewFrame device={device} src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
+                <LivePreviewFrame device={device} width={previewWidth} onWidth={setPreviewWidth} L={L}
+                  src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
               </div>
             )
             : (

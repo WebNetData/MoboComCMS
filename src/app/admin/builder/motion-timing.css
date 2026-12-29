@@ -90,7 +90,34 @@
 }
 .bld-motion-timing > button { justify-self: start; min-block-size: 36px; white-space: normal; }
 .bld-motion-timing [data-motion-source-missing] { color: var(--sds-color-text-warning-default, var(--text)); }
+.bld-motion-breakpoints { min-inline-size: 0; overflow-wrap: anywhere; }
+.bld-motion-breakpoints > summary {
+  min-block-size: 2rem;
+  align-content: center;
+  cursor: pointer;
+  color: var(--text);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.bld-motion-breakpoints > summary:focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+.bld-motion-breakpoints > summary > small {
+  display: block;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.bld-motion-breakpoints .bld-grid-breakpoints {
+  margin-block-start: .4rem;
+  padding: .5rem;
+  border: 1px solid var(--line, var(--border));
+}
+.bld-motion-breakpoints .bld-grid-breakpoints legend { padding-inline: .2rem; }
 @media (pointer: coarse) {
+  .bld-motion-breakpoints > summary { min-block-size: 44px; }
   .bld-motion-timing :is(input[type="number"], select, button, .bld-motion-check) { min-block-size: 44px; }
 }
 

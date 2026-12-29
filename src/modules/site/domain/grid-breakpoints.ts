@@ -5,6 +5,15 @@ export const GRID_BREAKPOINT_LIMITS = {
   mobile: { min: 240, max: 1200 }, tablet: { min: 320, max: 1920 },
 } as const
 
+export type ViewportLimits = Pick<GridBreakpoints, 'mobile' | 'tablet'>
+
+export function viewportLimits(input: unknown): ViewportLimits | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return
+  const { mobile, tablet } = input as Partial<ViewportLimits>
+  const valid = gridBreakpoints({ basis: 'viewport', mobile, tablet })
+  if (valid) return { mobile: valid.mobile, tablet: valid.tablet }
+}
+
 export function gridBreakpoints(raw: unknown): GridBreakpoints | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
   const { basis, mobile, tablet } = raw as Partial<GridBreakpoints>

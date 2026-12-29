@@ -167,6 +167,42 @@ test('path composition and focus follow the actual tracks across load and scroll
   assert.match(view, /animation-delay: -3s, 0s; animation-name: br-in-fade, none;/)
 })
 
+test('effect limits are sparse, bounded viewport widths independent of layout and copied section links', () => {
+  const { transferableStyle } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-style.ts')
+  const breakpoints = { mobile: 560, tablet: 900 }
+  const style = validate({ parallax: 10, timing: { timeline: 'linked', sourceSection: 'other', breakpoints } })
+  assert.deepEqual(transferableStyle(style).timing, { breakpoints })
+  assert.equal(validate({ timing: { breakpoints } }), undefined)
+  for (const [mobile, tablet] of [[767,1024],[600,600],[900,800],[239,900],[300,319],[1201,1350],[480,1921],
+    [400.1,820],['480',900],[600,' } body{'],[Infinity,999]]) {
+    assert.equal(validate({ motion: 'up', timing: { breakpoints: { mobile, tablet } } }).timing, undefined)
+  }
+  const loaded = validate({ motion:'up', timing:{ trigger:'load', disabled:['desktop'], breakpoints } })
+  const css = advancedCss('hero',loaded)
+  assert.match(css,/@media \(561px <= width < 901px\), \(width < 561px\)/)
+  assert.doesNotMatch(css,/1025px|768px/)
+})
+
+test('custom effect widths apply to grouped tracks, animated paint and pointer targets on the same layer', () => {
+  const timing = { breakpoints:{ mobile:560, tablet:900 }, disabledByEffect:{
+    loop:['desktop','mobile'], motion:['tablet','mobile'], pointer:['mobile','desktop'],
+    surface:['desktop','tablet'], hover:['tablet','mobile'], textFx:['desktop','mobile'],
+  } }
+  const style=validate({ motion:'up', loop:'pulse', hover:'lift', pointer:'tilt', surface:'aurora', textFx:'shimmer', timing })
+  const css=advancedCss('a',style)
+  assert.equal(pointerClass(style),'br-ptr br-ptr-off-desktop br-ptr-off-mobile br-ptr-limits-560-900')
+  assert.doesNotMatch(css,/1025px|768px/)
+  const rules=css.split(/(?=@media \((?:min-width: 901px|561px <= width < 901px|width < 561px)\))/)
+  const section = prefix => rules.filter(rule=>rule.startsWith('@media ('+prefix)).join(' ')
+  assert.match(section('min-width: 901px'),/br-in-up/)
+  assert.match(section('min-width: 901px'),/hover: hover/)
+  assert.match(section('561px'),/br-loop-pulse/)
+  assert.match(section('561px'),/perspective/)
+  assert.match(section('561px'),/br-shimmer/)
+  assert.match(section('width < 561px'),/br-aurora/)
+  assert.doesNotMatch(section('width < 561px'),/br-in-up|br-loop-pulse|perspective/)
+})
+
 test('per-effect device filters retain hidden choices, omit stale effects and preserve static paint', () => {
   const all = ['desktop','tablet','mobile']
   const timing = { disabled:['tablet'], disabledByEffect:{

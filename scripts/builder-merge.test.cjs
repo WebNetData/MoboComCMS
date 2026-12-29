@@ -173,3 +173,93 @@ test('settings cannot select children, cross columns, duplicate anchors or overl
   target.columns[0].width = 350
   assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
 })
+
+test('product bindings travel with their key, including key-only edits and removal', () => {
+  const local = doc([section('mine')])
+  Object.assign(block(local).props, { textSource: 'productSpec', textSpecKey: 'weight' })
+  const remote = structuredClone(local)
+  block(remote).props.textSpecKey = 'color'
+  assert.deepEqual(draftMergeOptions(local, remote)[0].fields.map(f => f.key), ['text'])
+  const take = [pick(local, 'text')]
+  assert.equal(block(mergeBuilderDraft(local, remote, take)).props.textSpecKey, 'color')
+  assert.equal(mergeBuilderDraft(local, remote, [pick(local, 'textSpecKey')]), null)
+  block(remote).props.textSpecKey = 'bad key'
+  assert.equal(mergeBuilderDraft(local, remote, take), null)
+  block(remote).props.textSource = 'title'
+  delete block(remote).props.textSpecKey
+  assert.equal(Object.hasOwn(block(mergeBuilderDraft(local, remote, take)).props, 'textSpecKey'), false)
+})
+
+test('standalone dynamic values keep field and key together with independent fallback and formatting', () => {
+  const local = doc([sec([col([w('dynamic-value', { field: 'productSpec', specKey: 'weight', as: 'p', fallback: 'mine' })])])])
+  const remote = structuredClone(local)
+  Object.assign(block(remote).props, { specKey: 'height', as: 'h3', fallback: 'saved' })
+  const take = [pick(local, 'field')]
+  assert.deepEqual(block(mergeBuilderDraft(local, remote, take)).props, { ...block(local).props, specKey: 'height' })
+  const style = mergeBuilderDraft(local, remote, [pick(local, 'as'), pick(local, 'fallback')])
+  assert.deepEqual(block(style).props, { ...block(local).props, as: 'h3', fallback: 'saved' })
+  assert.equal(mergeBuilderDraft(local, remote, [pick(local, 'specKey')]), null)
+  block(remote).props.field = 'title'
+  delete block(remote).props.specKey
+  assert.equal(Object.hasOwn(block(mergeBuilderDraft(local, remote, take)).props, 'specKey'), false)
+})
+
+function nestedColumn() {
+  const { DEFAULT_LAYOUT } = load('src/modules/site/domain/builder-layout')
+  const column = col([w('heading', { text: 'local' })])
+  column.widgets[0].containerId = 'inner'
+  const group = { name: 'Card', layout: { ...DEFAULT_LAYOUT }, tone: 'none', inset: 0, radius: 0 }
+  column.containers = [{ ...group, id: 'outer' }, { ...group, id: 'inner', parentId: 'outer' }]
+  return column
+}
+
+test('recover only selected group settings by column and group ID, preserving memberships and order', () => {
+  const local = doc([sec([nestedColumn(), nestedColumn()])])
+  const first = local.sections[0]
+  const remote = structuredClone(local)
+  const saved = remote.sections[0].columns[0]
+  saved.widgets[0].props.text = 'saved'
+  saved.containers[0].radius = 4
+  Object.assign(saved.containers[1], { name: 'Saved', radius: 20, tone: 'soft', inset: 12,
+    layout: { ...saved.containers[1].layout, dir: 'row' }, span: { desktop: 2, tablet: 1, mobile: 1, rows: 1 } })
+  remote.sections[0].columns[1].containers[1].radius = 39
+  saved.containers.reverse()
+  remote.sections[0].columns.reverse()
+  const options = draftMergeOptions(local, remote)[0].settings
+  const choices = options.filter(s => s.columnPosition === 1 && s.position === 2 && s.key !== 'name')
+    .map(s => ({ ...s, sectionId: first.id }))
+  assert.equal(choices.length, 5)
+  const result = mergeBuilderDraft(local, remote, choices)
+  const columns = result.sections[0].columns
+  assert.deepEqual(columns[1], first.columns[1])
+  assert.deepEqual(columns[0].widgets, first.columns[0].widgets)
+  assert.deepEqual(columns[0].containers, [first.columns[0].containers[0], { ...saved.containers[0], name: 'Card' }])
+  const reset = mergeBuilderDraft(result, local, choices)
+  assert.deepEqual(reset, local)
+  columns[0].containers[1].span.desktop = 6
+  assert.equal(saved.containers[0].span.desktop, 2)
+})
+
+test('reject moved or missing groups, forged choices and container settings discarded by validation', () => {
+  const local = doc([sec([nestedColumn()])])
+  const remote = structuredClone(local)
+  const column = remote.sections[0].columns[0]
+  const inner = column.containers[1]
+  inner.radius = 10
+  const sectionId = local.sections[0].id
+  const choice = { sectionId, scope: 'container', columnId: column.id, containerId: 'inner', key: 'radius' }
+  for (const bad of [{ key: 'parentId' }, { containerId: 'outer' }, { columnId: 'other' }, { scope: 'column' },
+    { scope: undefined, key: undefined, columnId: undefined }]) {
+    assert.equal(mergeBuilderDraft(local, remote, [{ ...choice, ...bad }]), null)
+  }
+  assert.equal(mergeBuilderDraft(local, remote, [choice, { sectionId }]), null)
+  assert.equal(mergeBuilderDraft(local, remote, [choice, choice]), null)
+  inner.radius = 200
+  assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+  inner.radius = 10
+  delete inner.parentId
+  assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+  delete column.containers
+  delete column.widgets[0].containerId
+  assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+})
