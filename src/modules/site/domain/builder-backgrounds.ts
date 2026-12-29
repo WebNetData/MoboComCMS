@@ -1,3 +1,4 @@
+import { maskFields, type VisualMask } from './builder-mask'
 import { KIT_REF } from './builder-color'
 import { readGradient, type Gradient } from './builder-gradient'
 
@@ -5,6 +6,7 @@ export const MAX_BACKGROUNDS = 4
 export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'soft-light', 'hard-light', 'difference', 'color', 'luminosity'] as const
 export const BACKGROUND_DEVICES = ['all', 'wide', 'phone', 'hidden'] as const
 type LayerBase = {
+  mask?: VisualMask
   id: string
   blend: typeof BLEND_MODES[number]
   device: typeof BACKGROUND_DEVICES[number]
@@ -121,12 +123,12 @@ function readShow(input: SlideshowLayer, safeSrc: (src: string) => string) {
 /** A malformed saved decoration must not erase its host section. Reject a bad
  * submission before it can overwrite the last good stack. */
 export function backgroundFields(input: unknown, safeSrc: (src: string) => string, source: 'storage' | 'submission'): { layers?: BackgroundLayer[] } {
-  if (source === 'submission') return readStack(input, safeSrc)
-  try { return readStack(input, safeSrc) } catch { return {} }
+  if (source === 'submission') return readStack(input, safeSrc, source)
+  try { return readStack(input, safeSrc, source) } catch { return {} }
 }
 
 /** Layers are ordered front to back. IDs are unique inside one section. */
-function readStack(input: unknown, safeSrc: (src: string) => string): { layers?: BackgroundLayer[] } {
+function readStack(input: unknown, safeSrc: (src: string) => string, source: 'storage' | 'submission'): { layers?: BackgroundLayer[] } {
   if (input === undefined) return {}
   if (!Array.isArray(input) || input.length > MAX_BACKGROUNDS) throw new Error('Invalid background stack')
   if (!input.length) return {}
@@ -139,7 +141,7 @@ function readStack(input: unknown, safeSrc: (src: string) => string): { layers?:
     if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || ids.has(id)) throw new Error('Invalid background ID')
     ids.add(id)
     if (!BLEND_MODES.includes(blend) || !BACKGROUND_DEVICES.includes(device)) throw new Error('Invalid background mode')
-    const base = { id, blend, device, opacity: bounded(opacity), ...(hover !== undefined ? { hover: bounded(hover) } : {}) }
+    const base = { ...maskFields(raw.mask, source), id, blend, device, opacity: bounded(opacity), ...(hover !== undefined ? { hover: bounded(hover) } : {}) }
     if (kind === 'solid') return { ...base, kind, bg: colour(raw.bg) }
     if (kind === 'gradient') {
       const gradient = readGradient(raw.gradient)

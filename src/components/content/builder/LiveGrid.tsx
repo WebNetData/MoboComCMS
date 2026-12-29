@@ -88,13 +88,13 @@ export function FeedCover({ source, fallback }: { source: string; fallback: stri
 }
 
 /** A failed editorial cover collapses to a text card, without a broken-image placeholder. */
-export function CardCover({ source, style }: { source: string; style?: CSSProperties }) {
+export function CardCover({ source, style, className }: { source: string; style?: CSSProperties; className?: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
   // A cached 404 can arrive before React attaches the error listener.
   return <span ref={node => {
     const image = node?.querySelector('img')
     if (image?.complete && !image.naturalWidth) setFailed(true)
-  }}><SiteImage source={source} requestWidth={640} alt="" style={style} loading="lazy"
+  }}><SiteImage source={source} requestWidth={640} alt="" className={className} style={style} loading="lazy"
     referrerPolicy="no-referrer" onError={() => setFailed(true)} /></span>
 }

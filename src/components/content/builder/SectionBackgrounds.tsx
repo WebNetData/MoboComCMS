@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { safeSrc } from '@/modules/site/domain/builder'
 import { layerImage, layerVideo, type BackgroundLayer } from '@/modules/site/domain/builder-backgrounds'
+import { maskStyle } from '@/modules/site/domain/builder-mask'
 import SectionVideo from './SectionVideo'
 import SectionSlideshow from './SectionSlideshow'
 import { colorValue } from '@/modules/site/domain/builder-color'
@@ -10,9 +11,11 @@ import { gradientCss } from '@/modules/site/domain/builder-gradient'
 export default function SectionBackgrounds({ layers, locale }: { layers: BackgroundLayer[]; locale: 'fa' | 'en' }) {
   return layers.slice().reverse().map(layer => {
     if (layer.device === 'hidden') return null
-    const className = 'br-background br-background-' + layer.device
+    const mask = maskStyle(layer.mask)
+    const masked = mask ? ' br-masked' : ''
+    const className = 'br-background br-background-' + layer.device + masked
     const style = {
-      mixBlendMode: layer.blend,
+      ...mask, mixBlendMode: layer.blend,
       '--br-layer-alpha': layer.opacity / 100,
       '--br-layer-hover': (layer.hover ?? layer.opacity) / 100,
     } as CSSProperties
@@ -58,7 +61,7 @@ export default function SectionBackgrounds({ layers, locale }: { layers: Backgro
         <img aria-hidden="true" alt="" draggable={false} decoding="async" loading="lazy" src={src} />
       </picture>
       return <img key={layer.id} aria-hidden="true" alt="" draggable={false} decoding="async" loading="lazy"
-        className={src ? className : 'br-background br-background-phone'} style={style}
+        className={src ? className : 'br-background br-background-phone' + masked} style={style}
         src={layer.device === 'phone' || !src ? phoneSrc || src : src} />
     }
     if (layer.kind === 'solid') style.backgroundColor = colorValue(layer.bg)

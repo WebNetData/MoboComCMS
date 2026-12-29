@@ -14,6 +14,7 @@ import { DEFAULT_LAYOUT } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
+import MaskFields from './MaskFields'
 import BackgroundLayers from './BackgroundLayers'
 import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
@@ -1188,6 +1189,9 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {widget.style.paddingY}px</span>
           <input type="range" min={0} max={160} step={4} value={widget.style.paddingY} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { paddingY: Number(event.target.value) }), sel, false)} />
         </label>
+        {(widget.type === 'image' || (widget.type === 'dynamic-value' && widget.props.field === 'cover')) &&
+          <MaskFields key={widget.id} value={widget.style.mask} L={L}
+            onChange={(mask, history) => onChange(applyWidgetStyle(doc, ref, { mask }), sel, history)} />}
         <label className="bld-field"><span>{L('Corner radius', 'گردی گوشه')} · {widget.style.radius}px</span>
           <input type="range" min={0} max={48} step={2} value={widget.style.radius} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { radius: Number(event.target.value) }), sel, false)} />
         </label>

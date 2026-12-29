@@ -33,6 +33,7 @@ until a published design works under its owning module's real rules.
   and [element transfer](https://elementor.com/help/how-do-i-copy-elements-from-one-site-to-another/)
   inform separate scenarios for keyboard reordering, same-installation reuse
   and portable designs across different installations.
+- [Elementor mask options](https://elementor.com/help/mask-option/)
 - [Elementor background slideshow](https://elementor.com/help/background-slideshow/)
   covers image selection, loop, timing, direction, fit, position and zoom.
 - [Elementor background video options](https://elementor.com/help/section-background-video-options/)
@@ -61,7 +62,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 58 destinations. Nine landings, fourteen media browse pages, thirteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. | Embedded video providers, masks and verification on physical devices. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. | Masks on additional media surfaces, embedded video providers and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
@@ -345,6 +346,21 @@ removes the pattern settings. Undo brings them back.
 
 During draft recovery choose the complete ordered background list as a unit.
 The base fill and the two dividers remain separate choices.
+
+## Shape an image or background layer
+
+Open **Mask** in a section layer or the style panel of an image or dynamic
+cover. Select one of nine shapes or pick a local transparent PNG or WebP.
+An SVG bundled in /images/ also works. Fit the shape inside the frame,
+fill it or set its width from 5 to 200 percent. Position by percentage,
+repeat in one or both directions, round or space whole tiles. Flip presets
+on either axis or invert the visible area. Phones can inherit, override
+geometry or show the full picture. Captions, links, content, dividers and
+playback controls remain outside the mask.
+
+A missing asset can hide the masked image. Keep the file available, and
+check its transparency and path when moving a design. Reuse is by local
+path. No files are copied. Remove the mask to recover the full image.
 
 ## Compose a background slideshow
 

@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import MaskFields from './MaskFields'
 import BackgroundSlides from './BackgroundSlides'
 import { ImageSource, PositionPicker, VideoFields } from './BackgroundMedia'
 import { safeSrc } from '@/modules/site/domain/builder'
@@ -147,6 +148,7 @@ function LayerSettings({ layer, update, L }: { layer: BackgroundLayer; update: U
       {L('Change opacity on hover', 'تغییر کدری با رفتن نشانگر روی بخش')}</label>
     {layer.hover !== undefined && <Percent label={L('Hover opacity', 'کدری زیر نشانگر')} name="hover" value={layer.hover}
       change={hover => update({ ...layer, hover }, false)} />}
+    <MaskFields key={layer.id} value={layer.mask} L={L} onChange={(mask, history) => update({ ...layer, mask }, history)} />
     <Fill layer={layer} update={update} L={L} />
   </div>
 }

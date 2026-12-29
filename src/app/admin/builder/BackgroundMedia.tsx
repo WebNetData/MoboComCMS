@@ -1,31 +1,40 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { maskAsset } from '@/modules/site/domain/builder-mask'
 import LibraryPicker from '@/components/media/LibraryPicker'
 import { safeSrc } from '@/modules/site/domain/builder'
 import { layerImage, layerVideo, type VideoLayer } from '@/modules/site/domain/builder-backgrounds'
 
 type L = (en: string, fa: string) => string
 
+type SourceKind = 'image' | 'video' | 'poster' | 'mask'
+function sourceLabel(kind: SourceKind, phone: boolean | undefined, L: L) {
+  if (kind === 'mask') return L('Transparent site image', 'تصویر شفاف از همین سایت')
+  if (kind === 'video') return L('Video URL', 'نشانی ویدیو')
+  if (kind === 'poster') return L('Still image', 'تصویر جایگزین')
+  return phone ? L('Phone image (optional)', 'تصویر موبایل (اختیاری)') : L('Image URL', 'نشانی تصویر')
+}
+
 export function ImageSource({ value, change, phone, L, kind = 'image' }: {
-  value: string; change: (src: string) => void; phone?: boolean; L: L; kind?: 'image' | 'video' | 'poster'
+  value: string; change: (src: string) => void; phone?: boolean; L: L; kind?: SourceKind
 }) {
   const video = kind === 'video'
-  const label = video ? L('Video URL', 'نشانی ویدیو') : kind === 'poster' ? L('Still image', 'تصویر جایگزین')
-    : phone ? L('Phone image (optional)', 'تصویر موبایل (اختیاری)') : L('Image URL', 'نشانی تصویر')
+  const label = sourceLabel(kind, phone, L)
+  const field = kind === 'image' ? (phone ? 'phone' : 'main') : kind
   const error = useId()
   const [draft, setDraft] = useState<string | null>(null)
   const [invalid, setInvalid] = useState(false)
   function cancel() { setDraft(null); setInvalid(false) }
   function choose(next: string) {
     const src = next.trim()
-    if (src && !(video ? layerVideo : layerImage)(src, safeSrc)) { setInvalid(true); return }
+    if (src && !(kind === 'mask' ? maskAsset(src) : (video ? layerVideo : layerImage)(src, safeSrc))) { setInvalid(true); return }
     cancel()
     if (src !== value) change(src)
   }
   return <>
     <label className="bld-field"><span>{label}</span>
-      <input dir="ltr" type="text" maxLength={2048} className="input" data-layer-image={video || kind === 'poster' ? kind : phone ? 'phone' : 'main'}
+      <input dir="ltr" type="text" maxLength={kind === 'mask' ? 1024 : 2048} className="input" data-layer-image={field}
         placeholder={video ? '/files/clip.webm' : '/images/…'}
         aria-invalid={invalid || undefined} aria-describedby={invalid ? error : undefined} value={draft ?? value}
         onChange={e => { setDraft(e.currentTarget.value); setInvalid(false) }}
@@ -36,7 +45,7 @@ export function ImageSource({ value, change, phone, L, kind = 'image' }: {
           if (event.key === 'Escape' && draft !== null) { event.stopPropagation(); event.preventDefault(); cancel() }
         }} />
     </label>
-    {invalid && <p role="alert" id={error}>{video ? L('Choose a direct MP4 or WebM from the library or an HTTPS address.',
+    {invalid && <p role="alert" id={error}>{kind === 'mask' ? L('Use a local transparent PNG or WebP, or a bundled SVG.', 'یک PNG یا WebP شفاف محلی یا SVG همراه سایت انتخاب کنید.') : video ? L('Choose a direct MP4 or WebM from the library or an HTTPS address.',
       'فایل مستقیم MP4 یا WebM را از کتابخانه یا با نشانی HTTPS انتخاب کنید.') : L('Use a site path or an HTTPS image URL. The previous image is unchanged.',
       'مسیر داخلی یا نشانی HTTPS تصویر را وارد کنید. تصویر قبلی حفظ شد.')}</p>}
     <LibraryPicker kind={video ? 'video' : 'image'} onSelect={asset => choose(asset.url)} />

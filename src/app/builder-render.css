@@ -19,6 +19,31 @@
 }
 .br-section>.br-edge~.br-container,
 .br-section>.br-background~.br-container { position:relative }
+.br-masked {
+  -webkit-mask-image:var(--br-mask-image);
+  mask-image:var(--br-mask-image);
+  -webkit-mask-size:var(--br-mask-size);
+  mask-size:var(--br-mask-size);
+  -webkit-mask-position:var(--br-mask-position);
+  mask-position:var(--br-mask-position);
+  -webkit-mask-repeat:var(--br-mask-repeat);
+  mask-repeat:var(--br-mask-repeat);
+  -webkit-mask-composite:var(--br-mask-webkit);
+  mask-composite:var(--br-mask-composite);
+  mask-mode:alpha;
+}
+@media (max-width:767px) {
+  .br-masked {
+    -webkit-mask-image:var(--br-mask-phone-image);
+    mask-image:var(--br-mask-phone-image);
+    -webkit-mask-size:var(--br-mask-phone-size);
+    mask-size:var(--br-mask-phone-size);
+    -webkit-mask-position:var(--br-mask-phone-position);
+    mask-position:var(--br-mask-phone-position);
+    -webkit-mask-repeat:var(--br-mask-phone-repeat);
+    mask-repeat:var(--br-mask-phone-repeat);
+  }
+}
 .br-section>.br-background {
   position:absolute;
   inset:0;

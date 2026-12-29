@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Responsive masks for layers and images — 2026-12-30
+
+Choose **ماسک** on a background layer, image or dynamic cover. Nine presets,
+local transparent PNG and WebP files and bundled SVG images use a shared
+layout. Adjust fit, width, position, repeat, inverse visibility and preset
+reflections. Phones can inherit, adjust the geometry or omit the mask.
+The [Elementor mask reference](https://elementor.com/help/mask-option/)
+also describes other widget types. Arbitrary uploads of SVG markup and
+remote masks are outside this implementation. A missing file can hide the
+masked image. Check local paths after transferring a design.
+
+- Three focused tests passed for document handling, invalid input, damaged
+  mask isolation, layer order and recovery. The visual-studio PostgreSQL
+  check passed with a persisted mask, export, import and blocked transfer URL.
+  TypeScript and architecture passed. React Doctor reviewed seven files with
+  zero errors and nine warnings in four files, including complexity and labels.
+  Of 6424 files checked, only the local tsconfig.json differed.
+- Signed-in Chromium on mobocom-app:3000 checked keyboard selection, a flipped
+  inverse brush, vertical repetition and 65% desktop versus 5% phone width.
+  The heading and wave were unaffected. A disallowed path kept the old mask.
+  A local WebP masked a linked image, leaving link and caption unmasked.
+  Phone opt-out, draft persistence, removal and undo passed without changing
+  the saved revision. The mask panel had no scoped axe violations or horizontal
+  overflow at 390 and 1440 px. The temporary fixture was removed. Local
+  receipt var/studio-mask-browser.json. The first assertion was corrected to
+  account for Chromium reporting composition for each mask layer.
+
+Dynamic covers, other browsers and physical devices still need visual checks.
+No migration or automatic publication. Remove the mask or restore a revision.
+Export designs before reverting the code or editing in an older version.
+
 ## Editable section background slideshows — 2026-12-30
 
 In the existing layer inspector choose **اسلایدشو**. Add up to twelve

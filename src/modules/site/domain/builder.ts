@@ -1,5 +1,6 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { edgeFields, type SectionEdges } from './builder-edges'
+import { maskFields, type VisualMask } from './builder-mask'
 import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
@@ -50,6 +51,7 @@ export const SLOT_WIDGET_TYPES = [...POST_SLOT_TYPES, ...PRODUCT_SLOT_TYPES, 'su
 export type SlotWidgetType = typeof SLOT_WIDGET_TYPES[number]
 
 export type WidgetStyle = {
+  mask?: VisualMask
   align: 'start' | 'center' | 'end'
   color: string
   width: number
@@ -381,7 +383,7 @@ export function readFeedQuery(type: 'posts' | 'products', input: unknown, includ
   }
 }
 
-export function validateWidgetStyle(input: unknown): WidgetStyle {
+export function validateWidgetStyle(input: unknown, source: 'storage' | 'submission' = 'storage'): WidgetStyle {
   const s = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
   return {
     align: enumOf(s.align, ['start', 'center', 'end'] as const, 'start'),
@@ -389,6 +391,7 @@ export function validateWidgetStyle(input: unknown): WidgetStyle {
     width: numberIn(s.width, 0, 100, 0),
     paddingY: numberIn(s.paddingY, 0, 160, 0),
     tone: enumOf(s.tone, ['none', 'dark', 'light', 'accent'] as const, 'none'),
+    ...maskFields(s.mask, source),
     radius: numberIn(s.radius, 0, 48, 0),
     hideOn: enumOf(s.hideOn, VISIBILITY_RULES, 'none'),
   }
@@ -591,7 +594,7 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
           if (containerId !== undefined && (typeof containerId !== 'string' || !canNest(type) || !groups.some(g => g.id === containerId))) throw new Error('Invalid container member')
           return {
             ...displayFields(w.display), id: takeId(w.id), type, props: validateProps(type, w.props),
-            style: validateWidgetStyle(w.style), ...(adv ? { adv } : {}), ...readSpan(w.span),
+            style: validateWidgetStyle(w.style, source), ...(adv ? { adv } : {}), ...readSpan(w.span),
             ...(containerId ? { containerId } : {}),
           }
         }),

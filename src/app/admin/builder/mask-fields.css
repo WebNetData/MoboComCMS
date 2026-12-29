@@ -1,0 +1,28 @@
+.bld-mask { min-inline-size: 0; border-block: 1px solid var(--border); }
+.bld-mask > summary { padding-block: .75rem; cursor: pointer; font-weight: 650; }
+.bld-mask-body, .bld-mask-geometry, .bld-mask-shapes {
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.bld-mask-body { padding-block-end: .75rem; }
+.bld-mask-geometry { min-inline-size: 0; border: 0; margin: 0; padding: 0; }
+.bld-mask-geometry legend { padding: .5rem 0; font-weight: 650; }
+.bld-mask-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bld-mask-shapes button {
+  display: grid;
+  place-items: center;
+  gap: .25rem;
+  padding: .5rem .125rem;
+  font: inherit;
+  font-size: .8125rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.bld-mask-shapes button:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.bld-mask-shapes button[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.bld-mask-shapes button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

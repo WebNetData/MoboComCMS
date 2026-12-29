@@ -596,7 +596,8 @@ async function main(){
   d1.sections[0].style.edges={top:{shape:'wave',color:'kit:c3',height:80,mobile:22,flip:true,width:177,mobileWidth:218},bottom:{shape:'arch',color:'#ffeeaa',height:64,mobile:0,flip:false}}
   d1.sections[0].style.layers=[
     {id:'film',kind:'video',src:'/images/prompts/orbit.webm',poster:'/images/prompts/orbit.webp',device:'all',opacity:80,blend:'normal',fit:'cover',x:20,y:60,autoplay:false,loop:true,start:1,end:4,stillOnPhone:true},
-    {id:'wash',kind:'solid',bg:'kit:c2',device:'wide',opacity:30,hover:50,blend:'screen'},
+    {id:'wash',kind:'solid',bg:'kit:c2',device:'wide',opacity:30,hover:50,blend:'screen',
+      mask:{shape:'arch',fit:'contain',size:65,x:50,y:50,repeat:'no-repeat',inverse:true,phone:'off'}},
     {id:'pattern',kind:'image',src:'/images/nova/forum.webp',pattern:{repeat:'repeat-x',width:160,phoneWidth:96},x:30,y:80,device:'all',opacity:70,blend:'overlay',fit:'contain'},
     {id:'picture',kind:'image',src:'/images/network-earth.webp',phone:{x:90,y:45,src:'/images/nova/ridge.webp'},x:70,y:50,device:'all',opacity:100,blend:'normal',fit:'cover'},
   ]
@@ -751,6 +752,9 @@ async function main(){
   const badStack=structuredClone(file)
   badStack.sections[0].style.layers[2].src='javascript:alert(1)'
   assert.equal((await inspect(badStack)).status,422)
+  const badMask=structuredClone(file)
+  Object.assign(badMask.sections[0].style.layers[1].mask,{shape:'custom',src:'/api/media/transfers/private.png'})
+  assert.equal((await inspect(badMask)).status,422)
   const badVideo=structuredClone(file)
   badVideo.sections[0].style.layers[0].src='/api/media/transfers/bad.mp4'
   assert.equal((await inspect(badVideo)).status,422)
