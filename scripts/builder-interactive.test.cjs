@@ -94,6 +94,30 @@ test('dynamic bindings are sparse, typed per field and replace only available lo
   assert.equal(button.props.href,'/fallback')
 })
 
+test('hero and CTA project owner fields without storing sample values or losing manual fallback', () => {
+  const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const props = { eyebrow:'Intro', eyebrowSource:'category', eyebrowBefore:'#', title:'Title', titleSource:'title',
+    text:'Body', textSource:'excerpt', label:'Read', labelSource:'kind', href:'/home', hrefSource:'url',
+    secondaryLabel:'More', secondaryLabelSource:'author', secondaryHref:'/about', secondaryHrefSource:'url',
+    src:'/default.jpg', srcSource:'cover', alt:'Manual image', altSource:'title' }
+  const [hero, cta] = doc([sec([col([w('hero',props),w('cta',props)])])]).sections[0].columns[0].widgets
+  const values = { title:'Entry',category:'News',kind:'Article',author:'Staff',excerpt:'Summary',url:'/blog/one',cover:'/one.jpg' }
+  const projected = resolveBindings(hero,values,safeSrc)
+  assert.deepEqual([projected.eyebrow,projected.eyebrowEn,projected.secondaryLabel,projected.secondaryHref,
+    projected.src,projected.alt],['#News','#News','Staff','/blog/one','/one.jpg','Entry'])
+  for (const widget of [hero,cta]) {
+    const data = resolveBindings(widget,values,safeSrc)
+    assert.deepEqual([data.title,data.text,data.label,data.href],['Entry','Summary','Article','/blog/one'])
+    assert.equal(resolveBindings(widget,{title:'',url:'javascript:bad',cover:'//bad'},safeSrc),widget.props)
+    assert.equal(widget.props.title,'Title')
+    assert.equal(widget.props.href,'/home')
+  }
+  assert.equal(cta.props.eyebrowSource,undefined)
+  assert.equal(cta.props.srcSource,undefined)
+  assert.equal(cta.props.secondaryHrefSource,undefined)
+})
+
 test('image and link bindings reject incompatible sources and fall back independently', () => {
   const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')

@@ -2,6 +2,8 @@ import type { BuilderWidget, JsonItem } from './builder'
 import { DYNAMIC_FIELDS, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 const TARGETS = {
+  hero: ['eyebrow', 'title', 'text', 'src', 'alt', 'label', 'href', 'secondaryLabel', 'secondaryHref'],
+  cta: ['title', 'text', 'label', 'href'],
   hotspots: ['src', 'alt'],
   'hotspot-point': ['title', 'text', 'href'],
   heading: ['text'],
@@ -13,6 +15,7 @@ export type BindingTarget = typeof TARGETS[keyof typeof TARGETS][number]
 const TEXT_FIELDS = DYNAMIC_FIELDS.filter(field => field !== 'cover' && field !== 'url')
 
 export function bindingTargets(type: BindingOwner['type']): readonly BindingTarget[] {
+  if (type === 'hero' || type === 'cta') return TARGETS[type]
   if (type === 'heading' || type === 'image' || type === 'button' || type === 'hotspots' || type === 'hotspot-point') return TARGETS[type]
   return []
 }
@@ -97,7 +100,7 @@ export function resolveBindings(widget: BindingOwner, values: BuilderValues | un
     projected ??= { ...props }
     projected[target] = result
     // Owner values have already been localized for the current visitor.
-    if (target === 'title' || target === 'text' || target === 'label' || target === 'secondaryLabel') projected[target + 'En'] = result
+    if (target === 'eyebrow' || target === 'title' || target === 'text' || target === 'label' || target === 'secondaryLabel') projected[target + 'En'] = result
   }
   return projected ?? props
 }

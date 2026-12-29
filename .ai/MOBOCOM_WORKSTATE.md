@@ -1,12 +1,32 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-section-timeline-1748 based on 1c56cdb2.
-Active 48e92a52ab2ef055e0e784f103f6ac184fbb741aa70f9d856e8cc2522209e21a. No pending candidate.
-Next extend owner-supplied dynamic data to Hero and CTA blocks, including
-title, body, buttons and accessible cover fallback. Keep manual values and
-sample isolation. Inspect `git grep -n -E "bindingTargets|resolveBindings|DynamicFields" -- src/app/admin/builder src/modules/site/domain src/components/content/builder`.
-Expected var/studio-hero-bindings-browser.json on mobocom-app port 3000.
+Work in .mobocom/perf-platform-1748, feat/studio-hero-bindings-1748 based on 23ae3450.
+Active 64438ffa44355690a482a3a1fbc2a2241a62661c149dbda548955dc10a3cac42. No pending candidate.
+Next add reusable named feed queries to the design kit with manual
+overrides and safe fallbacks for Journal and Shop listings. Reuse existing
+feed selection, kit validation, revision and permission guards.
+Inspect `git grep -n -E "FeedPresets|readFeedQuery|validateKit|BuilderKit" -- src/app/admin/builder src/modules/site src/components/content/builder`.
+Expected var/studio-named-queries-browser.json on mobocom-app port 3000.
 Independent preflight `node --test scripts/builder-interactive.test.cjs`.
+
+## Hero and call to action bindings — 2026-12-29
+
+The existing binding owner now exposes nine Hero targets and four Call
+to action targets. Text fields support localized projection and decorations.
+Covers and links reuse the existing address restrictions and manual fallback.
+Clear one field or the block to restore manual input. No new provider,
+permissions, migration, publishing or default change.
+
+All 25 interactive tests, connected visual-studio and builder-history,
+architecture and Docker TypeScript passed. React Doctor checked the
+inspector without skips, warnings or errors. Authenticated Chromium on
+mobocom-app:3000 used a disposable article template with two existing
+article samples. Verified the Hero cover and alternative text, both
+blocks' titles, descriptions, labels and links, reset and undo, manual
+fields and original template slots after save. The Hero panel had no
+scoped axe findings and no overflow on desktop or at 390px. Fixtures removed.
+Local receipt var/studio-hero-bindings-browser.json. Additional destinations
+and languages need separate browser coverage.
 
 ## Shared section scroll progress — 2026-12-29
 
