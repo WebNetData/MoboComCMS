@@ -1,16 +1,45 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 after cd066496.
-Active 597b559b8225aaf2d201297da0640680a09efbf7beabe7eb5ed046cbe1f7a68a. No pending candidate.
-Last receipts var/studio-forum-directories-live.log and var/studio-forum-directories-browser.json
-on mobocom-app:3000. Check PR 704 before the next source change.
-Next allow selective recovery of saved page layout fields in the draft comparison.
-Start with `git grep -n -E "mergeBuilderDraft|draftMergeOptions|validatePageChrome|BuilderPageLayout|layout" -- src/modules/site/domain/builder-merge.ts src/modules/site/domain/builder.ts src/app/admin/builder/DraftRecovery.tsx scripts/builder-merge.test.cjs`.
-Keep header, footer and post style independent. Never import execution settings or
-internal design markers. Preserve revision guards, other edits, explicit save and undo.
-After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs builder-history visual-studio`.
-Adapt var/studio-merge-browser.cjs. Expected receipt var/studio-layout-merge-browser.json.
-Independent fallback `node --test scripts/builder-merge.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-media-browse-1748 after 39ce75db.
+Active 3ba887666113b9f6bed63cc8f9073d247fb7d80acb5984e9f9c5ae376a0dea3b. No pending candidate.
+Last receipt var/studio-layout-merge-browser.json on mobocom-app:3000.
+Check PR 704 before editing. Next implement Journal tag selection and
+current-entry tag matching in reusable feed queries. Start with
+`git grep -n -E "authorMode|journal-authors|model PostTag|model Tag" -- prisma/schema.prisma src/modules/site src/app/admin/builder scripts/visual-studio.connected.cjs`.
+Preserve public access predicates and exclusions in preview, facets and paging.
+Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+after sync. Adapt var/studio-grid-author-browser.cjs to cover tag choices.
+Expected browser receipt var/studio-grid-tags-browser.json.
+Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Selective recovery of page settings — 2026-12-29
+
+During draft conflict review, compare the current and saved header,
+footer and eligible article style independently. Select settings alone
+or combine with section and block choices. A missing saved choice
+restores the site default or plain article style. The editor shows only
+settings supported by that type of page. Unselected values, page code
+and the local design marker stay in the draft. Use Undo or discard the
+private draft to revert before saving. No migration or automatic save
+to the shared page.
+
+Seven merge cases passed, including layout-only recovery, removal of
+article style, no code transfer, stale and invalid settings. Connected
+builder-history and visual-studio, TypeScript, architecture and source
+parity passed (6,368 files, generated tsconfig.json excepted). React
+Doctor completed both files with zero errors and 13 warnings on complexity,
+lookups, component size and loading effects.
+
+Two temporary admins on mobocom-app:3000 verified isolated drafts, saved
+preview, keyboard selection and clearing, merging the saved header while
+keeping the local footer, mixed field and section changes, undo, redo,
+a further 409 conflict and explicit save. Chromium measured zero horizontal
+overflow and scoped axe reported no violations at 390 and 1440 px. The
+first run reloaded during development compilation. Preloading the preview
+and waiting for the editor to settle resolved it. Receipt
+var/studio-layout-merge-browser.json. Temporary fixtures removed.
+Article style recovery has unit coverage only. Three-way comparison
+and individual collection rows remain open.
 
 ## Public Forum layouts and destination search — 2026-12-29
 

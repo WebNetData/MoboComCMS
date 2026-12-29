@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Selective recovery of page settings — 2026-12-29
+
+During draft conflict review, compare the current and saved header,
+footer and eligible article style independently. Select settings alone
+or combine with section and block choices. A missing saved choice
+restores the site default or plain article style. The editor shows only
+settings supported by that type of page. Unselected values, page code
+and the local design marker stay in the draft. Use Undo or discard the
+private draft to revert before saving. No migration or automatic save
+to the shared page.
+
+Seven merge cases passed, including layout-only recovery, removal of
+article style, no code transfer, stale and invalid settings. Connected
+builder-history and visual-studio, TypeScript, architecture and source
+parity passed (6,368 files, generated tsconfig.json excepted). React
+Doctor completed both files with zero errors and 13 warnings on complexity,
+lookups, component size and loading effects.
+
+Two temporary admins on mobocom-app:3000 verified isolated drafts, saved
+preview, keyboard selection and clearing, merging the saved header while
+keeping the local footer, mixed field and section changes, undo, redo,
+a further 409 conflict and explicit save. Chromium measured zero horizontal
+overflow and scoped axe reported no violations at 390 and 1440 px. The
+first run reloaded during development compilation. Preloading the preview
+and waiting for the editor to settle resolved it. Receipt
+var/studio-layout-merge-browser.json. Temporary fixtures removed.
+Article style recovery has unit coverage only. Three-way comparison
+and individual collection rows remain open.
+
 ## Public Forum layouts and destination search — 2026-12-29
 
 The design manager now offers 58 destinations. Forum moderation access

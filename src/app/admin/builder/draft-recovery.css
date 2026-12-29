@@ -26,6 +26,20 @@
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 3px;
 }
+.bld-draft-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .5rem;
+  margin: .75rem 0;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  min-inline-size: 0;
+}
+.bld-draft-layout legend { padding-inline: .35rem; font-weight: 600; }
+.bld-draft-layout .bld-draft-choice { align-items: baseline; }
+.bld-draft-layout span { display: grid; min-width: 0; gap: .125rem; overflow-wrap: anywhere; }
+.bld-draft-layout small { font-size: .8125rem; line-height: 1.65; }
 .bld-draft-merge-help { display: grid; gap: .45rem; margin-block: .35rem; }
 .bld-draft-merge-help [role="alert"] { color: var(--sds-color-text-warning-default, var(--text)); }
 .bld-draft-merge-help [role="status"] { color: var(--muted); font-variant-numeric: tabular-nums; }

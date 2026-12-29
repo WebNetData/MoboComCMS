@@ -771,6 +771,19 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       </div></details></div>
     </header>
     {conflict && <DraftRecovery local={doc} remote={conflict.doc} busy={busy || uploading} L={L}
+      layoutName={(key, value) => {
+        if (key === 'postStyle') {
+          if (templateKind !== 'single-post') return null
+          if (!value) return L('Plain', 'ساده')
+          const style = postStyles.find(item => item.id === value)
+          return style ? L(style.en, style.fa) : value
+        }
+        if (!showChrome) return null
+        if (!value || value === 'default') return L('Site default', 'پیش‌فرض سایت')
+        if (value === 'none') return L('Hidden', 'بدون نمایش')
+        const template = chromeTemplates.find(item => item.type === key && item.id === value)
+        return template ? L(template.nameEn || template.name, template.name) : value
+      }}
       savedPreview={tabConflict ? frameSrc : `${frameSrc}&savedOnly=1`}
       onMerge={merged => resolveConflict(false, merged)} onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
     {message && <p role="status" className="builder-status">{message}</p>}
