@@ -1,17 +1,30 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-archive-defaults-1748 based on 7f41bf09.
-Active 97688319f42fcbf096c71cdd5f3070e29ed91d815cdaf2f343f8b9607d778411. No pending candidate.
-Next add an optional default frame for ordinary /p/[slug] pages as a
-BuilderSurface. Preserve each page's existing content, attached form,
-layout, access and individual design. Reuse the published sample picker.
-Inspect `git grep -n -E "surfaceExamples|ownerSurfaceDoc|CustomPage|BUILDER_SURFACES" -- src/modules/site src/app/builder-preview src/app/admin/homepage`.
-Expected var/studio-content-pages-browser.json on mobocom-app port 3000.
-Independent preflight `node --test scripts/site-identity-homepages.cases.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-content-pages-1748 based on cacad8e3.
+Active 5556f1d7db4db170e78f9729aa9d6534fc304e039c2cdd849c7efda4b10d4bf1. No pending candidate.
+First finish the custom page frame review if the branch is still unpushed.
+Run `git status -sb`, then stage the handoff and this workstate and review
+`git diff --cached --check`. Commit, push feat/studio-content-pages-1748
+and open against main using var/studio-content-pages-pr.md after #692.
+Next extend dynamic fields to the hotspot image, point titles, descriptions
+and links. Reuse typed binding sources and safe URL validation, retain the
+manual localized values, position and appearance when samples change.
+Inspect `git grep -n -E "normalizePoint|HotspotField|bindingTargets|case 'hotspots'" -- src/app/admin/builder src/components/content/builder src/modules/site/domain`.
+Expected var/studio-hotspot-data-browser.json on mobocom-app port 3000.
+Independent preflight `node --test scripts/builder.test.cjs`.
 Independent fallback investigate the public 404 development timing error
 with `node var/studio-public-frames.cjs`. Its receipt var/studio-public-frames.json
 shows React development flushComponentPerformance passing a negative end
 for SectionPage when Next handles notFound. Do not mask the error.
+
+## Custom page frames — 2026-12-29
+
+31 destinations. CMS pages have an optional common frame and exact rules.
+See VISUAL_SITE_STUDIO.md for PostgreSQL, TypeScript, Doctor, browser and
+map CSP verification. Browser fixtures cleaned. Runtime parity 6326 files
+except Next-generated tsconfig.json. Final Docker recheck after the map
+change hit the automatic approval usage limit. Local scoped CSP typecheck
+and architecture passed on the updated source.
 
 ## Independent archive defaults — 2026-12-29
 

@@ -6,7 +6,6 @@ import { headers } from 'next/headers'
 import { db } from '@/platform/database/prisma'
 import { pageDescription } from '@/modules/site/server/page-description'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
-import { dict } from '@/i18n/config'
 import { cleanRichText } from '@/shared/content/sanitize'
 import { formShortcodes } from '@/modules/forms/domain/embed'
 import { breadcrumbJsonLd, pageMeta, siteBase } from '@/modules/site/server/seo'
@@ -16,6 +15,7 @@ import Link from '@/components/AppLink'
 import { getPageLayout } from '@/modules/site/server/page-layout'
 import { attachedPageForm } from '@/modules/site/server/page-form'
 import PublicForm from '@/components/site/PublicForm'
+import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { editableFor, isPreview, resolveBuilderDoc, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
@@ -59,25 +59,29 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   })
 }
 
-export default async function CustomPage({ params: paramsPromise, preview }: { params: Promise<{ slug: string }>; preview?: BuilderPreview }) {
-  const params = await contentRouteParams(paramsPromise)
-  const [locale, theme, requestHeaders] = await Promise.all([getServerLocale(), getServerTheme(), headers()])
-  const navPages = await db.page.findMany({ where: { status: 'PUBLISHED', showInNav: true }, orderBy: { sortOrder: 'asc' }, select: { slug: true, title: true, titleEn: true } }).catch(() => [])
-  const t = dict(locale)
+export default async function CustomPage({ params: paramsPromise, preview, samplePageId }: { params: Promise<{ slug: string }>; preview?: BuilderPreview; samplePageId?: number }) {
+  const [page, locale, theme, requestHeaders, navPages] = await Promise.all([
+    contentRouteParams(paramsPromise).then(({ slug }) => db.page.findUnique({ where: { slug } })),
+    getServerLocale(), getServerTheme(), headers(),
+    db.page.findMany({ where: { status: 'PUBLISHED', showInNav: true }, orderBy: { sortOrder: 'asc' }, select: { slug: true, title: true, titleEn: true } }).catch(() => []),
+  ])
   const isFa = locale === 'fa'
-
-  const page = await db.page.findUnique({ where: { slug: params.slug } })
-  if (!page || (page.status !== 'PUBLISHED' && !isPreview(preview))) notFound()
-  const layout = await getPageLayout(page.id)
-  const [builderDoc, attachedForm] = await Promise.all([resolveBuilderDoc(preview, String(page.id)), attachedPageForm(layout)])
+  // A template preview may only use the published page selected in its sample list.
+  if (!page || (preview?.template && page.id !== samplePageId)) notFound()
+  if (page.status !== 'PUBLISHED' && (preview?.template || preview?.pageId !== String(page.id))) notFound()
+  const [layout, builderDoc, written, base, translations] = await Promise.all([
+    getPageLayout(page.id), resolveBuilderDoc(preview, String(page.id)), pageBlocksHtml(page), siteBase(),
+    isPreview(preview) ? {} : translationLinks('pages', page.id),
+  ])
+  const [attachedForm, related] = await Promise.all([
+    attachedPageForm(layout), layout.companyPanel === 'legal' ? legalDocuments(page.id) : [],
+  ])
 
   const title = isFa ? page.title : page.titleEn || page.title
   // A page written in blocks is rendered from its document; the HTML built there has every value escaped and is not passed through the HTML cleaner.
   // A form shortcode in the text becomes a placeholder the page mounts the live form into.
-  const written = await pageBlocksHtml(page)
   const blocks = written === null ? null : formShortcodes(written)
   const content = blocks === null ? formShortcodes(cleanRichText(isFa ? page.content : page.contentEn || page.content)) : ''
-  const base = await siteBase()
   const crumbsLd = breadcrumbJsonLd(base, [
     { name: isFa ? 'خانه' : 'Home', path: '/' },
     { name: title, path: `/p/${page.slug}` },
@@ -85,10 +89,9 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
 
   const chromeContext = { route: 'page' } as const
   // A design template (about, contact or legal; chosen in Pages admin) lays out the page's own text and form itself.
+  const values = { title, url: `/p/${page.slug}`, cover: layout.cover }
   const template = layout.companyPanel
   const templateBody = blocks ?? (content ? withTextDirections(content) : '')
-  const related = template === 'legal' ? await legalDocuments(page.id) : []
-  const translations = isPreview(preview) ? {} : await translationLinks('pages', page.id)
   const hasLegacy = template === 'none' && (!!content || !!attachedForm)
   return (
     <>
@@ -97,20 +100,22 @@ export default async function CustomPage({ params: paramsPromise, preview }: { p
       <script nonce={requestHeaders.get('x-nonce') || undefined} suppressHydrationWarning type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(crumbsLd) }} />
       <main>
         <PublicationLanguages paths={translations} current="fa" />
-        {template === 'about' && <AboutTemplate title={title} body={templateBody} />}
-        {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm} />}
-        {template === 'legal' && <LegalTemplate title={title} body={templateBody} updatedAt={page.updatedAt} related={related} />}
-        {template !== 'none' ? null : layout.pageTitle === 'show' ? <TitleCover cover={layout.cover} eyebrow={<span>{isFa ? 'راهنما و اطلاعات' : 'Resources & information'}</span>} title={title} /> : <h1 className="sr-only">{title}</h1>}
-        {builderDoc && <BuilderRenderer doc={builderDoc} values={{title,url:`/p/${page.slug}`}} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, String(page.id))} />}
-        {template === 'none' && blocks !== null && <div className="mcb-document container page-main" dangerouslySetInnerHTML={{ __html: blocks }} />}
-        {hasLegacy && (
-          <div className={`container page-main content-surface managed-page managed-page-${layout.pageLayout} covered-page-body`}>
-            <div className={layout.pageLayout === 'sidebar' ? 'article-layout' : 'managed-page-body'}>
-              <div>{content && <article id="article-body" className={`content-reading prose ${layout.pageFrame === 'plain' ? 'content-unframed' : ''}`} dangerouslySetInnerHTML={{ __html: withTextDirections(content) }} />}{attachedForm && <div className="mt-8"><PublicForm {...attachedForm} /></div>}</div>
-              {layout.pageLayout === 'sidebar' && <div className="content-sidebar"><ArticleToc />{navPages.length > 0 && <aside className="toc"><h2 className="toc-title">{isFa ? 'بیشتر بخوانید' : 'Explore more'}</h2>{navPages.filter(p => p.slug !== page.slug).map(p => <Link className="content-sidebar-link" key={p.slug} href={`/p/${p.slug}`}>{isFa ? p.title : p.titleEn || p.title}</Link>)}</aside>}</div>}
+        <DesignSurface design={{ surface: 'content-page', entryId: page.id, values, preview }} locale={locale}>
+          {template === 'about' && <AboutTemplate title={title} body={templateBody} />}
+          {template === 'contact' && <ContactTemplate title={title} body={templateBody} form={attachedForm} />}
+          {template === 'legal' && <LegalTemplate title={title} body={templateBody} updatedAt={page.updatedAt} related={related} />}
+          {template !== 'none' ? null : layout.pageTitle === 'show' ? <TitleCover cover={layout.cover} eyebrow={<span>{isFa ? 'راهنما و اطلاعات' : 'Resources & information'}</span>} title={title} /> : <h1 className="sr-only">{title}</h1>}
+          {builderDoc && <BuilderRenderer doc={builderDoc} values={values} locale={locale} preview={isPreview(preview)} editable={editableFor(preview, String(page.id))} />}
+          {template === 'none' && blocks !== null && <div className="mcb-document container page-main" dangerouslySetInnerHTML={{ __html: blocks }} />}
+          {hasLegacy && (
+            <div className={`container page-main content-surface managed-page managed-page-${layout.pageLayout} covered-page-body`}>
+              <div className={layout.pageLayout === 'sidebar' ? 'article-layout' : 'managed-page-body'}>
+                <div>{content && <article id="article-body" className={`content-reading prose ${layout.pageFrame === 'plain' ? 'content-unframed' : ''}`} dangerouslySetInnerHTML={{ __html: withTextDirections(content) }} />}{attachedForm && <div className="mt-8"><PublicForm {...attachedForm} /></div>}</div>
+                {layout.pageLayout === 'sidebar' && <div className="content-sidebar"><ArticleToc />{navPages.length > 0 && <aside className="toc"><h2 className="toc-title">{isFa ? 'بیشتر بخوانید' : 'Explore more'}</h2>{navPages.filter(p => p.slug !== page.slug).map(p => <Link className="content-sidebar-link" key={p.slug} href={`/p/${p.slug}`}>{isFa ? p.title : p.titleEn || p.title}</Link>)}</aside>}</div>}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </DesignSurface>
       </main>
       <div className="container content-pdf-actions"><PdfDownload item={`page:${page.id}`}/></div>
       <ThemeFooter context={chromeContext} choice={builderDoc?.layout?.footer} locale={locale} navPages={navPages} preview={preview} />

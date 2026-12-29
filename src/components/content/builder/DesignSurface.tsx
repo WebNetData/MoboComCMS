@@ -3,7 +3,7 @@ import BuilderRenderer, { type BuilderSlots } from './BuilderRenderer'
 import { resolveSurfaceTemplate } from '@/modules/site/server/builder-surfaces'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
 import { ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
-import type { BuilderPreview } from '@/modules/site/server/builder-preview'
+import { editableFor, type BuilderPreview } from '@/modules/site/server/builder-preview'
 
 export type SurfaceDesign = { surface: BuilderSurface; entryId: number; values?: BuilderValues; preview?: BuilderPreview }
 /** Mounted by the owner only after its content/access decisions; never fetches private data. */
@@ -12,9 +12,10 @@ export default async function DesignSurface({ design, children, locale, slots }:
 }) {
   const template = await resolveSurfaceTemplate(design.surface, design.entryId, design.preview)
   if (!template) return children
-  const doc = ownerSurfaceDoc(template.doc, design.surface === 'account')
+  const doc = ownerSurfaceDoc(template.doc, design.surface === 'account' || design.surface === 'content-page')
   return <div className={`br-surface br-surface-${design.surface}`}>
-    <BuilderRenderer doc={doc} locale={locale} preview={!!design.preview} values={design.values} slots={{ 'surface-content': children, ...slots }} />
+    <BuilderRenderer doc={doc} locale={locale} preview={!!design.preview} values={design.values}
+      editable={editableFor(design.preview, template.meta.id)} slots={{ 'surface-content': children, ...slots }} />
     {design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
   </div>
 }

@@ -43,9 +43,11 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
   { id: 'frame-search', ownerFrame: 'search', name: 'جست‌وجو', href: '/search', modules: ['search'] },
   { id: 'frame-not-found', ownerFrame: 'not-found', name: 'صفحهٔ ۴۰۴', href: '', modules: [] },
   ...BUILDER_SURFACES.map(surface => {
-    const parent = surface === 'account' || surface === 'dashboard'
-      ? { href: '/dashboard', modules: [] }
-      : PAGE_DESTINATIONS.find(page => page.id === parents[surface])!
+    const parent = surface === 'content-page'
+      ? { href: '', modules: [], permission: 'cms.pages' }
+      : surface === 'account' || surface === 'dashboard'
+        ? { href: '/dashboard', modules: [] }
+        : PAGE_DESTINATIONS.find(page => page.id === parents[surface])!
     return { ...parent, id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface] }
   }),
 ]

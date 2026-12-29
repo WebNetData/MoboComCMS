@@ -26,7 +26,8 @@ const destinationGroups = [
   { label: 'تمام صفحه', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !target.frame },
   { label: 'چیدمان با محتوای اصلی', matches: (target: PageDestination) => !target.surface && !target.ownerFrame && !!target.frame },
   { label: 'پیشخوان و حساب کاربری', matches: memberDestination },
-  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && !memberDestination(target)) },
+  { label: 'صفحه‌های سفارشی', matches: (target: PageDestination) => target.surface === 'content-page' },
+  { label: 'صفحات جزئیات محتوا', matches: (target: PageDestination) => singleEntry(target) || (!!target.surface && target.surface !== 'content-page' && !memberDestination(target)) },
   { label: 'بایگانی مجله و فروشگاه', matches: (target: PageDestination) => target.ownerFrame === 'archive' },
   { label: 'جست‌وجو و صفحهٔ پیدا نشد', matches: (target: PageDestination) => target.ownerFrame === 'search' || target.ownerFrame === 'not-found' },
 ]
@@ -41,6 +42,7 @@ function destinationDescription(target: PageDestination) {
   if (target.ownerFrame === 'not-found') return 'چیدمان صفحهٔ خطای ۴۰۴ را طراحی کنید. بلوک «محتوای اصلی همین بخش» پیام اصلی و راه‌های ادامه را نمایش می‌دهد.'
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
+  if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
   if (target.frame) return 'بلوک «محتوای اصلی همین بخش» را یک‌بار در جای دلخواه بگذارید. بدون این بلوک، ابزار اصلی پس از طرح شما نمایش داده می‌شود. صفحه‌های فیلترشده تغییر نمی‌کنند.'
   return 'برای هر بخش یک طرح مستقل انتخاب کنید. تا وقتی آن را منتشر نکنید، بازدیدکننده همان طرح قبلی را می‌بیند.'
@@ -166,6 +168,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {target.archiveTarget !== 'blog' && <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer"
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{(singleEntry(target) || (target.surface && !memberDestination(target))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
+        {target.surface === 'content-page' && <Link className="btn btn-ghost" href="/admin/pages">مدیریت صفحه‌ها</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>
     {!data && !notice && <p role="status">در حال دریافت طرح‌ها…</p>}

@@ -1,10 +1,13 @@
 import type { BuilderDoc } from './builder'
 
 /** Closed presentation contexts. Owners still supply authorized content/actions. */
-export const BUILDER_SURFACES = ['dashboard', 'account', 'movie', 'series', 'track', 'album', 'game', 'software'] as const
+export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'movie', 'series', 'track', 'album', 'game', 'software'] as const
 export type BuilderSurface = typeof BUILDER_SURFACES[number]
 export function surfacePreset(surface: BuilderSurface) {
-  return surface === 'dashboard' ? 'surface-dashboard' : surface === 'account' ? 'surface-account' : 'surface-entry'
+  if (surface === 'dashboard') return 'surface-dashboard'
+  if (surface === 'account') return 'surface-account'
+  if (surface === 'content-page') return 'surface-content-page'
+  return 'surface-entry'
 }
 
 /** Place the actual page once. Device-hidden or duplicate placeholders must not hide or repeat account forms.
@@ -45,7 +48,7 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
     })),
   })) }
 }
-export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار' }
+export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار' }
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 
 export const DASHBOARD_PARTS = ['profile', 'shortcuts', 'metrics', 'activity', 'community', 'orders', 'inbox', 'games', 'favorites', 'prompts', 'services'] as const

@@ -14,7 +14,7 @@ export type PreviewTarget =
   | { kind: 'post'; slug: string }
   | { kind: 'product'; slug: string }
   | { kind: 'page'; slug: string }
-  | { kind: 'template'; meta: ThemeTemplateMeta; sample: string | null }
+  | { kind: 'template'; meta: ThemeTemplateMeta; sample: string | null; contentPageId?: number }
   | { kind: 'missing'; pageId: string }
 
 export function validPreviewPageId(pageId: string): boolean {
@@ -48,8 +48,9 @@ export async function resolvePreviewTarget(pageId: string, choice?: unknown): Pr
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
     if (!meta) return { kind: 'missing', pageId }
-    const sample = selectDetail(await availableDetails(meta), choice)?.slug ?? null
-    return { kind: 'template', meta, sample }
+    const example = selectDetail(await availableDetails(meta), choice)
+    return { kind: 'template', meta, sample: example?.slug ?? null,
+      ...(meta.surface === 'content-page' && example && { contentPageId: example.id }) }
   }
   if (pageId === 'home') return { kind: 'home' }
   if (pageId === 'blog') return { kind: 'blog' }

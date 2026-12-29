@@ -1,3 +1,4 @@
+import { db } from '@/platform/database/prisma'
 import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -23,12 +24,19 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   return general ? { meta: fallback, doc: general } : null
 }
 
-const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account'>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
+const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page'>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
 export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[]) {
   if (surface === 'dashboard' || surface === 'account') return []
+  if (surface === 'content-page') return db.page.findMany({
+    where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] } },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, slug: true, title: true },
+    take: ids ? Math.min(ids.length, 40) : 16,
+  })
   return getBuilderMediaExamples(SOURCE[surface], ids, exclude)
 }
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
+  if (surface === 'content-page') return (await surfaceExamples(surface, [id]))[0] ?? null
   return surface === 'dashboard' || surface === 'account' ? null : getBuilderMediaExample(SOURCE[surface], id)
 }

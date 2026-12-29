@@ -1,5 +1,40 @@
 # Visual site studio — 2026-11-07
 
+## Custom page frames — 2026-12-29
+
+The 31st destination frames CMS pages at /p/[slug]. Use the main content
+block once for the current page title, body, individual builder document
+and attached form. The CMS owner keeps page access, template, translations,
+header, footer, PDF and metadata. Exact page rules override the shared
+frame. Publication requires cms.pages alongside the surface guard.
+Samples expose only published titles and identifiers and recheck ID and
+status on render. Direct preview can read the authorized editor's draft.
+Only the active document supplies editing handles. Independent data loads
+now run in parallel. No timing improvement was measured.
+
+Connected visual-studio passed. site-identity-homepages first hit P2034
+on concurrent creation of homepage drafts and passed on isolated rerun.
+The scenario exercises exact and default rules, sample exclusions, stale
+drafts and reset. Focused destination and CSP tests passed. React Doctor
+checked four files, no errors or skips. Three warnings cover complexity
+and fetching in an effect. Container TypeScript and architecture passed
+before the final map change. Local TypeScript for csp.ts and the local
+architecture check passed after it.
+
+On mobocom-app:3000 Chromium showed six public samples, one contact form
+and one title per contact/privacy preview. An unpublished page was absent
+from samples, returned 404 publicly and opened directly for the editor.
+No scoped axe violations or overflow at 1440/390 in the destination
+manager. Dev login retried after a server memory restart. Preview CSP
+initially blocked the contact map. Both numeric and surface preview
+requests now permit the exact OpenStreetMap embed endpoint. A second
+browser run verified both using local interception. External map service,
+image downloads and form submission were not tested. No public defaults
+were changed. Receipts var/studio-content-pages-browser.json and
+var/studio-content-map-browser.json. Remove the default and exact rules
+to restore native framing. Revert the code only after removing any new
+surface templates, since older readers do not know the new surface key.
+
 ## Independent archive defaults — 2026-12-29
 
 The destination manager now offers 30 destinations. The existing shared
