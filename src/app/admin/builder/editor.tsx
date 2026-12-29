@@ -29,6 +29,7 @@ import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
+import { AiLauncherSlot } from '@/components/admin/ai/PageContext'
 import { workspaceInstruction } from '@/modules/ai/domain/workspace'
 import { useBuilderLivePreview } from './use-live-preview'
 import './studio.css'
@@ -733,6 +734,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         </p>
       </div>
       <div className="builder-head-actions"><span className={`bld-sync is-${live.state}`} role="status">{tabConflict ? L('Previewing the saved version', 'نمایش نسخهٔ ذخیره‌شده') : conflict && !revision ? L('Review the draft before previewing it.', 'برای پیش‌نمایش، نسخه را انتخاب کنید.') : live.state === 'syncing' ? 'همگام‌سازی پیش‌نمایش…' : live.state === 'error' ? 'پیش‌نمایش همگام نیست' : 'پیش‌نمایش همگام است'}</span>
+        <AiLauncherSlot />
         <button type="button" className="btn btn-ghost" aria-pressed={showAi} onClick={() => setShowAi(value => !value)}>دستیار طراحی</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || uploading || !!conflict || !dirty}>
           {busy ? L('Saving…', 'در حال ذخیره…') : uploading ? L('Uploading…', 'در حال بارگذاری…') : dirty ? meta?.status === 'DRAFT' ? L('Save draft', 'ذخیره پیش‌نویس') : L('Save', 'ذخیره') : L('Saved ✓', 'ذخیره شد ✓')}
         </button><details className="bld-tool-menu" ref={toolMenu}><summary>ابزارها و تنظیمات</summary><div className="bld-tool-content">

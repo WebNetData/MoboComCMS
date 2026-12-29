@@ -8,6 +8,24 @@
 .builder-workspace>.builder-grid{position:relative;min-height:0;flex:1;padding:12px;gap:12px;overflow:hidden}
 .builder-workspace .builder-panel,.builder-workspace .builder-canvas{background:var(--panel);border-color:var(--line,var(--border));border-radius:12px}
 .builder-workspace .builder-head-actions{align-items:center;gap:8px}
+.builder-head-actions .ai-launcher-slot:empty,
+.builder-head-actions .ai-launcher-slot .ai-workspace-trigger>span { display:none }
+.builder-head-actions .ai-launcher-slot { display:inline-flex }
+.admin-shell .builder-workspace .builder-head-actions .ai-launcher-slot .ai-workspace-trigger {
+  inline-size:44px;
+  min-block-size:44px;
+  padding:0;
+}
+.builder-workspace .ai-launcher-slot .ai-workspace-trigger svg {
+  flex:none;
+  inline-size:20px;
+  block-size:20px;
+}
+.builder-workspace .ai-launcher-slot .ai-workspace-trigger:focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:2px;
+}
+@media print { .builder-head-actions .ai-launcher-slot { display:none } }
 .bld-sync{font-size:12px;color:var(--muted);max-inline-size:180px}
 .bld-sync.is-error{color:var(--danger,#b42318)}
 .bld-tool-menu{position:relative}

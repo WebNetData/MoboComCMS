@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Unobstructed inspector and independent divider recovery — 2026-12-30
+
+The existing assistant button moves to the fullscreen editor toolbar so it
+cannot cover the inspector. Normal Admin pages keep the shell launcher.
+The same guard, modal and focus target remain in use. During draft recovery
+select the saved top or bottom divider independently. Removing a saved edge
+does not discard the other edge, local background, layout or content.
+
+- Signed-in Chromium on mobocom-app:3000 verified a single 44 px button
+  clear of the inspector, keyboard open, Escape and focus return, the normal
+  launcher outside the builder and no AI writes. An icon sizing correction
+  was verified at 20 px. Two separate page editors then recovered only the
+  saved top divider on an actual conflicting private draft. The saved version
+  and local bottom edge, other content and background stayed intact. Private
+  writes, Undo and Redo were read back from PostgreSQL. Both scoped axe
+  checks and width checks passed at 390 and 1440 px. Fixtures removed.
+  Local receipts var/studio-launcher-browser.json and
+  var/studio-edge-recovery-browser.json. A dev-server reload interrupted the
+  first two-user run before controls loaded. The complete retry passed.
+- Fourteen focused merge tests, TypeScript and architecture passed. React
+  Doctor reviewed four files with zero errors and sixteen warnings in
+  recovery, editor and assistant for complexity, state and fetch patterns.
+  Parity covered 6,413 files except runtime tsconfig. No migration, privilege
+  or provider change. Revert UI placement and recovery choices to roll back.
+  The capability matrix includes the remaining overlay and sizing scenarios.
+
 ## Independent section shape dividers — 2026-12-30
 
 Six built-in shapes for either edge with desktop and phone heights, mirroring,
