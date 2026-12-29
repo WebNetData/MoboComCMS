@@ -52,6 +52,42 @@ test('cubic paths accept bounded geometry only and keep easing and device filter
   assert.notEqual(css.match(/@keyframes ([^\{]+)/)[1], other.match(/@keyframes ([^\{]+)/)[1])
 })
 
+test('multi-segment curves preserve legacy trajectories and reach each waypoint under global easing', () => {
+  const { pathFrames, readMotionPath, splitMotionSegment } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-motion-path')
+  const points = [[-80,40], [-80,-80], [24,-64]]
+  const base = readMotionPath({ points, trigger:'load', duration:1500, delay:275 })
+  const legacy = pathFrames(base, 'linear')
+  assert.equal(legacy.name, 'br-path--80_40_-80_-80_24_-64-linear')
+  assert.equal(legacy.css.match(/translate:/g).length, 25)
+  assert.deepEqual(readMotionPath({ ...base, segments: [] }), base)
+  const split = splitMotionSegment(base, 0)
+  assert.deepEqual(split.segments[0][0], [-31, -49])
+  assert.deepEqual(split.points, [[-80,40], [-80,-20], [-54,-46]])
+  assert.deepEqual(base.points, points)
+  assert.equal(split.duration, 1500)
+  assert.equal(split.delay, 275)
+  const full = splitMotionSegment(splitMotionSegment(split, 1), 0)
+  assert.equal(splitMotionSegment(full, 0), full)
+  assert.deepEqual(readMotionPath(full), full)
+  const raw = { ...base, segments: [ [[32,10],[40,-10],[12,24]], [[-30,-35],[25,45],[8,0]] ] }
+  const frames = easing => [...pathFrames(raw, easing).css.matchAll(/([\d.]+)%\{translate:([-.\d]+)px ([-.\d]+)px\}/g)].map(m => m.slice(1).map(Number))
+  for (const easing of ['linear','ease','ease-in','ease-out','ease-in-out']) {
+    const track = frames(easing)
+    assert.equal(track.length, 49)
+    assert.ok(track.every(([time], i) => !i || track[i-1][0] < time))
+    assert.deepEqual(track[16].slice(1), [32,10])
+    assert.deepEqual(track[32].slice(1), [-30,-35])
+    assert.deepEqual(track.at(-1), [100,0,0])
+  }
+  assert.ok(frames('ease-in')[16][0] > 33.33)
+  assert.ok(frames('ease-out')[16][0] < 33.33)
+  assert.notEqual(pathFrames(raw,'linear').name, legacy.name)
+  for (const segments of [null, 'invalid', [points,points,points,points], [[...points, [0,0]]], [[['bad', 0], ...points.slice(1)]]]) {
+    assert.equal(readMotionPath({ ...base, segments }), undefined)
+    assert.equal(advancedCss('bad', { motionPath:{ ...base, segments } }), '')
+  }
+})
+
 test('path composition and focus follow the actual tracks across load and scroll fallbacks', () => {
   const path = { trigger:'load', points:[[0,40],[-50,-80],[60,20]], delay:120, duration:850 }
   const css = advancedCss('both', validate({ motion:'fade', motionPath:path, loop:'float', parallax:18, timing:{entry:[10,70]} }))
