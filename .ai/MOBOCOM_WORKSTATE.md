@@ -1,16 +1,48 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-grid-tags-1748.
-Active 111acf93bbda9a67d979bd0181fb17b1a953ea143d58e7fe72b63e7c1bc6ce0d. No pending candidate.
-Last receipt var/studio-related-browser.json on mobocom-app:3000.
-Check PR state before continuing. Next add editorial selection and
-exclusion of individual articles and products in reusable feeds.
-Start with `git grep -n -E "journalAuthors|feedSelection|linkedIds|editFeedField" -- src/modules/site src/app/admin/builder`.
-Reuse the guarded builder template options endpoint, public eligibility
-and private draft preview. Verify filtered counts and unavailable items.
-After sync run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
-Adapt var/studio-related-browser.cjs for var/studio-curated-browser.json.
+Work in .mobocom/perf-platform-1748, feat/studio-curated-feeds-1748.
+Active 6ff2d7dbf75fdc268dec165e0cb2ebd24585c85e77b760d047853ad57ede1e8f. No pending candidate.
+Last receipt var/studio-curated-browser.json on mobocom-app:3000.
+Next add visual comparison of synced draft and saved layout in the existing preview.
+Start with `git grep -n -E "savedOnly|previewSrc|frameSrc|LivePreview" -- src/app/admin/builder src/modules/site/server`.
+Preserve the selected sample and viewport, isolate the comparison from editing
+and avoid extra frame loads until requested. After sync run
+`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs builder-history`.
+Adapt var/studio-curated-browser.cjs for var/studio-compare-browser.json.
 Independent fallback `node --test scripts/builder-interactive.test.cjs`.
+
+## Curated Journal and product lists — 2026-12-29
+
+In a posts or products block, search the public catalog by name or slug,
+browse additional results, and include or exclude up to 24 entries.
+Manual order supports dragging the title or using the up/down buttons.
+The same query fields travel together through presets, history and local
+overrides. Clear the selection to return to automatic listing.
+
+Selections stay inside the existing listing scope. The server restricts
+explicit picks to public entries, checks article prices and membership
+rules, and filters before ordering and paging. Manual pages read at most
+24 matching rows. The picker requires the page permission and checks
+module, maintenance and storefront availability. It returns only IDs
+and localized titles under private no-store. Existing documents still
+work without these fields. No schema or live default changes.
+
+36 focused tests passed. Connected PostgreSQL visual-studio verified
+permissions, hidden and stale IDs, paid and restricted articles, filters,
+offsets, counts, ordered pages, query revisions and disabled store.
+TypeScript and architecture passed. React Doctor completed five files
+with no errors, eight warnings including the abortable title lookup,
+and no skipped checks. Runtime comparison covered 6,378 files with
+only generated tsconfig.json differing.
+
+Authenticated Chromium on mobocom-app:3000 verified public search,
+clear, adding, drag in both directions, move buttons, selected title
+recovery, saving and reopening the selection. Both 1440 and 390 px
+previews matched the ordered five articles, three products, six
+remaining article cards and server expansion from two to four to five.
+No scoped axe findings or overflow at 264 px. Temporary draft and
+account removed. See var/studio-curated-browser.json. Physical touch,
+other engines and publication remain unverified.
 
 ## Journal tags and related article and product feeds — 2026-12-29
 

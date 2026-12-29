@@ -25,9 +25,11 @@ export function readNamedQuery(input: unknown): NamedQuery | undefined {
   const fields = values as Record<string, unknown>
   const legacyAuthors = !Object.hasOwn(fields, 'authors') && !Object.hasOwn(fields, 'authorMode')
   const legacyTags = !Object.hasOwn(fields, 'tags') && !Object.hasOwn(fields, 'tagMode')
-  if (query.authors === '@missing' || query.tags === '@missing') return
+  const legacyEntries = !Object.hasOwn(fields, 'entries') && !Object.hasOwn(fields, 'entryMode')
+  if (query.authors === '@missing' || query.tags === '@missing' || query.entries === '@missing') return
   if (Object.entries(query).some(([key, value]) =>
     !(key === 'relationship' && !Object.hasOwn(fields, key)) &&
+    !(legacyEntries && (key === 'entries' || key === 'entryMode')) &&
     !(legacyTags && (key === 'tags' || key === 'tagMode')) &&
     !(legacyAuthors && (key === 'authors' || key === 'authorMode')) &&
     !(key === 'facetMode' && !Object.hasOwn(fields, key)) && fields[key] !== value)) return
@@ -86,6 +88,7 @@ export function linkQuery(widget: BuilderWidget, query: NamedQuery) {
 /** Keep filters and their modes together when overriding or restoring a linked query. */
 export function feedFieldGroup(key: string) {
   if (key === 'authors' || key === 'authorMode') return ['authors', 'authorMode']
+  if (key === 'entries' || key === 'entryMode') return ['entries', 'entryMode']
   if (key === 'tags' || key === 'tagMode') return ['tags', 'tagMode']
   return [key]
 }

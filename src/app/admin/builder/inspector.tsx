@@ -19,6 +19,7 @@ import HotspotField from './HotspotField'
 import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
 import JournalAuthors from './JournalAuthors'
+import FeedEntries from './FeedEntries'
 import JournalTags from './JournalTags'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
@@ -31,7 +32,7 @@ type Field = {
   key: string
   en: string
   fa: string
-  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors' | 'journal-tags'
+  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors' | 'journal-tags' | 'feed-entries'
   hint?: [string, string]
   ltr?: boolean
   rows?: number
@@ -116,6 +117,7 @@ const ADVANCED_SLIDE_OPTIONS: SlideOption[] = [
 
 const GRID_ONLY_FIELDS = new Set(['columnsD', 'columnsT', 'columnsM', 'cardGap', 'alternateWidth'])
 const gridFields: Field[] = [
+  { key: 'entries', en: 'Choose items', fa: 'انتخاب موارد', kind: 'feed-entries' },
   { key: 'presentation', en: 'List presentation', fa: 'شیوهٔ نمایش فهرست', kind: 'select', options: [
     { value: 'grid', en: 'Grid', fa: 'شبکه‌ای' },
     { value: 'slides', en: 'Carousel', fa: 'اسلایدی' },
@@ -888,6 +890,11 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (isServerList && field.key === 'pageSize') return null
     if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
+    if (field.kind === 'feed-entries' && (widget.type === 'posts' || widget.type === 'products')) return <FeedEntries
+      key={pageId + ':entries:' + widget.id} pageId={pageId} type={widget.type} L={L}
+      entries={widget.props.entries ?? ''} entryMode={widget.props.entryMode ?? 'include'}
+      onEntries={value => onProp('entries', value, true)} onMode={value => onProp('entryMode', value, true)} />
+    if (feed && field.key === 'sort' && widget.props.entries && widget.props.entryMode === 'manual') return null
     if (field.kind === 'journal-tags') return <TagPicker key={pageId + ':tags:' + widget.id}
       tags={widget.props.tags ?? ''} tagMode={widget.props.tagMode ?? 'any'} L={L}
       onTags={value => onProp('tags', value, true)} onMode={value => onProp('tagMode', value, true)} />

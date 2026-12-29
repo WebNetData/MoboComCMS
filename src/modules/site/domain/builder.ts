@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
 import { readBindings, readPointBindings } from './builder-bindings'
@@ -194,6 +195,7 @@ type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: '
 const TEXT = (max: number): PropRule => ({ max })
 
 const FEED_CONTROLS = {
+  entries: TEXT(263), entryMode: { enum: ['include', 'manual', 'exclude'] },
   presentation: { enum: ['grid', 'slides', 'masonry'] },
   ...deckFields,
   paging: { enum: ['local', 'server'] },
@@ -322,7 +324,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
 }
 
 export const QUERY_ID = /^fq_[a-f0-9]{24}$/
-const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize', 'facetMode', 'authors', 'authorMode', 'tags', 'tagMode', 'relationship']
+const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize', 'facetMode', 'authors', 'authorMode', 'tags', 'tagMode', 'relationship', 'entries', 'entryMode']
 
 function validateProps(type: WidgetType, input: unknown): Record<string, string> {
   const spec = WIDGET_PROPS[type]
@@ -340,6 +342,10 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     props.tags = tagSelection(source.tags)
     if (props.tags && source.tagMode !== undefined && source.tagMode !== props.tagMode) props.tags = '@missing'
   }
+  if (type === 'posts' || type === 'products') {
+    props.entries = entrySelection(source.entries)
+    if (props.entries && source.entryMode !== undefined && source.entryMode !== props.entryMode) props.entries = '@missing'
+  }
   readBindings(type, source, props)
   if ((type === 'posts' || type === 'products') && typeof source.queryId === 'string' && QUERY_ID.test(source.queryId)) {
     props.queryId = source.queryId
@@ -352,9 +358,9 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
 
 /** Reuse the widget schema without transferring layout, card references or copy. */
 export function readFeedQuery(type: 'posts' | 'products', input: unknown, includeNavigation = false): Record<string, string> {
-  const { sort, featured, skip, category, limit, kind, filter, paging, pageSize, facetMode, authors, authorMode, tags, tagMode, relationship } = validateProps(type, input)
+  const { sort, featured, skip, category, limit, kind, filter, paging, pageSize, facetMode, authors, authorMode, tags, tagMode, relationship, entries, entryMode } = validateProps(type, input)
   return {
-    sort, featured, skip, category, limit, relationship,
+    sort, featured, skip, category, limit, relationship, entries, entryMode,
     ...(type === 'products' ? { kind } : { authors, authorMode, tags, tagMode }),
     ...(includeNavigation ? { filter, paging, pageSize } : {}),
     ...(includeNavigation && type === 'posts' ? { facetMode } : {}),
