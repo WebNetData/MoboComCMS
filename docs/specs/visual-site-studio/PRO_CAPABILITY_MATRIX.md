@@ -50,7 +50,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Destinations | The manager supports 31 destinations. Nine landings, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Search previews accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. | Cross-installation transfer, three-way comparison, individual list rows and layout properties. |
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
-| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, custom breakpoints, cross-engine checks and touch hardware. |
+| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, shared section scroll progress, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom breakpoints, cross-section triggers, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image and button fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
@@ -373,7 +373,12 @@ position and respects reduced motion. In engines without additive support,
 competing parallax or float translations take priority. Account actions
 fall back to the standard owner placement outside moving paths.
 
-A common scroll timeline for several layers remains open.
+To synchronize several layers, choose **Motion timing → Scroll progress →
+Shared section** on each. Entrance, exit, parallax and scroll-driven paths
+follow that section’s viewport pass. Give the layers matching windows for
+simultaneous movement, or adjust their windows to stagger them. Timed
+loops and page-load animations keep running on their own clocks. Choose
+**This layer** to restore the individual viewport pass.
 
 ## Motion timing
 

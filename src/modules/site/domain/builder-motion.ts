@@ -9,6 +9,7 @@ const EFFECTS = [...TRACKS, 'hover', 'pointer', 'surface', 'textFx'] as const
 export type MotionEffect = typeof EFFECTS[number]
 type Interval = [number, number]
 export type MotionTiming = {
+  timeline?: 'section'
   trigger?: 'load' | 'view'
   duration?: number
   delay?: number
@@ -75,10 +76,15 @@ function readTargets(raw: Record<string, unknown>, style: AdvancedStyle, out: Mo
   }
 }
 
+export function hasScrollMotion(style: AdvancedStyle, trigger?: unknown) {
+  return !!(style.parallax || style.scrollFx || style.motionPath?.trigger === 'view' || (style.motion && trigger !== 'load'))
+}
+
 /** Keep only overrides for effects present on the same element. */
 export function readTiming(input: unknown, style: AdvancedStyle): MotionTiming | undefined {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return
   const raw = input as Record<string, unknown>, out: MotionTiming = {}
+  if (raw.timeline === 'section' && hasScrollMotion(style, raw.trigger)) out.timeline = 'section'
   const animated = style.motionPath || style.motion || style.parallax || style.scrollFx || style.loop
   if (animated && EASINGS.some(e => e === raw.easing)) out.easing = raw.easing as MotionTiming['easing']
   if (style.motion && raw.trigger === 'load') {
@@ -140,7 +146,8 @@ function trackRules(sel: string, tracks: Track[], adv: AdvancedStyle) {
   if (adv.loop === 'gradient') css += ' background-size: 240% 240%;'
   if (view) {
     if (adv.parallax) css += ` --br-plx: ${adv.parallax}px;`
-    css += ` animation-timeline: ${tracks.map(item => item.range ? 'view()' : 'auto').join(', ')};`
+    const timeline = adv.timing?.timeline === 'section' ? 'var(--br-section-clock, view())' : 'view()'
+    css += ` animation-timeline: ${tracks.map(item => item.range ? timeline : 'auto').join(', ')};`
     css += ` animation-range: ${tracks.map(item => item.range ?? 'normal').join(', ')};`
   }
   if (tracks.some(item => item.add)) {

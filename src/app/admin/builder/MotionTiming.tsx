@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { EASINGS, LOOP_MS, motionEffects, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
+import { EASINGS, LOOP_MS, hasScrollMotion, motionEffects, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import MotionDevices from './MotionDevices'
 import './motion-timing.css'
@@ -124,6 +124,24 @@ function DeviceTargets({ timing, change, L }: TimingFields) {
   </fieldset>
 }
 
+function ScrollSource({ timing, change, L }: TimingFields) {
+  const hint = useId()
+  return <div className="bld-field">
+    <label className="bld-field">
+      <span>{L('Scroll progress', 'مبنای پیشرفت حرکت')}</span>
+      <select className="select" data-motion-field="timeline" value={timing.timeline ?? 'layer'} aria-describedby={hint}
+        onChange={event => change({ timeline: event.currentTarget.value === 'section' ? 'section' : undefined }, true)}>
+        <option value="layer">{L('This layer', 'همین لایه')}</option>
+        <option value="section">{L('Shared section', 'بخش مشترک')}</option>
+      </select>
+    </label>
+    <small className="bld-motion-note" id={hint}>
+      {L('Choose the same section on several layers to sync their scroll effects. Each keeps its own range.',
+        'برای هماهنگی حرکت چند لایه در یک بخش، روی هرکدام «بخش مشترک» را انتخاب کنید. بازهٔ هر لایه مستقل می‌ماند.')}
+    </small>
+  </div>
+}
+
 function MotionCurve({ timing, change, L }: TimingFields) {
   const labels = {
     linear: L('Constant speed', 'سرعت ثابت'),
@@ -171,6 +189,7 @@ export default function MotionTiming({ style, onChange, L }: {
   return <section className="bld-motion-timing" aria-labelledby={title} data-motion-timing="">
     <h4 id={title}>{L('Motion timing', 'زمان‌بندی حرکت')}</h4>
     {style.motion && <EntranceTiming {...fields} />}
+    {hasScrollMotion(style, timing.trigger) && <ScrollSource {...fields} />}
     {style.scrollFx && <ScrollWindow {...fields} range="exit" label={L('Exit range', 'بازهٔ خروج')} />}
     {!!style.parallax && <ParallaxTiming {...fields} />}
     {style.loop && <LoopTiming {...fields} loop={style.loop} />}

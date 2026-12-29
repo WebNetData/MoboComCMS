@@ -629,6 +629,9 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
     style.backgroundBlendMode = 'multiply'
   }
   const classes = ['br-section']
+  if (section.adv?.timing?.timeline === 'section' || section.columns.some(column =>
+    column.adv?.timing?.timeline === 'section' || column.widgets.some(widget => widget.adv?.timing?.timeline === 'section')
+  )) classes.push('br-section-clock')
   if (section.adv) classes.push(advClass(section.id, section.adv).trim())
   if (section.style.tone !== 'none') classes.push(`br-tone-${section.style.tone}`)
   if (section.style.hideOn && section.style.hideOn !== 'none') classes.push(`br-hide-${section.style.hideOn}`)
