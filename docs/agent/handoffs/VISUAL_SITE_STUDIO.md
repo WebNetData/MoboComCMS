@@ -1,5 +1,24 @@
 # Visual site studio — 2026-11-07
 
+## Hero and call to action bindings — 2026-12-29
+
+The existing binding owner now exposes nine Hero targets and four Call
+to action targets. Text fields support localized projection and decorations.
+Covers and links reuse the existing address restrictions and manual fallback.
+Clear one field or the block to restore manual input. No new provider,
+permissions, migration, publishing or default change.
+
+All 25 interactive tests, connected visual-studio and builder-history,
+architecture and Docker TypeScript passed. React Doctor checked the
+inspector without skips, warnings or errors. Authenticated Chromium on
+mobocom-app:3000 used a disposable article template with two existing
+article samples. Verified the Hero cover and alternative text, both
+blocks' titles, descriptions, labels and links, reset and undo, manual
+fields and original template slots after save. The Hero panel had no
+scoped axe findings and no overflow on desktop or at 390px. Fixtures removed.
+Local receipt var/studio-hero-bindings-browser.json. Additional destinations
+and languages need separate browser coverage.
+
 ## Shared section scroll progress — 2026-12-29
 
 Motion timing can follow the containing section instead of each layer's

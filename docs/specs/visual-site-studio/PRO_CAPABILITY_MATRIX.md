@@ -53,7 +53,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, shared section scroll progress, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Custom breakpoints, cross-section triggers, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
-| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image and button fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
+| Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can copy a compatible query from the current design or a saved template and optionally include navigation. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, standalone named and linked query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
@@ -264,12 +264,12 @@ appearance until the editor chooses which fields to reset.
    focus bypasses a hidden entrance. System and preview reduced motion
    suppress the generated animations.
 
-Open scenarios include a shared scroll trigger across distant layers,
-multi-segment paths, effect-specific device targeting and comparative measurements.
+Open scenarios include coordinating layers across separate sections and
+comparing motion performance on different devices.
 
 ## Bind fields to the current entry
 
-Select a heading, image, hotspot image or button and open **Dynamic values**. Choose a
+Select a heading, image, hotspot image, button, hero or call to action and open **Dynamic values**. Choose a
 source for each field. A heading can show a title, short description,
 author, date, public price, type or category where the page provides it.
 The same choices apply to button text, captions and image descriptions.
@@ -284,6 +284,13 @@ to a resolved value. Select **Manual value** to disconnect one field, or
 **Clear bindings** to return the entire block to its manual values.
 Preview different entries in a single-item design before publishing.
 Switching samples does not write their content into the design.
+
+For **Hero**, choose separate sources for the eyebrow, title, description,
+featured image, alternative text and both buttons' labels and links.
+For **Call to action**, choose a title, description, button label and link.
+Try the category above the title, a short description below it and the
+entry address on the primary button. Keep a manual alternative text for
+items with no matching source.
 
 For **Image hotspots**, the image and its alternative text have their own
 sources. Pick a point and open **Dynamic values for this point** to connect

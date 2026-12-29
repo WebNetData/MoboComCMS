@@ -11,6 +11,7 @@ type Props = {
 }
 
 const targetLabels: Record<BindingTarget, [string, string]> = {
+  eyebrow: ['Eyebrow', 'روتیتر'],
   text: ['Heading text', 'متن عنوان'],
   title: ['Title', 'عنوان'],
   src: ['Image', 'تصویر'],
@@ -38,7 +39,9 @@ function BindingField({ widget, target, L, onApply }: FieldProps) {
   const choices = bindingSources(target)
   const source = choices.find(item => item === widget.props[target + 'Source']) ?? ''
   const text = !!source && source !== 'cover' && source !== 'url'
-  const [en, fa] = (widget.type === 'hotspot-point' && pointLabels[target]) || targetLabels[target]
+  const [en, fa] = (widget.type === 'hero' || widget.type === 'cta') && target === 'text'
+    ? ['Description', 'توضیحات']
+    : (widget.type === 'hotspot-point' && pointLabels[target]) || targetLabels[target]
   const setAffix = (suffix: 'Before' | 'After', value: string) => {
     const updated = { ...widget, props: { ...widget.props, [target + suffix]: value } }
     onApply(setBinding(updated, target, source), false)
