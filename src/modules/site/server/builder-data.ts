@@ -1,6 +1,8 @@
+import type { ItemRef } from '@/modules/content/domain/items'
 import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
+import { feedTagIds } from '@/modules/site/domain/builder-tags'
 import { feedAuthorIds } from '@/modules/site/domain/builder-authors'
 import { MAX_GRID_PAGE, appendsCards, gridWindow, gridGroups, multiFacet, type GridGroup, type GridRequest } from '@/modules/site/domain/builder-grid'
 import { db } from '@/platform/database/prisma'
@@ -15,19 +17,24 @@ import { publicProductWhere } from '@/modules/catalog/domain/product-publication
 type FeedOptions = { sort?: string; skip?: number; featured?: boolean; numbered?: boolean; append?: boolean }
 export type PostQuery = FeedOptions & {
   category: string; categoryId: number | null; limit: number; exclude: number | null; facetMode?: string
+  linkedItems?: ItemRef[]
+  tags?: { ids: number[]; mode: 'any' | 'all' | 'exclude' }
   byline?: { ids: number[]; exclude: boolean }
 }
 export type GridPost = LandingPost & { groups?: GridGroup[] }
-export type ProductQuery = FeedOptions & { category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
+export type ProductQuery = FeedOptions & { linkedIds?: number[]; category: string; categoryId: number | null; kind: '' | 'VIRTUAL' | 'PHYSICAL'; limit: number; exclude: number | null }
 
-export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}|${q.byline ? (q.byline.exclude ? 'except:' : 'only:') + q.byline.ids.join(',') : ''}`
-export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}`
+export const postQueryKey = (q: PostQuery) => `p|${q.categoryId ?? ''}|${q.category}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.facetMode || 'primary'}|${q.byline ? (q.byline.exclude ? 'except:' : 'only:') + q.byline.ids.join(',') : ''}|${q.tags ? q.tags.mode + ':' + q.tags.ids.join(',') : ''}|${q.linkedItems?.map(item => item.type + ':' + item.id).join(',') ?? '*'}`
+export const productQueryKey = (q: ProductQuery) => `s|${q.categoryId ?? ''}|${q.category}|${q.kind}|${q.limit}|${q.exclude ?? ''}|${q.sort || ''}|${q.skip || 0}|${q.featured ? 1 : 0}|${q.linkedIds?.join(',') ?? '*'}`
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
 export type BuilderContext = {
   postCategoryId?: number | null
   productCategoryId?: number | null
   currentPostId?: number | null
+  /** Resolved by the Journal against enabled modules and public cards before rendering. */
+  currentPostItems?: ItemRef[]
+  currentPostTagIds?: number[]
   currentPostAuthorId?: number | null
   currentProductId?: number | null
 }
@@ -37,9 +44,17 @@ const LIVE_SELECTOR = /^@(section|current)$/
 export function postQueryOf(widget: BuilderWidget, context: BuilderContext): PostQuery {
   const raw = String(widget.props.category || '').trim()
   const current = LIVE_SELECTOR.test(raw)
-  const authors = widget.props.authors
+  const { tags, tagMode, authors } = widget.props
+  // The article owns up to 100 assignments plus a legacy primary tag.
+  const tagIds = tags === '@current'
+    ? [...new Set(context.currentPostTagIds)].sort((a, b) => a - b)
+    : feedTagIds(tags || '')
   const selected = authors === '@current' ? String(context.currentPostAuthorId ?? '') : authors
   return {
+    ...(widget.props.relationship === 'product' && { linkedItems: context.currentProductId
+      ? [{ type: 'product' as const, id: context.currentProductId }] : [] }),
+    ...(widget.props.relationship === 'shared' && { linkedItems: context.currentPostItems ?? [] }),
+    ...(tags && { tags: { ids: tagIds, mode: tagMode === 'all' || tagMode === 'exclude' ? tagMode : 'any' } }),
     ...(authors && { byline: { ids: feedAuthorIds(selected), exclude: widget.props.authorMode === 'exclude' } }),
     sort: widget.props.sort, featured: widget.props.featured === 'only', skip: Number(widget.props.skip) || 0,
     category: current ? '' : raw.replace(/[^a-z0-9-]/gi, '').slice(0, 80),
@@ -62,6 +77,9 @@ export function productQueryOf(widget: BuilderWidget, context: BuilderContext): 
     categoryId: current ? context.productCategoryId ?? null : null,
     numbered: widget.props.paginationStyle === 'numbers',
     append: appendsCards(widget.props.paginationStyle),
+    ...(widget.props.relationship === 'article' && {
+      linkedIds: (context.currentPostItems ?? []).filter(item => item.type === 'product').map(item => item.id),
+    }),
     kind,
     limit: Number(widget.props.limit) || 3,
     exclude: context.currentProductId ?? null,
@@ -104,7 +122,25 @@ export async function getPostPage(q: PostQuery, grid?: GridRequest): Promise<Fee
 
 async function postPage(q: PostQuery, grid?: GridRequest) {
   let where: Record<string, unknown> = livePostWhere()
+  if (q.linkedItems) {
+    if (!q.linkedItems.length) return empty()
+    where = { ...where, itemLinks: { some: {
+      OR: q.linkedItems.map(item => ({ itemType: item.type, itemId: item.id })),
+    } } }
+  }
   if (q.byline && !q.byline.ids.length) return empty()
+  if (q.tags) {
+    const { ids, mode } = q.tags
+    if (!ids.length || ids.length > 101) return empty()
+    // A deleted selection must not silently widen a saved exclusion or union.
+    if (await db.postCategory.count({ where: { id: { in: ids } } }) !== ids.length) return empty()
+    const conditions = mode === 'all' ? ids.map(id => categoryMembership([id]))
+      : mode === 'exclude' ? [{
+        OR: [{ categoryId: null }, { categoryId: { notIn: ids } }],
+        categories: { none: { categoryId: { in: ids } } },
+      }] : [categoryMembership(ids)]
+    where = { AND: [where, ...conditions] }
+  }
   if (q.categoryId || q.category) {
     const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } })
     const selected = q.categoryId ? nodes.find((node) => node.id === q.categoryId) : nodes.find((node) => node.slug === q.category)
@@ -177,6 +213,10 @@ async function productPage(q: ProductQuery, grid?: GridRequest) {
   const settings = await getSettings()
   if (settings?.storeEnabled !== 'true') return empty()
   let where: Record<string, unknown> = publicProductWhere
+  if (q.linkedIds) {
+    if (!q.linkedIds.length) return empty()
+    where = { AND: [where, { id: { in: q.linkedIds } }] }
+  }
   if (q.kind) where = { ...where, kind: q.kind }
   if (q.categoryId || q.category) {
     const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true, slug: true, name: true } })

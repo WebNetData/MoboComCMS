@@ -46,6 +46,28 @@ function navigationRows(props: FeedPreset['props'], L: Props['L'], count: (value
   return rows
 }
 
+function journalRows(props: FeedPreset['props'], L: Props['L'], count: (value: string) => string) {
+  const rows: [string, string][] = []
+  if (props.tags) {
+    const label = props.tagMode === 'exclude' ? L('Excluded tags', 'برچسب‌های مستثنا')
+      : props.tagMode === 'all' ? L('All of these tags', 'همهٔ این برچسب‌ها') : L('Any of these tags', 'حداقل یکی از این برچسب‌ها')
+    rows.push([label, props.tags === '@current' ? L('Current article tags', 'برچسب‌های مقالهٔ جاری')
+      : props.tags === '@missing' ? L('Unavailable', 'در دسترس نیست')
+      : props.tags.split(',').map(id => '#' + count(id)).join(L(', ', '، '))])
+  }
+  const selected = props.authors === '@current' ? L('Current article author', 'نویسندهٔ مطلب جاری')
+    : props.authors === '@missing' ? L('Unavailable', 'در دسترس نیست')
+    : props.authors ? props.authors.split(',').map(id => '#' + count(id)).join(L(', ', '، ')) : L('All authors', 'همهٔ نویسندگان')
+  rows.push([props.authors && props.authorMode === 'exclude' ? L('Excluded authors', 'نویسندگان مستثنا') : L('Authors', 'نویسندگان'), selected])
+  return rows
+}
+
+const relationshipLabels: Record<string, [string, string]> = {
+  product: ['Mentioning this product', 'دارای پیوند به این محصول'],
+  shared: ['Linked items in common', 'پیوند مشترک با این مقاله'],
+  article: ['Linked from this article', 'محصولات پیوندشده در این مقاله'],
+}
+
 export function Summary({ preset, source, includeNavigation, server, L }: {
   preset: FeedPreset; source: string; includeNavigation: boolean; server: boolean; L: Props['L']
 }) {
@@ -59,12 +81,10 @@ export function Summary({ preset, source, includeNavigation, server, L }: {
       : props.category || L('All categories', 'همهٔ دسته‌ها')],
     [L('Selection', 'انتخاب محتوا'), props.featured === 'only' ? L('Featured only', 'فقط ویژه‌ها') : L('All', 'همه')],
   ]
-  if (preset.type === 'posts') {
-    const selected = props.authors === '@current' ? L('Current article author', 'نویسندهٔ مطلب جاری')
-      : props.authors === '@missing' ? L('Unavailable', 'در دسترس نیست')
-      : props.authors ? props.authors.split(',').map(id => '#' + count(id)).join(L(', ', '، ')) : L('All authors', 'همهٔ نویسندگان')
-    rows.push([props.authors && props.authorMode === 'exclude' ? L('Excluded authors', 'نویسندگان مستثنا') : L('Authors', 'نویسندگان'), selected])
+  if (Object.hasOwn(relationshipLabels, props.relationship)) {
+    rows.push([L('Relationship', 'ارتباط محتوا'), L(...relationshipLabels[props.relationship])])
   }
+  if (preset.type === 'posts') rows.push(...journalRows(props, L, count))
   if (preset.type === 'products') rows.push([L('Product type', 'نوع محصول'), props.kind === 'VIRTUAL'
     ? L('Digital only', 'فقط مجازی')
     : props.kind === 'PHYSICAL' ? L('Physical only', 'فقط فیزیکی') : L('All', 'همه')])

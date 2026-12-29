@@ -465,6 +465,50 @@ test('Journal author scope travels as a pair through presets, linked queries and
   assert.deepEqual([restored.authors,restored.authorMode,restored.queryOverrides],['19','include',undefined])
 })
 
+test('Related feed rules belong to their source and earlier queries retain unrestricted scope', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {readNamedQuery}=load('src/modules/site/domain/builder-queries')
+  for(const [type,relationship] of [['posts','product'],['posts','shared'],['products','article']]){
+    const values=readFeedQuery(type,{relationship},true)
+    const named={id:'fq_'+'b'.repeat(24),type,name:'Related',version:1,values}
+    assert.equal(readNamedQuery(named).values.relationship,relationship)
+    const wrong={...values,relationship:type==='posts'?'article':'product'}
+    assert.equal(readNamedQuery({...named,values:wrong}),undefined)
+    delete values.relationship
+    assert.equal(readNamedQuery(named).values.relationship,'none')
+  }
+})
+
+test('Article tags stay paired across saved filters, old revisions and local overrides', () => {
+  const {readFeedQuery}=load('src/modules/site/domain/builder')
+  const {readNamedQuery,linkQuery,editFeedField,resolveQuery,resetQueryOverrides}=load('src/modules/site/domain/builder-queries')
+  const {applyFeedPreset}=load('src/app/admin/builder/feed-presets')
+  const values=readFeedQuery('posts',{tags:'12,7,12',tagMode:'all'},true)
+  assert.equal(values.tags,'7,12')
+  assert.equal(readFeedQuery('products',values,true).tags,undefined)
+  const named={id:'fq_'+'c'.repeat(24),name:'Topics',version:1,type:'posts',values}
+  const query=readNamedQuery(named)
+  const legacy={...values}
+  delete legacy.tags
+  delete legacy.tagMode
+  assert.equal(readNamedQuery({...named,values:legacy}).values.tags,'')
+  assert.equal(readNamedQuery({...named,values:{...legacy,tags:'7'}}),undefined)
+  for(const tags of ['@missing','1,2,3,4,5,6,7,8,9','1,0','-1','2147483648','1,','@section',null,5]){
+    assert.equal(readFeedQuery('posts',{tags}).tags,'@missing')
+    assert.equal(readNamedQuery({...named,values:{...values,tags}}),undefined)
+  }
+  assert.equal(readFeedQuery('posts',{tags:'7',tagMode:'bogus'}).tags,'@missing')
+  const block=w('posts',{})
+  assert.equal(applyFeedPreset(block,{type:'posts',props:values}).tags,'7,12')
+  block.props=linkQuery(block,query)
+  const changed={...query,values:{...values,tags:'@current',tagMode:'exclude'}}
+  block.props=editFeedField(block,'tagMode','any',resolveQuery(block,changed))
+  const override=resolveQuery(block,query)
+  assert.deepEqual([override.props.tags,override.props.tagMode],['@current','any'])
+  const restored=resetQueryOverrides(override,query,'tags')
+  assert.deepEqual([restored.tags,restored.tagMode,restored.queryOverrides],['7,12','all',undefined])
+})
+
 test('progressive lists bound server windows, preserve offsets and keep navigation local to the widget', () => {
   const { gridWindow, MAX_APPEND_CARDS, appendsCards }=load('src/modules/site/domain/builder-grid')
   const { readFeedQuery }=load('src/modules/site/domain/builder')

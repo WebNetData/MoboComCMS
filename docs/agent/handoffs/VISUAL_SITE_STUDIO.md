@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Journal tags and related article and product feeds — 2026-12-29
+
+Article tags reuse the exact primary and secondary categories displayed
+below the story. The inspector searches the existing bilingual category
+catalog. Select up to eight tags or follow the full current article set.
+The match can require any, all or none. A section filter still expands
+its descendants separately. Missing context, invalid IDs and deleted
+selections return an empty list. Removing the filter restores normal
+listing. Authors and tags each keep their local mode when a linked
+query changes, including reset and older revisions.
+
+The Journal supplies already resolved public item references. A story
+can list its linked products and other stories sharing a typed item.
+A product can show stories referencing that product. Keys, public grid
+rows, counts and facets account for the same scope. The server owns
+context and always excludes the current story. Existing listing and
+store eligibility rules apply. No migration or publication. Clear
+these filters in the inspector to revert. Preserve the drafts and
+settings when rolling back code.
+
+32 builder-interactive and three preset tests passed. The connected visual-studio
+scenario covered primary and assigned tags, nullable category,
+unavailable selections, hidden and draft rows, typed item collisions,
+store off, query history, facets and paging. TypeScript and architecture
+passed. Runtime parity covered 6,372 files with generated tsconfig.json
+the only difference. React Doctor completed five files with no errors,
+10 warnings in inspector and PostPage and no skipped checks.
+
+Authenticated Chromium in mobocom-app on port 3000 exercised selection,
+search, removal, clear, changing widgets, save, related product and
+article URLs, and load more from two to four rows. The 1440 and 390 px
+previews returned five and zero current-tag matches respectively.
+Scoped axe found no violations in the 264 px tag panel. The shared-item
+positive match ran in PostgreSQL. Local stories had no shared product
+for a positive browser example. Private fixture drafts and account
+removed. See var/studio-related-browser.json and var/studio-grid-tags-doctor.json.
+Cross-browser, additional locales and publishing real defaults remain open.
+
 ## Selective recovery of page settings — 2026-12-29
 
 During draft conflict review, compare the current and saved header,
