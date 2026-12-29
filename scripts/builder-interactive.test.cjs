@@ -66,6 +66,20 @@ test('panels and both switch states project linked content without unbounded rec
   assert.throws(()=>validateBuilderDoc(doc([sec([col([widget])])])))
 })
 
+test('photo collections preserve the original responsive layout and validate viewer overrides', () => {
+  const settings = input => {
+    const gallery = w('filter-gallery', { items: '[]', ...input })
+    const { compact, narrow, galleryGap, thumbnails, swipe } =
+      validateBuilderDoc(doc([sec([col([gallery])])])).sections[0].columns[0].widgets[0].props
+    return [compact, narrow, galleryGap, thumbnails, swipe]
+  }
+  const defaults = ['2', '1', 'auto', 'off', 'on']
+  assert.deepEqual(settings({}), defaults)
+  assert.deepEqual(settings({ compact:'5', narrow:'0', galleryGap:'url(test)', thumbnails:'yes', swipe:'false' }), defaults)
+  assert.deepEqual(settings({ compact:'3', narrow:'2', galleryGap:'0', thumbnails:'on', swipe:'off' }),
+    ['3', '2', '0', 'on', 'off'])
+})
+
 test('sticky ranges inherit independently and opt out without disturbing surface positioning', () => {
   const legacy = { sticky:'top', stickyOffset:80 }
   assert.equal(advancedCss('probe',legacy).includes('@media'),false)

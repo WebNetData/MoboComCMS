@@ -579,7 +579,10 @@ async function main(){
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
   const withMap=structuredClone(d1)
-  withMap.sections[0].columns[0].widgets.push(map)
+  const gallery = domain.createWidget('filter-gallery')
+  gallery.props = {columns:'4',compact:'3',narrow:'2',galleryGap:'0',swipe:'off',thumbnails:'on',
+    shape:'square',items:JSON.stringify([{src:'/images/network-earth.webp',alt:'Earth'}])}
+  withMap.sections[0].columns[0].widgets.push(map,gallery)
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:withMap,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
@@ -592,6 +595,7 @@ async function main(){
   assert.equal(stored.widgets[0].props.text,'first')
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)
+  assert.deepEqual(stored.widgets[2].props,gallery.props)
   assert.equal(stored.containers[1].parentId,'outer')
   viewer=editor
   const injected=structuredClone(d1)

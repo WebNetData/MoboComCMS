@@ -36,7 +36,10 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, value
     }
     case 'filter-gallery': {
       const photos = images.map(row => ({ src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)
-      return photos.length ? <PhotoCollection photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa} /> : null
+      return photos.length ? <PhotoCollection photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa}
+        compact={Number(props.compact) || 2} narrow={Number(props.narrow) || 1}
+        gap={props.galleryGap && props.galleryGap !== 'auto' ? Number(props.galleryGap) : undefined}
+        thumbnails={props.thumbnails === 'on'} swipe={props.swipe !== 'off'} /> : null
     }
     case 'content-switch': {
       const first = embedded(props.templateId), second = embedded(props.otherId)

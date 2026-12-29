@@ -1,11 +1,37 @@
 ## Visual studio continuation — 2026-12-29
 
-Work in .mobocom/perf-platform-1748, feat/studio-preview-review-1748.
-Active c59c932dc5eb169dac29f8e5caab29cbf42026e2cffe9f0eb227b1081fa41d58.
-Pending none. Next inspect gallery navigation with
-`git grep -n -e PhotoCollection -e useDeckSwipe -- src/components/content/builder`.
-Receipt var/studio-review-browser.json from `node var/studio-review-browser.cjs`.
-Independent fallback `node --test --test-name-pattern=gallery scripts/builder-interactive.test.cjs`.
+Work in .mobocom/perf-platform-1748, feat/studio-gallery-mobile-1748.
+Active f0188d40562f02dfb31a0535033aefd9bea5a0d5e20688655baa1473ace92818.
+Pending none. Next inspect portable kit settings with
+`git grep -n -e validateKit -e canManage -- src/app/admin/builder/kit-panel.tsx src/modules/site/domain/builder-kit.ts`.
+Receipts var/studio-gallery-{browser,nested}.json from
+`node var/studio-gallery-browser.cjs` and `node var/studio-gallery-nested.cjs`.
+Independent fallback `node --test --test-name-pattern="photo collections|slide" scripts/builder-interactive.test.cjs`.
+
+## Mobile photo collections and nested navigation — 2026-12-29
+
+Filterable galleries now support column counts at gallery widths up to
+620 and 310 px and a fixed gap or the existing automatic spacing. Filter the
+collection directly in live preview. Enable thumbnails in the photo viewer,
+swipe within a category, zoom and scroll or navigate with the keyboard.
+The photo viewer only mounts images on opening and returns focus to the tile
+on close. Deck gestures ignore the viewer, including when swipe is off.
+
+- Three focused gallery and slide tests, connected PostgreSQL visual-studio,
+  TypeScript and architecture passed. React Doctor covered seven files with
+  zero errors and ten warnings including viewer complexity, labels and keys.
+- Authenticated Chromium on mobocom-app port 3000 verified live filtering,
+  navigation, private spacing edits, focus restoration, thumbnail selection,
+  RTL and LTR touch emulation, keyboard, vertical movement, zoom and opt-out.
+  At widths 980, 560 and 290 the custom gallery used 4/3/2 columns and
+  unchanged defaults used 4/2/1. Mobile dialog had no overflow or scoped
+  axe findings. Nested galleries with swipe on and off kept their outer
+  slide still, including during zoom. Swiping the outer slide advanced it.
+  Local receipts in var/studio-gallery-{browser,nested}.json. No physical
+  touch device test. Test fixtures removed. Runtime parity covered 6397
+  tracked files with the expected tsconfig exception.
+- No migration or new permissions. Turn off swipe and thumbnails or revert
+  the change to restore the earlier viewer. Original grid defaults remain.
 
 ## Inspect rendered designs at the current viewport — 2026-12-29
 

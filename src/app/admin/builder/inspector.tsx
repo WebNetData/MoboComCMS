@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
-import { BOX_ICONS, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { BOX_ICONS, galleryFields, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -202,6 +202,12 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   ],
   'filter-gallery': [
     { key: 'columns', en: 'Columns', fa: 'ستون‌ها', kind: 'select', options: ['2', '3', '4', '5'].map(value => ({ value, en: value, fa: value })) },
+    { key: 'compact', en: 'Columns up to 620 px wide', fa: 'ستون‌ها تا عرض ۶۲۰ پیکسل گالری', kind: 'select', options: countOptions(galleryFields.compact.enum) },
+    { key: 'narrow', en: 'Columns up to 310 px wide', fa: 'ستون‌ها تا عرض ۳۱۰ پیکسل گالری', kind: 'select', options: countOptions(galleryFields.narrow.enum) },
+    { key: 'galleryGap', en: 'Photo gap (px)', fa: 'فاصلهٔ تصاویر (پیکسل)', kind: 'select', options: galleryFields.galleryGap.enum.map(value =>
+      value === 'auto' ? { value, en: 'Automatic', fa: 'خودکار' } : { value, en: value, fa: value }) },
+    { key: 'thumbnails', en: 'Viewer thumbnails', fa: 'تصاویر بندانگشتی در نمایشگر', kind: 'select', options: ON_OFF_OPTIONS },
+    { key: 'swipe', en: 'Swipe navigation', fa: 'ورق زدن با کشیدن انگشت', kind: 'select', options: ON_OFF_OPTIONS },
     { key: 'shape', en: 'Frame', fa: 'قاب', kind: 'select', options: [{ value: 'landscape', en: 'Landscape', fa: 'افقی' }, { value: 'square', en: 'Square', fa: 'مربع' }, { value: 'portrait', en: 'Portrait', fa: 'عمودی' }] },
     { key: 'items', en: 'Photos', fa: 'تصاویر', kind: 'items' },
   ],
