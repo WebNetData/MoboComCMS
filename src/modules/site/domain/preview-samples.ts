@@ -45,7 +45,7 @@ export function isDetailTemplate(type: string | null) {
   return type === 'surface' || type === 'single-post' || type === 'single-product'
 }
 
-export type DetailOption = { key: string; title: string }
+export type DetailOption = { key: string; title: string; path?: string }
 
 export function detailSampleRules(rules: ConditionRule[]) {
   const allowed = (entryId?: number) => conditionsScore(rules, { route: 'surface', entryId }) > 0

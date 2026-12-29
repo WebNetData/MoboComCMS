@@ -38,6 +38,8 @@ test('media and forum listings inherit their own section and reject item conditi
   'browse-forum-activity':'/forum/activity',
   'browse-forum-groups':'/forum/g',
   'browse-forum-staff':'/forum/staff',
+  'browse-forum-category':'/forum/categories',
+  'browse-forum-tag':'/forum/latest',
   'browse-forum-latest':'/forum/latest',
   'browse-forum-top':'/forum/top',
   'browse-forum-unanswered':'/forum/unanswered',

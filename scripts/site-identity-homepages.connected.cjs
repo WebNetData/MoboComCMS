@@ -138,13 +138,52 @@ try{
  }finally{
   await db.page.deleteMany({where:{slug:{in:[pageSlug,draftSlug]},title:stamp}})
  }
+ const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
+ const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
+ const scopedDrafts=new Map()
+ for(const scope of ['browse-forum-category','browse-forum-tag']){
+  const id=await surfaceDraft(scope)
+  scopedDrafts.set(scope,id)
+  await select(scope,id,403)
+ }
+ const forumCategory=await db.forumCategory.create({data:{slug:stamp,title:stamp}})
+ const vip=await db.forumCategory.create({data:{slug:stamp+'-vip',title:stamp+'-vip',access:'MEMBERS'}})
+ const tags=[]
+ try{
+  for(const [index,cat,listed] of [[0,forumCategory,true],[1,vip,true],[2,forumCategory,false]]){
+   const name='s'+stamp.slice(-12)+'-'+index
+   const tag=await db.forumTag.create({data:{name}})
+   tags.push(tag)
+   await db.forumThread.create({data:{categoryId:cat.id,userId:user.id,title:stamp,listed,tags:{create:{tagId:tag.id}}}})
+  }
+  for(const [scope,id] of scopedDrafts){
+   const byTag=scope==='browse-forum-tag'
+   const meta=await templates.getThemeTemplate(id)
+   const options=await detailOptions(meta)
+   const key='entry:'+(byTag?tags[0].id:forumCategory.id)
+   assert(options.some(item=>item.key===key&&item.title===(byTag?'#'+tags[0].name:stamp)))
+   assert.equal(options.find(item=>item.key===key).path,byTag?'/forum/tag/'+tags[0].name:'/forum/c/'+forumCategory.slug)
+   assert.equal((await resolvePreviewTarget(id,key)).sample,byTag?tags[0].name:forumCategory.slug)
+   for(const hidden of byTag?tags.slice(1):[vip]){
+    assert(!options.some(item=>item.key==='entry:'+hidden.id))
+    assert.equal((await resolvePreviewTarget(id,'entry:'+hidden.id)).sample,null)
+   }
+   await db.forumCategory.update({where:{id:forumCategory.id},data:{access:'MEMBERS'}})
+   assert.equal((await resolvePreviewTarget(id,key)).sample,null)
+   await db.forumCategory.update({where:{id:forumCategory.id},data:{access:'PUBLIC'}})
+  }
+ }finally{
+  await db.forumThread.deleteMany({where:{userId:user.id,title:stamp}})
+  await db.forumTag.deleteMany({where:{id:{in:tags.map(tag=>tag.id)}}})
+  await db.forumCategory.deleteMany({where:{id:{in:[forumCategory.id,vip.id]}}})
+ }
  const forumDraft=await surfaceDraft('browse-forum-users')
  assert(!(await home.homepageSettings(req)).destinations.some(d=>d.id==='surface-browse-forum-users'))
  await select('browse-forum-users',forumDraft,403)
  perms.add('forum.moderate')
  await select('browse-forum-search',forumDraft,404)
  for(const surface of BUILDER_SURFACES){
-  const id=surface==='browse-forum-users'?forumDraft:await surfaceDraft(surface)
+  const id=surface==='browse-forum-users'?forumDraft:scopedDrafts.get(surface)??await surfaceDraft(surface)
   if(surface==='browse-movie'){
    perms.delete('cinema.manage')
    await select(surface,id,403)
@@ -157,6 +196,12 @@ try{
   if(surface==='browse-movie'){
    assert.equal(await resolveSurfaceTemplate('browse-series',0),null)
    assert.equal(await resolveSurfaceTemplate('browse-cinema',0),null)
+  }
+  if(scopedDrafts.has(surface)){
+   const otherScope=surface==='browse-forum-category'?'browse-forum-tag':'browse-forum-category'
+   assert.equal(await resolveSurfaceTemplate(otherScope,0),null)
+   assert.deepEqual(await builder.activePagePermissions(id),['forum.moderate'])
+   await select(otherScope,id,404)
   }
   if(surface==='browse-forum-users'){
    assert.equal(await resolveSurfaceTemplate('browse-forum-search',0),null)

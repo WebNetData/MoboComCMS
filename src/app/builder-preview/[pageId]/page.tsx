@@ -17,7 +17,7 @@ import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
 import BrowsePreview from './BrowsePreview'
-import { BROWSE_PAGES, isBrowseSurface, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isForumScope, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
 import { THEME_TYPE_LABELS } from '@/modules/site/domain/theme-templates'
 import DashboardHome from '@/app/dashboard/OverviewHome'
 import { getServerLocale } from '@/i18n/server'
@@ -165,9 +165,9 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
   }
   if (meta.type === 'surface' && isBrowseSurface(meta.surface)) {
     const { section } = BROWSE_PAGES[meta.surface]
-    if (!(await closedSectionPlugins()).has(section) && await isModuleEnabled(section)) {
+    if ((!isForumScope(meta.surface) || sample) && !(await closedSectionPlugins()).has(section) && await isModuleEnabled(section)) {
       const q = typeof choice === 'string' && choice.trim() ? previewQuery(choice) : undefined
-      return <BrowsePreview surface={meta.surface} preview={withTemplate} q={q} />
+      return <BrowsePreview surface={meta.surface} preview={withTemplate} q={q} sample={sample ?? undefined} />
     }
   }
   const missingEntry = !sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'

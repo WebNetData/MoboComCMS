@@ -115,6 +115,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
   const [sample, setSample] = useState('')
+  const selectedExample = sample ? meta?.detailOptions?.find(item => item.key === sample) : meta?.detailOptions?.[0]
+  const pagePath = selectedExample?.path || meta?.path
   const [specs, setSpecs] = useState<{ page: string; sample: string; choices: SpecChoice[] }>()
   const [pinCover, setPinCover] = useState<{ widgetId: string; sample: string; src: string } | null>(null)
   const templateKind = templateTypeOf(pageId)
@@ -729,7 +731,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         <h1>{L('Page builder', 'صفحه‌ساز')}</h1>
         <p>
           <b>{title || pageId}</b>
-          {meta?.path && <span className="muted"> · <span dir="ltr" className="mono">{meta.path}</span></span>}
+          {pagePath && <span className="muted"> · <span dir="ltr" className="mono">{pagePath}</span></span>}
           {dirty && <span className="bld-dirty">{L(' · unsaved changes', ' · تغییرات ذخیره‌نشده')}</span>}
         </p>
       </div>
@@ -808,7 +810,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         <button type="button" className="btn btn-ghost" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z">{L('Redo', 'دوباره')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowTemplates(true)}>{L('Templates', 'قالب‌ها')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowKit(true)}>{L('Global kit', 'کیت سراسری')}</button>
-        {meta?.path && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? frameSrc : meta.path} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
+        {meta && pagePath && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? frameSrc : pagePath} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
         {meta?.status && /^\d+$/.test(pageId) && <Link className="btn btn-ghost" href={`/admin/pages?edit=${pageId}`}>{L('Publication & page settings', 'انتشار و تنظیمات صفحه')}</Link>}
         <Link className="btn btn-ghost" href={`/admin/history?type=${encodeURIComponent(`builder:${pageId}`)}&id=1`} title={L('Every saved version of this design; an earlier one can be put back', 'هر نسخهٔ ذخیره‌شدهٔ این طرح؛ می‌توانید نسخهٔ قبلی را برگردانید')}>{L('History', 'تاریخچه')}</Link>
         {layer && sel && !bulk.active && <LayerTools {...layerTools}

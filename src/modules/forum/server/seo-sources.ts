@@ -69,11 +69,16 @@ export const isPublicForumSeoTag = cache(async (name: string) => Boolean(await d
   where: { ...(await publicTagScope()), name }, select: { id: true },
 })))
 
-export async function publicForumTagSitemapRows(after: number, take: number) {
+export async function publicForumTagRows(after: number, take: number) {
   const rows = await db.forumTag.findMany({
     where: { ...(await publicTagScope()), id: { gt: after } },
     select: { id: true, name: true }, orderBy: { id: 'asc' }, take,
   })
+  return rows
+}
+
+export async function publicForumTagSitemapRows(after: number, take: number) {
+  const rows = await publicForumTagRows(after, take)
   return rows.map(({ id, name }) => ({ id, path: `/forum/tag/${encodeURIComponent(name)}` }))
 }
 

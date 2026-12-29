@@ -1,7 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { isBrowseSurface } from '../domain/builder-surfaces'
+import { isBrowseSurface, isForumScope } from '../domain/builder-surfaces'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -36,6 +36,19 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
 export async function availableDetails(meta: ThemeTemplateMeta) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
+  // Examples use guest visibility, even for staff. Re-query the same bounded
+  // selection on preview so an arbitrary or stale ID cannot select a private list.
+  if (meta.type === 'surface' && isForumScope(surface)) {
+    if (!await isModuleEnabled('forum') || (await closedSectionPlugins()).has('forum')) return []
+    if (surface === 'browse-forum-tag') {
+      const { publicForumTagRows } = await import('@/modules/forum/server/seo-sources')
+      const rows = await publicForumTagRows(0, 40)
+      return rows.map(({ id, name }) => ({ id, title: '#' + name, slug: name }))
+    }
+    const { visibleCategories } = await import('@/modules/forum/server/forum')
+    const { GUEST } = await import('@/modules/forum/domain/community')
+    return (await visibleCategories(GUEST)).slice(0, 40).map(({ id, title, slug }) => ({ id, title, slug }))
+  }
   if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
   const plugin = surface === 'content-page' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
   if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
@@ -51,5 +64,11 @@ export async function availableDetails(meta: ThemeTemplateMeta) {
 }
 
 export async function detailOptions(meta: ThemeTemplateMeta) {
-  return (await availableDetails(meta)).map(({ id, title }) => ({ key: 'entry:' + id, title }))
+  const scope = meta.surface
+  return (await availableDetails(meta)).map(({ id, title, slug }) => ({
+    key: 'entry:' + id, title,
+    ...(isForumScope(scope) && {
+      path: (scope === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + encodeURIComponent(slug),
+    }),
+  }))
 }

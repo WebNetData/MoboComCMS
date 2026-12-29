@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Separate Forum category and tag designs — 2026-12-30
+
+**طرح صفحهٔ اول** now offers 60 permission-filtered destinations in total.
+Search for `/forum/c/` and `/forum/tag/` to set different defaults for
+category and tag pages. The category directory and global topic lists keep
+their own defaults. The selected sample updates the preview and page link.
+Dynamic title and URL use the actual Forum scope. The Forum owner still
+resolves access, topics, subforums and controls before applying a template.
+Personal filters keep the native view.
+
+- Two focused destination tests passed. The connected site-identity-homepages
+  PostgreSQL check covered both defaults, denial without forum.moderate,
+  cross-scope mismatch, fallback and clearing without losing stored designs.
+  It excluded VIP-only and unlisted samples and rejected stale selections
+  after the category became private. TypeScript and architecture passed.
+  React Doctor reviewed five components with zero errors and 15 warnings
+  including component complexity and effect handling. Only the existing
+  runtime tsconfig.json differed among 6424 files checked.
+- Authenticated Chromium on mobocom-app:3000 found 15 public categories and
+  eight public tags. Two private drafts rendered with native titles and
+  filter links at 1440 and 390 px respectively without horizontal overflow.
+  Invalid samples kept an editable canvas. Public-route requests retained
+  the native design. Changing and resetting the tag sample updated both
+  the embedded preview and path. The private link carried the sample.
+  Destination and sample controls passed scoped axe checks. Fixtures removed.
+  Local receipt var/studio-forum-scoped-browser.json.
+- One earlier run logged a React mount warning during development reloads.
+  With routes warmed and hot reload isolated, the final run had no runtime
+  errors or repeated warning. Root cause unconfirmed. Images were blocked
+  by the fixture. No physical device test or public activation in the shared
+  local site. The sample list is limited to 40 per scope. Individual overrides
+  remain open. No schema change. Clear either default to restore native layout
+  and export templates before reverting to an editor without these surfaces.
+
 ## Responsive masks for layers and images — 2026-12-30
 
 Choose **ماسک** on a background layer, image or dynamic cover. Nine presets,
