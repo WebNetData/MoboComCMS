@@ -158,6 +158,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     const props = { params: Promise.resolve({slug: sample || ''}), preview: withTemplate }
     body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
       : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
+      : meta.surface === 'content-page' ? <CustomPage {...props} samplePageId={target.contentPageId} />
       : meta.surface === 'movie' || meta.surface === 'series' ? <TitlePage {...props} />
       : meta.surface === 'track' ? <TrackPage {...props} />
       : meta.surface === 'album' ? <AlbumPage {...props} />

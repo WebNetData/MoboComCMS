@@ -218,7 +218,13 @@ test('contact settings remain optional, validate all channels and only build exp
 test('company map frame allowlist is limited to managed pages and Studio without broadening other policies', () => {
   const { contentSecurityPolicy } = load('src/platform/http/csp')
   for(const path of ['/p/about','/p/contact','/admin/studio']) assert.ok(contentSecurityPolicy({path,nonce:null,production:true}).split(';').find(s=>s.trim().startsWith('frame-src')).includes('https://www.openstreetmap.org'))
-  for(const path of ['/','/blog','/login','/api/admin/site']) assert.ok(!contentSecurityPolicy({path,nonce:null,production:true}).includes('openstreetmap.org'))
+  for(const path of ['/builder-preview/97','/builder-preview/tpl-surface-a123']){
+    const policy=contentSecurityPolicy({path,nonce:null,production:true})
+    const frames=policy.split(';').find(s=>s.trim().startsWith('frame-src'))
+    assert.deepEqual(frames.split(' ').filter(source=>source.includes('openstreetmap')),['https://www.openstreetmap.org/export/embed.html'])
+    assert.equal(policy.replace(' https://www.openstreetmap.org/export/embed.html',''),contentSecurityPolicy({path:'/builder-preview/home',nonce:null,production:true}))
+  }
+  for(const path of ['/','/blog','/login','/api/admin/site','/builder-preview/tpl-archive-a123','/builder-preview/97/more','/builder-preview/tpl-surface-','/admin/builder/97']) assert.ok(!contentSecurityPolicy({path,nonce:null,production:true}).includes('openstreetmap.org'))
 })
 
 test('shared people navigation follows Music/Cinema switches without changing stored recipes', () => {

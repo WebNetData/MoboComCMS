@@ -109,6 +109,35 @@ try{
  await select('movie',null)
  assert.equal((await resolveSurfaceTemplate('movie',7)).meta.id,entry)
  assert.equal(await resolveSurfaceTemplate('movie',8),null)
+ const pageFrame=await surfaceDraft('content-page'),specificFrame=await surfaceDraft('content-page')
+ const pageSlug=stamp+'-frame',draftSlug=pageSlug+'-draft'
+ try{
+  const page=await db.page.create({data:{title:stamp,slug:pageSlug,status:'PUBLISHED',content:'original page'}})
+  const hidden=await db.page.create({data:{title:stamp,slug:draftSlug,status:'DRAFT'}})
+  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
+  const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
+  const key='entry:'+page.id
+  const exact=await templates.updateThemeTemplate(specificFrame,{status:'published',conditions:[{mode:'include',target:key}]})
+  await select('content-page',pageFrame)
+  assert.deepEqual(await builder.activePagePermissions(pageFrame),['cms.pages'])
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
+  assert.equal((await resolveSurfaceTemplate('content-page',hidden.id)).meta.id,pageFrame)
+  const preview=await resolvePreviewTarget(pageFrame,key)
+  assert.equal(preview.sample,pageSlug)
+  assert.equal(preview.contentPageId,page.id)
+  assert.deepEqual(await detailOptions(exact),[{key,title:stamp}])
+  assert.deepEqual(await detailOptions({...exact,conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]}).then(opts=>opts.filter(o=>o.key===key)),[])
+  assert.equal((await resolvePreviewTarget(pageFrame,'entry:'+hidden.id)).sample,null)
+  assert.equal((await resolvePreviewTarget(String(hidden.id))).slug,draftSlug)
+  await db.page.update({where:{id:page.id},data:{status:'DRAFT'}})
+  assert.equal((await resolvePreviewTarget(specificFrame,key)).sample,null)
+  assert.deepEqual(await detailOptions(exact),[])
+  await select('content-page',null)
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
+  assert.equal((await db.page.findUniqueOrThrow({where:{id:page.id}})).content,'original page')
+ }finally{
+  await db.page.deleteMany({where:{slug:{in:[pageSlug,draftSlug]},title:stamp}})
+ }
  for(const surface of BUILDER_SURFACES){
   const id=await surfaceDraft(surface)
   await select(surface,id)

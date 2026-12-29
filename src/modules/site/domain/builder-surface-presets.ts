@@ -19,7 +19,7 @@ function dashboard(): BuilderDoc {
   }
   return doc
 }
-function account(): BuilderDoc {
+function ownerFrame(): BuilderDoc {
   const doc = emptyDoc(), body = createSection(1)
   body.style.paddingY = 0
   body.style.width = 'full'
@@ -28,7 +28,8 @@ function account(): BuilderDoc {
   return doc
 }
 export const SURFACE_PRESETS: BundledTemplate[] = [
-  { id: 'surface-account', fa: 'قاب حساب کاربری', en: 'Account frame', descFa: 'محتوای اصلی هر صفحهٔ حساب در جای خود می‌ماند', descEn: 'Keep each account page in its original content slot', doc: account() },
+  { id: 'surface-account', fa: 'قاب حساب کاربری', en: 'Account frame', descFa: 'محتوای اصلی هر صفحهٔ حساب در جای خود می‌ماند', descEn: 'Keep each account page in its original content slot', doc: ownerFrame() },
+  { id: 'surface-content-page', fa: 'قاب صفحهٔ سفارشی', en: 'Custom page frame', descFa: 'بلوک محتوای اصلی، عنوان و بدنهٔ همان صفحه را در قاب نگه می‌دارد.', descEn: 'The main content block keeps the original title and body in the frame.', doc: ownerFrame() },
   { id: 'surface-entry', fa: 'جزئیات محتوا', en: 'Entry detail', descFa: 'عنوان و توضیح پویا، همراه محتوای واقعی همان بخش', descEn: 'Dynamic title and lead with the real owner content', doc: entry() },
   { id: 'surface-dashboard', fa: 'پیشخوان ماژولار', en: 'Modular member home', descFa: 'کارت‌های واقعی هر کاربر، قابل چیدمان و استایل', descEn: 'Arrange the current member’s real dashboard parts', doc: dashboard() },
 ]

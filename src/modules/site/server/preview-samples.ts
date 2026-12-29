@@ -36,8 +36,8 @@ export async function availableDetails(meta: ThemeTemplateMeta) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
   if (meta.type !== 'surface' || !surface || surface === 'account' || surface === 'dashboard') return []
-  const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
-  if (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin)) return []
+  const plugin = surface === 'content-page' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+  if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
 
   // Preserve include order for explicit examples, even outside the newest sixteen.
   const { exact, general, excluded } = detailSampleRules(meta.conditions)
