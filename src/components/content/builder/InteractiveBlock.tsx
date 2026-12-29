@@ -1,16 +1,19 @@
 import type { ReactNode } from 'react'
 import { BOX_ICONS, type JsonItem } from '@/modules/site/domain/builder'
+import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
+import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import ImagePoints from './ImagePoints'
 import { PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDesign'
 import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
 import { markerFor, percentage } from '@/modules/site/domain/builder-hotspots'
 
-export function renderInteractiveBlock({ type, props, fa, preview, images, safeHref, safeSrc, embedded }: {
+export function renderInteractiveBlock({ type, props, fa, preview, images, values, safeHref, safeSrc, embedded }: {
   type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'
   props: JsonItem
   fa: boolean
   preview: boolean
   images: JsonItem[]
+  values?: BuilderValues
   safeHref: (value: string) => string
   safeSrc: (value: string) => string
   embedded: (id: string) => ReactNode
@@ -20,12 +23,16 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, safeH
   switch (type) {
     case 'hotspots': {
       const src = safeSrc(props.src)
-      const points = images.map((row, i) => ({
-        ...markerFor(row, BOX_ICONS, fa),
-        title: pick(row, 'title') || (fa ? 'نقطهٔ ' : 'Point ') + (i + 1), text: pick(row, 'text'),
-        href: safeHref(row.href), x: percentage(row.x), y: percentage(row.y),
-      }))
-      return src ? <ImagePoints src={src} alt={props.alt} points={points} fa={fa} /> : null
+      const points = images.map((item, i) => {
+        const row = resolveBindings({ type: 'hotspot-point', props: item }, values, safeSrc)
+        return {
+          ...markerFor(row, BOX_ICONS, fa),
+          title: pick(row, 'title') || (fa ? 'نقطهٔ ' : 'Point ') + (i + 1), text: pick(row, 'text'),
+          href: safeHref(row.href), x: percentage(row.x), y: percentage(row.y),
+        }
+      })
+      return src ? <ImagePoints src={src} alt={props.alt} points={points} fa={fa}
+        previewCover={preview && props.srcSource === 'cover' && src === values?.cover?.trim()} /> : null
     }
     case 'filter-gallery': {
       const photos = images.map(row => ({ src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)

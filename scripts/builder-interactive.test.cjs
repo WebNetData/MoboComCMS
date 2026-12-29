@@ -111,6 +111,31 @@ test('image and link bindings reject incompatible sources and fall back independ
   assert.deepEqual([forged.src,forged.href],['/still.jpg','/index'])
 })
 
+test('hotspot image and points project independently without changing saved locales or positions', () => {
+  const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const a = {x:'۲۵',y:'72',title:'دستی',titleEn:'Manual',text:'توضیح',textEn:'Details',href:'/manual',
+    marker:'label',label:'نشان',detail:'top',titleSource:'title',titleBefore:'«',titleAfter:'»',textSource:'price',hrefSource:'url'}
+  const b = {title:'دوم',href:'/two',titleSource:'url',hrefSource:'title',textSource:'private',textBefore:'invalid',srcSource:'cover'}
+  const widget = w('hotspots',{src:'/fallback.jpg',srcSource:'cover',altSource:'title',items:JSON.stringify([a,b])})
+  const parsed = validateBuilderDoc(doc([sec([col([widget])])])).sections[0].columns[0].widgets[0]
+  const [first,second] = JSON.parse(parsed.props.items)
+  assert.deepEqual(first,a)
+  assert.deepEqual(second,{title:'دوم',href:'/two'})
+  const values = {cover:'/pic.jpg',title:'عنوان',price:'۰',url:'/p/item'}
+  const image = resolveBindings(parsed,values,safeSrc)
+  assert.deepEqual([image.src,image.alt],['/pic.jpg','عنوان'])
+  const owner = {type:'hotspot-point',props:first}
+  const point = resolveBindings(owner,values,safeSrc)
+  assert.deepEqual([point.title,point.titleEn,point.text,point.textEn,point.href],['«عنوان»','«عنوان»','۰','۰','/p/item'])
+  assert.deepEqual([point.x,point.y,point.detail,point.label],['۲۵','72','top','نشان'])
+  assert.equal(resolveBindings({type:'hotspot-point',props:second},values,safeSrc),second)
+  assert.equal(resolveBindings(owner,{url:'javascript:bad',price:' ',title:''},safeSrc),first)
+  const manual = setBinding(owner,'title','')
+  assert.deepEqual([manual.title,manual.titleEn,manual.titleSource,manual.titleBefore,manual.hrefSource],['دستی','Manual',undefined,undefined,'url'])
+  assert.deepEqual(first,a)
+})
+
 test('loop templates allow a visible linked title but never execute embedded widgets or nested links', () => {
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
   const { BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates')
@@ -125,7 +150,7 @@ test('loop templates allow a visible linked title but never execute embedded wid
   assert.equal(isLoopTemplate(saved([boundTitle,w('heading',{textSource:'author'})])),false)
   assert.equal(isLoopTemplate(saved([boundTitle,w('button',{hrefSource:'url'})])),false)
   assert.equal(isLoopTemplate(saved([w('dynamic-value',{field:'date'})])),false)
-  for(const injected of [w('dynamic-value',{field:'url'}),w('posts',{}),w('component',{}),w('html',{}),w('form',{})])
+  for(const injected of [w('dynamic-value',{field:'url'}),w('posts',{}),w('component',{}),w('html',{}),w('form',{}),w('hotspots',{srcSource:'cover'})])
     assert.equal(isLoopTemplate(saved([title,injected])),false)
   assert.equal(isLoopTemplate(saved([{...title,adv:{hiddenT:true}}])),false)
   assert.equal(createWidget('posts').props.paging,'local')

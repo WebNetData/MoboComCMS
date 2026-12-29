@@ -161,7 +161,8 @@ function trackSet(sel: string, tracks: Track[], adv: AdvancedStyle) {
   const timed = tracks.filter(item => !item.range)
   let css = trackRules(sel, timed, adv)
   if (timed.length !== tracks.length) {
-    css += ` @supports (animation-timeline: view()) { ${trackRules(sel, tracks, adv)} }`
+    if (css) css += ' '
+    css += `@supports (animation-timeline: view()) { ${trackRules(sel, tracks, adv)} }`
   }
   return css
 }

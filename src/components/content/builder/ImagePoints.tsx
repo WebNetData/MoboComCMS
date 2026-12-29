@@ -8,7 +8,7 @@ import './interactive-design.css'
 import './point-details.css'
 
 type Point = PointMarker & Position & { title: string; text: string; href: string }
-type MapProps = { src: string; alt: string; points: Point[]; fa: boolean }
+type MapProps = { src: string; alt: string; points: Point[]; fa: boolean; previewCover?: boolean }
 
 /** Use local offsets so a scaled preview, text zoom or transformed parent never changes the origin. */
 function usePlacement(figure: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>, side?: PointDetail, index?: number) {
@@ -47,16 +47,18 @@ function Pin({ item, number, fa, selected, controls, activate }: {
   item: Point; number: number; fa: boolean; selected: boolean; controls: string
   activate: (button: HTMLButtonElement, keyboard: boolean) => void
 }) {
-  const title = item.label ? item.label + ' · ' + item.title : item.title
+  const ordinal = number.toLocaleString(fa ? 'fa-IR' : 'en-US')
+  const pointName = (fa ? 'نقطهٔ ' : 'Point ') + ordinal
+  const title = [item.label, pointName, item.title === pointName ? '' : item.title].filter(Boolean).join(' · ')
   return <button type="button" className="bri-pin" style={markerPosition(item, item.label)}
     aria-label={title} aria-expanded={item.detail ? selected : undefined}
     aria-pressed={item.detail ? undefined : selected} aria-controls={selected || !item.detail ? controls : undefined}
     data-label={item.label ? '' : undefined} onClick={event => activate(event.currentTarget, event.detail === 0)}>
-    {item.icon ? <Icon name={item.icon} size={20} /> : item.label ? <bdi>{item.label}</bdi> : number.toLocaleString(fa ? 'fa-IR' : 'en-US')}
+    {item.icon ? <Icon name={item.icon} size={20} /> : item.label ? <bdi>{item.label}</bdi> : ordinal}
   </button>
 }
 
-export default function ImagePoints({ src, alt, points, fa }: MapProps) {
+export default function ImagePoints({ src, alt, points, fa, previewCover }: MapProps) {
   const [active, setActive] = useState<number | null>(() => points[0]?.detail ? null : 0)
   const detail = useId()
   const figure = useRef<HTMLElement>(null)
@@ -81,7 +83,7 @@ export default function ImagePoints({ src, alt, points, fa }: MapProps) {
     setActive(null)
     trigger.current?.focus({ preventScroll: true })
   }
-  return <figure className="bri-map" ref={figure} onKeyDown={event => {
+  return <figure className="bri-map" data-pin-cover={previewCover ? src : undefined} ref={figure} onKeyDown={event => {
     if (event.key === 'Escape' && point?.detail) {
       event.preventDefault()
       event.stopPropagation()

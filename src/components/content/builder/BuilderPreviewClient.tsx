@@ -75,17 +75,25 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       requestAnimationFrame(() => { markQueued = false; markDraggable(); applySelection() })
     }
     const observer = new MutationObserver(queueMark)
-    observer.observe(doc.body, { childList: true, subtree: true })
+    observer.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-pin-cover'] })
 
     // ---- selection highlight ----
     let selected: { sectionId: string | null; columnId: string | null; widgetId: string | null } = { sectionId: null, columnId: null, widgetId: null }
+    let previousCover = ''
+    const sample = new URLSearchParams(window.location.search).get('sample') || ''
     const applySelection = (scroll = false) => {
       doc.querySelectorAll('.is-bld-selected').forEach((el) => el.classList.remove('is-bld-selected'))
       const selector = selected.widgetId ? `[data-bid="${selected.widgetId}"]`
         : selected.columnId ? `[data-cid="${selected.columnId}"]`
           : selected.sectionId ? `[data-sid="${selected.sectionId}"]` : ''
-      if (!selector) return
-      const el = doc.querySelector(selector)
+      const el = selector ? doc.querySelector(selector) : null
+      const map = selected.widgetId && el?.querySelector<HTMLElement>('.bri-map[data-pin-cover]')
+      const cover = map ? map.dataset.pinCover || '' : ''
+      const key = cover ? selected.widgetId + ':' + cover : ''
+      if (key !== previousCover) {
+        previousCover = key
+        post({ type: 'pin-cover', widgetId: selected.widgetId, sample, cover })
+      }
       if (!el) return
       el.classList.add('is-bld-selected')
       if (scroll) {

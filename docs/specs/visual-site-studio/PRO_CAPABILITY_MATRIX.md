@@ -52,7 +52,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Layout | Desktop, tablet and phone previews with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Sections, columns and blocks support sticky edges and distances by device. | Additional breakpoints and container-aware sizing. |
 | Motion | Batch entrance sequencing with five orders, editable cubic paths, element timing, scroll windows, horizontal and vertical parallax, finite repeats, device choices per effect, live replay and a reduced-motion preview. | Shared timeline triggers, multi-segment paths, custom breakpoints, cross-engine checks and touch hardware. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Dynamic point content, separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
+| Media and overlays | Filtered galleries with keyboard lightbox, visually positioned image points with number, icon or label and responsive details, field bindings for the image and each point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Separate hover interactions, inline nested editing, richer motion sequencing, mobile galleries, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image and button fields to public entry values with text affixes and manual fallback. | Custom field bindings, taxonomies, multilingual fallback and real content examples for each surface. |
 | Query and loop | Journal and shop accept reusable and alternate one-section card designs, device-specific columns, card gaps, local paging or server search, primary category filters, paging and recovery states. Editors can copy a compatible query from the current design or a saved template and optionally include navigation. The server applies the public listing rules and preserves native filters. | Secondary taxonomy facets, query relationships, new media adapters, standalone named and linked query presets and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
@@ -263,7 +263,7 @@ multi-segment paths, effect-specific device targeting and comparative measuremen
 
 ## Bind fields to the current entry
 
-Select a heading, image or button and open **Dynamic values**. Choose a
+Select a heading, image, hotspot image or button and open **Dynamic values**. Choose a
 source for each field. A heading can show a title, short description,
 author, date, public price, type or category where the page provides it.
 The same choices apply to button text, captions and image descriptions.
@@ -278,6 +278,16 @@ to a resolved value. Select **Manual value** to disconnect one field, or
 **Clear bindings** to return the entire block to its manual values.
 Preview different entries in a single-item design before publishing.
 Switching samples does not write their content into the design.
+
+For **Image hotspots**, the image and its alternative text have their own
+sources. Pick a point and open **Dynamic values for this point** to connect
+its title, description and link independently. Prefixes and suffixes apply
+to resolved text. Clearing a point leaves its manual translations, marker,
+coordinates, the other points and the picture intact. In live view the
+placement control follows the selected sample cover. Otherwise it uses the
+manual image. Check each sample because
+subjects in different cover pictures can move relative to the same pin.
+Interactive points remain outside the linked loop-card format.
 
 In a loop card, a visible heading bound to the title satisfies the same
 title requirement as a dynamic title block. The card still has one parent

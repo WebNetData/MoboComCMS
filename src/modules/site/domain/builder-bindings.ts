@@ -1,16 +1,20 @@
-import type { BuilderWidget, WidgetType } from './builder'
+import type { BuilderWidget, JsonItem } from './builder'
 import { DYNAMIC_FIELDS, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 const TARGETS = {
+  hotspots: ['src', 'alt'],
+  'hotspot-point': ['title', 'text', 'href'],
   heading: ['text'],
   image: ['src', 'alt', 'href', 'label'],
   button: ['label', 'href', 'secondaryLabel', 'secondaryHref'],
 } as const
+export type BindingOwner = Pick<BuilderWidget, 'type' | 'props'> | { type: 'hotspot-point'; props: JsonItem }
 export type BindingTarget = typeof TARGETS[keyof typeof TARGETS][number]
 const TEXT_FIELDS = DYNAMIC_FIELDS.filter(field => field !== 'cover' && field !== 'url')
 
-export function bindingTargets(type: WidgetType): readonly BindingTarget[] {
-  return type === 'heading' || type === 'image' || type === 'button' ? TARGETS[type] : []
+export function bindingTargets(type: BindingOwner['type']): readonly BindingTarget[] {
+  if (type === 'heading' || type === 'image' || type === 'button' || type === 'hotspots' || type === 'hotspot-point') return TARGETS[type]
+  return []
 }
 
 export function bindingSources(target: BindingTarget): readonly DynamicField[] {
@@ -27,7 +31,7 @@ function sourceFor(target: BindingTarget, input: Record<string, unknown>) {
 
 /** Manual values stay in their original locale fields. Persist only active
  * bindings and plain text decorations, including intentional spacing. */
-export function readBindings(type: WidgetType, input: Record<string, unknown>, props: BuilderWidget['props']) {
+export function readBindings(type: BindingOwner['type'], input: Record<string, unknown>, props: BuilderWidget['props']) {
   for (const target of bindingTargets(type)) {
     const field = sourceFor(target, input)
     if (!field) continue
@@ -40,7 +44,18 @@ export function readBindings(type: WidgetType, input: Record<string, unknown>, p
   }
 }
 
-export function setBinding(widget: BuilderWidget, target: BindingTarget, source: string) {
+/** Point data travels inside the item list. Drop stale binding keys before
+ * reusing the normal source and decoration checks, leaving marker data intact. */
+export function readPointBindings(point: JsonItem) {
+  const clean = { ...point }
+  for (const key of Object.keys(clean)) {
+    if (/(?:Source|Before|After)$/.test(key)) delete clean[key]
+  }
+  readBindings('hotspot-point', point, clean)
+  return clean
+}
+
+export function setBinding(widget: BindingOwner, target: BindingTarget, source: string) {
   if (!bindingTargets(widget.type).includes(target)) return widget.props
   const next = { ...widget.props }
   const field = bindingSources(target).find(value => value === source)
@@ -66,7 +81,7 @@ function entryAddress(value: string, safeSrc: (value: string) => string) {
 
 /** Operate on a temporary projection. Never put sample data into a document.
  * Public entry URLs, like covers, may only use a local path or HTTPS. */
-export function resolveBindings(widget: BuilderWidget, values: BuilderValues | undefined,
+export function resolveBindings(widget: BindingOwner, values: BuilderValues | undefined,
   safeSrc: (value: string) => string) {
   const props = widget.props
   if (!values) return props
@@ -82,7 +97,7 @@ export function resolveBindings(widget: BuilderWidget, values: BuilderValues | u
     projected ??= { ...props }
     projected[target] = result
     // Owner values have already been localized for the current visitor.
-    if (target === 'text' || target === 'label' || target === 'secondaryLabel') projected[target + 'En'] = result
+    if (target === 'title' || target === 'text' || target === 'label' || target === 'secondaryLabel') projected[target + 'En'] = result
   }
   return projected ?? props
 }
