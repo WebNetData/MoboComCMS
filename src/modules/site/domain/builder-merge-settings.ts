@@ -9,8 +9,8 @@ const styles = {
   mobile: ['stackM', 'reverseM'],
   hideOn: ['hideOn'],
 } as const satisfies Record<string, readonly (keyof BuilderSectionStyle)[]>
-const sectionKeys = ['anchor', 'adv', 'display'] as const
-const columnKeys = ['width', 'layout', 'adv', 'display'] as const
+const sectionKeys = ['layerName', 'anchor', 'adv', 'display'] as const
+const columnKeys = ['layerName', 'width', 'layout', 'adv', 'display'] as const
 const containerKeys = ['name', 'layout', 'span', 'tone', 'inset', 'radius'] as const
 type Setting = { position: number; containerId?: string } & (
   | { scope: 'section'; columnId?: never; key: keyof typeof styles | typeof sectionKeys[number] | 'topEdge' | 'bottomEdge' }
@@ -96,7 +96,7 @@ export function applySetting(target: BuilderSection, source: BuilderSection, set
     else delete edges[side]
     if (edges.top || edges.bottom) target.style.edges = edges
     else delete target.style.edges
-  } else if (setting.key === 'anchor' || setting.key === 'adv' || setting.key === 'display') {
+  } else if (setting.key === 'layerName' || setting.key === 'anchor' || setting.key === 'adv' || setting.key === 'display') {
     copy(target, source, setting.key)
   } else {
     for (const key of styles[setting.key]) copy(target.style, source.style, key)

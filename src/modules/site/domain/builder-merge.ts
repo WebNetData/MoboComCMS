@@ -26,14 +26,15 @@ type Difference = {
 // A selected value includes both languages, its dynamic source and its decorations.
 // Collections stay atomic unless a photo can be matched independently of its position.
 const content = ['text', 'title', 'eyebrow', 'level', 'src', 'alt', 'label', 'href',
-  'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html']
+  'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html', 'moreMode']
 function groupKeys(type: BuilderWidget['type'], key: string) {
+  if (type === 'media' && key === 'moreMode') return ['moreMode', 'moreLabel', 'moreLabelEn', 'moreHref', 'morePosition', 'moreStyle']
   // Comparison-table rows only make sense alongside their original column names.
   if (type === 'comparison' && key === 'items') return ['items', 'names', 'highlight']
   if (type === 'dynamic-value') return key === 'field' ? ['field', 'specKey'] : [key]
   return ['', 'En', 'Source', 'Before', 'After', 'SpecKey'].map(suffix => key + suffix)
 }
-const appearance = ['style', 'adv', 'display'] as const
+const widgetFields = ['layerName', 'style', 'adv', 'display'] as const
 const different = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
 const widgets = (section: BuilderSection) => section.columns.flatMap(column => column.widgets)
 
@@ -44,11 +45,12 @@ function changedFields(local: BuilderSection, remote: BuilderSection) {
     const other = saved.get(widget.id)
     if (!other || other.type !== widget.type) return
     const info = { widgetId: widget.id, widgetType: widget.type, position: index + 1 }
-    for (const key of appearance) {
+    for (const key of widgetFields) {
       if (different(widget[key], other[key])) fields.push({ ...info, key })
     }
     if (widget.type === 'html' || widget.type === 'component') return
     for (const key of widget.type === 'dynamic-value' ? ['field', 'as', 'label', 'fallback'] : content) {
+      if (key === 'moreMode' && widget.type !== 'media') continue
       if (key === 'html' && widget.type !== 'text') continue
       if (!groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) continue
       fields.push({ ...info, key })
@@ -80,10 +82,13 @@ export function draftMergeOptions(local: BuilderDoc, remote: BuilderDoc) {
 }
 
 function copyField(widget: BuilderWidget, saved: BuilderWidget, key: string) {
-  const group = appearance.find(name => name === key)
+  const group = widgetFields.find(name => name === key)
   if (group) {
     if (group === 'style') widget.style = saved.style
-    else if (group === 'adv') {
+    else if (group === 'layerName') {
+      if (saved.layerName) widget.layerName = saved.layerName
+      else delete widget.layerName
+    } else if (group === 'adv') {
       if (saved.adv) widget.adv = saved.adv
       else delete widget.adv
     } else if (saved.display) widget.display = saved.display

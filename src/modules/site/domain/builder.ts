@@ -71,9 +71,9 @@ export type VisibilityRule = 'none' | 'mobile' | 'desktop'
 export const VISIBILITY_RULES = ['none', 'mobile', 'desktop'] as const
 export const SECTION_WIDTHS = ['boxed', 'narrow', 'full'] as const
 /** `adv`: the advanced style (spacing, typography, background, border, shadow, hover, motion…); absent when nothing is set. */
-export type BuilderWidget = { id: string; containerId?: string; span?: GridSpan; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle; display?: DisplayRule }
+export type BuilderWidget = { id: string; layerName?: string; containerId?: string; span?: GridSpan; type: WidgetType; props: Record<string, string>; style: WidgetStyle; adv?: AdvancedStyle; display?: DisplayRule }
 /** `layout` and `adv` are absent while nothing is set, so older documents are unchanged. */
-export type BuilderColumn = { id: string; width: number; widgets: BuilderWidget[]; containers?: LayoutContainer[]; layout?: ColumnLayout; adv?: AdvancedStyle; display?: DisplayRule }
+export type BuilderColumn = { id: string; layerName?: string; width: number; widgets: BuilderWidget[]; containers?: LayoutContainer[]; layout?: ColumnLayout; adv?: AdvancedStyle; display?: DisplayRule }
 export type BuilderSectionStyle = {
   bg: string
   bgImage: string
@@ -93,7 +93,7 @@ export type BuilderSectionStyle = {
   stackM?: 'stack' | 'keep'
   reverseM?: boolean
 }
-export type BuilderSection = { id: string; anchor: string; style: BuilderSectionStyle; columns: BuilderColumn[]; adv?: AdvancedStyle; display?: DisplayRule }
+export type BuilderSection = { id: string; layerName?: string; anchor: string; style: BuilderSectionStyle; columns: BuilderColumn[]; adv?: AdvancedStyle; display?: DisplayRule }
 export type BuilderCode = { html: string; css: string; js: string; advanced: boolean }
 /** Per-page chrome: hide the shared site header/footer for a full-bleed page. */
 /** `postStyle`: on an article template, the magazine page style its header and reading column wear (`ps-…`, `psc-…`). */
@@ -300,6 +300,9 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   media: {
     source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] },
     ...FEED_SELECTION, entrySource: TEXT(40), relation: { enum: ['all', ...MEDIA_RELATIONS] },
+    moreMode: { enum: ['section', 'custom', 'hidden'] }, moreHref: { url: 'link' },
+    moreLabel: TEXT(100), moreLabelEn: TEXT(100),
+    morePosition: { enum: ['header', 'footer'] }, moreStyle: { enum: ['default', 'primary', 'ghost', 'text'] },
     presentation: { enum: ['native', ...LOOP_PRESENTATIONS] }, ...deckFields, ...LOOP_CARD_FIELDS,
     mediaRatio: { enum: ['auto', 'square', 'poster', 'landscape', 'wide'] },
     mediaFit: { enum: ['cover', 'contain'] },
@@ -375,7 +378,14 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
     else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, 40000), type) }
-    else if (rule.url) { props[key] = safeUrl(raw, rule.max || 2048) }
+    else if (rule.url) {
+      try { props[key] = safeUrl(raw, rule.max || 2048) }
+      catch (error) {
+        // A discarded, half-typed URL must not block saving a hidden or section link.
+        if (type !== 'media' || key !== 'moreHref' || source.moreMode === 'custom') throw error
+        props[key] = ''
+      }
+    }
     else { props[key] = string(raw, rule.max || 600) }
   }
   if (type === 'posts') {
@@ -585,6 +595,14 @@ function validatePageChrome(input: unknown): BuilderPageLayout {
   return { header: choice(l.header, 'header'), footer: choice(l.footer, 'footer'), ...(postStyle ? { postStyle } : {}), ...(l.designVersion === 1 ? { designVersion: 1 as const } : {}) }
 }
 
+/** Editor metadata. Leave unnamed layers absent in existing documents. */
+function layerFields(value: unknown) {
+  if (typeof value !== 'string') return {}
+  const layerName = value.replace(/[\p{Cc}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '').trim()
+    .slice(0, 80).replace(/[\ud800-\udbff]$/, '').trimEnd()
+  return layerName ? { layerName } : {}
+}
+
 export function validateBuilderDoc(input: unknown, source: 'storage' | 'submission' = 'storage'): BuilderDoc {
   const doc = (input && typeof input === 'object' && !Array.isArray(input) ? input : null) as Record<string, unknown> | null
   if (!doc || doc.v !== BUILDER_VERSION) throw new Error('Invalid builder document')
@@ -615,6 +633,7 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
       const colAdv = validateAdvancedStyle(col.adv)
       return compactContainers({
         ...(groups.length ? { containers: groups } : {}),
+        ...layerFields(col.layerName),
         ...displayFields(col.display),
         ...(layout ? { layout } : {}),
         ...(colAdv ? { adv: colAdv } : {}),
@@ -627,6 +646,7 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
           const containerId = w.containerId
           if (containerId !== undefined && (typeof containerId !== 'string' || !canNest(type) || !groups.some(g => g.id === containerId))) throw new Error('Invalid container member')
           return {
+            ...layerFields(w.layerName),
             ...displayFields(w.display), id: takeId(w.id), type, props: validateProps(type, w.props),
             style: validateWidgetStyle(w.style, source), ...(adv ? { adv } : {}), ...readSpan(w.span),
             ...(containerId ? { containerId } : {}),
@@ -636,6 +656,7 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
     })
     if (!columns.length) columns.push({ id: takeId(newId('c')), width: 100, widgets: [] })
     return {
+      ...layerFields(s.layerName),
       ...displayFields(s.display),
       id: takeId(s.id),
       anchor: string(s.anchor, 64).replace(/[^a-zA-Z0-9-_]/g, ''),

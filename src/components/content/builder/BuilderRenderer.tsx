@@ -8,6 +8,7 @@ import { maskStyle } from '@/modules/site/domain/builder-mask'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
 import MediaLoop from './MediaLoop'
+import MediaListLayout from './MediaListLayout'
 import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
@@ -563,18 +564,22 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
           : 'No items to display. Check the selection and source.'}</div>)
       }
       if (!feed?.items.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{fa ? 'هنوز محتوایی برای این فهرست منتشر نشده' : 'Nothing published for this feed yet'}</div>) : null
-      const more = section === 'software' ? '/software' : section === 'cinema' ? '/cinema' : section === 'games' ? '/games' : '/music'
+      const href = props.moreMode === 'custom' ? safeHref(props.moreHref) : '/' + section
+      const more = props.moreMode === 'hidden' || href === '#' ? null : {
+        href, label: pick(locale, props.moreLabel, props.moreLabelEn),
+      }
       if (usesMediaCards(widget)) {
         return frame(widget, ctx, <MediaLoop widget={widget} feed={feed} title={title} more={more} fa={fa}
           preview={ctx.preview} resolve={id => cardRenderer(ctx, id, true)} />)
       }
       return frame(widget, ctx, <div className={`md-page md-embed md-${section}`}>
-        <div className="md-shelf-head">{title ? <h2>{title}</h2> : <span />}<Link href={more} className="md-more">{fa ? 'همه ←' : 'All →'}</Link></div>
-        {feed.kind === 'tracks' && <div className="mu-panel"><TrackList tracks={toPlayerTracks(feed.items, fa)} chart={props.source === 'music-top'} /></div>}
-        {feed.kind === 'albums' && <Slider className="md-rail">{feed.items.map((album) => <AlbumCard key={album.id} album={album} fa={fa} />)}</Slider>}
-        {feed.kind === 'titles' && <Slider className="md-rail">{feed.items.map((item, i) => <PosterCard key={item.id} item={item} fa={fa} rank={props.source === 'cinema-top' ? i + 1 : undefined} />)}</Slider>}
-        {feed.kind === 'software' && <div className="hp-software-grid">{feed.items.map(item => <SoftwareCard key={item.id} item={item} fa={fa} />)}</div>}
-        {feed.kind === 'games' && <Slider className="md-rail">{feed.items.map((game) => <GameCard key={game.id} game={game} fa={fa} />)}</Slider>}
+        <MediaListLayout title={title} more={more} fa={fa} props={props} native>
+          {feed.kind === 'tracks' && <div className="mu-panel"><TrackList tracks={toPlayerTracks(feed.items, fa)} chart={props.source === 'music-top'} /></div>}
+          {feed.kind === 'albums' && <Slider className="md-rail">{feed.items.map((album) => <AlbumCard key={album.id} album={album} fa={fa} />)}</Slider>}
+          {feed.kind === 'titles' && <Slider className="md-rail">{feed.items.map((item, i) => <PosterCard key={item.id} item={item} fa={fa} rank={props.source === 'cinema-top' ? i + 1 : undefined} />)}</Slider>}
+          {feed.kind === 'software' && <div className="hp-software-grid">{feed.items.map(item => <SoftwareCard key={item.id} item={item} fa={fa} />)}</div>}
+          {feed.kind === 'games' && <Slider className="md-rail">{feed.items.map((game) => <GameCard key={game.id} game={game} fa={fa} />)}</Slider>}
+        </MediaListLayout>
       </div>)
     }
     case 'vip-cta': {

@@ -16,8 +16,11 @@ function fixture() {
   return { doc, section, first, second, heading, text, button, target }
 }
 
-test('reordering sections and columns is immutable and keeps references, identities and widths', () => {
+test('reordering sections and columns is immutable and keeps identities, names and widths', () => {
   const { doc, section, first, second } = fixture()
+  section.layerName = 'صفحهٔ معرفی'
+  first.layerName = 'Copy'
+  second.layerName = 'Artwork'
   first.width = 35
   second.width = 65
   const moved = moveLayer(doc, { kind: 'section', sectionId: section.id }, 1)
@@ -28,6 +31,8 @@ test('reordering sections and columns is immutable and keeps references, identit
   assert.deepEqual(shifted.doc.sections[1].columns.map(column => column.width), [65, 35])
   assert.equal(shifted.doc.sections[1].columns[0], second)
   assert.equal(shifted.doc.sections[1].columns[1], first)
+  assert.equal(shifted.doc.sections[1].layerName, 'صفحهٔ معرفی')
+  assert.deepEqual(shifted.doc.sections[1].columns.map(column => column.layerName), ['Artwork', 'Copy'])
   assert.equal(doc.sections[0], section)
   assert.deepEqual(section.columns, [first, second])
   assert.doesNotThrow(() => validateBuilderDoc(shifted.doc))
@@ -41,6 +46,8 @@ test('grid members only cross siblings in the same container and move by rendere
   first.containers = [group, { ...group, id: 'child', parentId: group.id }]
   const tail = createWidget('image')
   heading.containerId = text.containerId = 'child'
+  heading.layerName = 'Collection title'
+  text.layerName = 'یادداشت سردبیر'
   heading.span = { desktop: 2, tablet: 1, mobile: 1, rows: 2 }
   // Old drafts can store an unrelated item between members of the same group.
   first.widgets = [heading, button, text, tail]
@@ -51,6 +58,7 @@ test('grid members only cross siblings in the same container and move by rendere
   const result = moved.doc.sections[0].columns[0]
   assert.deepEqual(result.widgets, [text, heading, button, tail])
   assert.equal(result.widgets[1], heading)
+  assert.deepEqual(result.widgets.slice(0, 2).map(widget => widget.layerName), ['یادداشت سردبیر', 'Collection title'])
   assert.deepEqual(result.containers, first.containers)
   assert.equal(JSON.stringify(doc), snapshot, 'prior state remains available to Undo')
   assert.deepEqual(moveLayer(moved.doc, target, -1), { error: 'first' })
@@ -163,7 +171,10 @@ test('a protected descendant pins its group for both single and bulk moves', () 
 
 test('an explicit group move acts at the immediate parent level and retains the selection', () => {
   const { doc, first, heading, text, button, target } = fixture()
-  first.containers = [group('outer'), group('inner', 'outer')]
+  first.containers = [
+    { ...group('outer'), name: 'Featured content' },
+    { ...group('inner', 'outer'), name: 'گروه دکمه‌ها' },
+  ]
   heading.containerId = 'outer'
   text.containerId = button.containerId = 'inner'
   const outside = createWidget('image')
@@ -171,7 +182,10 @@ test('an explicit group move acts at the immediate parent level and retains the 
   const result = moveParentGroup(doc, target, -1)
   assert.equal(result.position, 1)
   assert.equal(result.total, 2)
-  assert.deepEqual(result.doc.sections[0].columns[0].widgets, [text, button, heading, outside])
+  const movedColumn = result.doc.sections[0].columns[0]
+  assert.deepEqual(movedColumn.widgets, [text, button, heading, outside])
+  assert.equal(movedColumn.containers.find(container => container.id === 'inner').name, 'گروه دکمه‌ها')
+  assert.equal(movedColumn.containers.find(container => container.id === 'outer').name, 'Featured content')
   assert.deepEqual(moveParentGroup(result.doc, target, -1), { error: 'first' })
   assert.deepEqual(moveParentGroup(doc, { ...target, widgetId: outside.id }, 1), { error: 'missing' })
   assert.deepEqual(moveParentGroup(doc, { ...target, widgetId: 'stale' }, 1), { error: 'missing' })

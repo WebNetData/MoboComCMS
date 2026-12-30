@@ -26,6 +26,7 @@ import ComponentFields from './ComponentFields'
 import FeedPresets from './FeedPresets'
 import JournalAuthors from './JournalAuthors'
 import FeedEntries from './FeedEntries'
+import MediaMoreFields from './MediaMoreFields'
 import JournalTags from './JournalTags'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
@@ -1127,7 +1128,7 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
       <input className="input" dir={field.ltr ? 'ltr' : undefined} value={value} onChange={(event) => onProp(field.key, event.target.value)} />
       {hint}
     </label>
-  })}</>
+  })}{media && <MediaMoreFields key={widget.id} props={widget.props} L={L} onProp={onProp} />}</>
 }
 
 const visibilityOptions = (L: L) => <>
@@ -1150,6 +1151,15 @@ type InspectorProps = {
   onRemove: () => void
 }
 
+function LayerNameField({ value, L, change }: { value?: string; L: L; change: (name: string) => void }) {
+  return <label className="bld-field">
+    <span>{L('Layer name', 'نام لایه')}</span>
+    <input className="input" dir="auto" data-layer-name="" maxLength={80}
+      placeholder={L('Only in the editor', 'فقط در ویرایشگر')}
+      value={value ?? ''} onChange={event => change(event.target.value)} />
+  </label>
+}
+
 export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
   const kit = useKit()
   if (!sel) return <div className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('Select a section, column or block on the canvas.', 'یک بخش یا بلوک را روی بوم انتخاب کنید.')}</p></div>
@@ -1160,6 +1170,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
     return <aside className="builder-panel builder-inspector">
       <h2>{L('Section', 'بخش')}</h2>
       <div className="bld-fields">
+        <LayerNameField value={section.layerName} L={L} change={layerName => onChange(patchSection(doc, section.id, { layerName }), sel, false)} />
         <label className="bld-field"><span>{L('Anchor id (optional)', 'شناسه لنگر (اختیاری)')}</span>
           <input className="input mono" dir="ltr" value={section.anchor} onChange={(event) => onChange(patchSection(doc, section.id, { anchor: event.target.value.replace(/[^a-zA-Z0-9-_]/g, '').slice(0, 64) }), sel, false)} />
         </label>
@@ -1258,6 +1269,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
     if (!section || !column) return null
     return <aside className="builder-panel builder-inspector">
       <h2>{L('Column', 'ستون')}</h2>
+      <LayerNameField value={column.layerName} L={L} change={layerName => onChange(patchColumn(doc, section.id, column.id, { layerName }), sel, false)} />
       <div className="bld-field"><span>{L('Width', 'عرض ستون')} · {column.width}%</span>
         <div className="bld-range-row" dir="ltr"><input type="range" min={5} max={100} step={1} value={column.width} aria-label={L('Column width in percent', 'عرض ستون به درصد')} onChange={(event) => onChange(patchColumn(doc, section.id, column.id, { width: Number(event.target.value) }), sel, false)} />
           <input className="input num" type="number" min={5} max={100} value={column.width} aria-label={L('Column width in percent', 'عرض ستون به درصد')} onChange={(event) => onChange(patchColumn(doc, section.id, column.id, { width: Math.max(5, Math.min(100, Number(event.target.value) || 5)) }), sel, false)} /></div>
@@ -1298,6 +1310,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
   return <aside className="builder-panel builder-inspector">
     <h2>{L(label.en, label.fa)}</h2>
     <div className="bld-fields">
+      <LayerNameField value={stored.layerName} L={L} change={layerName => onChange(patchWidget(doc, ref, { layerName }), sel, false)} />
       {column && <LayoutInspector column={column} widget={widget} L={L}
         change={(next, history) => onChange(patchColumn(doc, ref.sectionId, column.id, { ...next, containers: next.containers }), sel, history)} />}
       {(widget.type === 'posts' || widget.type === 'products') && <NamedFeedQueries key={'queries-' + widget.id} widget={stored} L={L}

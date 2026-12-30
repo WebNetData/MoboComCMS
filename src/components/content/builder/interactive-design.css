@@ -123,6 +123,10 @@
 .br-media-loop{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 .br-media-loop>.md-shelf-head{flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}
 .br-media-loop>.md-shelf-head>a{margin-inline-start:auto}
+.br-media-head{flex-wrap:wrap;overflow-wrap:anywhere;min-inline-size:0}
+.br-media-foot{display:flex;justify-content:center;min-inline-size:0}
+:is(.br-media-head,.br-media-foot)>[data-media-more]{min-inline-size:0;max-inline-size:100%;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.br-media-text{color:var(--md-accent,var(--accent));font-weight:700;text-decoration:underline;text-underline-offset:.25em;padding-block:.5rem}
 .br-media-loop[data-card-ratio=square]{--br-card-ratio:1}
 .br-media-loop[data-card-ratio=poster]{--br-card-ratio:2/3}
 .br-media-loop[data-card-ratio=wide]{--br-card-ratio:16/9}

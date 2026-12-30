@@ -339,6 +339,51 @@ test('media selections follow their exact source and do not collide in a shared 
   assert.equal(manual.entries,'9,2')
 })
 
+test('media list links preserve defaults and safely store custom settings across modes', () => {
+  const design = doc([sec([col([w('media', { source: 'cinema-movies' })])])])
+  const parse = (props, source = 'storage') => {
+    const raw = structuredClone(design)
+    raw.sections[0].columns[0].widgets[0].props = { source: 'cinema-movies', ...props }
+    return validateBuilderDoc(raw, source).sections[0].columns[0].widgets[0].props
+  }
+  const linkProps = ({ moreMode, moreHref, moreLabel, moreLabelEn, moreStyle, morePosition }) =>
+    ({ moreMode, moreHref, moreLabel, moreLabelEn, moreStyle, morePosition })
+  const defaults = {
+    moreMode: 'section', moreHref: '', moreLabel: '', moreLabelEn: '', moreStyle: 'default', morePosition: 'header',
+  }
+  assert.deepEqual(linkProps(parse({})), defaults)
+  assert.deepEqual(linkProps(parse({ moreMode: 'other', moreStyle: 'other', morePosition: 'other' })), defaults)
+
+  const custom = {
+    moreMode: 'custom',
+    moreHref: '/cinema?genre=comedy',
+    moreLabel: 'همهٔ فیلم‌ها',
+    moreLabelEn: 'All films',
+    moreStyle: 'ghost',
+    morePosition: 'footer',
+  }
+  for (const moreMode of ['section', 'custom', 'hidden']) {
+    const expected = { ...custom, moreMode }
+    const saved = parse(expected, 'submission')
+    assert.deepEqual(linkProps(saved), expected)
+    assert.deepEqual(linkProps(parse(saved)), expected)
+  }
+  for (const moreStyle of ['default', 'primary', 'ghost', 'text']) {
+    assert.equal(parse({ ...custom, moreStyle }).moreStyle, moreStyle)
+  }
+  assert.equal(parse({ ...custom, moreHref: ' https://example.test/films ' }).moreHref, 'https://example.test/films')
+  assert.equal(parse({ ...custom, moreHref: '' }).moreHref, '')
+  for (const moreHref of ['javascript:alert(1)', '//example.test/films', '/a\\b']) {
+    assert.throws(() => parse({ ...custom, moreHref }, 'submission'), /Invalid URL/)
+    for (const moreMode of ['section', 'hidden']) {
+      assert.equal(parse({ ...custom, moreMode, moreHref }, 'submission').moreHref, '')
+    }
+  }
+  const labels = parse({ ...custom, moreLabel: 'ف'.repeat(101), moreLabelEn: 'x'.repeat(101) })
+  assert.equal(labels.moreLabel, 'ف'.repeat(100))
+  assert.equal(labels.moreLabelEn, 'x'.repeat(100))
+})
+
 test('media cards stay opt-in, local and non-interactive inside their single owner link', () => {
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
   const { loopCardClass } = load('src/modules/site/domain/builder-grid')

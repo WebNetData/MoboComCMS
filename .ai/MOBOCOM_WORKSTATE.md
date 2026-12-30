@@ -1,17 +1,38 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-maker-layouts-1748.
-Active 72223819eac9d38f3ef4f557f0a88c9e1bece0d042d935022dd65c83761e7e45.
-Pending none. See var/studio-person-loop.json.
-Next make the native and card media list header links independently
-configurable. Current "View all" links always go to the catalog root.
-Preserve existing behavior when untouched. Add hide and custom label and
-safe URL options, including the no-title case and localized presentation.
-Start with `rg -n "const more =|more: string|View all|media: " src/components/content/builder src/modules/site/domain/builder.ts src/app/admin/builder/inspector.tsx`.
-Verify link sanitization, card and native rendering in a temporary draft,
-then run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
-Expected var/studio-media-link.json. Fallback verify safe labels and old documents.
-Check PR #722 before pushing.
+Work in .mobocom/perf-platform-1748, feat/studio-media-links-1748.
+Active 7a35dab3a489f8656c6a032d4c5f032013a2a11ebf657b672117e71b1614c380.
+Pending none. See var/studio-media-link.json.
+Next extend the existing nav block with editable groups, site branding,
+safe links and accessible responsive navigation. Keep legacy templates
+compatible. Start with `rg -n "br-nav|nav: |getPublicNavigationPages" src/components/content/builder src/app/admin/builder src/modules/site`.
+Expected var/studio-menu.json. Fallback test normalization and module
+visibility. Check the media links PR before pushing a dependent slice.
+
+## Media list links and layer names — 2026-12-30
+
+- Native media lists and custom card layouts share an optional catalog,
+  custom or hidden link. Configure localized text, four appearances and
+  heading or footer placement. Preserve safe custom values across modes.
+- Sections, columns and widgets accept searchable editor names, including
+  Persian half-spaces. Public labels and anchors stay independent. Recover
+  each name and the group of link settings separately in draft comparison.
+- Local candidate 7a35dab3a489f8656c6a032d4c5f032013a2a11ebf657b672117e71b1614c380 on
+  mobocom-app:3000 passed 27 move and merge tests, three media scenarios,
+  TypeScript, architecture and connected PostgreSQL visual-studio. React
+  Doctor analyzed seven TSX files without skips or errors and reported
+  eleven warnings on complexity, collection lookups, labels, list keys and
+  fetching in effects. Runtime comparison of 6455 paths differed only at
+  the container tsconfig.json.
+- Authenticated Chromium on a disposable draft exercised seven lists,
+  live edits, save, layer search and saved preview. At 390 px there was
+  no horizontal spill. Scoped axe checks on the name input, link controls
+  and list footer reported no violations. Local evidence in
+  var/studio-media-link.json and var/studio-media-link-{editor,phone}.png.
+  The fixture was removed. No public defaults changed. No physical device,
+  full-site accessibility or comparative benchmark claim.
+- To roll back, revert these changes. No migration. Older versions ignore
+  new settings and can drop them on save. Keep a design export first.
 
 ## Celebrity film roles and music credits — 2026-12-30
 
