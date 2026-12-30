@@ -17,6 +17,7 @@
   appearance-transfer tests. TypeScript passed in the executable
   mobocom-app source copy. Connected visual-studio PostgreSQL passed on the
   disposable `mobocom_studio_test_76d5ac28` database.
+- Candidate commit `33ba9b22` is in PR #725 targeting `main`.
 - Authenticated Chromium on `mobocom-app:3000` checked the editable kit panel,
   shared mobile 510 and tablet 910 widths, conflict recovery, export and
   explicit reload at 1440 and 390 pixels. Scoped axe found no violations and

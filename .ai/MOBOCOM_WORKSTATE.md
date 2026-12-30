@@ -1,9 +1,8 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-kit-breakpoints-1748.
-Active candidate is the uncommitted shared-breakpoint slice.
-Completed the first ready checks. The next runnable action is to stage,
-review and commit the slice, then open a PR targeting main.
+Active candidate 33ba9b22 is on feat/studio-kit-breakpoints-1748.
+PR #725 is open against main. The owner review and merge are the next action.
 - Unit checks passed with 11 bulk, 46 interactive and 3 kit-transfer cases.
 - TypeScript passed in the executable mobocom-app source copy.
 - Connected visual-studio PostgreSQL passed on the disposable
