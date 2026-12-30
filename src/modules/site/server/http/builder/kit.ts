@@ -79,6 +79,7 @@ export async function PUT(req: NextRequest) {
   const expected = body.expectedAppearance
   if (typeof expected !== 'string' || !expected) return err('Reload the kit before saving', 409)
   const kit = kitAppearance(body.kit)
+  if (Object.hasOwn(body.kit, 'styleBreakpoints') && !kit.styleBreakpoints) return err('Invalid style breakpoints')
   try {
     const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
       if (!await requirePerm(req, 'settings.manage', tx)) throw new AppearanceDenied()
@@ -86,8 +87,10 @@ export async function PUT(req: NextRequest) {
       // as conflicts. Older tabs must reload before writing the new appearance.
       if (expected !== JSON.stringify(kitAppearance(value))) throw new AppearanceConflict()
       Object.assign(value, kit)
+      if (!kit.styleBreakpoints) delete value.styleBreakpoints
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
-        metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius } }, tx)
+        metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius,
+          styleBreakpoints: kit.styleBreakpoints ?? null } }, tx)
       return validateKit(value)
     })
     return ok({ kit: stored })

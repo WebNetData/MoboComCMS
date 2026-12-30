@@ -47,6 +47,8 @@ export type AdvancedStyle = {
   margin?: Box; padding?: Box; marginM?: Box; paddingM?: Box
   /** Local responsive style limits. Device visibility, grids and effects keep their own rules. */
   styleBreakpoints?: ViewportLimits
+  /** Follow the kit while retaining local limits for an explicit unlink. */
+  kitBreakpoints?: true
   /** Tablet values (768–1024px by default). */
   marginT?: Box; paddingT?: Box; fontSizeT?: number; alignT?: typeof MOBILE_ALIGNS[number]
   /** Typography: size in px (and on a phone), weight, line height ×100, letter spacing in tenths of a px. */
@@ -124,6 +126,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
     if (keys.length) out.styleOff = keys
   }
   set('styleBreakpoints', viewportLimits(raw.styleBreakpoints))
+  if (raw.kitBreakpoints === true) out.kitBreakpoints = true
   set('margin', box(raw.margin, -300, 400)); set('padding', box(raw.padding, 0, 400))
   set('marginM', box(raw.marginM, -300, 400)); set('paddingM', box(raw.paddingM, 0, 400))
   set('marginT', box(raw.marginT, -300, 400)); set('paddingT', box(raw.paddingT, 0, 400)); set('fontSizeT', size(raw.fontSizeT, 8, 200)); set('alignT', pick(raw.alignT, MOBILE_ALIGNS))

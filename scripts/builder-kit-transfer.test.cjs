@@ -24,6 +24,22 @@ test('portable appearance excludes site data and preserves the receiver’s link
   assert.equal(sample.colors[0].id,'c8')
 })
 
+test('shared breakpoints transfer selectively, reject invalid limits and survive older appearance files',()=>{
+  const limits={mobile:510,tablet:910}
+  const incoming=parseAppearance(exportAppearance({...DEFAULT_KIT,styleBreakpoints:limits}))
+  assert.deepEqual(appearanceChanges(local,incoming),['styleBreakpoints'])
+  const applied=applyAppearance(local,incoming,['styleBreakpoints'])
+  assert.deepEqual(applied,{...local,styleBreakpoints:limits})
+  const older=parseAppearance(exportAppearance(sample))
+  assert.equal(appearanceChanges(applied,older).includes('styleBreakpoints'),false)
+  assert.deepEqual(applyAppearance(applied,older,['headingFont']).styleBreakpoints,limits)
+  for (const value of [null,{mobile:510,tablet:510},{...limits,css:'body{}'},{...limits,tablet:'910'}]) {
+    const data=JSON.parse(exportAppearance(incoming))
+    data.appearance.styleBreakpoints=value
+    assert.equal(parseAppearance(JSON.stringify(data)),null)
+  }
+})
+
 test('reject partial or unsupported packages, malformed slots, extra keys and oversized input',()=>{
   const file=exportAppearance(sample)
   for(const edit of [

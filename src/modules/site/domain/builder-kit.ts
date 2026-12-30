@@ -1,4 +1,5 @@
 import { readNamedQueries, type NamedQuery } from './builder-queries'
+import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
 import { readLinkedStyles, type LinkedStyle } from './builder-linked-styles'
 export { KIT_REF, colorValue } from './builder-color'
 
@@ -17,6 +18,7 @@ export const KIT_BUTTONS = ['solid', 'gradient', 'glow', 'outline', 'glass'] as 
 
 export type KitColor = { id: KitColorId; name: string; hex: string }
 export type BuilderKit = {
+  styleBreakpoints?: ViewportLimits
   queries?: NamedQuery[]
   styles?: LinkedStyle[]
   /** c1 is the main colour: it becomes the accent of every block on built pages. */
@@ -51,7 +53,9 @@ export function validateKit(input: unknown): BuilderKit {
   }).slice(0, KIT_COLOR_IDS.length)
   const styles = readLinkedStyles(raw.styles)
   const queries = readNamedQueries(raw.queries)
+  const styleBreakpoints = viewportLimits(raw.styleBreakpoints)
   return {
+    ...(styleBreakpoints && { styleBreakpoints }),
     ...(queries.length && { queries }),
     ...(styles.length && { styles }),
     colors,

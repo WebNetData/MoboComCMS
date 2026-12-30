@@ -755,7 +755,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
 }) {
   // Stored track/album links get their final address here, so visitors are not sent through a redirect.
   const [canonical, modules, settings] = await Promise.all([withCanonicalContentLinks(storedDoc), getModuleStates(), getBuilderKit(!!preview)])
-  const resolveStyles = styleResolver(settings.styles ?? [])
+  const resolveStyles = styleResolver(settings.styles ?? [], settings.styleBreakpoints)
   const resolveQueries = queryResolver(settings.queries)
   const now = Date.now()
   const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now, entryValues)))

@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Shared responsive style breakpoints in the design kit — 2026-12-30
+
+- The global BuilderKit can now store validated mobile and tablet style
+  limits. Layers opt in explicitly to follow the kit, while local limits stay
+  unchanged until the author chooses the kit source. Choosing local limits or
+  applying a bulk local edit detaches that layer. The kit resolver applies the
+  shared values immutably, so visibility, grid and motion limits remain owned
+  by their existing systems.
+- The kit panel edits, resets and saves the shared limits. Appearance export,
+  selective transfer and older files preserve the receiver's current limits
+  when the older file has no shared-breakpoint field. API validation rejects
+  malformed widths and reset removes the stored setting. Design-file export
+  resolves followed layers into portable local styles.
+- Focused evidence passed with 11 bulk tests, 46 interactive tests and 3
+  appearance-transfer tests. TypeScript passed in the executable
+  mobocom-app source copy. Connected visual-studio PostgreSQL passed on the
+  disposable `mobocom_studio_test_76d5ac28` database.
+- Authenticated Chromium on `mobocom-app:3000` checked the editable kit panel,
+  shared mobile 510 and tablet 910 widths, conflict recovery, export and
+  explicit reload at 1440 and 390 pixels. Scoped axe found no violations and
+  the panel had no horizontal overflow. Evidence is in
+  `var/studio-kit-widths.json` and `var/studio-kit-widths-*.png`. The fixture
+  was removed and the live kit stayed unchanged.
+- React Doctor was not available in the container because the pinned package
+  is not installed there. This remains an evidence gap. No migration or live
+  public default changed. Older builds can discard this optional field when
+  saving a kit, so export before editing with an older build.
+
 ## Visual content in menu panels — 2026-12-30
 
 - Attach up to ten individual visual templates to main or footer entries

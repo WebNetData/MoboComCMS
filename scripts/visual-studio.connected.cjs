@@ -452,9 +452,22 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual((await call(kit.GET,'GET',path)).body.kit,accepted)
     assert.deepEqual(accepted.queries.find(q=>q.id===query.id),restoredQuery)
     assert.deepEqual(accepted.styles.find(s=>s.id===id),winner)
-    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(accepted)),
+    const widths={mobile:512,tablet:922}
+    const appearance=kitAppearance(accepted), expectedAppearance=JSON.stringify(appearance)
+    const withWidths=styleBreakpoints=>call(kit.PUT,'PUT',path,{expectedAppearance,kit:{...appearance,styleBreakpoints}})
+    assert.equal((await withWidths({mobile:800,tablet:700})).status,400)
+    viewer=editor
+    assert.equal((await withWidths(widths)).status,403)
+    viewer=owner
+    const resized=await withWidths(widths)
+    assert.equal(resized.status,200)
+    assert.deepEqual(resized.body.kit.styleBreakpoints,widths)
+    assert.equal((await withWidths({mobile:480,tablet:910})).status,409)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit.styleBreakpoints,widths)
+    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(resized.body.kit)),
       kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
     assert.equal(palette.status,200)
+    assert.equal((await call(kit.GET,'GET',path)).body.kit.styleBreakpoints,undefined)
     assert.deepEqual(palette.body.kit.queries.find(q=>q.id===query.id),restoredQuery)
     assert.deepEqual((await revisionsOfQuery()).body.history.map(row=>row.version),[4,3,2,1])
     assert.deepEqual((await revisionsOfQuery('&revision=1')).body.query,query)

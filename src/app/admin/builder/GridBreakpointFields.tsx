@@ -6,7 +6,7 @@ import { readLayout, type ColumnLayout } from '@/modules/site/domain/builder-lay
 import { GRID_BREAKPOINT_DEFAULTS, GRID_BREAKPOINT_LIMITS, gridBreakpoints, type GridBreakpoints } from '@/modules/site/domain/grid-breakpoints'
 
 type L = (en: string, fa: string) => string
-type Scope = 'grid' | 'motion' | 'style'
+type Scope = 'grid' | 'motion' | 'style' | 'kit'
 const marker = (scope: Scope, name: string, value = '') => ({ [`data-${scope}-${name}`]: value })
 
 type Limit = 'mobile' | 'tablet'
@@ -53,12 +53,13 @@ export default function GridBreakpointFields({ layout, L, change }: {
   return <BreakpointEditor current={current} L={L} change={breakpoints => change(readLayout({ ...layout, breakpoints }))} />
 }
 
-export function BreakpointEditor({ current, L, change, scope = 'grid', batch }: {
+export function BreakpointEditor({ current, L, change, scope = 'grid', batch, disabled = false }: {
   current: GridBreakpoints
   L: L
   change: (breakpoints?: GridBreakpoints) => void
   scope?: Scope
   batch?: 'mixed' | 'uniform'
+  disabled?: boolean
 }) {
   const initial = { baseline: current, basis: current.basis, strings: { mobile: String(current.mobile), tablet: String(current.tablet) }, attempted: false }
   const [state, setState] = useState(initial)
@@ -91,8 +92,12 @@ export function BreakpointEditor({ current, L, change, scope = 'grid', batch }: 
     ...previous, strings: { ...previous.strings, [field]: value },
   }))
 
-  return <fieldset className="bld-grid-breakpoints" data-grid-breakpoints={scope === 'grid' ? '' : undefined}>
-    <legend>{scope !== 'grid' ? L('Viewport width', 'عرض صفحهٔ نمایش') : L('Responsive grid breakpoints', 'نقطه‌های شکست شبکه')}</legend>
+  const legend = scope === 'kit' ? L('Shared style breakpoints', 'نقطه‌های شکست مشترک استایل')
+    : scope === 'grid' ? L('Responsive grid breakpoints', 'نقطه‌های شکست شبکه')
+    : L('Viewport width', 'عرض صفحهٔ نمایش')
+  return <fieldset className="bld-grid-breakpoints" data-grid-breakpoints={scope === 'grid' ? '' : undefined}
+    data-kit-breakpoints={scope === 'kit' ? '' : undefined} disabled={disabled}>
+    <legend>{legend}</legend>
     {scope === 'grid' && <label className="bld-field">
       <span>{L('Measure width of', 'مبنای اندازه‌گیری عرض')}</span>
       <select className="select" data-grid-basis="" value={basis} aria-describedby={hint}
@@ -114,6 +119,9 @@ export function BreakpointEditor({ current, L, change, scope = 'grid', batch }: 
     <p id={hint} className="muted">{batch ? L(
       'Apply or reset only the style breakpoints of all selected blocks. Each keeps its styling and effects.',
       'اعمال و بازنشانی فقط نقطه‌های شکست استایل بلوک‌های انتخاب‌شده را تغییر می‌دهد. استایل و جلوه‌های هر بلوک حفظ می‌شوند.',
+    ) : scope === 'kit' ? L(
+      'Only layers set to follow the kit use these widths. Apply the widths, then save the kit.',
+      'این عرض‌ها فقط روی لایه‌هایی اعمال می‌شوند که از کیت پیروی می‌کنند. ابتدا عرض‌ها را اعمال و سپس کیت را ذخیره کنید.',
     ) : scope === 'style' ? L(
       'These widths control spacing, type, size, order and sticky settings on this layer. Visibility, grids and effects keep their own limits.',
       'این عرض‌ها برای فاصله، متن، اندازه، ترتیب و حالت چسبان همین لایه‌اند. نمایش لایه، شبکه و جلوه‌ها محدودهٔ جدا دارند.',

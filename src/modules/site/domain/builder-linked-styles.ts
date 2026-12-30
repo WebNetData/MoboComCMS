@@ -1,4 +1,5 @@
 import type { BuilderDoc } from './builder'
+import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
 import { SHARED_GROUPS as groups, LINKED_STYLE_ID, validateAdvancedStyle, type AdvancedStyle } from './builder-style'
 
 export const STYLE_LIMIT = 48
@@ -87,14 +88,22 @@ export function patchLinkedStyle(local: AdvancedStyle | undefined, source: Linke
   return validateAdvancedStyle({ ...next, styleOff: [...off] })
 }
 
-export function styleResolver(styles: LinkedStyle[]) {
+export function styleResolver(styles: LinkedStyle[], kitLimits?: ViewportLimits) {
+  const limits = viewportLimits(kitLimits)
   const byId = new Map([...STARTER_STYLES, ...styles].map(style => [style.id, style]))
+  const linked = (element: { adv?: AdvancedStyle }) => !!(element.adv?.linkedStyle || element.adv?.kitBreakpoints)
   function apply<T extends { adv?: AdvancedStyle }>(element: T) {
-    if (!element.adv?.linkedStyle) return element
-    return { ...element, adv: detachStyle(element.adv, byId.get(element.adv.linkedStyle)) }
+    if (!linked(element)) return element
+    const adv = element.adv?.linkedStyle ? detachStyle(element.adv, byId.get(element.adv.linkedStyle)) : element.adv
+    if (!adv?.kitBreakpoints) return { ...element, adv }
+    const resolved = { ...adv }
+    delete resolved.kitBreakpoints
+    if (limits) resolved.styleBreakpoints = limits
+    else delete resolved.styleBreakpoints
+    return { ...element, adv: Object.keys(resolved).length ? resolved : undefined }
   }
   return (doc: BuilderDoc): BuilderDoc => {
-    if (!doc.sections.some(s => s.adv?.linkedStyle || s.columns.some(c => c.adv?.linkedStyle || c.widgets.some(w => w.adv?.linkedStyle)))) return doc
+    if (!doc.sections.some(s => linked(s) || s.columns.some(c => linked(c) || c.widgets.some(linked)))) return doc
     return { ...doc, sections: doc.sections.map(section => ({
       ...apply(section), columns: section.columns.map(column => ({ ...apply(column), widgets: column.widgets.map(apply) })),
     })) }
