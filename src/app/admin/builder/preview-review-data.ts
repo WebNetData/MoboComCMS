@@ -1,4 +1,5 @@
 import type { BuilderDoc } from '@/modules/site/domain/builder'
+import type { DisplayAudience } from '@/modules/site/domain/builder-visibility'
 
 export type ReviewLimits = { elements: number; images: number }
 export const DEFAULT_REVIEW_LIMITS: ReviewLimits = { elements: 1000, images: 20 }
@@ -29,7 +30,7 @@ export function saveReviewLimits(pageId: string, limits: ReviewLimits | null) {
 
 type Block = { widgetId: string; position: number }
 type Finding = 'missingAlt' | 'brokenImage' | 'emptyHeading' | 'skippedHeading' | 'multipleTitles'
-type Snapshot = { pageId: string; sample: string; revision: string; version: string }
+type Snapshot = { pageId: string; sample: string; audience: DisplayAudience | ''; revision: string; version: string }
 export type PreviewReviewReport = ReviewLimits & {
   width: number
   overflow: number
@@ -46,8 +47,9 @@ function matchingDocument(frame: HTMLIFrameElement | null, expected: Snapshot) {
   const marker = doc.querySelector<HTMLElement>('span[hidden][data-preview-page]')?.dataset
   if (url.origin !== window.location.origin || url.pathname !== '/builder-preview/' + encodeURIComponent(expected.pageId)
     || (url.searchParams.get('sample') ?? '') !== expected.sample || url.searchParams.has('savedOnly')
+    || (url.searchParams.get('audience') ?? '') !== expected.audience
     || marker?.previewPage !== expected.pageId || marker.previewRevision !== expected.revision
-    || marker.previewVersion !== expected.version) return null
+    || marker.previewVersion !== expected.version || marker.previewAudience !== expected.audience) return null
   return doc
 }
 

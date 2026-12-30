@@ -44,6 +44,9 @@
 .builder-workspace :is(.bld-preview-wrap,.bld-preview-bar,.bld-zoom-row){background:var(--panel);color:var(--text);border-color:var(--line,var(--border))}
 .builder-workspace .bld-dirty{color:var(--text);font-weight:600}
 
+.bld-preview-audience { display: flex; align-items: center; gap: .5rem; min-inline-size: 0; max-inline-size: 100%; }
+.bld-preview-audience > .select { inline-size: auto; min-inline-size: 0; }
+
 /* ---------- AI code assistant (advanced code widget and page code) ---------- */
 .bld-ai-code { display: grid; gap: 10px; margin: 4px 0 8px; padding: 12px; border: 1px solid color-mix(in srgb, var(--primary) 32%, var(--border)); border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 9%, var(--card)), var(--card) 70%); }
 .bld-ai-code > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; font-size: 13px; color: var(--admin-accent-text, var(--primary)); list-style: none; }

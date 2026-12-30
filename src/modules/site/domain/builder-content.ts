@@ -33,7 +33,8 @@ const ITEM_FIELDS: Partial<Record<BuilderWidget['type'], string[]>> = {
 /** Authored words shown by the saved design. Never inspect URLs, scripts, CSS, form answers or feed configuration. */
 export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templates: ReadonlyMap<string, BuilderDoc> = new Map(), modules: Record<string, boolean> = {}, retired?: ReadonlySet<string>, entry?: BuilderValues): string {
   const now = Date.now()
-  const visible = (design: BuilderDoc) => visibleDesign(design, locale, modules, now, entry)
+  // Public descriptions always use the guest projection, including embedded templates.
+  const visible = (design: BuilderDoc) => visibleDesign(design, locale, modules, now, entry, 'guest')
   const resolveTab = tabResolver(templates, retired, doc)
   const lookup = (id: string) => {
     const child = templates.get(id)

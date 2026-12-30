@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Visitor conditions and preview — 2026-12-30
+
+The inspector adds guest, signed-in and active VIP presentation at all three
+layer levels. Public requests resolve the membership owner's viewer only for
+conditional designs or possible template dependencies. Public descriptions
+use the guest projection. After the existing page-specific preview guard,
+the chosen audience is scoped to that React server render, including embedded
+templates and surrounding designs. Native slots, authorizations, data queries
+and viewer entitlements retain their existing owners. No database changes.
+
+Local evidence on mobocom-app port 3000 used one temporary page whose only
+audience rules were in a linked template. Responses carried no-store. Alternating
+guest, signed-in and active VIP requests, a public sample parameter, a denied
+anonymous preview, concurrent authorized samples and a repeated invalid sample
+all produced the expected headings. A private widget change survived switching
+audiences and compared correctly against the saved guest view. The fixture was
+removed. No horizontal overflow at 1440, 820 or 390 px. Scoped axe found no
+violations. React Doctor 0.9.17 analyzed five files without skips, reporting
+13 complexity and existing effect warnings and zero errors. Used repository
+controls and tokens, with no external Figma frame. Interactive tests passed
+47/47, as did architecture, TypeScript and visual-studio on disposable PostgreSQL.
+Deployed caching and the full destination matrix remain unverified.
+
+To roll back presentation, clear the audience conditions in the inspector
+before reverting. Older readers ignore unfamiliar conditions. Display is
+never an access boundary.
+
 ## Three-way preview comparison — 2026-12-30
 
 Branch `feat/studio-three-way-compare-1748` adds a Three-way mode to the

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { WIDGET_TYPES, cloneSections, safeSrc, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
+import type { DisplayAudience } from '@/modules/site/domain/builder-visibility'
 import {
   addSection as addSectionOp, addWidget,
   insertSectionAt, insertSectionNear, insertSections, locateWidget, moveSection, moveSectionTo, moveWidget,
@@ -114,6 +115,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     return () => query.removeEventListener('change', collapse)
   }, [])
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
+  const [previewAudience, setPreviewAudience] = useState<DisplayAudience | ''>('')
   const [tabConflict, setTabConflict] = useState(false)
   const [sampleChoice, setSampleChoice] = useState<{ key: string; item?: DetailOption }>({ key: '' })
   const sample = sampleChoice.key
@@ -124,7 +126,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [pinCover, setPinCover] = useState<{ widgetId: string; sample: string; src: string } | null>(null)
   const templateKind = templateTypeOf(pageId)
   const baseFrame = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
-  const frameSrc = sample ? baseFrame + '&' + new URLSearchParams({ sample }) : baseFrame
+  const sampleFrame = sample ? baseFrame + '&' + new URLSearchParams({ sample }) : baseFrame
+  const frameSrc = previewAudience ? sampleFrame + '&' + new URLSearchParams({ audience: previewAudience }) : sampleFrame
   const [reduceMotion, setReduceMotion] = useState(false)
   useEffect(() => {
     try { setReduceMotion(sessionStorage.getItem('mobocom.builder.reduceMotion') === '1') } catch {}
@@ -574,7 +577,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const current = docRef.current
     if (!current || refreshPending.current || !revision || live.state !== 'ready'
       || busy || uploading || conflict || tabConflict || (dirty && !live.comparisonVersion)) return null
-    return reviewPreview(iframeRef.current, current, { pageId, sample, revision, version: dirty ? live.comparisonVersion : '' })
+    return reviewPreview(iframeRef.current, current, {
+      pageId, sample, audience: previewAudience, revision, version: dirty ? live.comparisonVersion : '',
+    })
   }
 
   function inspectReviewedWidget(widgetId: string) {
@@ -824,7 +829,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         <button type="button" className="btn btn-ghost" onClick={redo} disabled={!future.length} title="Ctrl+Shift+Z">{L('Redo', 'دوباره')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowTemplates(true)}>{L('Templates', 'قالب‌ها')}</button>
         <button type="button" className="btn btn-ghost" onClick={() => setShowKit(true)}>{L('Global kit', 'کیت سراسری')}</button>
-        {meta && pagePath && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? frameSrc : pagePath} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
+        {meta && pagePath && <Link className="btn btn-ghost" href={meta.status === 'DRAFT' ? sampleFrame : pagePath} target="_blank">{meta.status === 'DRAFT' ? L('Private preview ↗', 'پیش‌نمایش خصوصی ↗') : L('Open page ↗', 'نمایش صفحه ↗')}</Link>}
         {meta?.status && /^\d+$/.test(pageId) && <Link className="btn btn-ghost" href={`/admin/pages?edit=${pageId}`}>{L('Publication & page settings', 'انتشار و تنظیمات صفحه')}</Link>}
         <Link className="btn btn-ghost" href={`/admin/history?type=${encodeURIComponent(`builder:${pageId}`)}&id=1`} title={L('Every saved version of this design; an earlier one can be put back', 'هر نسخهٔ ذخیره‌شدهٔ این طرح؛ می‌توانید نسخهٔ قبلی را برگردانید')}>{L('History', 'تاریخچه')}</Link>
         {layer && sel && !bulk.active && <LayerTools {...layerTools}
@@ -847,7 +852,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         const template = chromeTemplates.find(item => item.type === key && item.id === value)
         return template ? L(template.nameEn || template.name, template.name) : value
       }}
-      savedPreview={tabConflict ? frameSrc : `${frameSrc}&savedOnly=1`}
+      savedPreview={tabConflict ? sampleFrame : `${sampleFrame}&savedOnly=1`}
       onMerge={merged => resolveConflict(false, merged)} onUseRemote={() => resolveConflict(true)} onKeepLocal={() => resolveConflict(false)} />}
     {message && <p role="status" className="builder-status">{message}</p>}
     {saveInterrupted && dirty && !conflict && !tabConflict && <p role="alert" className="builder-status" data-save-interrupted="">
@@ -905,8 +910,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         onClick={() => setDevice(entry)}
                       >{entry === 'desktop' ? L('Desktop', 'دسکتاپ') : entry === 'tablet' ? L('Tablet', 'تبلت') : L('Mobile', 'موبایل')}</button>)}
                     </div>
-                    <PreviewReview pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
-                    <PreviewComparison pageId={pageId} sample={sample} width={previewWidth} L={L}
+                    <label className="bld-preview-audience">
+                      <span>{L('View as', 'نمایش برای')}</span>
+                      <select className="select" data-preview-audience="" value={previewAudience}
+                        onChange={event => setPreviewAudience(event.currentTarget.value as DisplayAudience | '')}>
+                        <option value="">{L('Actual viewer', 'بازدیدکنندهٔ فعلی')}</option>
+                        <option value="guest">{L('Guest', 'مهمان')}</option>
+                        <option value="logged-in">{L('Signed-in user', 'کاربر واردشده')}</option>
+                        <option value="member">{L('VIP member', 'عضو ویژه')}</option>
+                      </select>
+                    </label>
+                    <PreviewReview key={previewAudience} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
+                    <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} width={previewWidth} L={L}
                       revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>

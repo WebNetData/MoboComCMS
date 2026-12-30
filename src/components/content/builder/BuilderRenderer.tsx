@@ -15,6 +15,7 @@ import SectionBarSlot from '@/components/site/SectionBarSlot'
 import { menuNeedsPages, menuSection } from '@/modules/site/domain/builder-menu'
 import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
+import { builderAudience } from '@/modules/site/server/builder-audience'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
@@ -758,7 +759,13 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const resolveStyles = styleResolver(settings.styles ?? [], settings.styleBreakpoints)
   const resolveQueries = queryResolver(settings.queries)
   const now = Date.now()
-  const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now, entryValues)))
+  // Shared caches contain raw designs only. Filter before collecting widget data,
+  // including linked templates and cards whose parent has no condition of its own.
+  const needsAudience = canonical.sections.some(section => section.display?.audience ||
+    section.columns.some(column => column.display?.audience ||
+      column.widgets.some(widget => widget.display?.audience || linkedTemplates(widget).length || loopCardIds(widget).length)))
+  const audience = needsAudience ? await builderAudience() : 'guest'
+  const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now, entryValues, audience)))
   // Resolve linked styles before choosing a slot. A hidden or missing slot must not swallow native results.
   const resolved = visible(canonical)
   if (preserveListing && resolved.mode !== 'builder') return slots?.['surface-content']
