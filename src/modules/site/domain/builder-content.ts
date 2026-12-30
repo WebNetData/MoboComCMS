@@ -52,6 +52,8 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
     for (const section of visible(current).sections) for (const column of section.columns) for (const widget of column.widgets) {
       if (++visited > 1000 || characters >= 2000) return
       const owner = builderWidgetModule(widget), props = widget.props
+      // Navigation may be shared across many pages. Keep it out of the page description.
+      if (widget.type === 'nav') continue
       if (owner && modules[owner] === false) continue
       if (widget.type === 'tabs') {
         for (const row of tabRows(props.items)) {

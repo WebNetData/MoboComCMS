@@ -70,7 +70,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Query and loop | Native and custom lists support localized catalog links with editable destinations, placement and appearance. Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by primary artist, track credit, album, actor, producer, director, format, developer studio, publisher or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
+| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
@@ -356,6 +356,32 @@ pages or a section mega menu.
 - The section option places the selected section's existing bar with its
   own grouping, search and availability rules. Configure its content
   in **مگامنو**. Disabled section menus stay hidden.
+
+## Design a menu panel
+
+1. Select the builder's **منوی سایت** and choose main navigation or footer
+   links. For one group, select that group first. Open **پنل‌های تصویری منو**
+   and pick one of the visible entries. You can also add a panel to a
+   link without children.
+2. Choose a saved visual design or a bundled pattern. Select a wide or
+   compact desktop panel. With a submenu, place the template above or
+   below its links. Existing navigation stays usable. The collapsed and
+   vertical lists open the same design inline. Prefer a short template
+   for narrow menus. Use Escape to return to the disclosure button.
+3. Assign up to ten entries per menu block. To remove an assignment
+   choose **فقط پیوندهای اصلی**. Switching the menu source or root group
+   clears that block's assignments. Undo restores them. Main and footer
+   menu settings outside the document are unaffected.
+
+The builder matches unique menu identifiers, or a unique current link
+address when an identifier is absent. Reassign an older link if its
+address changes. Appended pages and extension-only entries do not receive
+panels. Native section bars retain their own content. An unavailable
+template or hidden branch does not replace existing links. Panels follow
+the visual template depth and aggregate rendering limits. They cannot
+embed another menu, a protected slot, custom component or advanced code.
+The public page description excludes navigation. Same-site paste checks
+the current referenced templates again.
 
 ## Name and find a layer
 

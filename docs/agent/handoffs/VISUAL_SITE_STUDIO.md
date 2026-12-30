@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Visual content in menu panels — 2026-12-30
+
+- Attach up to ten individual visual templates to main or footer entries
+  in one builder menu. Choose compact or wide desktop display, before
+  or after the original sublinks. Collapsed and vertical menus use the
+  same design inline. Shared navigation records remain unchanged.
+- Limit eligibility to visible unique targets and the existing visual
+  template graph. Recheck links on save, draft, transfer, publication
+  checklist and rendering. Exclude navigation from page summaries.
+  A stale or missing panel preserves the normal navigation. Changing
+  source or root clears the panel assignments with editor undo.
+- Local candidate 6d8d6349e72aa817f88944bc11a8110e4554e990c225d185779fc137e1b2ff18.
+  Connected visual-studio PostgreSQL checked a valid menu copy and
+  paste, then rejected changed dependencies with indirect advanced
+  code, another menu or an owner slot on paste, save and draft writes.
+  Four focused builder checks and three header checks passed. Updated
+  one stale source assertion to follow the existing article tagList
+  variable without altering the breadcrumb contract. Architecture and
+  TypeScript passed. React Doctor checked five TSX files, no omissions
+  or errors, ten warnings on complexity, keys, labels and effect usage.
+  Source comparison on mobocom-app:3000 differed only at tsconfig.json
+  across 6460 paths.
+- Authenticated Chromium on a disposable draft exercised two menu
+  assignments, save, loaded preview, wide and compact panels, link
+  retention and focus return. Checked both content orders on desktop
+  and inline mobile at 390 px with no horizontal spill. Scoped axe checks
+  found no violations in the controls, panel or mobile menu. Evidence
+  in var/studio-menu-panel.json and var/studio-menu-panel-*.png. Cleaned
+  the fixtures. Physical touch, other browsers and locales remain open.
+- No migration or public defaults changed. Revert this commit to remove
+  panel assignments from rendering. Keep exports before editing designs
+  on older builds, which can discard these assignments on save.
+
 ## Live menus in the page editor — 2026-12-30
 
 - New nav blocks follow the shared site menu. Existing saved blocks

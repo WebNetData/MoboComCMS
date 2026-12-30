@@ -4,7 +4,7 @@ import type { VisualMask } from './builder-mask'
 import { artworkFields, hasImageSequence, photoOptions, type MaskPattern } from './builder-artwork'
 import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
-import { menuFields } from './builder-menu'
+import { menuFields, menuPanels } from './builder-menu'
 import { MEDIA_RELATIONS, mediaRelationsFor } from '@/modules/media/domain/builder-relations'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
@@ -388,6 +388,11 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
       }
     }
     else { props[key] = string(raw, rule.max || 600) }
+  }
+  if (type === 'nav') {
+    const panels = menuPanels(props)
+    if (panels.length) props.menuPanels = JSON.stringify(panels)
+    else delete props.menuPanels
   }
   if (type === 'posts') {
     props.authors = authorSelection(source.authors)

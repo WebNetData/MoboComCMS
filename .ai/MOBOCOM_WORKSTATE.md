@@ -1,14 +1,47 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-site-menus-1748.
-Active cc94d437448f8ced2c74f3fee021582e764a6eeb425172f5adf2dc40e0dacfe0.
-Pending none. See var/studio-menu.json.
-Next support visual content in a menu panel through the existing template
-resolver and NavigationBranch panelContent. Retain the public menu fallback,
-depth, permissions and module limits, with keyboard focus return.
-Start with `rg -n "panelContent|resolveTab|templateId" src/components/site/NavigationBranch.tsx src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-embeds.ts`.
-Expected var/studio-menu-panel.json. Fallback verify cycle and permission
-checks before browser work. Check the current menu PR before pushing.
+Active 6d8d6349e72aa817f88944bc11a8110e4554e990c225d185779fc137e1b2ff18.
+Pending none. See var/studio-menu-panel.json.
+Next implement opt-in shared responsive style breakpoints in the design
+kit. Preserve local limits and existing designs. Start with
+`rg -n "styleBreakpoints|validateKit|styleResolver" src/modules/site/domain src/app/admin/builder src/components/content/builder`.
+Expected var/studio-kit-widths.json on mobocom-app:3000. Fallback test
+inheritance and detach semantics without changing the live design kit.
+Check PR #724 before pushing.
+
+## Visual content in menu panels — 2026-12-30
+
+- Attach up to ten individual visual templates to main or footer entries
+  in one builder menu. Choose compact or wide desktop display, before
+  or after the original sublinks. Collapsed and vertical menus use the
+  same design inline. Shared navigation records remain unchanged.
+- Limit eligibility to visible unique targets and the existing visual
+  template graph. Recheck links on save, draft, transfer, publication
+  checklist and rendering. Exclude navigation from page summaries.
+  A stale or missing panel preserves the normal navigation. Changing
+  source or root clears the panel assignments with editor undo.
+- Local candidate 6d8d6349e72aa817f88944bc11a8110e4554e990c225d185779fc137e1b2ff18.
+  Connected visual-studio PostgreSQL checked a valid menu copy and
+  paste, then rejected changed dependencies with indirect advanced
+  code, another menu or an owner slot on paste, save and draft writes.
+  Four focused builder checks and three header checks passed. Updated
+  one stale source assertion to follow the existing article tagList
+  variable without altering the breadcrumb contract. Architecture and
+  TypeScript passed. React Doctor checked five TSX files, no omissions
+  or errors, ten warnings on complexity, keys, labels and effect usage.
+  Source comparison on mobocom-app:3000 differed only at tsconfig.json
+  across 6460 paths.
+- Authenticated Chromium on a disposable draft exercised two menu
+  assignments, save, loaded preview, wide and compact panels, link
+  retention and focus return. Checked both content orders on desktop
+  and inline mobile at 390 px with no horizontal spill. Scoped axe checks
+  found no violations in the controls, panel or mobile menu. Evidence
+  in var/studio-menu-panel.json and var/studio-menu-panel-*.png. Cleaned
+  the fixtures. Physical touch, other browsers and locales remain open.
+- No migration or public defaults changed. Revert this commit to remove
+  panel assignments from rendering. Keep exports before editing designs
+  on older builds, which can discard these assignments on save.
 
 ## Live menus in the page editor — 2026-12-30
 

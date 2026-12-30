@@ -316,10 +316,16 @@ export function sanitizeBuilderDoc(doc: BuilderDoc): BuilderDoc {
 
 async function assertTabTemplates(doc: BuilderDoc, tx?: Prisma.TransactionClient) {
   const ids = tabReferences(doc)
-  if (!ids.length) return
+  const panels = tabReferences(doc, 'nav')
+  if (!ids.length && !panels.length) return
   const saved = await readTemplatesRow(tx)
   const templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(entry => [entry.id, entry.doc]))
-  const resolveTab = tabResolver(templates, retiredTemplates(saved))
+  const retired = retiredTemplates(saved)
+  const resolveTab = tabResolver(templates, retired)
+  const resolvePanel = panels.length ? tabResolver(templates, retired, doc) : resolveTab
+  if (panels.some(id => templates.has(id) && !resolvePanel(id, 0, true))) {
+    throw new RevisionError('قالب منو باید محتوایی، بدون منوی تودرتو و در محدودهٔ مجاز حجم طرح باشد.', 422)
+  }
   // A deleted target can keep its authored fallback. Never allow a known unsafe target.
   if (ids.some(id => templates.has(id) && !resolveTab(id, 0))) {
     throw new RevisionError('قالب انتخاب‌شده برای نمایش داخل تب مناسب نیست. یک قالب محتوایی دیگر انتخاب کنید.', 422)

@@ -53,3 +53,6 @@
 }
 .toggle[aria-expanded="false"] + .links { display: var(--closed, flex) }
 .toggle[aria-expanded="true"] + .links { inline-size: var(--width, auto); flex-direction: var(--direction, row); align-items: flex-start }
+.links > [data-navigation-branch] { max-inline-size: 100%; min-inline-size: 0 }
+.links > [data-navigation-branch][data-open] { inline-size: var(--width, auto) }
+.menu[data-layout="column"] .links > [data-navigation-branch] { inline-size: 100% }

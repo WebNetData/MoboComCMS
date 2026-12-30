@@ -1079,6 +1079,39 @@ test('slide controls preserve overrides, constrain settings and stop on a full f
   }
 })
 
+test('menu panel references are unique, visual, bounded and separate from page descriptions', () => {
+  const { linkedTemplates, tabReferences, tabResolver } = load('src/modules/site/domain/builder-embeds')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const { menuPanels, panelTargets } = load('src/modules/site/domain/builder-menu')
+  const wrap = widgets => validateBuilderDoc(doc([sec([col(widgets)])]))
+  const row = { target: 'id:latest', templateId: 'news', width: 'dropdown', after: true }
+  const nav = rows => w('nav', { menuPanels: JSON.stringify(rows) })
+  const design = wrap([nav([row, { ...row, target: 'href:/p/abc', templateId: 'invalid/id' }])])
+  const widget = design.sections[0].columns[0].widgets[0]
+  assert.deepEqual(menuPanels(widget.props), [row])
+  assert.deepEqual(linkedTemplates(widget), ['news'])
+  assert.deepEqual(tabReferences(design, 'nav'), ['news'])
+  assert.deepEqual(linkedTemplates(nav([row, row])), [])
+  assert.deepEqual(menuPanels({ ...widget.props, menuSource: 'section' }), [])
+  assert.deepEqual(panelTargets([{ href: '/a' }, { href: '/a' }, { href: '/b' }]), [{ href: '/b' }])
+  const news = wrap([w('heading', { text: 'Not article text' }), w('button', { href: '/latest' })])
+  const registry = new Map([['news', news], ['inner', wrap([w('nav', {})])],
+    ['outer', wrap([w('template', { templateId: 'inner' })])], ['cycle', design]])
+  const resolve = tabResolver(registry, new Set(), design)
+  assert.equal(resolve('news', 0, true), news)
+  assert.ok(resolve('outer', 0))
+  assert.equal(resolve('outer', 0, true), undefined)
+  assert.equal(resolve('cycle', 0, true), undefined)
+  assert.equal(builderContentText(design, 'fa', registry), '')
+  assert.match(builderPublicationHtml(design, {}, registry), /latest/)
+  assert.equal(builderPublicationHtml(design, {}, registry, new Set(['news'])), '')
+  const rows = Array.from({ length: 10 }, (_, i) => ({ ...row, target: 'id:branch-' + i }))
+  const heavy = doc(Array.from({ length: 10 }, () => sec([col(Array.from({ length: 10 }, () => w('heading', { text: 'Row' })))])))
+  registry.set('news', heavy)
+  assert.equal(tabResolver(registry, new Set(), wrap([nav(rows)]))('news', 0, true), undefined)
+  assert.deepEqual(linkedTemplates(nav([...rows, { ...row, target: 'id:eleven' }])), [])
+})
+
 test('tab resolver rejects indirect code, slots, cycles, retired and oversized graphs, and allows repeated siblings', () => {
   const {tabResolver}=load('src/modules/site/domain/builder-embeds')
   const wrap=widgets=>validateBuilderDoc(doc([sec([col(widgets)])]))

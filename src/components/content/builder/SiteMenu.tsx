@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ReactNode } from 'react'
 import Link from '@/components/AppLink'
 import { useSite } from '@/components/site/SiteProvider'
 import NavigationBranch from '@/components/site/NavigationBranch'
@@ -8,21 +8,23 @@ import NavigationIcon from '@/components/site/NavigationIcon'
 import { useMenuLocale } from '@/i18n/TranslationDocument'
 import { useExtensions } from '@/extensions/client/ExtensionProvider'
 import { usePathname } from '@/platform/routing/navigation'
-import { menuLinks, menuSelection } from '@/modules/site/domain/builder-menu'
+import { menuKey, menuLinks, menuSelection, panelTargets, type MenuPanel } from '@/modules/site/domain/builder-menu'
 import { keyedItems } from '@/shared/keyed-items'
 import styles from './SiteMenu.module.css'
 
 type Props = {
   props: Record<string, string>
+  panels: Array<Pick<MenuPanel, 'target' | 'width' | 'after'> & { content: ReactNode }>
   pages: { href: string; label: string }[]
   locale: string
   preview?: boolean
 }
 
-export default function SiteMenu({ props, pages, locale, preview }: Props) {
+export default function SiteMenu({ props, panels, pages, locale, preview }: Props) {
   const site = useSite()
   const links = menuLinks(site, props.menuSource, useExtensions(), useMenuLocale(locale))
   const items = menuSelection(links, props.menuRoot, pages)
+  const targets = new Set(panels.length ? panelTargets(items).map(menuKey) : [])
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -48,11 +50,17 @@ export default function SiteMenu({ props, pages, locale, preview }: Props) {
         </svg>
       </button>
       <div id={id} className={styles.links}>
-        {keyedItems(items, link => link.id || link.href).map(({ value: item, key }) => <NavigationBranch key={key} link={item}
-          inline={props.menuLayout === 'column' || open} onNavigate={() => setOpen(false)}>
-          <Link className={styles.link} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}
-            onClick={() => setOpen(false)}><NavigationIcon name={item.icon} /><bdi>{item.label}</bdi></Link>
-        </NavigationBranch>)}
+        {keyedItems(items, menuKey).map(({ value: item, key }) => {
+          const target = menuKey(item)
+          const panel = targets.has(target) ? panels.find(entry => entry.target === target) : undefined
+          const link = panel ? { ...item, menuDisplay: panel.width } : item
+          const standalone = item.href === '#' && !!(panel || item.children?.length)
+          return <NavigationBranch key={key} link={link} supplement={panel?.content} supplementAfter={panel?.after}
+            inline={props.menuLayout === 'column' || open} onNavigate={() => setOpen(false)}>
+            {standalone ? null : <Link className={styles.link} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}
+              onClick={() => setOpen(false)}><NavigationIcon name={item.icon} /><bdi>{item.label}</bdi></Link>}
+          </NavigationBranch>
+        })}
       </div>
     </nav>
   </div>
