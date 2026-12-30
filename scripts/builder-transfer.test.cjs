@@ -99,9 +99,25 @@ test('design files preserve all five selection shapes and reject site references
     assert.ok(inserted.doc)
     assert.notEqual(inserted.doc.sections.at(-1).id, section.id)
   }
-  for (const type of ['html', 'component', 'template', 'posts', 'products', 'form', 'panel', 'content-switch', ...SLOT_WIDGET_TYPES]) {
+  for (const type of ['html', 'template', 'posts', 'products', 'form', 'panel', 'content-switch', ...SLOT_WIDGET_TYPES]) {
     column.widgets = [createWidget(type)]
     assert.equal(portableDesign({ kind: 'design', fragment: doc }), false, type)
+  }
+  column.widgets = [createWidget('component')]
+  assert.equal(portableDesign({ kind: 'design', fragment: doc }), false)
+  const packageComponent = createWidget('component')
+  packageComponent.props.componentId = 'cc-pabcdefg'
+  column.widgets = [packageComponent]
+  assert.equal(portableDesign({ kind: 'design', fragment: doc }), false)
+  const dependency = { id: 'cc-pabcdefg', package: 'demo-theme' }
+  column.widgets.push({ ...createWidget('component'), props: { ...packageComponent.props } })
+  const accepts = components => portableDesign({ kind: 'design', fragment: doc, components })
+  assert.equal(accepts([dependency]), true)
+  const packageFragment = transferFragment(doc, { kind: 'design', id: '' })
+  assert.equal(pasteTransfer(fixture().doc, null, packageFragment, 'design', 'home').doc.sections[1].columns[0].widgets[0].type, 'component')
+  for (const invalid of [[null], {}, [dependency, dependency], [{ ...dependency, id: 'cc-u1234567' }],
+    [{ ...dependency, package: 'demo.theme' }], [{ ...dependency, package: 'a'.repeat(51) }]]) {
+    assert.equal(accepts(invalid), false)
   }
   const tabs = createWidget('tabs')
   column.widgets = [tabs]

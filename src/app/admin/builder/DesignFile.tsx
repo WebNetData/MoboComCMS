@@ -2,12 +2,11 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
-import { MAX_DESIGN_BYTES } from '@/modules/site/domain/builder-design-file'
+import { MAX_DESIGN_BYTES, type DesignFragment as Design } from '@/modules/site/domain/builder-design-file'
 import type { TransferKind, TransferSelection } from '@/modules/site/domain/builder-transfer'
 import './design-file.css'
 
 type L = (en: string, fa: string) => string
-type Design = { fragment: BuilderDoc; kind: TransferKind }
 type Props = {
   enabled: boolean
   canExport: boolean
@@ -73,6 +72,15 @@ function DesignReview({ design, L }: { design: Design; L: L }) {
         <bdi>{formatNumber(count, L)}</bdi>
       </li>)}
     </ul>}
+    {design.components && <div data-design-file-packages="">
+      <strong>{L('Connected packages', 'بسته‌های متصل')}</strong>
+      <ul className="bld-design-file-types" role="list">
+        {[...new Set(design.components.map(item => item.package))].map(id =>
+          <li key={id}><bdi dir="ltr">{id}</bdi></li>)}
+      </ul>
+      <p className="muted">{L('These blocks use the installed packages and their defaults.',
+        'این بلوک‌ها از نسخه و مقادیر پیش‌فرض بسته‌های نصب‌شده در این سایت استفاده می‌کنند.')}</p>
+    </div>}
     <p className="muted">{L(
       'Links and images may still use addresses from the source site. Colours from the global kit use this site’s palette.',
       'پیوندها و تصاویر ممکن است همچنان از نشانی‌های سایت مبدأ استفاده کنند. رنگ‌های کیت سراسری از پالت همین سایت می‌آیند.',

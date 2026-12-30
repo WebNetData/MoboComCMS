@@ -226,6 +226,17 @@ async function main(){try{
  assert.ok(publishedFixture.components.some(item => item.id === custom.id));
  assert.equal((await libraryOwner.componentRegistry('en')).components.get(custom.id)?.package, firstComponent.id);
  assert.ok((await getPackageList()).some(item => item.id === custom.id));
+ const { exportDesign, inspectDesign } = load('src/modules/site/server/http/admin/page-builder/design-file.ts');
+ const portable = await exportDesign(orphanDoc, 'design');
+ assert.deepEqual(portable.components, [{ id: custom.id, package: firstComponent.id }]);
+ const readPortable = (file = portable) => inspectDesign(JSON.stringify(file));
+ assert.deepEqual((await readPortable()).fragment.sections, portable.sections);
+ const wrongOwner = { id: custom.id, package: secondComponent.id };
+ assert.deepEqual(await readPortable({ ...portable, components: [wrongOwner] }), { incompatible: [secondComponent.id] });
+ assert.equal(await readPortable({ ...portable, components: [{ ...wrongOwner, script: 'ignored' }] }), null);
+ const unknownField = structuredClone(portable);
+ unknownField.sections[0].columns[0].widgets[0].props.values = '{"retired":"lost"}';
+ assert.deepEqual(await readPortable(unknownField), { incompatible: [firstComponent.id] });
  const repairable = { id: 'cc-ufixture1', name: 'Independent fixture', html: '<p>Independent</p>' };
  const oldLibrary = JSON.stringify({ components: [...originalComponents, repairable, custom] });
  await prisma.setting.upsert({ where: { key: componentsKey }, create: { key: componentsKey, value: oldLibrary }, update: { value: oldLibrary } });
@@ -233,6 +244,8 @@ async function main(){try{
  assert.equal(registry.conflicts.has(custom.id), true);
  assert.equal(registry.components.has(custom.id), false);
  assert.equal(registry.components.has(repairable.id), true);
+ assert.deepEqual(await readPortable(), { incompatible: [firstComponent.id] });
+ assert.equal(await exportDesign(orphanDoc, 'design'), null);
  assert.ok(!(await getPackageList()).some(item => item.id === custom.id));
  assert.equal((await prisma.setting.findUniqueOrThrow({ where: { key: componentsKey } })).value, oldLibrary);
  assert.ok((await libraryOwner.getComponentLibrary()).components.some(item => item.id === custom.id), 'the owner still sees the definition to repair');
@@ -255,6 +268,7 @@ async function main(){try{
  await prisma.setting.update({ where: { key: indexKey }, data: { value: JSON.stringify({ ...componentIndex, rev: componentIndex.rev + 2 }) } });
  assert.equal((await libraryOwner.componentRegistry('en')).components.get(custom.id)?.package, firstComponent.id);
  await owner.setPackageEnabled(firstComponent.id, false);
+ assert.deepEqual(await readPortable(), { incompatible: [firstComponent.id] });
  const firstStored = await prisma.setting.findUniqueOrThrow({ where: { key: firstKey } });
  const legacy = JSON.parse(firstStored.value);
  legacy.manifest.components[0].fields = duplicateFields.components[0].fields;

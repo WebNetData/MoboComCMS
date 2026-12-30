@@ -1,5 +1,22 @@
 # Package-provided builder components — 2026-11-09
 
+## Design File asset mapping — 2026-12-30
+
+Portable Design Files now carry an optional `components` array for declarative
+package blocks. Each entry contains the stable component id and the package id.
+Export derives the mapping from the active registry and rejects local, scripted,
+removed or invalid-field component instances. Import validates the file as an
+exact round-trip, resolves the destination registry again, and returns a 422
+with the missing or mismatched package ids before touching a draft. The stable
+component ids remain in the document, so insertion does not duplicate package
+definitions or silently substitute site-local components.
+
+The authenticated browser proof uses a synthetic import response to exercise the
+review and insertion UI on `mobocom-app:3000`. Package install, collision,
+export/import and disabled-package behavior use the connected PostgreSQL
+`package-command` scenario. A real package picker flow remains an external
+follow-up because the local environment has no active declarative package.
+
 Branch `feat/package-components-2026-11-09`, stacked on PR398 (component library). Slice 4b of the MoboCom
 "Elementor Pro" request: extensions add components declaratively, no server code. Owner merges/deploys.
 

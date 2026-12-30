@@ -1,5 +1,29 @@
 ## Visual studio continuation — 2026-12-30
 
+Work in `.mobocom/perf-platform-1748`, branch `feat/studio-component-assets-1748`.
+Candidate slice adds declarative package dependency descriptors to portable Design
+Files. Export maps every package component to its stable `cc-p...` id and package
+id. Import re-resolves the installed active registry and returns a distinct 422
+with package ids when a package, version owner or field value is unavailable.
+Local components, scripted components and unknown overrides remain rejected.
+- Unit checks passed with 5 transfer cases.
+- Connected `package-command` PostgreSQL checks passed after package install,
+  export, import, package collision and package disable scenarios.
+- `tsc --noEmit` passed in the executable `mobocom-app` source copy.
+- Source and architecture checks passed.
+- Authenticated Chromium on `mobocom-app:3000` passed the existing Design File
+  flow with 1440/390 scoped axe and overflow checks. A synthetic import response
+  containing a package descriptor also displayed the connected-package review
+  and inserted the package block in the draft. Receipt is
+  `var/studio-portable-browser.json` and the run log is
+  `var/studio-portable-live.log`.
+- React Doctor remains unavailable because the pinned package is not installed
+  in the container. This is an evidence gap, not a pass.
+
+Next action is focused diff review, commit, push and PR to `main`. Owner merges.
+
+## Previous breakpoint continuation — 2026-12-30
+
 Work in .mobocom/perf-platform-1748, feat/studio-kit-breakpoints-1748.
 Active candidate 33ba9b22 is on feat/studio-kit-breakpoints-1748.
 PR #725 is open against main. The owner review and merge are the next action.

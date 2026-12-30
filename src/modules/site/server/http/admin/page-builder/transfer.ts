@@ -83,7 +83,8 @@ export async function POST(req: NextRequest) {
   if (typeof pageId !== 'string' || !BUILDER_PAGE_ID.test(pageId)) return err('invalid', 400)
   if (body.action === 'import') {
     if (!await editor(req, pageId)) return err('forbidden', 403)
-    const design = inspectDesign(body.file)
+    const design = await inspectDesign(body.file)
+    if (design && 'incompatible' in design) return err('incompatible-components', 422, { packages: design.incompatible })
     return design ? respond(design) : err('invalid', 422)
   }
   if (!copy && body.action !== 'paste') return err('invalid', 400)
