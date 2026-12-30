@@ -1,15 +1,26 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — portable named queries
+### Next criterion — published destination coverage
 
-In .mobocom/perf-platform-1748 start from feat/studio-portable-styles-1748.
-Review src/modules/site/domain/builder-queries.ts and builder-design-file.ts.
-Keep feeds with local IDs out of files. Require an explicit same-type
-destination for every named query before insertion. Check the active module,
-permissions, and stale choices without changing the shared query library.
-Run node --test scripts/builder-transfer.test.cjs for a TAP receipt. No
-pending candidate. Independent fallback is the per-destination coverage
-matrix under docs/specs/visual-site-studio.
+Start from feat/studio-query-transfer-1748 in .mobocom/perf-platform-1748.
+Run rg -n "destination|sample" var/studio-destinations-browser.cjs and
+inspect the available Studio route receipts under var. Match published
+page visits and assertions to each canonical destination in the registry.
+Keep previews, controls, native fallbacks and published overrides distinct.
+Record coverage in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+No pending candidate. Independent work is safe media reference mapping in
+the existing design file boundary.
+
+### Named query transfer — local evidence
+
+Candidate 980b3c77528a303220cc975fb7c71dfaff41c6cb19fc5ff0552af50a7f4b2a6f
+matched mobocom-app at /app. Initial backup /tmp/queryfile1748-2mr1Fb.
+See var/studio-queryfile-synced.json and var/studio-queryfile-browser.json.
+Seven transfer cases, architecture, container tsc, visual-studio PostgreSQL
+and authenticated localhost:3000 passed. Actual Journal review found no
+matching query. The mixed browser scenario used synthetic library responses
+and a real draft. Scoped axe and overflow clear at 390 and 1440 px.
+See docs/agent/handoffs/VISUAL_SITE_STUDIO.md for boundaries and rollback.
 
 ### Portable linked styles — local evidence
 

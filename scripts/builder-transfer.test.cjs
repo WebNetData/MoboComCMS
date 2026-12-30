@@ -31,6 +31,7 @@ test('design files remap visual groups across kits only by explicit current choi
     { id:source, name:'Feature', version:2, parentId:parent, values:{fontSize:38} },
   ]) }
   const read = require('./connected-source-loader.cjs')({
+    '@/extensions/server/modules': {}, '@/modules/catalog/server/storefront': {}, '@/modules/site/server/maintenance': {},
     '@/modules/site/server/builder-kit': { getBuilderKit: async fresh => { assert.equal(fresh,true); return kit } },
     '@/modules/site/server/builder': { sanitizeBuilderDoc: x => x, builderRevision: value => require('node:crypto').createHash('sha256').update(value).digest('hex') },
     '@/modules/site/server/components': {},
@@ -99,6 +100,89 @@ test('design files remap visual groups across kits only by explicit current choi
   assert.equal(flat.version,1)
   assert.equal(await inspect([map],flat),null)
   assert.deepEqual((await inspect(undefined,flat)).fragment,review.fragment)
+})
+
+test('named feeds travel as empty slots with strict explicit destination choices and no source selectors', async () => {
+  const { readFeedQuery } = load('src/modules/site/domain/builder')
+  const { linkQuery } = load('src/modules/site/domain/builder-queries')
+  const query = (type, hex, entries) => ({
+    type, id:'fq_'+hex.repeat(24), name:'Featured', version:1,
+    values:readFeedQuery(type,{entries,category:'local-'+hex,authors:'235689',paging:'server',limit:'6'},true),
+  })
+  const news=query('posts','a','98973'), shop=query('products','b','98972')
+  let kit={queries:[news,shop]}, store=true, journal=true
+  const closed=new Set()
+  const read=require('./connected-source-loader.cjs')({
+    '@/extensions/server/modules':{isModuleEnabled:async id=>journal && id==='journal'},
+    '@/modules/catalog/server/storefront':{isStoreEnabled:async()=>store},
+    '@/modules/site/server/maintenance':{closedSectionPlugins:async()=>closed},
+    '@/modules/site/server/builder-kit':{getBuilderKit:async fresh=>{assert.equal(fresh,true);return kit}},
+    '@/modules/site/server/builder':{sanitizeBuilderDoc:x=>x,builderRevision:v=>require('node:crypto').createHash('sha256').update(v).digest('hex')},
+    '@/modules/site/server/components':{},
+  })
+  const {exportDesign,inspectDesign}=read('src/modules/site/server/http/admin/page-builder/design-file')
+  const {doc,column}=fixture()
+  column.widgets=[news,shop,news].map(q=>{
+    const widget=createWidget(q.type)
+    widget.props={...linkQuery(widget,q),cardGap:'24'}
+    return widget
+  })
+  column.adv={linkedStyle:'preset_card'}
+  const original=structuredClone(doc)
+  const file=await exportDesign(doc,'design')
+  assert.equal(file.version,3)
+  assert.deepEqual(doc,original)
+  assert.doesNotMatch(JSON.stringify(file),/fq_[a-f0-9]{24}|local-[ab]|9897[23]|235689/)
+  assert.equal(file.queries.length,2)
+  assert.equal(file.sections[0].columns[0].widgets[0].props.entries,'@missing')
+  const inspect=(queries,styles,input=file)=>inspectDesign(JSON.stringify(input),styles,queries)
+  const dest=query('posts','c','36,42'), product=query('products','d','71')
+  kit={queries:[dest,product,{...news,archived:true}]}
+  const review=await inspect()
+  assert.deepEqual(review.querySources.map(q=>q.count),[2,1])
+  assert.equal(review.queryTargets.length,2)
+  assert.equal(review.queryTargets[0].values,undefined)
+  const [a,b]=review.queryTargets.map(({id,revision},source)=>({source,target:id,revision}))
+  const panel=review.styleTargets.find(s=>s.id==='preset_panel')
+  const style=[{source:0,target:panel.id,revision:panel.revision}]
+  for (const bad of [[],[a],[a,a],[a,{...b,source:2}],[a,{...b,extra:true}]]) assert.equal(await inspect(bad),null)
+  assert.equal(await inspect(undefined,style),null)
+  assert.equal((await inspect([a,{...a,source:1}])).changedQueries,true)
+  assert.equal((await inspect([a,b],[{...style[0],revision:'old'}])).changedStyles,true)
+  const mapped=await inspect([b,a],style)
+  assert.equal(mapped.querySources,undefined)
+  const output=validateBuilderDoc(mapped.fragment).sections[0].columns[0]
+  assert.equal(output.adv.linkedStyle,panel.id)
+  assert.deepEqual(output.widgets.map(w=>[w.props.queryId,w.props.entries,w.props.cardGap]),
+    [[dest.id,'36,42','24'],[product.id,'71','24'],[dest.id,'36,42','24']])
+  for(const corrupt of [
+    f=>f.queries[0].widgets.pop(), f=>f.queries[1].widgets.push(f.queries[0].widgets[0]),
+    f=>f.queries[1].type='posts', f=>f.queries[1].sourceId=shop.id, f=>delete f.queries,
+    f=>f.sections[0].columns[0].widgets[0].props.entries='',
+    f=>f.sections[0].columns[0].widgets[1].props.alternateCardId='foreign',
+    f=>f.sections[0].columns[0].widgets[0].props.queryId=news.id,
+  ]) {
+    const forged=structuredClone(file)
+    corrupt(forged)
+    assert.equal(await inspect(undefined,undefined,forged),null)
+  }
+  store=false
+  assert.equal((await inspect([a,b])).unavailableQueries,true)
+  store=true
+  closed.add('journal')
+  assert.equal((await inspect()).unavailableQueries,true)
+  closed.clear()
+  dest.values.entries='32'
+  assert.equal((await inspect([a,b])).changedQueries,true)
+  kit={queries:[news,shop]}
+  journal=false
+  assert.equal(await exportDesign(doc,'design'),null)
+  journal=true
+  for(const props of [{queryOverrides:'limit'},{cardId:'foreign'},{queryId:shop.id},{queryId:''}]) {
+    const altered=structuredClone(doc)
+    Object.assign(altered.sections[0].columns[0].widgets[0].props,props)
+    assert.equal(await exportDesign(altered,'design'),null)
+  }
 })
 
 test('copying an entire design inserts independent nested sections, preserving the destination chrome and unique anchors', () => {

@@ -14,14 +14,14 @@ type Props = {
   group?: TransferSelection
   L: L
   exportFile: (selection: TransferSelection) => Promise<void>
-  readFile: (text: string, styleMappings?: DesignStyleMapping[]) => Promise<Design>
+  readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[]) => Promise<Design>
   insert: (file: Design, append: boolean, rechecked?: boolean) => boolean
 }
 
 type Upload =
   | { state: 'empty' }
   | { state: 'reading'; filename: string }
-  | { state: 'ready'; filename: string; raw: string; design: Design; mappings: DesignStyleMapping[] }
+  | { state: 'ready'; filename: string; raw: string; design: Design; styleMappings: DesignStyleMapping[]; queryMappings: DesignStyleMapping[] }
   | { state: 'error'; message: string }
 
 const all: TransferSelection = { kind: 'design', id: '' }
@@ -88,11 +88,11 @@ function DesignReview({ design, L }: { design: Design; L: L }) {
   </div>
 }
 
-function styleNames(styles: readonly { name: string }[], L: L) {
+function mappingNames(items: readonly { name: string }[], L: L) {
   const totals = new Map<string, number>()
   const seen = new Map<string, number>()
-  for (const { name } of styles) totals.set(name, (totals.get(name) ?? 0) + 1)
-  return styles.map(({ name }) => {
+  for (const { name } of items) totals.set(name, (totals.get(name) ?? 0) + 1)
+  return items.map(({ name }) => {
     if (totals.get(name) === 1) return name
     const occurrence = (seen.get(name) ?? 0) + 1
     seen.set(name, occurrence)
@@ -100,17 +100,57 @@ function styleNames(styles: readonly { name: string }[], L: L) {
   })
 }
 
-function StyleMappingFields({ design, mappings, disabled, onChange, L }: {
+type MappingProps = {
   design: Design; mappings: DesignStyleMapping[]; disabled: boolean
   onChange: (source: number, target: string) => void; L: L
-}) {
+}
+
+function orderedTargets<T extends { name: string; id: string }>(items: T[], L: L) {
+  return [...items].sort((a, b) => a.name.localeCompare(b.name, L('en-US', 'fa-IR')) || a.id.localeCompare(b.id))
+}
+
+function QueryMappingFields({ design, mappings, disabled, onChange, L }: MappingProps) {
+  const hint = useId()
+  const sources = design.querySources ?? []
+  if (!sources.length) return null
+  const sourceNames = mappingNames(sources, L)
+  const targets = orderedTargets(design.queryTargets ?? [], L)
+  const options = (type: 'posts' | 'products') => {
+    const matching = targets.filter(target => target.type === type)
+    const names = mappingNames(matching, L)
+    return matching.map(({ id }, i) => <option value={id} key={id}>{names[i]}</option>)
+  }
+  const choices = { posts: options('posts'), products: options('products') }
+  const selected = new Map(mappings.map(item => [item.source, item.target]))
+  return <fieldset className="bld-design-file-mapping" disabled={disabled} aria-describedby={hint}>
+    <legend>{L('Saved queries', 'منبع فهرست‌های پویا')}</legend>
+    <p className="muted" id={hint}>{L(
+      'Choose a saved query on this site for each source. The imported blocks will follow that query when it changes.',
+      'برای هر فهرست یک منبع ذخیره‌شده از همین سایت انتخاب کنید. تغییرات بعدی منبع روی همهٔ بلوک‌های متصل اعمال می‌شود.',
+    )}</p>
+    {sources.map(({ firstLayer, type, count }, index) => <label key={firstLayer}>
+      <span><bdi>{sourceNames[index]}</bdi>{' · '}{type === 'posts' ? L('Posts', 'نوشته‌ها') : L('Products', 'محصولات')}
+        {' · '}{L(count === 1 ? '1 use' : formatNumber(count, L) + ' uses', formatNumber(count, L) + ' مورد استفاده')}</span>
+      <select className="select" required data-design-query-source={index} disabled={!choices[type].length}
+        value={selected.get(index) ?? ''} onChange={event => onChange(index, event.currentTarget.value)}>
+        <option value="">{choices[type].length ? L('Choose a saved query', 'انتخاب تنظیمات ذخیره‌شده')
+          : L('No matching query available', 'تنظیمات سازگار موجود نیست')}</option>
+        {choices[type]}
+      </select>
+      {!choices[type].length && <span className="muted">{type === 'posts'
+        ? L('Save a posts query on this site, then choose the file again.', 'ابتدا تنظیمات نوشته‌ها را در این سایت ذخیره کنید و سپس فایل را دوباره انتخاب کنید.')
+        : L('Save a products query on this site, then choose the file again.', 'ابتدا تنظیمات محصولات را در این سایت ذخیره کنید و سپس فایل را دوباره انتخاب کنید.')}</span>}
+    </label>)}
+  </fieldset>
+}
+
+function StyleMappingFields({ design, mappings, disabled, onChange, L }: MappingProps) {
   const hint = useId()
   const sources = design.styleSources ?? []
   if (!sources.length) return null
-  const targets = [...(design.styleTargets ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name, L('en-US', 'fa-IR')) || a.id.localeCompare(b.id))
-  const sourceNames = styleNames(sources, L)
-  const targetNames = styleNames(targets, L)
+  const targets = orderedTargets(design.styleTargets ?? [], L)
+  const sourceNames = mappingNames(sources, L)
+  const targetNames = mappingNames(targets, L)
   const selected = new Map(mappings.map(item => [item.source, item.target]))
   return <fieldset className="bld-design-file-mapping" disabled={disabled || targets.length === 0} aria-describedby={hint}>
     <legend>{L('Shared styles', 'سبک‌های مشترک')}</legend>
@@ -119,7 +159,7 @@ function StyleMappingFields({ design, mappings, disabled, onChange, L }: {
       'لایه‌های مستقل ظاهر ذخیره‌شده در فایل را حفظ می‌کنند. لایه‌های پیوندخورده از سبک مقصد پیروی می‌کنند و تغییرات محلی خود را نگه می‌دارند.',
     )}</p>
     {!targets.length && <p className="muted">{L('No shared styles are available on this site.', 'سبک مشترکی در این سایت در دسترس نیست.')}</p>}
-    {sources.map(({ count }, index) => <label key={index}>
+    {sources.map(({ firstLayer, count }, index) => <label key={firstLayer}>
       <span><bdi>{sourceNames[index]}</bdi>{' · '}{L(
         count === 1 ? '1 use' : formatNumber(count, L) + ' uses',
         formatNumber(count, L) + ' مورد استفاده',
@@ -147,6 +187,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const insertingDisabled = !enabled || exporting || checking
+  const missingQueries = upload.state === 'ready' && upload.queryMappings.length < (upload.design.querySources?.length ?? 0)
 
   useEffect(() => {
     active.current = true
@@ -173,7 +214,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       const raw = await file.text()
       if (id !== generation.current) return
       const design = await readFile(raw)
-      if (id === generation.current) setUpload({ state: 'ready', filename: file.name, raw, design, mappings: [] })
+      if (id === generation.current) setUpload({ state: 'ready', filename: file.name, raw, design, styleMappings: [], queryMappings: [] })
     } catch (reason) {
       if (id !== generation.current) return
       const message = reason instanceof Error && reason.message ? reason.message
@@ -210,18 +251,20 @@ export default function DesignFile({ enabled, canExport, selected, group, export
     setError('')
   }
 
-  function changeMapping(source: number, targetId: string) {
+  function changeMapping(field: 'styleMappings' | 'queryMappings', source: number, targetId: string) {
     if (insertingDisabled || upload.state !== 'ready') return
-    const target = upload.design.styleTargets?.find(item => item.id === targetId)
-    const mappings = upload.mappings.filter(item => item.source !== source)
+    const target = field === 'queryMappings'
+      ? upload.design.queryTargets?.find(item => item.id === targetId && item.type === upload.design.querySources?.[source]?.type)
+      : upload.design.styleTargets?.find(item => item.id === targetId)
+    const mappings = upload[field].filter(item => item.source !== source)
     if (target) mappings.push({ source, target: target.id, revision: target.revision })
-    setUpload({ ...upload, mappings })
+    setUpload({ ...upload, [field]: mappings })
   }
 
   async function apply(append: boolean) {
-    if (insertingDisabled || mappingPending.current || upload.state !== 'ready') return
+    if (insertingDisabled || missingQueries || mappingPending.current || upload.state !== 'ready') return
     const id = generation.current
-    const mapped = upload.mappings.length > 0
+    const mapped = upload.styleMappings.length > 0 || !!upload.design.querySources?.length
     setNotice('')
     setError('')
     if (mapped) {
@@ -229,8 +272,15 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       setChecking(true)
     }
     try {
-      const design = mapped ? await readFile(upload.raw, upload.mappings) : upload.design
+      const design = mapped ? await readFile(upload.raw,
+        upload.styleMappings.length ? upload.styleMappings : undefined,
+        upload.queryMappings.length ? upload.queryMappings : undefined,
+      ) : upload.design
       if (id !== generation.current) return
+      if (design.querySources?.length) throw new Error(L(
+        'The saved queries could not be linked. Choose the file again and review the available queries.',
+        'پیوند تنظیمات ذخیره‌شده انجام نشد. فایل را دوباره انتخاب کنید و تنظیمات موجود را بررسی کنید.',
+      ))
       if (!insert(design, append, mapped)) {
         setError(L('Choose another destination or adjust the current layout, then try again.',
           'مقصد دیگری انتخاب کنید یا چیدمان فعلی را تغییر دهید و دوباره تلاش کنید.'))
@@ -254,9 +304,10 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   const limit = formatNumber(MAX_DESIGN_BYTES, L)
   const blocked = !canExport || exporting || checking || upload.state === 'reading'
   const status = exporting ? L('Preparing download…', 'در حال آماده‌سازی دانلود…')
-    : checking ? L('Checking selected styles…', 'در حال بررسی سبک‌های انتخابی…')
+    : checking ? L('Checking your selections…', 'در حال بررسی انتخاب‌های شما…')
       : upload.state === 'reading' ? L('Checking design file…', 'در حال بررسی فایل طرح…')
-        : notice || (upload.state === 'ready' ? L('Design ready to insert.', 'طرح آمادهٔ درج است.') : '')
+        : missingQueries ? L('Choose a destination for every saved query before inserting.', 'پیش از درج طرح، منبع هر فهرست را انتخاب کنید.')
+          : notice || (upload.state === 'ready' ? L('Design ready to insert.', 'طرح آمادهٔ درج است.') : '')
 
   return <details className="bld-design-file" data-design-file="">
     <summary>{L('Import or export a design file', 'ورود یا خروجی فایل طرح')}</summary>
@@ -291,13 +342,15 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       {error && <p role="alert" data-design-file-error="">{error}</p>}
       {upload.state === 'ready' && <>
         <DesignReview design={upload.design} L={L} />
-        <StyleMappingFields design={upload.design} mappings={upload.mappings} disabled={insertingDisabled}
-          onChange={changeMapping} L={L} />
+        <QueryMappingFields design={upload.design} mappings={upload.queryMappings} disabled={insertingDisabled}
+          onChange={(index, value) => changeMapping('queryMappings', index, value)} L={L} />
+        <StyleMappingFields design={upload.design} mappings={upload.styleMappings} disabled={insertingDisabled}
+          onChange={(index, value) => changeMapping('styleMappings', index, value)} L={L} />
         <div className="bld-design-file-actions">
-          {selected && <button className="btn btn-primary btn-sm" type="button" data-design-file-insert="" disabled={insertingDisabled}
+          {selected && <button className="btn btn-primary btn-sm" type="button" data-design-file-insert="" disabled={insertingDisabled || missingQueries}
             onClick={() => void apply(false)}>{L('Insert here', 'درج در همین‌جا')}</button>}
           <button className={selected ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'} type="button" data-design-file-append=""
-            disabled={insertingDisabled} onClick={() => void apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
+            disabled={insertingDisabled || missingQueries} onClick={() => void apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
         </div>
       </>}
     </div>

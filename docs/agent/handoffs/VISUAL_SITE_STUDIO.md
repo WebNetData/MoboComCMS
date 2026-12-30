@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Importing named feeds — 2026-12-30
+
+The existing design-file reader adds v3 for linked Journal and Store
+widgets. Source query IDs and selector values stay behind. Export requires
+known same-type definitions, standard cards and no query overrides. Review
+uses empty selections until the editor chooses a destination for every
+source. The server checks Journal, Store and maintenance status, validates
+the complete map against fresh kit data and applies the existing linkQuery.
+This leaves public data predicates, permissions and shared settings intact.
+V1 and v2 remain readable. Undo removes an insertion. Reverting the slice
+removes the v3 reader and keeps the existing saved widget format usable.
+
+Seven transfer cases, architecture, container type checking and the isolated
+PostgreSQL visual-studio scenario passed. A real kit update invalidated a
+reviewed choice. The connected scenario also checked Origin, permissions,
+module shutdown, selector preservation and unchanged kit data after import.
+React Doctor completed two files without skips, zero errors, five warnings.
+Authenticated Playwright at localhost:3000 checked the real Journal review
+with no compatible destination. For mixed Journal and Store choices the
+browser used the production file handler with a synthetic library. It
+verified same-type options, both insertion guards, stale response and
+combined style and query links saved to a real disposable personal draft.
+Fixture removed. No scoped axe violations or overflow at 390 and 1440 px.
+No second installation or cross-site media migration was tested.
+
 ## Importing linked styles — 2026-12-30
 
 The design file boundary in site/server/http/admin/page-builder now accepts
