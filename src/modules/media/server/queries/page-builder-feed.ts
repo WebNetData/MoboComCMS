@@ -5,6 +5,8 @@ import { type TitleCard, titleInclude, toTitle } from '@/modules/media/server/qu
 import { type GameCard, toGame } from '@/modules/media/server/queries/games'
 import { live, liveTrack } from '@/modules/media/server/queries/core'
 import { containsLiteral } from '@/shared/text/search'
+import type { RelatedMedia } from '@/modules/media/domain/builder-relations'
+import { builderRelatedMediaCondition } from './builder-related-media'
 
 export type BuilderMediaFeed =
   | { kind: 'tracks'; items: TrackCard[] }
@@ -82,13 +84,12 @@ export async function getBuilderMediaChoices(source: string, filter: { ids?: num
 type MediaSelection = { ids: number[]; mode: 'include' | 'exclude' | 'manual' }
 
 /** Data for the page-builder `media` widget. */
-export async function getBuilderMedia(source: string, limit: number, selection?: MediaSelection): Promise<BuilderMediaFeed> {
+export async function getBuilderMedia(source: string, limit: number, selection?: MediaSelection, related?: RelatedMedia): Promise<BuilderMediaFeed> {
   const cap = Math.max(1, Math.min(16, Math.round(limit) || 6))
   const manual = selection?.mode === 'manual' ? selection.ids : undefined
   const take = manual ? manual.length : cap
   const id = selection?.mode === 'exclude' ? (selection.ids.length ? { notIn: selection.ids } : undefined)
     : selection && { in: selection.ids }
-  const selected = id ? { id } : {}
   function ordered<Row extends { id: number }>(rows: Row[]): Row[] {
     if (!manual) return rows
     const byId = new Map(rows.map(row => [row.id, row]))
@@ -98,6 +99,12 @@ export async function getBuilderMedia(source: string, limit: number, selection?:
     }).slice(0, cap)
   }
   try {
+    const condition = related ? await builderRelatedMediaCondition(source, related) : null
+    if (related !== undefined && !condition) return { kind: 'tracks', items: [] }
+    const selected = {
+      ...condition?.where,
+      ...(id || condition?.exclude ? { id: { ...id, ...(condition?.exclude && { not: condition.exclude }) } } : {}),
+    }
     switch (source) {
       case 'music-new':
       case 'music-top':
@@ -116,7 +123,7 @@ export async function getBuilderMedia(source: string, limit: number, selection?:
       case 'software-new':
       case 'software-top': {
         const sort = source === 'software-top' ? 'popular' : ''
-        if (id) return { kind: 'software', items: ordered(await selectedSoftwareCards(sort, id, take)) }
+        if (id || condition) return { kind: 'software', items: ordered(await selectedSoftwareCards(sort, selected, take)) }
         return { kind: 'software', items: (await browseSoftware({ sort, page: 1 })).items.slice(0, take) }
       }
       default:

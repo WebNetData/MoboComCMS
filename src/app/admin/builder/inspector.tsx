@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useState } from 'react'
+import { mediaRelationsFor, type MediaRelation } from '@/modules/media/domain/builder-relations'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import { BOX_ICONS, galleryFields, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
@@ -513,6 +514,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
       { value: 'games-new', en: 'Games · latest', fa: 'بازی · تازه‌ها' },
       { value: 'games-top', en: 'Games · top rated', fa: 'بازی · برترین‌ها' },
     ] },
+    { key: 'relation', en: 'Related media', fa: 'آثار مرتبط', kind: 'select' },
     feedEntriesField,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
@@ -664,7 +666,39 @@ function MediaSourceField({ field, value, L, onChange }: { field: Field; value: 
       onChange={event => onChange(event.currentTarget.value)}>
       {field.options?.map(option => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
     </select>
-    <small className="muted text-sm" id={hintId} dir="auto">{L('Changing the feed clears the selected items.', 'با تغییر فهرست، انتخاب آثار پاک می‌شود.')}</small>
+    <small className="muted text-sm" id={hintId} dir="auto">{L(
+      'Changing the feed clears the selected items and relationship filter.',
+      'با تغییر فهرست، انتخاب آثار و شرط ارتباط پاک می‌شوند.',
+    )}</small>
+  </Row>
+}
+
+const MEDIA_RELATION_LABELS: Record<MediaRelation, [string, string]> = {
+  artist: ['Same artist', 'همان هنرمند'],
+  album: ['Same album', 'همان آلبوم'],
+  director: ['Shared director', 'کارگردان مشترک'],
+  format: ['Same format', 'همان قالب سینمایی'],
+  studio: ['Same developer studio', 'همان استودیوی سازنده'],
+  category: ['Same category', 'همان دسته‌بندی'],
+}
+
+function MediaRelationField({ field, source, value, L, onChange }: { field: Field; source: string; value?: string; L: L; onChange: (value: string) => void }) {
+  const hintId = useId()
+  const label = L(field.en, field.fa)
+  const relations = mediaRelationsFor(source)
+  const saved = value || 'all'
+  const unavailable = saved !== 'all' && !relations.some(relation => relation === saved)
+  return <Row label={label}>
+    <select className="select" value={unavailable ? '@missing' : saved} aria-label={label} aria-describedby={hintId} data-media-relation=""
+      onChange={event => onChange(event.currentTarget.value)}>
+      <option value="all">{L('No relationship filter', 'بدون شرط ارتباط')}</option>
+      {unavailable && <option value="@missing" disabled>{L('Saved relationship unavailable', 'شرط ارتباط ذخیره‌شده در دسترس نیست')}</option>}
+      {relations.map(relation => <option key={relation} value={relation}>{L(...MEDIA_RELATION_LABELS[relation])}</option>)}
+    </select>
+    <small className="muted text-sm" id={hintId} dir="auto">{L(
+      'On compatible detail pages, the filter finds related items and leaves the current item out.',
+      'در صفحهٔ جزئیات سازگار، آثار مرتبط نمایش داده می‌شوند. خودِ اثر فعلی در فهرست نمی‌آید.',
+    )}</small>
   </Row>
 }
 
@@ -1004,6 +1038,8 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
       ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} feed={feed} />
       : null
     if (media && field.key === 'source') return <MediaSourceField key={field.key} field={field} value={mediaSource} L={L}
+      onChange={value => onProp(field.key, value, true)} />
+    if (media && field.key === 'relation') return <MediaRelationField key={field.key} field={field} source={mediaSource} value={widget.props.relation} L={L}
       onChange={value => onProp(field.key, value, true)} />
     const value = field.key === 'presentation' ? presentation : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     let hintText = field.hint

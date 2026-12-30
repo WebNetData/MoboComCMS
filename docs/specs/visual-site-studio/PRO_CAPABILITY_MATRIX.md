@@ -67,7 +67,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
-| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by artist, album, director, format, developer studio or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
@@ -344,6 +344,32 @@ list or the entry page.
    alternate uses the primary card. Preview reports the missing template.
    Local copy and paste check active references again. A portable design
    file still excludes local feeds.
+
+## Update a list with the current media page
+
+Open a detail template and add a live media widget. Choose a feed,
+then select a rule under **آثار مرتبط**. The rule follows the page
+the visitor opens. The sample in the editor is only a preview.
+
+| Detail page | Feed | Available rules |
+|---|---|---|
+| Track or album | Tracks | Same primary artist or tracks from the same album |
+| Track or album | Albums | Same primary artist |
+| Film or series | Cinema | One or more shared director credits or the same managed format |
+| Game | Games | Same developer studio |
+| Software | Software | Same developer studio or the same category |
+
+For example, choose new tracks and **همان آلبوم** on a song template.
+The album list omits the current song. A standalone single gets no
+album list. Choose **همان هنرمند** to include the artist's singles.
+The studio and director rules use linked records. A free-text credit
+alone does not establish a match.
+
+The rule narrows the source and any manual choices before applying
+the display limit. Incompatible contexts, missing links and ineligible
+items never turn into a general list. The editor shows a notice for
+an empty result. Choose **بدون شرط ارتباط** to remove only this rule.
+Changing the feed resets the rule and any individual choices together.
 
 ## One set of entries, three presentations
 

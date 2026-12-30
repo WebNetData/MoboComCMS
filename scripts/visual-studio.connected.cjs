@@ -958,6 +958,7 @@ async function main(){
   viewer=owner
   await db.role.update({where:{id:role.id},data:{permissions:role.permissions}})
   await require('./studio-media-entries.cases.cjs')({db,stamp,call,load})
+  await require('./studio-related-media.cases.cjs')({db,stamp,load})
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})

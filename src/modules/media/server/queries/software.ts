@@ -177,8 +177,8 @@ const softwareBrowseOrder = (sort?: string) => sort === 'popular' ? [{ downloads
 const softwareBrowseWhere = async () => ({ ...live(), ...(await audienceClause('software')) })
 
 /** Builder selections keep Software's browse visibility and card projection. */
-export async function selectedSoftwareCards(sort: string, id: Prisma.IntFilter, take: number) {
-  const where = { ...await softwareBrowseWhere(), id }
+export async function selectedSoftwareCards(sort: string, filter: Pick<Prisma.SoftwareTitleWhereInput, 'id' | 'developerStudioId' | 'category'>, take: number) {
+  const where = { ...filter, ...await softwareBrowseWhere() }
   const rows = await db.softwareTitle.findMany({ where, orderBy: softwareBrowseOrder(sort), take })
   const [versions, licenses] = await Promise.all([currentSoftwareVersions(rows.map((row) => row.id)), licenseNames()])
   return rows.map((row) => toSoftware(row, versions, licenses))

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { currentMediaOf } from '@/modules/media/domain/builder-relations'
 import BuilderRenderer, { type BuilderSlots } from './BuilderRenderer'
 import { resolveSurfaceTemplate } from '@/modules/site/server/builder-surfaces'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
@@ -18,6 +19,7 @@ export default async function DesignSurface({ design, children, locale, slots }:
   return <div className={`br-surface br-surface-${design.surface}`}>
     <BuilderRenderer doc={doc} preserveListing={browse} locale={locale} preview={!!design.preview} values={design.values}
       entryValues={design.entryId > 0 && !browse ? design.values : undefined}
+      context={{ currentMedia: currentMediaOf(design.surface, design.entryId) }}
       editable={editableFor(design.preview, template.meta.id)} slots={{ 'surface-content': children, ...slots }} />
     {!browse && design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
   </div>

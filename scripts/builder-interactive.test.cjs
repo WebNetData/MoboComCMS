@@ -236,6 +236,34 @@ test('public product specification bindings use only configured non-variant valu
   assert.throws(()=>validateBuilderDoc(raw),/Invalid specification key/)
 })
 
+test('related media follows the detail owner, never a stored ID, a browse page or a different catalog', () => {
+  const { mediaQueryOf } = load('src/modules/site/domain/builder-entries')
+  const { editFeedField } = load('src/modules/site/domain/builder-queries')
+  const { currentMediaOf, mediaRelationsFor } = load('src/modules/media/domain/builder-relations')
+  const { MEDIA_SOURCES } = load('src/modules/site/domain/builder')
+  const saved = props => doc([sec([col([w('media',props)])])]).sections[0].columns[0].widgets[0]
+  const track = currentMediaOf('track', 4)
+  const list = saved({source:'music-new', relation:'album', entries:'4,7', entrySource:'music-new', entryMode:'manual', id:'900'})
+  assert.equal(currentMediaOf('browse-music-albums',4),undefined)
+  assert.equal(currentMediaOf('track',0),undefined)
+  assert.equal(mediaQueryOf(list.props),null)
+  assert.equal(mediaQueryOf(list.props,currentMediaOf('game',4)),null)
+  const query = mediaQueryOf(list.props,track)
+  assert.deepEqual(query.related,{surface:'track',id:4,relation:'album'})
+  assert.deepEqual(query.selection,{mode:'manual',ids:[4,7]})
+  assert.notDeepEqual(query,mediaQueryOf(list.props,currentMediaOf('album',4)))
+  assert.notDeepEqual(query,mediaQueryOf(list.props,currentMediaOf('track',7)))
+  assert.equal(editFeedField(list,'source','music-top').relation,'all')
+  for(const relation of ['bad','director','category',false]) {
+    const invalid = saved({source:'music-new',relation})
+    assert.equal(mediaQueryOf(invalid.props,track),null)
+  }
+  for(const source of MEDIA_SOURCES) {
+    assert(mediaRelationsFor(source).length)
+    assert.deepEqual(mediaQueryOf(saved({source}).props,track),{source,limit:6})
+  }
+})
+
 test('media selections follow their exact source and do not collide in a shared render', () => {
   const { mediaQueryOf } = load('src/modules/site/domain/builder-entries')
   const { editFeedField } = load('src/modules/site/domain/builder-queries')

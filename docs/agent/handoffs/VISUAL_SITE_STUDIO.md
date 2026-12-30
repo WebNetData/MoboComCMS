@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Related media on detail templates — 2026-12-30
+
+- Pick a live media source and use **آثار مرتبط** to show work by the
+  same primary artist, tracks on this album, a shared director, the same
+  cinema format, developer studio or software category. Each source
+  offers its own choices. Studio and director matching uses linked IDs.
+  The current entry stays out of the list. Selections and ordering still
+  apply within the matches, before the display limit.
+- The owner supplies the current identity only at render time. A missing
+  reference, incompatible page or unavailable item yields an empty list
+  with an editor notice. Existing sources default to no restriction.
+  Source changes reset both filters. Use **بدون شرط ارتباط** to remove
+  the relationship while keeping manual choices.
+- The isolated visual-studio PostgreSQL suite passed all six rules,
+  including hidden albums, membership-gated playback with visible
+  metadata, missing associations, wrong owner types, draft titles,
+  mixed credits, manual order and exclusions. 45 focused unit cases,
+  architecture and container TypeScript passed. React Doctor reviewed
+  three files with no skips, zero errors and eight warnings about
+  component complexity, effects, keys and labels.
+- Authenticated Chromium on mobocom-app:3000 saved a track template.
+  Three samples verified two rules on one page, choice order, current
+  item exclusion and a standalone track without an album. The editor
+  reselected the widget after a development reload. Scoped axe passed
+  on the new control. The three lists fit 390 px. Other detail owners
+  have database coverage only in this batch. The temporary template
+  and entries were removed. No publication or migration.
+
 ## Curate media feeds — 2026-12-30
 
 In a live media widget, open **گزینش آثار** and select **انتخاب آثار**.

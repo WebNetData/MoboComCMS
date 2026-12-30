@@ -184,7 +184,7 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
 const radiusOf = (widget: BuilderWidget): CSSProperties | undefined =>
   widget.style.radius ? { borderRadius: `${widget.style.radius}px` } : undefined
 
-const mediaKey = (widget: BuilderWidget) => JSON.stringify(mediaQueryOf(widget.props))
+const mediaKey = (widget: BuilderWidget, context: BuilderContext) => JSON.stringify(mediaQueryOf(widget.props, context.currentMedia))
 
 function cardRenderer(ctx: Ctx, id: string, media = false) {
   const card = id ? ctx.loopCard(id, media) : undefined
@@ -549,9 +549,14 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'hosting': return frame(widget, ctx, <BuilderHosting group={props.group || 'all'} title={props.title || ''} locale={locale} />)
     case 'media': {
       const title = pick(locale, props.title, props.titleEn)
-      const feed = ctx.media.get(mediaKey(widget))
+      const feed = ctx.media.get(mediaKey(widget, ctx.context))
       const fa = locale === 'fa'
       const section = mediaModule(props.source || '')
+      if (ctx.preview && !feed?.items.length && props.relation && props.relation !== 'all') {
+        return frame(widget, ctx, <div role="status" className="br-img-ph br-video-ph">{fa
+          ? 'اثر مرتبطی پیدا نشد. صفحهٔ نمونه، نوع ارتباط و انتخاب‌های فهرست را بررسی کنید.'
+          : 'No related items found. Check the sample page, relationship and selected items.'}</div>)
+      }
       if (ctx.preview && !feed?.items.length && props.entries) {
         return frame(widget, ctx, <div role="status" className="br-img-ph br-video-ph">{fa
           ? 'موردی برای نمایش باقی نمانده است. انتخاب‌ها و منبع فهرست را بررسی کنید.'
@@ -740,7 +745,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
     needsTheme ? getServerTheme() : 'dark',
     Promise.all([...postQueries].map(async ([key, q]) => [key, await getBuilderPosts(q)] as const)),
     Promise.all([...productQueries].map(async ([key, q]) => [key, await getBuilderProducts(q)] as const)),
-    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit, q.selection)] as const)),
+    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit, q.selection, q.related)] as const)),
   ])
 
   const ctx: Ctx = {
@@ -794,7 +799,7 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   const mediaQueries = new Map<string, NonNullable<ReturnType<typeof mediaQueryOf>>>()
   for (const widget of widgets) {
     if (widget.type !== 'media' || modules[mediaModule(widget.props.source || '')] === false) continue
-    const query = mediaQueryOf(widget.props)
+    const query = mediaQueryOf(widget.props, context.currentMedia)
     if (query) mediaQueries.set(JSON.stringify(query), query)
   }
   const postQueries = new Map<string, PostQuery>()
