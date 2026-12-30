@@ -113,6 +113,15 @@ export function resetQueryOverrides(widget: BuilderWidget, query: NamedQuery, fi
 /** Only an explicit edit of a query setting creates a local override. */
 export function editFeedField(widget: BuilderWidget, key: string, value: string, resolved = widget) {
   const props = { ...widget.props, [key]: value }
+  if (widget.type === 'media') {
+    if (key === 'source' && value !== widget.props.source) {
+      props.entries = ''
+      props.entrySource = ''
+      props.entryMode = 'include'
+    }
+    if (key === 'entries') props.entrySource = value ? widget.props.source : ''
+    return props
+  }
   if (!props.queryId || (widget.type !== 'posts' && widget.type !== 'products')) return props
   if (!Object.hasOwn(readFeedQuery(widget.type, widget.props, true), key)) return props
   const fields = new Set(props.queryOverrides?.split(','))

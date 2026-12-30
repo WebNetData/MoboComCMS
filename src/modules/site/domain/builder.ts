@@ -43,6 +43,9 @@ export type WidgetType = typeof WIDGET_TYPES[number]
 /** Live feeds the `media` widget can show (each belongs to the module named by its prefix). */
 export const MEDIA_SOURCES = ['music-new', 'music-top', 'music-albums', 'cinema-movies', 'cinema-series', 'cinema-top', 'cinema-dubbed', 'cinema-vip', 'games-new', 'games-top', 'software-new', 'software-top'] as const
 export type MediaSource = typeof MEDIA_SOURCES[number]
+export function isMediaSource(value: unknown): value is MediaSource {
+  return typeof value === 'string' && (MEDIA_SOURCES as readonly string[]).includes(value)
+}
 
 /** Widgets that only render on single-post pages (template slots). */
 export const POST_SLOT_TYPES = ['post-header', 'post-cover', 'content', 'post-footer'] as const
@@ -216,8 +219,11 @@ const LOOP_CARD_FIELDS = {
   columnsM: { enum: ['', '1', '2'] },
   cardGap: { enum: ['', '0', '8', '12', '16', '24', '32'] },
 }
-const FEED_CONTROLS = {
+const FEED_SELECTION = {
   entries: TEXT(263), entryMode: { enum: ['include', 'manual', 'exclude'] },
+}
+const FEED_CONTROLS = {
+  ...FEED_SELECTION,
   presentation: { enum: LOOP_PRESENTATIONS },
   ...deckFields,
   paging: { enum: ['local', 'server'] },
@@ -292,6 +298,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   hosting: { title: TEXT(300), group: { enum: ['all', 'hosting', 'servers'] } },
   media: {
     source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] },
+    ...FEED_SELECTION, entrySource: TEXT(40),
     presentation: { enum: ['native', ...LOOP_PRESENTATIONS] }, ...deckFields, ...LOOP_CARD_FIELDS,
     mediaRatio: { enum: ['auto', 'square', 'poster', 'landscape', 'wide'] },
     mediaFit: { enum: ['cover', 'contain'] },
@@ -375,9 +382,14 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     props.tags = tagSelection(source.tags)
     if (props.tags && source.tagMode !== undefined && source.tagMode !== props.tagMode) props.tags = '@missing'
   }
-  if (type === 'posts' || type === 'products') {
+  if (type === 'posts' || type === 'products' || type === 'media') {
     props.entries = entrySelection(source.entries)
     if (props.entries && source.entryMode !== undefined && source.entryMode !== props.entryMode) props.entries = '@missing'
+    if (type === 'media') {
+      // Numeric IDs are local to a feed. Never reinterpret an old selection under another source.
+      if (props.entries && (source.source !== props.source || source.entrySource !== props.source)) props.entries = '@missing'
+      props.entrySource = props.entries ? props.source : ''
+    }
   }
   if (type === 'dynamic-value' && props.field === 'productSpec' && validSpecKey(source.specKey)) props.specKey = source.specKey
   readBindings(type, source, props)

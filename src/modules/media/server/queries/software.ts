@@ -173,15 +173,26 @@ export async function getSoftwareHome() {
   }
 }
 
+const softwareBrowseOrder = (sort?: string) => sort === 'popular' ? [{ downloads: 'desc' as const }] : sort === 'name' ? [{ title: 'asc' as const }] : [{ updatedAt: 'desc' as const }]
+const softwareBrowseWhere = async () => ({ ...live(), ...(await audienceClause('software')) })
+
+/** Builder selections keep Software's browse visibility and card projection. */
+export async function selectedSoftwareCards(sort: string, id: Prisma.IntFilter, take: number) {
+  const where = { ...await softwareBrowseWhere(), id }
+  const rows = await db.softwareTitle.findMany({ where, orderBy: softwareBrowseOrder(sort), take })
+  const [versions, licenses] = await Promise.all([currentSoftwareVersions(rows.map((row) => row.id)), licenseNames()])
+  return rows.map((row) => toSoftware(row, versions, licenses))
+}
+
 export async function browseSoftware(input: { platform?: string; category?: string; license?: string; sort?: string; q?: string; page?: number }) {
   const page = Math.max(1, Math.min(500, Number(input.page) || 1))
-  const where: any = { ...live(), ...(await audienceClause('software')) }
+  const where: any = await softwareBrowseWhere()
   if (input.platform) where.platforms = { contains: String(input.platform).slice(0, 40) }
   if (input.category) where.category = String(input.category).slice(0, 60)
   if (input.license) where.license = String(input.license).slice(0, 20)
   const q = String(input.q || '').trim().slice(0, 80)
   if (q) where.OR = [{ title: { contains: q } }, { titleEn: { contains: q } }, { developer: { contains: q } }, { category: { contains: q } }]
-  const orderBy = input.sort === 'popular' ? [{ downloads: 'desc' as const }] : input.sort === 'name' ? [{ title: 'asc' as const }] : [{ updatedAt: 'desc' as const }]
+  const orderBy = softwareBrowseOrder(input.sort)
   const [rows, total] = await Promise.all([
     db.softwareTitle.findMany({ where, orderBy, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     db.softwareTitle.count({ where }),

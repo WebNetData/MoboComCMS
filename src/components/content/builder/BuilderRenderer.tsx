@@ -38,6 +38,7 @@ import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
 import NetworkGlobe from '@/components/site/NetworkGlobe'
 import AdvancedCode from '@/components/content/builder/AdvancedCode'
 import { getBuilderMedia, type BuilderMediaFeed } from '@/modules/media/server/queries'
+import { mediaQueryOf } from '@/modules/site/domain/builder-entries'
 import { AlbumCard, GameCard, PosterCard, SoftwareCard } from '@/components/media/MediaCards'
 import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
@@ -183,7 +184,7 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
 const radiusOf = (widget: BuilderWidget): CSSProperties | undefined =>
   widget.style.radius ? { borderRadius: `${widget.style.radius}px` } : undefined
 
-const mediaKey = (widget: BuilderWidget) => `${widget.props.source || 'music-new'}:${Number(widget.props.limit) || 6}`
+const mediaKey = (widget: BuilderWidget) => JSON.stringify(mediaQueryOf(widget.props))
 
 function cardRenderer(ctx: Ctx, id: string, media = false) {
   const card = id ? ctx.loopCard(id, media) : undefined
@@ -551,6 +552,11 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const feed = ctx.media.get(mediaKey(widget))
       const fa = locale === 'fa'
       const section = mediaModule(props.source || '')
+      if (ctx.preview && !feed?.items.length && props.entries) {
+        return frame(widget, ctx, <div role="status" className="br-img-ph br-video-ph">{fa
+          ? 'موردی برای نمایش باقی نمانده است. انتخاب‌ها و منبع فهرست را بررسی کنید.'
+          : 'No items to display. Check the selection and source.'}</div>)
+      }
       if (!feed?.items.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{fa ? 'هنوز محتوایی برای این فهرست منتشر نشده' : 'Nothing published for this feed yet'}</div>) : null
       const more = section === 'software' ? '/software' : section === 'cinema' ? '/cinema' : section === 'games' ? '/games' : '/music'
       if (usesMediaCards(widget)) {
@@ -734,7 +740,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
     needsTheme ? getServerTheme() : 'dark',
     Promise.all([...postQueries].map(async ([key, q]) => [key, await getBuilderPosts(q)] as const)),
     Promise.all([...productQueries].map(async ([key, q]) => [key, await getBuilderProducts(q)] as const)),
-    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit)] as const)),
+    Promise.all([...mediaQueries].map(async ([key, q]) => [key, await getBuilderMedia(q.source, q.limit, q.selection)] as const)),
   ])
 
   const ctx: Ctx = {
@@ -785,10 +791,11 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   const needsNav = widgets.some((widget) => widget.type === 'nav' || widget.type === 'site-header' || widget.type === 'site-footer')
   const needsTheme = widgets.some((widget) => widget.type === 'site-header')
 
-  const mediaQueries = new Map<string, { source: string; limit: number }>()
+  const mediaQueries = new Map<string, NonNullable<ReturnType<typeof mediaQueryOf>>>()
   for (const widget of widgets) {
     if (widget.type !== 'media' || modules[mediaModule(widget.props.source || '')] === false) continue
-    mediaQueries.set(mediaKey(widget), { source: widget.props.source || 'music-new', limit: Number(widget.props.limit) || 6 })
+    const query = mediaQueryOf(widget.props)
+    if (query) mediaQueries.set(JSON.stringify(query), query)
   }
   const postQueries = new Map<string, PostQuery>()
   const productQueries = new Map<string, ProductQuery>()

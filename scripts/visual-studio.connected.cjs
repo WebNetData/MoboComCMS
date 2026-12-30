@@ -513,10 +513,12 @@ async function journalAuthors(owner,editor){
     viewer=editor
     assert.equal((await find()).status,403)
     assert.equal((await choose()).status,403)
+    assert.equal((await choose('','media')).status,403)
     viewer=owner
     disabled=true
     assert.equal((await find()).status,404)
     assert.equal((await choose()).status,404)
+    assert.equal((await choose('','media')).status,404)
     assert.deepEqual((await load('src/modules/site/server/builder-authors.ts').journalAuthors(new URLSearchParams())).authors,[])
     disabled=false
     for(let i=0;i<8;i++){
@@ -955,6 +957,7 @@ async function main(){
   assert.equal((await surface.resolveSurfaceTemplate('movie',7)).meta.id,movieId)
   viewer=owner
   await db.role.update({where:{id:role.id},data:{permissions:role.permissions}})
+  await require('./studio-media-entries.cases.cjs')({db,stamp,call,load})
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})

@@ -162,8 +162,9 @@ const loopFilterOptions = [
   { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
 ]
 const loopFilterField: Field = { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: loopFilterOptions }
+const feedEntriesField: Field = { key: 'entries', en: 'Choose items', fa: 'انتخاب موارد', kind: 'feed-entries' }
 const gridFields: Field[] = [
-  { key: 'entries', en: 'Choose items', fa: 'انتخاب موارد', kind: 'feed-entries' },
+  feedEntriesField,
   loopPresentationField,
   slideSettingsField,
   { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
@@ -512,6 +513,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
       { value: 'games-new', en: 'Games · latest', fa: 'بازی · تازه‌ها' },
       { value: 'games-top', en: 'Games · top rated', fa: 'بازی · برترین‌ها' },
     ] },
+    feedEntriesField,
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'limit', en: 'Max items', fa: 'حداکثر مورد', kind: 'select', options: [{ value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '10', en: '10 items', fa: '۱۰ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }, { value: '16', en: '16 items', fa: '۱۶ مورد' }] },
@@ -652,6 +654,18 @@ type L = (en: string, fa: string) => string
 
 function Row({ label, children, ltr }: { label: string; children: React.ReactNode; ltr?: boolean }) {
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
+}
+
+function MediaSourceField({ field, value, L, onChange }: { field: Field; value: string; L: L; onChange: (value: string) => void }) {
+  const hintId = useId()
+  const label = L(field.en, field.fa)
+  return <Row label={label} ltr>
+    <select className="select" value={value} aria-label={label} aria-describedby={hintId}
+      onChange={event => onChange(event.currentTarget.value)}>
+      {field.options?.map(option => <option key={option.value} value={option.value} data-vip={option.value === 'cinema-vip' ? '' : undefined}>{L(option.en, option.fa)}</option>)}
+    </select>
+    <small className="muted text-sm" id={hintId} dir="auto">{L('Changing the feed clears the selected items.', 'با تغییر فهرست، انتخاب آثار پاک می‌شود.')}</small>
+  </Row>
 }
 
 const focusLabels: Record<typeof PHOTO_FOCUS[number], [string, string]> = {
@@ -956,6 +970,7 @@ function SlideSettings({ props, L, onProp, feed }: {
 
 function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const media = widget.type === 'media'
+  const mediaSource = widget.props.source || 'music-new'
   const feed = media || widget.type === 'posts' || widget.type === 'products'
   const slides = widget.props.presentation === 'slides'
   const masonry = widget.props.presentation === 'masonry'
@@ -974,8 +989,8 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (isServerList && field.key === 'pageSize') return null
     if (!isServerList && field.key === 'paginationStyle' && widget.props.pageSize === '0') return null
     if ((field.key === 'alternateEvery' || field.key === 'alternateWidth') && !widget.props.alternateCardId) return null
-    if (field.kind === 'feed-entries' && (widget.type === 'posts' || widget.type === 'products')) return <FeedEntries
-      key={pageId + ':entries:' + widget.id} pageId={pageId} type={widget.type} L={L}
+    if (field.kind === 'feed-entries' && (widget.type === 'posts' || widget.type === 'products' || widget.type === 'media')) return <FeedEntries
+      key={[pageId, 'entries', widget.id, media ? mediaSource : undefined].join(':')} pageId={pageId} type={widget.type} source={media ? mediaSource : undefined} L={L}
       entries={widget.props.entries ?? ''} entryMode={widget.props.entryMode ?? 'include'}
       onEntries={value => onProp('entries', value, true)} onMode={value => onProp('entryMode', value, true)} />
     if (feed && field.key === 'sort' && widget.props.entries && widget.props.entryMode === 'manual') return null
@@ -988,6 +1003,8 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (field.kind === 'slide-settings') return slides
       ? <SlideSettings key={field.key} props={widget.props} L={L} onProp={onProp} feed={feed} />
       : null
+    if (media && field.key === 'source') return <MediaSourceField key={field.key} field={field} value={mediaSource} L={L}
+      onChange={value => onProp(field.key, value, true)} />
     const value = field.key === 'presentation' ? presentation : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     let hintText = field.hint
     if (field.key === 'paginationStyle' && value === 'numbers') hintText = [

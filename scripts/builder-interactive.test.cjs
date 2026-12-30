@@ -236,6 +236,27 @@ test('public product specification bindings use only configured non-variant valu
   assert.throws(()=>validateBuilderDoc(raw),/Invalid specification key/)
 })
 
+test('media selections follow their exact source and do not collide in a shared render', () => {
+  const { mediaQueryOf } = load('src/modules/site/domain/builder-entries')
+  const { editFeedField } = load('src/modules/site/domain/builder-queries')
+  const widget = w('media',{source:'cinema-movies',limit:'4'})
+  const selected = editFeedField(widget,'entries','9,2,9')
+  const saved = props => doc([sec([col([w('media',props)])])]).sections[0].columns[0].widgets[0].props
+  const manual = saved({...selected,entryMode:'manual'})
+  assert.equal(manual.entrySource,'cinema-movies')
+  assert.deepEqual(mediaQueryOf(manual).selection,{mode:'manual',ids:[9,2]})
+  assert.deepEqual(mediaQueryOf(saved(selected)).selection,{mode:'include',ids:[2,9]})
+  assert.deepEqual(mediaQueryOf(saved({...selected,entryMode:'exclude'})).selection,{mode:'exclude',ids:[2,9]})
+  for (const change of [{source:'cinema-series'},{source:'games-new'},{entryMode:'bad'},{entries:'9,,2'},{entrySource:''}]) {
+    assert.equal(mediaQueryOf(saved({...manual,...change})),null)
+  }
+  const changed = editFeedField({...widget,props:manual},'source','games-new')
+  assert.deepEqual(mediaQueryOf(changed),{source:'games-new',limit:4})
+  assert.equal(changed.entryMode,'include')
+  assert.equal(changed.entrySource,'')
+  assert.equal(manual.entries,'9,2')
+})
+
 test('media cards stay opt-in, local and non-interactive inside their single owner link', () => {
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
   const { loopCardClass } = load('src/modules/site/domain/builder-grid')
@@ -249,7 +270,8 @@ test('media cards stay opt-in, local and non-interactive inside their single own
   assert.equal(grid.alternateCardId,'loop-brief')
   assert.equal(grid.filter,'search')
   assert.equal(grid.pageSize,'4')
-  for (const key of ['paging','entries','queryId']) assert.equal(grid[key],undefined)
+  for (const key of ['paging','queryId']) assert.equal(grid[key],undefined)
+  assert.equal(grid.entries,'@missing','unscoped item IDs cannot be applied to a different catalog')
   assert.equal(loopCardClass(grid,true),'br-loop-card br-loop-wide')
   for (const presentation of ['slides','masonry']) assert.equal(loopCardClass({...grid,presentation},true),'br-loop-card')
   for (const block of [w('dynamic-value',{field:'url'}),w('media',grid),w('button',{href:'/'}),w('template',{templateId:'loop-brief'})]) {
