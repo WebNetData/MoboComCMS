@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Article and product sample search — 2026-12-31
+
+All 21 record-based destinations now accept title or slug searches in
+the default manager. Private article and product previews can also load
+matches outside the initial 16. The same singleSamples query applies the
+search or selected ID before paging and keeps explicit includes, exclusions,
+category ancestry, product kind, access, publication, maintenance, store,
+pricing and membership checks. Lookups use the existing template permission
+and private, no-store responses. A broad term can still miss entries outside
+the bounded window. Narrow the search to a specific title or slug.
+
+The isolated visual-studio PostgreSQL scenario passed for both kinds,
+including older records, literal wildcard characters, invalid selection,
+category and exact vetoes, membership, direct pricing and closed storefront.
+Architecture and container type checks passed. React Doctor completed all
+four components with zero errors and eleven editor warnings.
+
+Chromium found a real article and product outside the first 16 on the
+existing port 3000 app. The first attempt lost its search when development
+hot reload navigated the editor. The retry suppressed reload messages in
+the test browser only. It verified both manager links, private iframe
+headings, retained choice, reset and rejection after an exclusion. At 390
+and 1440 the sample controls had no measured overflow or scoped axe issues.
+Preview made no admin writes. Draft, document and revision comparisons
+were unchanged. Test-only draft rule changes and the account were removed.
+Revert this increment to return to bounded lists. No data conversion or
+change to public defaults is involved.
+
 ## Record rules in Theme Builder — 2026-12-31
 
 The rule editor and published-rule probe now share public search for

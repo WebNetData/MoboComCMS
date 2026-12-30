@@ -26,10 +26,10 @@ export default function PublicSamples({ target }: { target: PageDestination }) {
   return <section className={styles.samples} aria-labelledby="hp-samples" data-public-samples="">
     <h3 id="hp-samples">مشاهدهٔ نمونهٔ عمومی</h3>
     <div className={styles.sampleFields}>
-      {target.surface && <label className={styles.field}>جست‌وجو با عنوان یا نامک
+      <label className={styles.field}>جست‌وجو با عنوان یا نامک
         <input className="input" type="search" dir="auto" maxLength={80} value={input}
           onChange={event => { setInput(event.target.value); setChoice('') }} />
-      </label>}
+      </label>
       <label className={styles.field}>نمونهٔ {target.name}
         <select className="select" value={selected?.key ?? ''} disabled={!rows?.length}
           onChange={event => setChoice(event.target.value)}>

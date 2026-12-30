@@ -1,13 +1,11 @@
 'use client'
 
 import { useId, useState } from 'react'
-import type { ArchiveOption, DetailOption } from '@/modules/site/domain/preview-samples'
+import { DETAIL_SAMPLE_LABELS, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import './preview-sample.css'
 
 const labels = {
-  'single-post': ['Sample article', 'مقالهٔ نمونه'],
-  'single-product': ['Sample product', 'محصول نمونه'],
-  surface: ['Sample entry', 'محتوای نمونه'],
+  ...DETAIL_SAMPLE_LABELS,
   archive: ['Sample archive', 'نمونهٔ بایگانی'],
   browse: ['Sample search', 'جست‌وجوی نمونه'],
   search: ['Sample search', 'عبارت نمونهٔ جست‌وجو'],

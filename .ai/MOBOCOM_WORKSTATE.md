@@ -1,14 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — article and product sample search
+### Next criterion — article and product display rules by name
 
-In .mobocom/perf-platform-1748 on feat/studio-record-rules-1748 run
-rg -n "singleSamples|sampleLookup|availableDetails|sampleQuery" src/modules/site/server src/app/admin/builder
-Extend public example and private preview searches beyond the first 16.
-Recheck exact choices using the same owner rules including category and
-kind exclusions, membership, audience and maintenance. Keep query limits
-and stable entry IDs. The independent fallback is the existing single
-sample fixture in scripts/visual-studio.connected.cjs. No pending sync.
+In .mobocom/perf-platform-1748 on feat/studio-single-lookup-1748 run
+rg -n "post-id|product-id|ruleLabels|ForumScopePicker|TYPE_PERMISSION" src/app/admin/theme-builder src/modules/site/server/http/theme/templates.ts
+Extend the remaining two numeric item rule pickers and the probe with title
+and slug searches. Guard by cms.posts and cms.products independently, keep
+manual IDs for scheduled items and preserve post generation checks. Reuse
+singleSamples and the existing picker. Verify stale labels, cross-role
+denials and existing include and exclusion behavior. Independent fallback
+is the scoped fixture in scripts/visual-studio.connected.cjs. No pending sync.
+
+### Single sample lookup — local evidence
+
+Candidate 8b0440feb3ba81d39bb21db6d8073692adf6f60f6ff6abcc3367f223d627fcec
+matches /app on nine files. Backup /tmp/singlelookup1748-lklQF6. PostgreSQL
+visual-studio, architecture and container type checking passed. React Doctor
+checked four components, zero errors, eleven warnings, none skipped. After
+a hot reload interrupted the first run, var/studio-singlelookup-browser.json
+verified both manager links and authenticated draft preview outside the first
+16, reset, stale rule rejection, unchanged document and scoped axe and width
+at 390 and 1440. The account and drafts were removed. Record rules are in
+#739 at 592be076.
 
 ### Record rules — local evidence
 

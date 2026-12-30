@@ -47,6 +47,12 @@ export function isDetailTemplate(type: string | null) {
 
 export type DetailOption = { key: string; title: string; path?: string }
 
+export const DETAIL_SAMPLE_LABELS = {
+  'single-post': ['Sample article', 'مقالهٔ نمونه'],
+  'single-product': ['Sample product', 'محصول نمونه'],
+  surface: ['Sample entry', 'محتوای نمونه'],
+} as const
+
 export function detailSampleRules(rules: ConditionRule[]) {
   const allowed = (entryId?: number) => conditionsScore(rules, { route: 'surface', entryId }) > 0
   const exact = new Set<number>()

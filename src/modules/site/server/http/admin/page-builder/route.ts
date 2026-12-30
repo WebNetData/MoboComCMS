@@ -32,7 +32,7 @@ async function locate(pageId: string): Promise<{ title: string; titleEn: string;
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
       ...(meta.type === 'surface' && { surface: meta.surface }),
-      ...(hasSurfaceSamples(meta.surface) && { sampleLookup: true }),
+      ...((hasSurfaceSamples(meta.surface) || meta.type === 'single-product' || meta.type === 'single-post') && { sampleLookup: true }),
       ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
@@ -63,10 +63,12 @@ export async function GET(req: NextRequest) {
   if (!admin) return err('forbidden', 403)
   const search = req.nextUrl.searchParams.get('sampleQuery')
   if (search !== null) {
-    if (templateTypeOf(pageId) !== 'surface' || search.length > 80) return err('Invalid sample query', 400)
+    if (!isDetailTemplate(templateTypeOf(pageId)) || search.length > 80) return err('Invalid sample query', 400)
     const template = await getThemeTemplate(pageId)
-    if (!template || !hasSurfaceSamples(template.surface)) return err('Sample list not found', 404)
-    return ok({ options: await detailOptions(template, search.trim()) })
+    if (!template || (template.type === 'surface' && !hasSurfaceSamples(template.surface))) return err('Sample list not found', 404)
+    const response = ok({ options: await detailOptions(template, search.trim()) })
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
   }
   const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, admin.id)])
   const visible = draft.present && (!draft.legacy || await requirePerm(req, SCRIPT_PERMISSION))
