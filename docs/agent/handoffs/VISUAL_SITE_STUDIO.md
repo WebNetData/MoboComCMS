@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Celebrity film roles and music credits — 2026-12-30
+
+- In a media widget on **پروفایل چهره‌ها**, choose a music or cinema
+  source and set **آثار مرتبط**. Build separate lists for acting,
+  directing, producing, primary tracks, track credits and albums.
+  A film or series template can match a shared actor, producer or
+  director. Track and album templates can find other songs explicitly
+  crediting the primary artist. The rule uses the current page identity.
+- The editor filters choices using the same source and surface rules as
+  the renderer. Incompatible stored rules remain editable. Missing links
+  never widen the list. Celebrity previews, publishing and related lists
+  use one availability check. The query requires live works and active
+  people, combines the role with manual selections, and joins cast
+  credits in the database. Reset the relationship to restore a general
+  list. No migration or changes to existing defaults.
+- Three focused relation and selection checks, visual-studio PostgreSQL,
+  architecture and TypeScript passed. PostgreSQL cases cover role
+  separation, cross-format credits, manual order, private albums,
+  stale artists and disabled catalogs. React Doctor reviewed both edited
+  components with no skips, zero errors and 18 warnings.
+- Authenticated Chromium on mobocom-app:3000 used a temporary person with
+  both catalogs. Confirmed the source-specific options for film and music,
+  switched from director to actor, checked producer, primary track, credit
+  and album lists together, saved the draft and reopened its preview.
+  Scoped axe passed on the filter. Preview fit at 390 px. Test data
+  was removed. No published page was changed.
+
 ## Studio profile and product review layouts — 2026-12-30
 
 - Added destinations 70 and 71 under **طرح خانه و بخش‌ها**. Choose

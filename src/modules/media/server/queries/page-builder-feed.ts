@@ -108,7 +108,7 @@ export async function getBuilderMedia(source: string, limit: number, selection?:
     switch (source) {
       case 'music-new':
       case 'music-top':
-        return { kind: 'tracks', items: ordered(await db.musicTrack.findMany({ where: { ...liveTrack(), ...selected }, include: trackInclude, orderBy: source === 'music-top' ? [{ plays: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: 'desc' }, take })).map(toTrack) }
+        return { kind: 'tracks', items: ordered(await db.musicTrack.findMany({ where: { ...liveTrack(), ...selected, ...(condition && 'trackFilter' in condition && condition.trackFilter) }, include: trackInclude, orderBy: source === 'music-top' ? [{ plays: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: 'desc' }, take })).map(toTrack) }
       case 'music-albums':
         return { kind: 'albums', items: ordered(await db.musicAlbum.findMany({ where: { ...live(), ...selected }, include: albumInclude, orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }], take })).map(toAlbum) }
       case 'cinema-movies':

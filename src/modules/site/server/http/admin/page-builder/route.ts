@@ -31,6 +31,7 @@ async function locate(pageId: string): Promise<{ title: string; titleEn: string;
     const path = isScopedBrowse(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
+      ...(meta.type === 'surface' && { surface: meta.surface }),
       ...(isSampleScope(meta.surface) && { sampleLookup: true }),
       ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),

@@ -1,17 +1,44 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-maker-layouts-1748.
-Active 15791b6fc3fbcea6a63794113476c28d725d015b9cc26e5e060ac47c1471c020.
-Pending none. See var/studio-profile.json, var/studio-maker-loop.json
-and var/studio-maker-private.json.
-Next support artist and film credits on celebrity profile media widgets.
-Start with `rg -n "relatedMediaFor|builderRelatedMediaCondition|publicCelebritySamples|currentMediaOf|MEDIA_RELATION_LABELS" src/modules src/app/admin/builder src/components/content/builder`.
-Keep the source IDs with the authorized page owner. Exercise the
-primary artist and linked acting, directing and production credits.
-Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-and authenticated Chromium on 3000. Expected var/studio-person-loop.json.
-Fallback verify disabled catalogs, closed sources, stale credits and manual order.
-Check the branch PR before pushing.
+Active 72223819eac9d38f3ef4f557f0a88c9e1bece0d042d935022dd65c83761e7e45.
+Pending none. See var/studio-person-loop.json.
+Next make the native and card media list header links independently
+configurable. Current "View all" links always go to the catalog root.
+Preserve existing behavior when untouched. Add hide and custom label and
+safe URL options, including the no-title case and localized presentation.
+Start with `rg -n "const more =|more: string|View all|media: " src/components/content/builder src/modules/site/domain/builder.ts src/app/admin/builder/inspector.tsx`.
+Verify link sanitization, card and native rendering in a temporary draft,
+then run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`.
+Expected var/studio-media-link.json. Fallback verify safe labels and old documents.
+Check PR #722 before pushing.
+
+## Celebrity film roles and music credits — 2026-12-30
+
+- In a media widget on **پروفایل چهره‌ها**, choose a music or cinema
+  source and set **آثار مرتبط**. Build separate lists for acting,
+  directing, producing, primary tracks, track credits and albums.
+  A film or series template can match a shared actor, producer or
+  director. Track and album templates can find other songs explicitly
+  crediting the primary artist. The rule uses the current page identity.
+- The editor filters choices using the same source and surface rules as
+  the renderer. Incompatible stored rules remain editable. Missing links
+  never widen the list. Celebrity previews, publishing and related lists
+  use one availability check. The query requires live works and active
+  people, combines the role with manual selections, and joins cast
+  credits in the database. Reset the relationship to restore a general
+  list. No migration or changes to existing defaults.
+- Three focused relation and selection checks, visual-studio PostgreSQL,
+  architecture and TypeScript passed. PostgreSQL cases cover role
+  separation, cross-format credits, manual order, private albums,
+  stale artists and disabled catalogs. React Doctor reviewed both edited
+  components with no skips, zero errors and 18 warnings.
+- Authenticated Chromium on mobocom-app:3000 used a temporary person with
+  both catalogs. Confirmed the source-specific options for film and music,
+  switched from director to actor, checked producer, primary track, credit
+  and album lists together, saved the draft and reopened its preview.
+  Scoped axe passed on the filter. Preview fit at 390 px. Test data
+  was removed. No published page was changed.
 
 ## Studio profile and product review layouts — 2026-12-30
 

@@ -274,6 +274,50 @@ test('related media follows the detail owner, never a stored ID, a browse page o
   }
 })
 
+test('related media resolves cinema roles and music credits from compatible detail owners', () => {
+  const { mediaRelationsFor } = load('src/modules/media/domain/builder-relations')
+  assert.deepEqual(mediaRelationsFor('cinema-movies','celebrity'), ['director','actor','producer'])
+  assert.deepEqual(mediaRelationsFor('music-new','celebrity'), ['artist','credit'])
+  assert.deepEqual(mediaRelationsFor('software-top','studio'), ['studio','publisher'])
+  assert.deepEqual(mediaRelationsFor('cinema-movies','studio'), [])
+  assert.deepEqual(mediaRelationsFor('music-new','browse-music'), [])
+  const { mediaQueryOf } = load('src/modules/site/domain/builder-entries')
+  const { editFeedField } = load('src/modules/site/domain/builder-queries')
+  const { currentMediaOf } = load('src/modules/media/domain/builder-relations')
+  const saved = props => doc([sec([col([w('media', props)])])]).sections[0].columns[0].widgets[0]
+  const query = (surface, source, relation) => mediaQueryOf(saved({ source, relation }).props, currentMediaOf(surface, 17))
+
+  for (const surface of ['celebrity', 'movie', 'series']) {
+    for (const source of ['cinema-movies', 'cinema-series', 'cinema-top', 'cinema-dubbed', 'cinema-vip']) {
+      for (const relation of ['director', 'actor', 'producer']) {
+        assert.deepEqual(query(surface, source, relation)?.related, { surface, id: 17, relation })
+      }
+    }
+  }
+  for (const surface of ['celebrity', 'track', 'album']) {
+    for (const source of ['music-new', 'music-top']) {
+      assert.deepEqual(query(surface, source, 'credit')?.related, { surface, id: 17, relation: 'credit' })
+    }
+  }
+  for (const source of ['music-new', 'music-top', 'music-albums']) {
+    assert.deepEqual(query('celebrity', source, 'artist')?.related, { surface: 'celebrity', id: 17, relation: 'artist' })
+  }
+
+  assert.equal(query('celebrity', 'cinema-movies', 'format'), null)
+  assert.equal(query('celebrity', 'music-albums', 'credit'), null)
+  assert.equal(query('celebrity', 'music-new', 'album'), null)
+  assert.equal(query('celebrity', 'games-new', 'studio'), null)
+  assert.equal(query('track', 'cinema-movies', 'actor'), null)
+  assert.equal(query('movie', 'music-new', 'credit'), null)
+  assert.equal(query('browse-cinema', 'cinema-movies', 'producer'), null)
+
+  const selected = saved({ source: 'music-top', relation: 'credit' })
+  const changed = editFeedField(selected, 'source', 'music-albums')
+  assert.equal(changed.relation, 'all')
+  assert.equal(selected.props.relation, 'credit')
+  assert.deepEqual(mediaQueryOf(saved(changed).props, currentMediaOf('celebrity', 17)), { source: 'music-albums', limit: 6 })
+})
+
 test('media selections follow their exact source and do not collide in a shared render', () => {
   const { mediaQueryOf } = load('src/modules/site/domain/builder-entries')
   const { editFeedField } = load('src/modules/site/domain/builder-queries')

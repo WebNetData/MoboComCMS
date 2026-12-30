@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 
-module.exports = async function celebrityDesigns({ db, stamp, load, call, templateIds, role, owner, editor, setViewer }) {
+module.exports = async function celebrityDesigns({ db, stamp, load, call, templateIds, role, owner, editor, disabledModules, setViewer }) {
   const themes = load('src/modules/site/server/http/theme/templates.ts')
   const surface = load('src/modules/site/server/builder-surfaces.ts')
   const builder = load('src/modules/site/server/http/admin/page-builder/route.ts')
@@ -67,7 +67,49 @@ module.exports = async function celebrityDesigns({ db, stamp, load, call, templa
     assert.equal((await patch(exact, { conditions })).status, 400)
     assert.equal((await patch(exact, { status: 'draft' })).status, 200)
     assert.equal((await patch(exact, { status: 'published' })).status, 400)
+
+    const { getBuilderMedia } = load('src/modules/media/server/queries/page-builder-feed.ts')
+    const works = async (source, id, relation, surface = 'celebrity', selection) =>
+      (await getBuilderMedia(source, 12, selection, { surface, id, relation })).items.map(item => item.id)
+    const credit = async (name, role, kind = 'MOVIE') => {
+      const id = await insert('cinemaTitle', { ...work(name), kind })
+      await insert('cinemaCredit', { titleId: id, personId: cinemaPersonId, role })
+      return id
+    }
+    const second = await credit('second', 'CAST')
+    const directed = await credit('directed', 'DIRECTOR')
+    const produced = await credit('produced', 'PRODUCER')
+    const series = await credit('series', 'PRODUCER', 'SERIES')
+    const films = 'cinema-movies'
+    assert.deepEqual(await works(films, actor, 'actor', 'celebrity', { mode: 'manual', ids: [second, produced, titleId] }), [second, titleId])
+    assert.deepEqual(await works(films, actor, 'director'), [directed])
+    assert.deepEqual(await works(films, actor, 'producer'), [produced])
+    assert.deepEqual(await works(films, titleId, 'actor', 'movie'), [second])
+    assert.deepEqual(await works(films, series, 'producer', 'series'), [produced])
+    assert.deepEqual(await works(films, singer, 'actor'), [])
+    const guest = await insert('musicArtist', { name: prefix + 'Guest', slug: prefix + 'guest' })
+    const featured = await insert('musicTrack', { ...work('featured'), artistId: guest })
+    const album = await insert('musicAlbum', { ...work('released'), artistId: musicArtistId })
+    await insert('musicCredit', { trackId: featured, artistId: musicArtistId, role: 'FEATURED' })
+    await insert('musicCredit', { trackId: song, artistId: musicArtistId, role: 'VOCAL' })
+    const tracks = 'music-new'
+    assert.deepEqual(await works(tracks, singer, 'artist'), [])
+    assert.deepEqual(await works(tracks, singer, 'credit'), [featured])
+    assert.deepEqual(await works('music-albums', singer, 'artist'), [album])
+    assert.deepEqual(await works(tracks, album, 'credit', 'album'), [featured])
+    await db.musicTrack.update({ where: { id: song }, data: { status: 'PUBLISHED' } })
+    assert.deepEqual(await works(tracks, song, 'credit', 'track'), [featured])
+    assert.deepEqual(await works(tracks, singer, 'artist'), [song])
+    disabledModules.add('cinema')
+    disabledModules.add('music')
+    assert.deepEqual(await works(tracks, singer, 'artist'), [])
+    assert.deepEqual(await works(films, actor, 'producer'), [])
+    disabledModules.clear()
+    await db.musicArtist.update({ where: { id: musicArtistId }, data: { mergedIntoId: guest } })
+    assert.deepEqual(await works(tracks, singer, 'credit'), [])
+    await db.musicArtist.update({ where: { id: musicArtistId }, data: { mergedIntoId: null } })
   } finally {
+    disabledModules.clear()
     setViewer(owner)
     await db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } })
     for (const remove of created) await remove()

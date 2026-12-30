@@ -960,7 +960,7 @@ async function main(){
   await db.role.update({where:{id:role.id},data:{permissions:role.permissions}})
   await require('./studio-media-entries.cases.cjs')({db,stamp,call,load})
   await require('./studio-related-media.cases.cjs')({db,stamp,load})
-  await require('./studio-celebrity-profile.cases.cjs')({db,stamp,load,call,templateIds,role,owner,editor,setViewer:user=>{viewer=user}})
+  await require('./studio-celebrity-profile.cases.cjs')({db,stamp,load,call,templateIds,role,owner,editor,disabledModules,setViewer:user=>{viewer=user}})
   await require('./studio-maker-profile.cases.cjs')({disabledModules,db,stamp,load,call,templateIds,role,owner,editor,setViewer:user=>{viewer=user}})
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {

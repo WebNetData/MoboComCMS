@@ -51,7 +51,7 @@ function specChoices(input: unknown): SpecChoice[] {
   return Array.from(choices, ([key, label]) => ({ key, label }))
 }
 
-type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }
+type Meta = { title: string; titleEn: string; path: string; status?: string; surface?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }
 
 const HISTORY_LIMIT = 80
 /** Typing into one field within this window is one undo step. */
@@ -944,6 +944,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       {bulk.active ? <BulkToolbar doc={doc} selected={bulk.selected} L={L}
         onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
         pageId={pageId}
+        surface={meta?.surface}
         doc={doc} sel={sel} fa={fa} L={L}
         pinCover={view === 'live' && sel?.kind === 'widget' && pinCover?.widgetId === sel.widgetId && pinCover.sample === sample ? pinCover.src : undefined}
         onBusy={setUploading}

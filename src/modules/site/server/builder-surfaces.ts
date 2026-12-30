@@ -1,5 +1,4 @@
-import type { Prisma } from '@prisma/client'
-import { closedSectionPlugins } from './maintenance'
+import { profileSources } from '@/modules/celebrities/server/visibility'
 import { db } from '@/platform/database/prisma'
 import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
@@ -29,17 +28,6 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   if (!fallback) return null
   const general = await getBuilderDoc(fallback.id)
   return general ? { meta: fallback, doc: general } : null
-}
-
-/** The joint directory has a maintenance switch but no plugin of its own. */
-export async function profileSources(reader?: Prisma.TransactionClient) {
-  const [closed, cinema, music] = await Promise.all([
-    closedSectionPlugins(reader), isModuleEnabled('cinema', reader), isModuleEnabled('music', reader),
-  ])
-  return {
-    cinema: cinema && !closed.has('celebrities') && !closed.has('cinema'),
-    music: music && !closed.has('celebrities') && !closed.has('music'),
-  }
 }
 
 export async function profileSamples(surface: ProfileSurface, filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
