@@ -7,9 +7,11 @@ import { TRANSFER_KINDS, type TransferKind } from '@/modules/site/domain/builder
 import { sanitizeBuilderDoc } from '@/modules/site/server/builder'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { componentRegistry } from '@/modules/site/server/components'
+import { fileStyles, mapFileStyles, readFileStyles, type FileStyle } from './design-styles'
 
-function envelope({ kind, fragment, components }: DesignFragment) {
-  return { format: DESIGN_FORMAT, version: 1, kind, sections: fragment.sections,
+function envelope({ kind, fragment, components }: DesignFragment, styles?: FileStyle[]) {
+  return { format: DESIGN_FORMAT, version: styles ? 2 : 1, kind, sections: fragment.sections,
+    ...(styles && { styles }),
     ...(components?.length ? { components: components.map(({ id, package: pkg }) => ({ id, package: pkg })) } : {}) }
 }
 
@@ -43,26 +45,28 @@ export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
   const components = await packageComponents(fragment)
   const design = { fragment, kind, components: components && [...components.values()] }
   if (!portableDesign(design)) return null
-  const file = envelope(design)
+  const file = envelope(design, fileStyles(doc, kit.styles ?? []))
   return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? file : null
 }
 
 /** A file must round-trip without fallback widgets, discarded properties or HTML repairs.
  * Compare JSON data independent of property order. Only validated sections leave this boundary. */
-export async function inspectDesign(text: unknown): Promise<DesignFragment | { incompatible: string[] } | null> {
+export async function inspectDesign(text: unknown, mappings?: unknown): Promise<DesignFragment | { incompatible: string[] } | { changedStyles: boolean } | null> {
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_DESIGN_BYTES) return null
   try {
     const file = JSON.parse(text)
-    if (file?.format !== DESIGN_FORMAT || file.version !== 1 || !TRANSFER_KINDS.includes(file.kind)) return null
+    if (file?.format !== DESIGN_FORMAT || ![1, 2].includes(file.version) || !TRANSFER_KINDS.includes(file.kind)) return null
     const fragment = sanitizeBuilderDoc(validateBuilderDoc({ ...emptyDoc(), sections: file.sections }))
     const design: DesignFragment = { fragment, kind: file.kind, components: file.components }
-    if (!portableDesign(design) || !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design))))) return null
+    if (!portableDesign(design)) return null
+    const styles = file.version === 2 ? readFileStyles(file.styles, fragment) : undefined
+    if ((!styles && mappings !== undefined) || !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design, styles))))) return null
     if (design.components) {
       const installed = await packageComponents(fragment)
       const unmatched = design.components.filter(item => installed?.get(item.id)?.package !== item.package)
       if (unmatched.length) return { incompatible: [...new Set(unmatched.map(item => item.package))] }
     }
-    return design
+    return styles ? await mapFileStyles(design, styles, mappings) : design
   } catch {
     return null
   }

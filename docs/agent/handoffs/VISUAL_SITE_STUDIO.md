@@ -1,5 +1,26 @@
 # Visual site studio — 2026-11-07
 
+## Importing linked styles — 2026-12-30
+
+The design file boundary in site/server/http/admin/page-builder now accepts
+v1 and v2. Files with known shared styles keep the resolved snapshot plus
+names and affected layer groups. Review defaults to detached. Explicit
+mapping uses active destination styles only and checks the effective
+revision again at insertion. A stale choice returns 409. No library writes,
+new permission, schema change or public default change. To roll back an
+insertion use undo before saving or recover a revision. Reverting this slice
+restores v1 import only. Keep v2 files for a compatible reader.
+
+Six transfer tests (including different synthetic kits), architecture,
+container tsc and the isolated PostgreSQL visual-studio scenario passed.
+React Doctor reviewed both changed TSX files with no skips, zero errors
+and six warnings (five before, plus a key based on the file source index).
+Authenticated Playwright on mobocom-app:3000 exercised design, group and
+widget downloads, invalid input, review, simulated stale revision rejected
+by the real server, mapped and detached insertion, undo and personal draft
+sync. The fixture was removed. Review had no scoped axe violations or
+overflow at 390 and 1440 px. The optional two-database probe did not run.
+
 ## Selective list recovery — 2026-12-30
 
 The existing draft comparison now offers individual items in 13 more list

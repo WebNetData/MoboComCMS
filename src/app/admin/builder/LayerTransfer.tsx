@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { readReference, type TransferKind, type TransferSelection } from '@/modules/site/domain/builder-transfer'
 import { getWidget, type Sel } from './state'
 import { pasteTransfer } from './transfer-edits'
 import DesignFile from './DesignFile'
-import { conflictingAnchor, type DesignFragment } from '@/modules/site/domain/builder-design-file'
+import { conflictingAnchor, type DesignFragment, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
 import './layer-transfer.css'
 
 type Props = {
@@ -55,6 +55,8 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   const [pending, setPending] = useState(false)
   const [message, notice] = useState('')
   const blocked = pending || disabled
+  const latestBlocked = useRef(blocked)
+  useLayoutEffect(() => { latestBlocked.current = blocked }, [blocked])
   const canCopy = !blocked && !!doc.sections.length && (!dirty || (ready && !!draftVersion.current))
   const inGroup = sel?.kind === 'widget' && getWidget(doc, sel)?.containerId
   const target = ref?.selection.kind
@@ -66,7 +68,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     fileRequest.current?.abort()
   }, [])
 
-  async function exchange(payload: { action: 'import'; file: string } | { action: 'export'; selection: TransferSelection; version?: string }) {
+  async function exchange(payload: { action: 'import'; file: string; styleMappings?: DesignStyleMapping[] } | { action: 'export'; selection: TransferSelection; version?: string }) {
     fileRequest.current?.abort()
     const controller = new AbortController()
     fileRequest.current = controller
@@ -75,7 +77,16 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
       body: JSON.stringify({ pageId, ...payload }),
     }).catch(() => null)
     if (response?.status === 403) throw new Error(L('Page access required.', 'دسترسی ویرایش این صفحه لازم است.'))
-    if (response?.status === 409) throw new Error(L('Sync the design and try again.', 'ابتدا طرح را همگام‌سازی کنید و دوباره تلاش کنید.'))
+    if (response?.status === 409) {
+      if (payload.action === 'import') {
+        const problem = await response.json().catch(() => null)
+        if (problem?.error === 'changed-styles') throw new Error(L(
+          'The destination styles changed. Choose the design file again and review the available styles.',
+          'سبک‌های مقصد تغییر کرده‌اند. فایل طرح را دوباره انتخاب کنید و سبک‌های موجود را بررسی کنید.',
+        ))
+      }
+      throw new Error(L('Sync the design and try again.', 'ابتدا طرح را همگام‌سازی کنید و دوباره تلاش کنید.'))
+    }
     if (response?.status === 422 && payload.action === 'import') {
       const problem = await response.json().catch(() => null)
       if (problem?.error === 'incompatible-components' && Array.isArray(problem.packages)) {
@@ -102,8 +113,9 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     try { link.click() } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
   }
 
-  function insert({ fragment, kind }: DesignFragment, append: boolean) {
-    if (blocked || request.current || docRef.current !== doc || (!append && (!sel || selRef.current !== sel))) return false
+  function insert({ fragment, kind }: DesignFragment, append: boolean, rechecked = false) {
+    if (blocked || (rechecked && latestBlocked.current) || request.current || docRef.current !== doc || (!append && !sel)
+      || ((rechecked || !append) && selRef.current !== sel)) return false
     const duplicate = conflictingAnchor(doc, fragment)
     if (duplicate) throw new Error(L('Rename the duplicate section anchor before inserting', 'پیش از درج، شناسهٔ تکراری بخش را تغییر دهید') + ' #' + duplicate)
     const result = pasteTransfer(doc, append ? null : sel, fragment, kind, pageId)
@@ -194,6 +206,6 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
       selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
       L={L} exportFile={exportFile} insert={insert}
-      readFile={async file => (await exchange({ action: 'import', file })).json()} />
+      readFile={async (file, styleMappings) => (await exchange({ action: 'import', file, styleMappings })).json()} />
   </details>
 }

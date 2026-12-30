@@ -6,7 +6,14 @@ import type { TransferKind } from './builder-transfer'
 export const MAX_DESIGN_BYTES = 600_000
 export const DESIGN_FORMAT = 'mobocom.builder.design'
 export type DesignComponent = { id: string; package: string }
-export type DesignFragment = { kind: TransferKind; fragment: BuilderDoc; components?: DesignComponent[] }
+export type DesignStyleMapping = { source: number; target: string; revision: string }
+export type DesignFragment = {
+  kind: TransferKind
+  fragment: BuilderDoc
+  components?: DesignComponent[]
+  styleSources?: { name: string; count: number }[]
+  styleTargets?: { id: string; name: string; revision: string }[]
+}
 
 const PACKAGE_COMPONENT_ID = /^cc-p[a-z0-9]{7}$/
 const PACKAGE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/

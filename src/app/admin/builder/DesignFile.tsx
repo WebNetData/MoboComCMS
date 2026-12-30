@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
-import { MAX_DESIGN_BYTES, type DesignFragment as Design } from '@/modules/site/domain/builder-design-file'
+import { MAX_DESIGN_BYTES, type DesignFragment as Design, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
 import type { TransferKind, TransferSelection } from '@/modules/site/domain/builder-transfer'
 import './design-file.css'
 
@@ -14,14 +14,14 @@ type Props = {
   group?: TransferSelection
   L: L
   exportFile: (selection: TransferSelection) => Promise<void>
-  readFile: (text: string) => Promise<Design>
-  insert: (file: Design, append: boolean) => boolean
+  readFile: (text: string, styleMappings?: DesignStyleMapping[]) => Promise<Design>
+  insert: (file: Design, append: boolean, rechecked?: boolean) => boolean
 }
 
 type Upload =
   | { state: 'empty' }
   | { state: 'reading'; filename: string }
-  | { state: 'ready'; filename: string; design: Design }
+  | { state: 'ready'; filename: string; raw: string; design: Design; mappings: DesignStyleMapping[] }
   | { state: 'error'; message: string }
 
 const all: TransferSelection = { kind: 'design', id: '' }
@@ -88,22 +88,77 @@ function DesignReview({ design, L }: { design: Design; L: L }) {
   </div>
 }
 
+function styleNames(styles: readonly { name: string }[], L: L) {
+  const totals = new Map<string, number>()
+  const seen = new Map<string, number>()
+  for (const { name } of styles) totals.set(name, (totals.get(name) ?? 0) + 1)
+  return styles.map(({ name }) => {
+    if (totals.get(name) === 1) return name
+    const occurrence = (seen.get(name) ?? 0) + 1
+    seen.set(name, occurrence)
+    return name + ' (' + formatNumber(occurrence, L) + ')'
+  })
+}
+
+function StyleMappingFields({ design, mappings, disabled, onChange, L }: {
+  design: Design; mappings: DesignStyleMapping[]; disabled: boolean
+  onChange: (source: number, target: string) => void; L: L
+}) {
+  const hint = useId()
+  const sources = design.styleSources ?? []
+  if (!sources.length) return null
+  const targets = [...(design.styleTargets ?? [])].sort((a, b) =>
+    a.name.localeCompare(b.name, L('en-US', 'fa-IR')) || a.id.localeCompare(b.id))
+  const sourceNames = styleNames(sources, L)
+  const targetNames = styleNames(targets, L)
+  const selected = new Map(mappings.map(item => [item.source, item.target]))
+  return <fieldset className="bld-design-file-mapping" disabled={disabled || targets.length === 0} aria-describedby={hint}>
+    <legend>{L('Shared styles', 'سبک‌های مشترک')}</legend>
+    <p className="muted" id={hint}>{L(
+      'Detached layers keep the appearance saved in the file. Linked layers follow the destination style while keeping their local overrides.',
+      'لایه‌های مستقل ظاهر ذخیره‌شده در فایل را حفظ می‌کنند. لایه‌های پیوندخورده از سبک مقصد پیروی می‌کنند و تغییرات محلی خود را نگه می‌دارند.',
+    )}</p>
+    {!targets.length && <p className="muted">{L('No shared styles are available on this site.', 'سبک مشترکی در این سایت در دسترس نیست.')}</p>}
+    {sources.map(({ count }, index) => <label key={index}>
+      <span><bdi>{sourceNames[index]}</bdi>{' · '}{L(
+        count === 1 ? '1 use' : formatNumber(count, L) + ' uses',
+        formatNumber(count, L) + ' مورد استفاده',
+      )}</span>
+      <select className="select" data-design-style-source={index} value={selected.get(index) ?? ''}
+        onChange={event => onChange(index, event.currentTarget.value)}>
+        <option value="">{L('Keep detached', 'مستقل بماند')}</option>
+        {targets.map(({ id }, i) => <option value={id} key={id}>{targetNames[i]}</option>)}
+      </select>
+    </label>)}
+  </fieldset>
+}
+
 export default function DesignFile({ enabled, canExport, selected, group, exportFile, readFile, insert, L }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const chooseButton = useRef<HTMLButtonElement>(null)
+  const restoreChooserFocus = useRef(false)
   const generation = useRef(0)
   const active = useRef(false)
   const exportPending = useRef(false)
+  const mappingPending = useRef(false)
   const [upload, setUpload] = useState<Upload>({ state: 'empty' })
   const [exporting, setExporting] = useState(false)
+  const [checking, setChecking] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  const insertingDisabled = !enabled || exporting
+  const insertingDisabled = !enabled || exporting || checking
 
   useEffect(() => {
     active.current = true
     return () => { active.current = false; generation.current++ }
   }, [])
+
+  useEffect(() => {
+    if (upload.state === 'empty' && restoreChooserFocus.current) {
+      restoreChooserFocus.current = false
+      chooseButton.current?.focus()
+    }
+  }, [upload.state])
 
   async function choose(file: File) {
     const id = ++generation.current
@@ -118,7 +173,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       const raw = await file.text()
       if (id !== generation.current) return
       const design = await readFile(raw)
-      if (id === generation.current) setUpload({ state: 'ready', filename: file.name, design })
+      if (id === generation.current) setUpload({ state: 'ready', filename: file.name, raw, design, mappings: [] })
     } catch (reason) {
       if (id !== generation.current) return
       const message = reason instanceof Error && reason.message ? reason.message
@@ -128,7 +183,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   }
 
   async function download(selection: TransferSelection) {
-    if (!canExport || upload.state === 'reading' || exportPending.current) return
+    if (!canExport || upload.state === 'reading' || exportPending.current || mappingPending.current) return
     exportPending.current = true
     setExporting(true)
     setNotice('')
@@ -147,18 +202,36 @@ export default function DesignFile({ enabled, canExport, selected, group, export
 
   function clear(message: string) {
     generation.current++
+    mappingPending.current = false
+    restoreChooserFocus.current = true
+    setChecking(false)
     setUpload({ state: 'empty' })
     setNotice(message)
     setError('')
-    chooseButton.current?.focus()
   }
 
-  function apply(append: boolean) {
+  function changeMapping(source: number, targetId: string) {
     if (insertingDisabled || upload.state !== 'ready') return
+    const target = upload.design.styleTargets?.find(item => item.id === targetId)
+    const mappings = upload.mappings.filter(item => item.source !== source)
+    if (target) mappings.push({ source, target: target.id, revision: target.revision })
+    setUpload({ ...upload, mappings })
+  }
+
+  async function apply(append: boolean) {
+    if (insertingDisabled || mappingPending.current || upload.state !== 'ready') return
+    const id = generation.current
+    const mapped = upload.mappings.length > 0
     setNotice('')
     setError('')
+    if (mapped) {
+      mappingPending.current = true
+      setChecking(true)
+    }
     try {
-      if (!insert(upload.design, append)) {
+      const design = mapped ? await readFile(upload.raw, upload.mappings) : upload.design
+      if (id !== generation.current) return
+      if (!insert(design, append, mapped)) {
         setError(L('Choose another destination or adjust the current layout, then try again.',
           'مقصد دیگری انتخاب کنید یا چیدمان فعلی را تغییر دهید و دوباره تلاش کنید.'))
         return
@@ -166,16 +239,24 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       clear(L('Design inserted into your draft. Undo removes the inserted content.',
         'طرح در پیش‌نویس درج شد. با بازگردانی می‌توانید محتوای درج‌شده را حذف کنید.'))
     } catch (reason) {
-      setError(reason instanceof Error && reason.message ? reason.message
-        : L('Could not insert the design.', 'طرح درج نشد.'))
+      if (id === generation.current) {
+        setError(reason instanceof Error && reason.message ? reason.message
+          : L('Could not insert the design.', 'طرح درج نشد.'))
+      }
+    } finally {
+      if (mapped && id === generation.current) {
+        mappingPending.current = false
+        setChecking(false)
+      }
     }
   }
 
   const limit = formatNumber(MAX_DESIGN_BYTES, L)
-  const blocked = !canExport || exporting || upload.state === 'reading'
+  const blocked = !canExport || exporting || checking || upload.state === 'reading'
   const status = exporting ? L('Preparing download…', 'در حال آماده‌سازی دانلود…')
-    : upload.state === 'reading' ? L('Checking design file…', 'در حال بررسی فایل طرح…')
-      : notice || (upload.state === 'ready' ? L('Design ready to insert.', 'طرح آمادهٔ درج است.') : '')
+    : checking ? L('Checking selected styles…', 'در حال بررسی سبک‌های انتخابی…')
+      : upload.state === 'reading' ? L('Checking design file…', 'در حال بررسی فایل طرح…')
+        : notice || (upload.state === 'ready' ? L('Design ready to insert.', 'طرح آمادهٔ درج است.') : '')
 
   return <details className="bld-design-file" data-design-file="">
     <summary>{L('Import or export a design file', 'ورود یا خروجی فایل طرح')}</summary>
@@ -210,11 +291,13 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       {error && <p role="alert" data-design-file-error="">{error}</p>}
       {upload.state === 'ready' && <>
         <DesignReview design={upload.design} L={L} />
+        <StyleMappingFields design={upload.design} mappings={upload.mappings} disabled={insertingDisabled}
+          onChange={changeMapping} L={L} />
         <div className="bld-design-file-actions">
           {selected && <button className="btn btn-primary btn-sm" type="button" data-design-file-insert="" disabled={insertingDisabled}
-            onClick={() => apply(false)}>{L('Insert here', 'درج در همین‌جا')}</button>}
+            onClick={() => void apply(false)}>{L('Insert here', 'درج در همین‌جا')}</button>}
           <button className={selected ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'} type="button" data-design-file-append=""
-            disabled={insertingDisabled} onClick={() => apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
+            disabled={insertingDisabled} onClick={() => void apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
         </div>
       </>}
     </div>

@@ -23,6 +23,84 @@ function fixture() {
   return { doc, section, column, blocks, target: { kind: 'widget', sectionId: section.id, columnId: column.id, widgetId: blocks[0].id } }
 }
 
+test('design files remap visual groups across kits only by explicit current choices', async () => {
+  const { styleResolver, readLinkedStyles } = load('src/modules/site/domain/builder-linked-styles')
+  const source = 'ls_' + 'a'.repeat(24), parent = 'ls_' + 'b'.repeat(24), target = 'ls_' + 'c'.repeat(24)
+  let kit = { styles: readLinkedStyles([
+    { id:parent, name:'Source base', version:1, values:{bg:'#445566',bg2:'#667788',fontWeight:800} },
+    { id:source, name:'Feature', version:2, parentId:parent, values:{fontSize:38} },
+  ]) }
+  const read = require('./connected-source-loader.cjs')({
+    '@/modules/site/server/builder-kit': { getBuilderKit: async fresh => { assert.equal(fresh,true); return kit } },
+    '@/modules/site/server/builder': { sanitizeBuilderDoc: x => x, builderRevision: value => require('node:crypto').createHash('sha256').update(value).digest('hex') },
+    '@/modules/site/server/components': {},
+  })
+  const { exportDesign, inspectDesign } = read('src/modules/site/server/http/admin/page-builder/design-file')
+  const { doc, section, column, blocks } = fixture()
+  section.adv = { linkedStyle:source, fontSize:24, styleOff:['fontWeight'], motion:'up' }
+  column.adv = { linkedStyle:source, bg:'#123456' }
+  blocks[0].adv = { linkedStyle:'preset_card' }
+  const file = await exportDesign(doc, 'design')
+  assert.equal(file.version,2)
+  assert.equal(file.styles.length,2)
+  assert.equal(JSON.stringify(file).includes(source),false)
+  assert.equal(JSON.stringify(file).includes(parent),false)
+  const destination = (color, archived = false) => ({ styles: readLinkedStyles([
+    { id:source, name:'Unrelated', version:1, values:{fontSize:80} },
+    { id:parent, name:'New base', version:1, values:{bg:color,fontWeight:700} },
+    { id:target, name:'Feature', version:1, parentId:parent, values:{fontSize:24,shadow:'md'}, archived },
+  ]) })
+  kit = destination('#102030')
+  const inspect = (mappings, value=file) => inspectDesign(JSON.stringify(value), mappings)
+  const review = await inspect()
+  assert.deepEqual(review.styleSources.map(s=>s.count),[2,1])
+  assert.equal(review.fragment.sections[0].adv.linkedStyle,undefined)
+  assert.equal(review.fragment.sections[0].adv.bg2,'#667788')
+  assert.equal(review.fragment.sections[0].adv.fontWeight,undefined)
+  const revision = review.styleTargets.find(t=>t.id===target).revision
+  const map = { source:0, target, revision }
+  const mapped = await inspect([map])
+  const pasted = pasteTransfer(emptyDoc(),null,mapped.fragment,'design','home').doc
+  const current = pasted.sections[0]
+  assert.notEqual(current.id,section.id)
+  assert.deepEqual(current.adv,{linkedStyle:target,styleOff:['fontWeight'],fontSize:24,motion:'up'})
+  assert.equal(current.columns[0].widgets[0].adv.linkedStyle,undefined,'unselected sources stay detached')
+  assert.equal(current.columns[0].widgets[0].adv.shadow,'md')
+  const live = styleResolver(kit.styles)(pasted).sections[0]
+  assert.equal(live.adv.bg,'#102030')
+  assert.equal(live.adv.bg2,undefined)
+  assert.equal(live.adv.fontWeight,undefined)
+  assert.equal(live.adv.shadow,'md')
+  assert.equal(live.columns[0].adv.bg,'#123456')
+  assert.equal(live.columns[0].adv.fontWeight,700)
+  for (const invalid of [[map,map],[{...map,source:2}],[{...map,source:'0'}],[{...map,values:{}}],null]) {
+    assert.equal(await inspect(invalid),null)
+  }
+  for (const corrupt of [
+    refs => refs[1].layers.push(refs[0].layers[0]),
+    refs => refs[0].layers[0].id='unknown',
+    refs => refs[0].layers[0].off=['customCss'],
+    refs => refs[0].layers[0].inherited=['bg','bg'],
+    refs => refs[0].layers[0].inherited=['fontWeight'],
+    refs => refs[0].layers[0].inherited=['margin'],
+    refs => refs[0].layers[0].linkedStyle=source,
+    refs => refs[0].name='<invalid>',
+  ]) {
+    const broken=structuredClone(file)
+    corrupt(broken.styles)
+    assert.equal(await inspect(undefined,broken),null)
+  }
+  kit = destination('#203040')
+  assert.equal((await inspect([map])).changedStyles,true,'a parent changed without changing the child version')
+  kit = destination('#102030',true)
+  assert.equal((await inspect([map])).changedStyles,true)
+  assert.equal((await inspect()).styleTargets.some(t=>t.id===target),false)
+  const flat = await exportDesign(review.fragment,'design')
+  assert.equal(flat.version,1)
+  assert.equal(await inspect([map],flat),null)
+  assert.deepEqual((await inspect(undefined,flat)).fragment,review.fragment)
+})
+
 test('copying an entire design inserts independent nested sections, preserving the destination chrome and unique anchors', () => {
   const { doc, column } = fixture(), dest = fixture()
   dest.doc.layout.footer = 'default'
