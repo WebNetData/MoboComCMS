@@ -80,7 +80,7 @@ export default function BuilderSlides({ slides, effect, autoplay, height, overla
       {slides.map((slide, at) => {
         const on = at === index
         return <div key={at} className={`br-sld${on ? ' is-on' : ''}`} role="group" aria-roledescription={L('اسلاید', 'slide')} aria-label={L(`${(at + 1).toLocaleString('fa-IR')} از ${count.toLocaleString('fa-IR')}`, `${at + 1} of ${count}`)} aria-hidden={!on} inert={!on}>
-          {slide.src && <img className={['br-sld-bg', artworkClass(artwork, at, slide.maskUse)].filter(Boolean).join(' ')} style={cropStyle(slide)} src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" />}
+          {slide.src && <img className={['br-sld-bg', artworkClass(artwork, at, slide.maskUse)].filter(Boolean).join(' ')} style={cropStyle(slide, artwork)} src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" />}
           <div className="br-sld-copy">
             {slide.eyebrow && <span className="br-sld-eyebrow">{slide.eyebrow}</span>}
             {slide.title && (at === 0 ? <h2>{slide.title}</h2> : <h3 className="br-sld-title">{slide.title}</h3>)}

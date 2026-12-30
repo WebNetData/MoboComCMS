@@ -398,6 +398,34 @@ test('artwork masks follow the visible sequence and preserve mobile opt-out acro
   assert.equal(stored.maskPattern, undefined)
 })
 
+test('individual photo masks are fixed presets and follow their photo across sequence changes', () => {
+  const { artworkClass, artworkMask, cropStyle, photoOptions } = load('src/modules/site/domain/builder-artwork.ts')
+  const { MASK_PATHS } = load('src/modules/site/domain/builder-mask.ts')
+  const { parseBuilderDoc, emptyDoc, createSection, createWidget } = load('src/modules/site/domain/builder.ts')
+  const base = { shape: 'custom', src: '/images/nova/ridge.webp', fit: 'cover', repeat: 'no-repeat', size: 50, x: 25, y: 25, phone: 'off' }
+  const group = artworkMask({mask:base,maskPattern:'first'})
+  for (const [shape, path] of Object.entries(MASK_PATHS)) {
+    const photo = photoOptions({maskUse:shape,photoFocus:'right top'})
+    assert.equal(artworkClass(undefined,1,photo.maskUse),'br-masked')
+    assert.equal(artworkClass(group,1,photo.maskUse),'br-masked')
+    const style = cropStyle(photo,group)
+    assert.equal(style.objectPosition,'right top')
+    assert.ok(decodeURIComponent(style['--br-mask-image']).includes(path))
+    assert.equal(style['--br-mask-phone-image'],'none')
+    assert.equal(cropStyle(photo)['--br-mask-size'],'contain')
+  }
+  for (const name of ['custom','constructor','__proto__','url(/files/icon.svg)']) assert.deepEqual(photoOptions({maskUse:name}),{})
+  const section = createSection(1)
+  section.columns[0].widgets = ['slides','gallery','filter-gallery','carousel'].map(type => {
+    const widget = createWidget(type)
+    widget.props.items = JSON.stringify([{src:'/images/1.png',maskUse:'heart'}, {src:'/images/2.png',maskUse:'custom'}].reverse())
+    return widget
+  })
+  for (const widget of parseBuilderDoc({...emptyDoc(),sections:[section]},'submission').sections[0].columns[0].widgets) {
+    assert.deepEqual(JSON.parse(widget.props.items),[{src:'/images/2.png'},{src:'/images/1.png',maskUse:'heart'}])
+  }
+})
+
 test('visual masks round-trip on media and layers, reject unsafe submissions and isolate damaged legacy masks', () => {
   const { parseBuilderDoc, emptyDoc, createSection, createWidget } = load('src/modules/site/domain/builder.ts')
   const { maskStyle, maskAsset, MASK_PATHS } = load('src/modules/site/domain/builder-mask.ts')

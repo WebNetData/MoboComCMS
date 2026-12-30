@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Independent photo shapes — 2026-12-30
+
+- In the picture list of a gallery, filtered gallery, carousel or
+  slideshow, choose **ماسک این عکس**. Nine fixed presets work without
+  a widget mask. A picture can also follow the group, opt out or use
+  the group shape. A preset stays with its picture through reordering
+  and filtering. When the group has a mask, its geometry and phone
+  opt-out apply. A photo cannot supply arbitrary SVG paths or URLs.
+- The change extends the existing mask value and preset registry.
+  Choosing **طبق ترتیب نمایش** clears an override. Prior documents and
+  the full-photo viewer keep their original behavior. No migration.
+- Three focused mask cases passed, including all presets, the four
+  widget types, damaged values, custom assets and reflections.
+  TypeScript and architecture passed. React Doctor reviewed five
+  files with no skips, no errors and nine warnings about complexity,
+  effects, labels and index keys.
+- Chromium on mobocom-app:3000 saved a temporary draft through the
+  editor and reopened it against local PostgreSQL. Verified the shape
+  and crop after keyboard reordering, inherited sizing, all four
+  presentations, filtering, opening the full photo, slide navigation
+  and phone opt-out at 390 px. Scoped axe passed on the photo controls.
+  After correcting an image restriction in the local test harness,
+  the browser also decoded the three gallery images. The temporary
+  draft and user were removed. No public page or default was changed.
+
 ## Related media on detail templates — 2026-12-30
 
 - Pick a live media source and use **آثار مرتبط** to show work by the

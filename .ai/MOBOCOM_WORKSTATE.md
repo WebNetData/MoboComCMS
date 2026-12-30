@@ -1,16 +1,41 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-related-media-1748.
-Active 2ee9baab5bb4fb16000ed3e69fc7e23ed11f8d1ded228e97b70387129c7d4310.
-Pending none. See var/studio-related-media.json.
-Next implement independent preset mask shapes per photo in galleries,
-filtered galleries, carousels and slides. Keep photo crop, widget
-geometry, phone opt-out and viewer behavior.
-Start with `rg -n "maskUse|artworkClass|cropStyle|MASK_PATHS" src/app/admin/builder src/components/content/builder src/modules/site/domain scripts/builder.test.cjs`.
-Use `node --test --test-name-pattern=mask scripts/builder.test.cjs`
-and authenticated Chromium on 3000. Expected var/studio-photo-shapes.json.
-Fallback verify invalid masks and selection reorder in the domain.
+Work in .mobocom/perf-platform-1748, feat/studio-photo-shapes-1748.
+Active 1e6be8c7604e778dd6905201a0991f294e6575ebfd3ebd4f2b44baf15db38dc0.
+Pending none. See var/studio-photo-shapes.json.
+Next enable default and specific layouts on public celebrity profiles.
+The /celebrities directory already has its own frame. Keep the existing
+guest visibility, maintenance, owner permission and canonical redirects.
+Start with `rg -n "celebrityBySlug|publicWhere|detailOptions|surfaceExamples|isDetailTemplate|DESIGN_DESTINATIONS" src/modules/celebrities src/modules/site src/app/admin/builder`.
+Use `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and authenticated Chromium on 3000. Expected var/studio-celebrity-profile.json.
+Fallback verify content preservation, invalid samples and module-off access.
 Check the branch PR before pushing.
+
+## Independent photo shapes — 2026-12-30
+
+- In the picture list of a gallery, filtered gallery, carousel or
+  slideshow, choose **ماسک این عکس**. Nine fixed presets work without
+  a widget mask. A picture can also follow the group, opt out or use
+  the group shape. A preset stays with its picture through reordering
+  and filtering. When the group has a mask, its geometry and phone
+  opt-out apply. A photo cannot supply arbitrary SVG paths or URLs.
+- The change extends the existing mask value and preset registry.
+  Choosing **طبق ترتیب نمایش** clears an override. Prior documents and
+  the full-photo viewer keep their original behavior. No migration.
+- Three focused mask cases passed, including all presets, the four
+  widget types, damaged values, custom assets and reflections.
+  TypeScript and architecture passed. React Doctor reviewed five
+  files with no skips, no errors and nine warnings about complexity,
+  effects, labels and index keys.
+- Chromium on mobocom-app:3000 saved a temporary draft through the
+  editor and reopened it against local PostgreSQL. Verified the shape
+  and crop after keyboard reordering, inherited sizing, all four
+  presentations, filtering, opening the full photo, slide navigation
+  and phone opt-out at 390 px. Scoped axe passed on the photo controls.
+  After correcting an image restriction in the local test harness,
+  the browser also decoded the three gallery images. The temporary
+  draft and user were removed. No public page or default was changed.
 
 ## Related media on detail templates — 2026-12-30
 
