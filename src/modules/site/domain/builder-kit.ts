@@ -1,5 +1,6 @@
 import { readNamedQueries, type NamedQuery } from './builder-queries'
 import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
+import { validateKitIntervals, type KitInterval } from './builder-style-ranges'
 import { readLinkedStyles, type LinkedStyle } from './builder-linked-styles'
 export { KIT_REF, colorValue } from './builder-color'
 
@@ -18,6 +19,7 @@ export const KIT_BUTTONS = ['solid', 'gradient', 'glow', 'outline', 'glass'] as 
 
 export type KitColor = { id: KitColorId; name: string; hex: string }
 export type BuilderKit = {
+  intervals?: KitInterval[]
   styleBreakpoints?: ViewportLimits
   queries?: NamedQuery[]
   styles?: LinkedStyle[]
@@ -54,8 +56,10 @@ export function validateKit(input: unknown): BuilderKit {
   const styles = readLinkedStyles(raw.styles)
   const queries = readNamedQueries(raw.queries)
   const styleBreakpoints = viewportLimits(raw.styleBreakpoints)
+  const intervals = validateKitIntervals(raw.intervals)
   return {
     ...(styleBreakpoints && { styleBreakpoints }),
+    ...(intervals && { intervals }),
     ...(queries.length && { queries }),
     ...(styles.length && { styles }),
     colors,

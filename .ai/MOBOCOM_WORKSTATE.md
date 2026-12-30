@@ -1,13 +1,31 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — reusable viewport intervals
+### Verification — named viewport intervals
 
-Run in .mobocom/perf-platform-1748 on feat/studio-visibility-ranges-1748
-rg -n "styleBreakpoints|kitAppearance|validateKit" src/modules/site/domain/builder-kit.ts src/modules/site/domain/builder-kit-transfer.ts src/modules/site/server/http/builder/kit.ts src/app/admin/builder/kit-panel.tsx
-Add owner-managed named ranges to the existing kit with validation, safe
-file transfer and a choice of preset when entering layer limits. Preserve
-saved local limits and visibility. Independent fallback is the existing
-style range validator and the kit transfer tests. No pending sync.
+In .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748,
+candidate 0f932b5daa500b3f16725d2454e897cec5fa61f307229a908360bed0d0ea30f
+matches /app on 25 changed files. The focused kit transfer and style
+range tests passed. The authenticated kit browser on port 3000 passed
+named interval creation, export, selective transfer, scoped axe and
+390/1440 overflow checks, conflict interception, reload and fixture
+cleanup. Next run the connected visual-studio PostgreSQL check, container
+TypeScript once more after all edits, architecture and React Doctor.
+Independent fallback is the completed kit browser plus focused tests.
+
+
+### First criterion — reusable viewport intervals
+
+Run in .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748
+base db4a29f8 (PR #743). Pending source includes named kit intervals and
+IntervalPicker changes. Run
+node var/studio-widthvis-sync.cjs sync (var/studio-widthvis-synced.json)
+which currently checks from b43486bd and will safely synchronize all
+changed src and scripts. Then run in mobocom-app:
+node var/studio-runtime.cjs check node --max-old-space-size=5700 node_modules/typescript/bin/tsc --noEmit --pretty false --tsBuildInfoFile /tmp/studio-kit-intervals.tsbuildinfo
+and the focused kit transfer and style range tests.
+Independent fallback node var/studio-widthvis-doctor.cjs and
+node scripts/check-architecture.mjs. The local source has no node_modules,
+so local TypeScript cannot be credited.
 
 ### Layer visibility — local evidence
 

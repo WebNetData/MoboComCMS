@@ -6,6 +6,7 @@ import {
   validateWidthVisibility, type WidthVisibility as Rule,
 } from '@/modules/site/domain/builder-style-ranges'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
+import IntervalPicker from './IntervalPicker'
 import { readWidth } from './preview-width'
 import './style-ranges.css'
 
@@ -83,6 +84,7 @@ function RangeForm({ mode, original, others, onSave, onCancel, L, format }: {
         </label>
       })}
     </div>
+    <IntervalPicker L={L} format={format} onApplied={() => setProblem(undefined)} />
     <p id={limitsId} className="muted">{L(
       `Choose widths from ${format(STYLE_RANGE_MIN)} to ${format(STYLE_RANGE_MAX)} px. Both endpoints are included.`,
       `عرضی بین ${format(STYLE_RANGE_MIN)} تا ${format(STYLE_RANGE_MAX)} پیکسل انتخاب کنید. هر دو مرز در بازه هستند.`,

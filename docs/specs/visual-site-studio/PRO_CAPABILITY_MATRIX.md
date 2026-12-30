@@ -884,6 +884,12 @@ Applying a source with no rule clears just the selected blocks' width
 conditions. Changing the selection clears the pending source. One undo
 reverses the entire batch.
 
+The design kit can keep up to eight named viewport intervals. In the range
+editor, choose one to copy its numeric endpoints into the layer. The saved
+layer keeps those numbers, so renaming or removing a kit interval never
+changes a page. Kit import and export validate each name and bound as one
+complete file, and older appearance files preserve the receiver's intervals.
+
 Visibility belongs to the layer. Copying a style keeps the destination's
 visibility and shared styles cannot change it. Width rules use CSS. Content
 can still appear in the delivered HTML, so keep private data behind its
