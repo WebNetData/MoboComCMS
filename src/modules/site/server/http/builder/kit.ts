@@ -4,7 +4,7 @@ import { requireAdmin, requirePerm, currentAdminHasPermission } from '@/modules/
 import { randomBytes } from 'node:crypto'
 import { mutationOrigin } from '@/platform/http/origin-policy'
 import { moduleGuard } from '@/extensions/server/modules'
-import { readStyle, styleName, readLinkedStyles, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
+import { readStyle, styleName, readLinkedStyles, styleOverrides, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
 import { LINKED_STYLE_ID } from '@/modules/site/domain/builder-style'
 import { listRevisions, recordRevision, revisionSnapshot, RevisionError } from '@/modules/content/server/revisions'
 import { auditAdminStrict } from '@/platform/audit/server'
@@ -15,8 +15,11 @@ import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { patchQuery, queryHistory } from './kit-queries'
 
 const historyType = (id: string) => 'builder-style:' + id
+const publicStyle = ({ ownValues: _ownValues, ...style }: LinkedStyle) => style
+const publicKit = (kit: ReturnType<typeof validateKit>) => ({ ...kit, styles: kit.styles?.map(publicStyle) })
 const snapshot = (style: LinkedStyle) => ({
-  name: style.name, version: style.version, archived: !!style.archived, appearance: JSON.stringify(style.values),
+  name: style.name, version: style.version, archived: !!style.archived, parentId: style.parentId,
+  appearance: JSON.stringify(style.ownValues ?? style.values),
 })
 
 async function previousStyle(id: string, revision: number) {
@@ -24,7 +27,7 @@ async function previousStyle(id: string, revision: number) {
   try {
     const saved = await revisionSnapshot(historyType(id), 1, revision)
     if (typeof saved.appearance !== 'string') return
-    return readStyle({ id, name: saved.name, version: saved.version, values: JSON.parse(saved.appearance), archived: saved.archived })
+    return readStyle({ id, name: saved.name, version: saved.version, values: JSON.parse(saved.appearance), parentId: saved.parentId, archived: saved.archived })
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof RevisionError) return
     throw error
@@ -48,12 +51,12 @@ export async function GET(req: NextRequest) {
     const query = kit.queries?.find(item => item.id === queryId)
     return query ? queryHistory(query, req.nextUrl.searchParams.get('revision')) : err('Unknown query', 404)
   }
-  if (id === null) return ok({ kit, canManage })
+  if (id === null) return ok({ kit: publicKit(kit), canManage })
   if (!kit.styles?.some(style => style.id === id)) return err('Unknown style', 404)
   const revision = req.nextUrl.searchParams.get('revision')
   if (revision !== null) {
     const style = await previousStyle(id, Number(revision))
-    return style ? ok({ style }) : err('Unknown revision', 404)
+    return style ? ok({ style: publicStyle(style) }) : err('Unknown revision', 404)
   }
   const history = await listRevisions(historyType(id), 1)
   return ok({ history: history.map(({ version, at, source }) => ({ version, at, source })) })
@@ -93,7 +96,7 @@ export async function PUT(req: NextRequest) {
           styleBreakpoints: kit.styleBreakpoints ?? null } }, tx)
       return validateKit(value)
     })
-    return ok({ kit: stored })
+    return ok({ kit: publicKit(stored) })
   } catch (error) {
     if (error instanceof AppearanceDenied) return err('forbidden', 403)
     if (error instanceof AppearanceConflict) return err('Review the latest kit before saving', 409)
@@ -119,7 +122,7 @@ export async function PATCH(req: NextRequest) {
   const id = creating ? 'ls_' + randomBytes(12).toString('hex') : body.id
   const label = styleName(body.name)
   if (body.action === 'rename' && !label) return err('Invalid style name')
-  const input = readStyle({ id, name: body.name, values: body.values, version: 1 })
+  const input = readStyle({ id, name: body.name, values: body.values, parentId: body.parentId, version: 1 })
   if ((creating || body.action === 'update') && !input) return err('Invalid style')
   const reverting = body.action === 'revert'
   if (reverting && (typeof id !== 'string' || !id.startsWith('ls_') || !LINKED_STYLE_ID.test(id))) return err('Invalid style')
@@ -134,27 +137,35 @@ export async function PATCH(req: NextRequest) {
       const before = current ? snapshot(current) : null
       if (creating) {
         if (current || styles.length >= STYLE_LIMIT || !input) throw new StyleConflict()
+        const parent = input.parentId ? styles.find(style => style.id === input.parentId) : undefined
+        if (input.parentId && !parent) throw new StyleConflict()
+        input.ownValues = styleOverrides(input.values, parent)
         styles.push(input)
       } else {
         if (!current || current.version !== body.version || !!current.archived !== (body.action === 'restore')) throw new StyleConflict()
         // Restoring an appearance never rewinds the name, archive flag or concurrency token.
-        if (previous) current.values = previous.values
+        if (previous) current.ownValues = previous.ownValues ?? previous.values
         else if (body.action === 'update' && input) {
-          current.values = input.values
+          const parent = input.parentId ? styles.find(style => style.id === input.parentId) : undefined
+          if (input.parentId && !parent) throw new StyleConflict()
+          current.parentId = input.parentId
+          current.ownValues = styleOverrides(input.values, parent)
         } else if (body.action === 'rename') current.name = label
         else if (body.action === 'archive') current.archived = true
         else delete current.archived
         current.version++
       }
-      value.styles = styles
-      const style = current ?? input!
+      const normalizedStyles = readLinkedStyles(styles)
+      if (normalizedStyles.length !== styles.length) throw new StyleConflict()
+      value.styles = normalizedStyles
+      const style = normalizedStyles.find(item => item.id === id) ?? input!
       await recordRevision({ entityType: historyType(style.id), entityId: 1, before, after: snapshot(style),
         actor: admin, source: reverting ? 'restore' : 'edit', client: tx, strict: true })
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.style.' + body.action, targetType: 'Setting', targetId: KIT_KEY,
         metadata: { id: style.id, version: style.version, ...(reverting && { revision: body.revision }) } }, tx)
       return { kit: validateKit(value), style }
     })
-    return ok(result)
+    return ok({ kit: publicKit(result.kit), style: publicStyle(result.style) })
   } catch (error) {
     if (error instanceof StyleConflict) return err('فهرست استایل‌ها تغییر کرده یا ظرفیت آن تکمیل شده است.', 409)
     throw error
