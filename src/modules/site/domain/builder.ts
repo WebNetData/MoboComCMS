@@ -4,6 +4,7 @@ import type { VisualMask } from './builder-mask'
 import { artworkFields, hasImageSequence, photoOptions, type MaskPattern } from './builder-artwork'
 import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
+import { MEDIA_RELATIONS, mediaRelationsFor } from '@/modules/media/domain/builder-relations'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
 import { readBindings, readPointBindings } from './builder-bindings'
@@ -298,7 +299,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   hosting: { title: TEXT(300), group: { enum: ['all', 'hosting', 'servers'] } },
   media: {
     source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] },
-    ...FEED_SELECTION, entrySource: TEXT(40),
+    ...FEED_SELECTION, entrySource: TEXT(40), relation: { enum: ['all', ...MEDIA_RELATIONS] },
     presentation: { enum: ['native', ...LOOP_PRESENTATIONS] }, ...deckFields, ...LOOP_CARD_FIELDS,
     mediaRatio: { enum: ['auto', 'square', 'poster', 'landscape', 'wide'] },
     mediaFit: { enum: ['cover', 'contain'] },
@@ -386,6 +387,9 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     props.entries = entrySelection(source.entries)
     if (props.entries && source.entryMode !== undefined && source.entryMode !== props.entryMode) props.entries = '@missing'
     if (type === 'media') {
+      if (source.relation !== undefined && source.relation !== 'all' && (
+        source.source !== props.source || !mediaRelationsFor(props.source).some(value => value === source.relation)
+      )) props.relation = '@missing'
       // Numeric IDs are local to a feed. Never reinterpret an old selection under another source.
       if (props.entries && (source.source !== props.source || source.entrySource !== props.source)) props.entries = '@missing'
       props.entrySource = props.entries ? props.source : ''

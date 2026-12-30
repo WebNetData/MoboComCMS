@@ -1,4 +1,5 @@
 import type { ItemRef } from '@/modules/content/domain/items'
+import type { CurrentMedia } from '@/modules/media/domain/builder-relations'
 import type { Prisma } from '@prisma/client'
 import { containsLiteral } from '@/shared/text/search'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
@@ -51,6 +52,7 @@ function entryChoice({ entries, entryMode }: BuilderWidget['props']): FeedOption
 
 /** What the document is rendered for — lets "current section / category" blocks filter. */
 export type BuilderContext = {
+  currentMedia?: CurrentMedia
   postCategoryId?: number | null
   productCategoryId?: number | null
   currentPostId?: number | null

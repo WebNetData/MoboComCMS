@@ -1,16 +1,44 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-entries-1748.
-Active e1a4ad6e5da17a720f20c88d02f7df8a2d882c1ef7a6b77cfdb05e6f8290cfac.
-Pending none. See var/studio-media-entries.json and var/studio-media-entries-undo.json.
-Next implement related media on detail templates. Start with the same
-artist or album. Resolve the current item through DesignSurface and
-the media owner. Skip inaccessible sources and the current entry.
-Start with `rg -n "BuilderContext|mediaQueryOf|DesignSurface|getBuilderMedia" src/components/content/builder src/modules/site src/modules/media`.
-Use `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-and authenticated Chromium on 3000. Expected var/studio-related-media.json.
-Fallback verify missing context, private albums, mixed IDs and manual
-selections before applying limits. Check the branch PR before pushing.
+Work in .mobocom/perf-platform-1748, feat/studio-related-media-1748.
+Active 2ee9baab5bb4fb16000ed3e69fc7e23ed11f8d1ded228e97b70387129c7d4310.
+Pending none. See var/studio-related-media.json.
+Next implement independent preset mask shapes per photo in galleries,
+filtered galleries, carousels and slides. Keep photo crop, widget
+geometry, phone opt-out and viewer behavior.
+Start with `rg -n "maskUse|artworkClass|cropStyle|MASK_PATHS" src/app/admin/builder src/components/content/builder src/modules/site/domain scripts/builder.test.cjs`.
+Use `node --test --test-name-pattern=mask scripts/builder.test.cjs`
+and authenticated Chromium on 3000. Expected var/studio-photo-shapes.json.
+Fallback verify invalid masks and selection reorder in the domain.
+Check the branch PR before pushing.
+
+## Related media on detail templates — 2026-12-30
+
+- Pick a live media source and use **آثار مرتبط** to show work by the
+  same primary artist, tracks on this album, a shared director, the same
+  cinema format, developer studio or software category. Each source
+  offers its own choices. Studio and director matching uses linked IDs.
+  The current entry stays out of the list. Selections and ordering still
+  apply within the matches, before the display limit.
+- The owner supplies the current identity only at render time. A missing
+  reference, incompatible page or unavailable item yields an empty list
+  with an editor notice. Existing sources default to no restriction.
+  Source changes reset both filters. Use **بدون شرط ارتباط** to remove
+  the relationship while keeping manual choices.
+- The isolated visual-studio PostgreSQL suite passed all six rules,
+  including hidden albums, membership-gated playback with visible
+  metadata, missing associations, wrong owner types, draft titles,
+  mixed credits, manual order and exclusions. 45 focused unit cases,
+  architecture and container TypeScript passed. React Doctor reviewed
+  three files with no skips, zero errors and eight warnings about
+  component complexity, effects, keys and labels.
+- Authenticated Chromium on mobocom-app:3000 saved a track template.
+  Three samples verified two rules on one page, choice order, current
+  item exclusion and a standalone track without an album. The editor
+  reselected the widget after a development reload. Scoped axe passed
+  on the new control. The three lists fit 390 px. Other detail owners
+  have database coverage only in this batch. The temporary template
+  and entries were removed. No publication or migration.
 
 ## Curate media feeds — 2026-12-30
 

@@ -118,6 +118,7 @@ export function editFeedField(widget: BuilderWidget, key: string, value: string,
       props.entries = ''
       props.entrySource = ''
       props.entryMode = 'include'
+      props.relation = 'all'
     }
     if (key === 'entries') props.entrySource = value ? widget.props.source : ''
     return props
