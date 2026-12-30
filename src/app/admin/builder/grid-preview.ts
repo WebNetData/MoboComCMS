@@ -2,6 +2,8 @@ import { createContext, useContext, useState } from 'react'
 import type { Tracks } from '@/modules/site/domain/builder-layout'
 
 export type TrackPreview = {
+  viewportWidth: number
+  setViewportWidth: (width: number) => void
   device: keyof Tracks
   band: keyof Tracks
   switchBand: (device: keyof Tracks) => void

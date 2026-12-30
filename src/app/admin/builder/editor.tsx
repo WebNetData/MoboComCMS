@@ -359,6 +359,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
 
   const [gridBand, setGridBand] = useState<TrackPreview['band']>('desktop')
   const trackPreview = useMemo<TrackPreview>(() => ({
+    viewportWidth: previewWidth, setViewportWidth: setPreviewWidth,
     device, switchDevice: setDevice, band: gridBand, switchBand: setGridBand,
     resize(groupId, widths, commit = false, band = device) {
       const current = selRef.current
@@ -368,7 +369,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         sectionId: current?.sectionId, columnId: current && current.kind !== 'section' ? current.columnId : undefined, groupId,
       }, window.location.origin)
     },
-  }), [pageId, device, gridBand, setDevice])
+  }), [pageId, device, gridBand, setDevice, previewWidth])
 
   const sendMotion = useCallback((replay = false) => {
     iframeRef.current?.contentWindow?.postMessage({
@@ -556,7 +557,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       ...(narrow ? { left: false, right: false } : {}),
       [side]: forceOpen || !current[side],
     }))
-    if (narrow && toolMenu.current) {
+    closeToolMenu()
+  }
+
+  function closeToolMenu() {
+    if (toolMenu.current?.open) {
       toolMenu.current.open = false
       toolMenu.current.querySelector('summary')?.focus()
     }
@@ -595,6 +600,12 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
       if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog]')) return
+      if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
+        && event.target instanceof Node && toolMenu.current.contains(event.target)) {
+        event.preventDefault()
+        closeToolMenu()
+        return
+      }
       if (!isTyping(event.target)) {
         const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
@@ -923,7 +934,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           )
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
-      {bulk.active ? <BulkToolbar doc={doc} count={bulk.selected.size} L={L}
+      {bulk.active ? <BulkToolbar doc={doc} selected={bulk.selected} L={L}
         onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}

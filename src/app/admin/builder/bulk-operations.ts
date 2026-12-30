@@ -1,3 +1,4 @@
+import { GRID_BREAKPOINT_DEFAULTS, viewportLimits, type ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
 import { removeEntry, sequenceEdits, type SequenceOptions } from './motion-sequence'
 import { wrapWidget } from './container-edits'
 import { cloneSections, isSlotWidget, validateBuilderDoc, type BuilderColumn, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
@@ -11,6 +12,7 @@ export type BulkAction =
   | { kind: 'duplicate' }
   | { kind: 'group'; name: string }
   | { kind: 'align'; align: BuilderWidget['style']['align'] }
+  | { kind: 'style-breakpoints'; limits?: ViewportLimits }
   | { kind: 'style'; style: AdvancedStyle }
   | { kind: 'move'; target: BulkDestination }
 
@@ -62,6 +64,22 @@ function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, acti
         selection,
         doc: mapWidgets(doc, selection, widget => widget.style.align === action.align ? widget : { ...widget, style: { ...widget.style, align: action.align } }),
       }
+    case 'style-breakpoints': {
+      const limits = viewportLimits(action.limits)
+      if (action.limits && !limits && (action.limits.mobile !== GRID_BREAKPOINT_DEFAULTS.mobile
+        || action.limits.tablet !== GRID_BREAKPOINT_DEFAULTS.tablet)) return { error: 'limits' }
+      return {
+        selection,
+        doc: mapWidgets(doc, selection, widget => {
+          const old = widget.adv?.styleBreakpoints
+          if (old?.mobile === limits?.mobile && old?.tablet === limits?.tablet) return widget
+          const adv = { ...widget.adv }
+          if (limits) adv.styleBreakpoints = limits
+          else delete adv.styleBreakpoints
+          return { ...widget, adv: Object.keys(adv).length ? adv : undefined }
+        }),
+      }
+    }
     case 'style':
       return {
         selection,

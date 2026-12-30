@@ -8,6 +8,7 @@ export type Box = { t: number; r: number; b: number; l: number }
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
 import { KIT_REF, colorValue } from './builder-color'
+import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
 import { gradientCss, readGradient, type Gradient } from './builder-gradient'
 import { readMotionPath, type MotionPathSpec } from './builder-motion-path'
 import { animationCss, readTiming, disabledDevices, onMotionDevices, type MotionTiming } from './builder-motion'
@@ -44,7 +45,9 @@ export type AdvancedStyle = {
   styleOff?: SharedField[]
   /** Outside and inside spacing in px (margins may be negative to overlap), and their phone values. */
   margin?: Box; padding?: Box; marginM?: Box; paddingM?: Box
-  /** Tablet values (768–1024px). */
+  /** Local responsive style limits. Device visibility, grids and effects keep their own rules. */
+  styleBreakpoints?: ViewportLimits
+  /** Tablet values (768–1024px by default). */
   marginT?: Box; paddingT?: Box; fontSizeT?: number; alignT?: typeof MOBILE_ALIGNS[number]
   /** Typography: size in px (and on a phone), weight, line height ×100, letter spacing in tenths of a px. */
   fontSize?: number; fontSizeM?: number; fontWeight?: typeof FONT_WEIGHTS[number]; lineHeight?: number; letterSpacing?: number
@@ -120,6 +123,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
     const keys = SHARED_GROUPS.map(group => group[0]).filter(key => off.includes(key))
     if (keys.length) out.styleOff = keys
   }
+  set('styleBreakpoints', viewportLimits(raw.styleBreakpoints))
   set('margin', box(raw.margin, -300, 400)); set('padding', box(raw.padding, 0, 400))
   set('marginM', box(raw.marginM, -300, 400)); set('paddingM', box(raw.paddingM, 0, 400))
   set('marginT', box(raw.marginT, -300, 400)); set('paddingT', box(raw.paddingT, 0, 400)); set('fontSizeT', size(raw.fontSizeT, 8, 200)); set('alignT', pick(raw.alignT, MOBILE_ALIGNS))
@@ -218,7 +222,7 @@ export const styleClass = (id: string) => (/^[a-zA-Z0-9_-]{1,64}$/.test(id) ? `b
 
 /**
  * The CSS of one element. Spacing and corners use logical properties, so "start" follows the page's direction.
- * Phone values apply under 768px. Hover only where there is a pointer that hovers; motion only where the reader
+ * Phone values apply under 768px by default. Hover only where there is a pointer that hovers; motion only where the reader
  * has not asked for less of it and the browser can tie an animation to scrolling — elsewhere the element is
  * simply there.
  */
@@ -245,7 +249,10 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   if (adv.fontWeight) text.push(`font-weight: ${adv.fontWeight};`)
   if (adv.lineHeight) text.push(`line-height: ${adv.lineHeight / 100};`)
   if (adv.letterSpacing) text.push(`letter-spacing: ${adv.letterSpacing / 10}px;`)
-  if (adv.hiddenT) tablet.push('display:none!important;')
+  const limits = viewportLimits(adv.styleBreakpoints)
+  const tabletMedia = limits ? `(${limits.mobile}px < width <= ${limits.tablet}px)` : '(min-width: 768px) and (max-width: 1024px)'
+  const phoneMedia = limits ? `(width <= ${limits.mobile}px)` : '(max-width: 767px)'
+  if (!limits && adv.hiddenT) tablet.push('display:none!important;')
   if (adv.widthT) tablet.push(`max-inline-size:${adv.widthT}%;`)
   if (adv.widthM) phone.push(`max-inline-size:${adv.widthM}%;`)
   if (adv.orderT) tablet.push(`order:${adv.orderT};`)
@@ -263,11 +270,13 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   const out: string[] = []
   if (base.length) out.push(`${sel} { ${base.join(' ')} }`)
   if (text.length) out.push(`${sel}, ${sel} ${TEXT} { ${text.join(' ')} }`)
-  if (tablet.length || tabletText.length) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${tablet.length ? `${sel} { ${tablet.join(' ')} } ` : ''}${tabletText.length ? `${sel}, ${sel} ${TEXT} { ${tabletText.join(' ')} }` : ''} }`)
-  if (phone.length || phoneText.length) out.push(`@media (max-width: 767px) { ${phone.length ? `${sel} { ${phone.join(' ')} } ` : ''}${phoneText.length ? `${sel}, ${sel} ${TEXT} { ${phoneText.join(' ')} }` : ''} }`)
+  // The shared visibility rules and named timeline guards always use the site tablet range.
+  if (limits && adv.hiddenT) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${sel} { display:none!important; } }`)
+  if (tablet.length || tabletText.length) out.push(`@media ${tabletMedia} { ${tablet.length ? `${sel} { ${tablet.join(' ')} } ` : ''}${tabletText.length ? `${sel}, ${sel} ${TEXT} { ${tabletText.join(' ')} }` : ''} }`)
+  if (phone.length || phoneText.length) out.push(`@media ${phoneMedia} { ${phone.length ? `${sel} { ${phone.join(' ')} } ` : ''}${phoneText.length ? `${sel}, ${sel} ${TEXT} { ${phoneText.join(' ')} }` : ''} }`)
   const gap = (value: number) => `${sel}.br-col, ${sel}.br-section > .br-container > .br-cols { gap:${value}px; }`
-  if (adv.gapT !== undefined) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${gap(adv.gapT)} }`)
-  if (adv.gapM !== undefined) out.push(`@media (max-width: 767px) { ${gap(adv.gapM)} }`)
+  if (adv.gapT !== undefined) out.push(`@media ${tabletMedia} { ${gap(adv.gapT)} }`)
+  if (adv.gapM !== undefined) out.push(`@media ${phoneMedia} { ${gap(adv.gapM)} }`)
   const timing = readTiming(adv.timing, adv)
   const motionSel = previewControl ? ':where(:root:not([data-br-reduce])) ' + sel : sel
   if (adv.surface) out.push(surfaceCss(sel, adv.surface, motionSel, timing))
@@ -290,14 +299,14 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
     out.push(onMotionDevices(`@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) { ${css} }`, timing, 'pointer'))
   }
   // Spotlight and shine also establish positioning. Sticky must win while active.
-  if (adv.sticky || adv.stickyT || adv.stickyM) out.push(stickyCss(sel, adv))
+  if (adv.sticky || adv.stickyT || adv.stickyM) out.push(stickyCss(sel, adv, limits))
   // Last, so the element's own CSS can override everything above.
   const custom = customCssFor(sel, adv.customCss); if (custom) out.push(custom)
   return out.join('\n')
 }
 
 // Disjoint ranges let an opt-out keep the normal positioning of the element.
-function stickyCss(sel: string, adv: AdvancedStyle) {
+function stickyCss(sel: string, adv: AdvancedStyle, limits?: ViewportLimits) {
   const rule = (edge: AdvancedStyle['stickyT'] = adv.sticky, gap = adv.stickyOffset ?? 0) => {
     if (!edge || edge === 'off') return ''
     const inset = edge === 'top' ? 'inset-block-start' : 'inset-block-end'
@@ -306,10 +315,13 @@ function stickyCss(sel: string, adv: AdvancedStyle) {
   }
   const desktop = rule(), tablet = rule(adv.stickyT, adv.stickyOffsetT), phone = rule(adv.stickyM, adv.stickyOffsetM)
   if (desktop === tablet && tablet === phone) return desktop
+  const wide = limits ? `(width > ${limits.tablet}px)` : '(width >= 1025px)'
+  const middle = limits ? `(${limits.mobile}px < width <= ${limits.tablet}px)` : '(767px < width < 1025px)'
+  const narrow = limits ? `(width <= ${limits.mobile}px)` : '(width <= 767px)'
   return [
-    desktop && `@media (width >= 1025px) { ${desktop} }`,
-    tablet && `@media (767px < width < 1025px) { ${tablet} }`,
-    phone && `@media (width <= 767px) { ${phone} }`,
+    desktop && `@media ${wide} { ${desktop} }`,
+    tablet && `@media ${middle} { ${tablet} }`,
+    phone && `@media ${narrow} { ${phone} }`,
   ].filter(Boolean).join('\n')
 }
 

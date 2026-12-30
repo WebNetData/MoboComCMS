@@ -61,7 +61,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | --- | --- | --- |
 | Destinations | The manager supports 60 destinations. Nine landings, fourteen media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
-| Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
+| Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. | More than three ranges and site-wide linked defaults across layers. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can override the pattern and choose a crop anchor. | Individual mask shapes per photo, embedded video providers and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, segment zoom, six presets, quarter turns, reflections and reversal with proportional fitting, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. Linked paths matched the source at five scroll positions in Chromium and WebKit. Firefox retained the static fallback. Timed path, focus and reduced motion checked in all three. | Physical touch hardware and linked animation on browsers without native timeline support. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
@@ -496,6 +496,34 @@ value. Escape cancels editing. Reverse swaps endpoints and mirrors every stop.
 Reset keeps the endpoints and gradient type. Clearing the second endpoint
 returns to a solid colour. A local override replaces the entire linked fill.
 Existing two-colour gradients retain their original angle and CSS.
+
+## Choose the widths for a layer
+
+Select a section, column or block. In **Advanced → Style breakpoints**
+choose the widest phone and tablet viewports. Use whole numbers from
+240 to 1200 px for phones and 320 to 1920 px for tablets. The tablet
+limit must be higher. Press Enter or choose **Apply breakpoints**.
+
+With limits of 500 and 900 px, 500 still shows the phone style. The
+tablet style starts above 500 and includes 900. Desktop starts above
+900. The preview buttons open 500, 501, 900 and 901 px. A single-pixel
+tablet range needs just one tablet button. The indicator reports the
+style active in this layer. Use the device tabs to edit each style.
+
+These limits travel with a copied advanced style. They apply to spacing,
+text size and alignment, maximum width, minimum height, order, gaps
+and sticky settings. They leave other layers, visibility, grid tracks
+and effect limits alone. Tablet hiding still follows the site range
+of 768–1024 px. Reset the limits to return to 767 and 1024 px without
+losing individual values.
+
+To match a set of blocks, use **Multi-select → Style breakpoints**.
+If the blocks have different limits, the fields show the first selected
+block in page order. Apply that pair or enter new widths for the whole
+selection. Each block keeps its own text size, spacing, visibility,
+links and effects. Changing selection discards pending input. Reset
+restores the default widths on all selected blocks. One Undo restores
+each block’s previous pair.
 
 ## Sticky edges by device
 

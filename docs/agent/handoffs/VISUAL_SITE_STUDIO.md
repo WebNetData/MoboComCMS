@@ -1,5 +1,44 @@
 # Visual site studio — 2026-11-07
 
+## Responsive style limits and batch editing — 2026-12-30
+
+In **پیشرفته ← نقطه‌های شکست استایل** set phone and tablet limits for
+a section, column or block and preview either side of each boundary.
+Use **انتخاب گروهی** to apply a pair across blocks or reset to the site
+ranges. Mixed selections start with the first block in document order.
+Each action can be undone in one step. Links, visibility, motion and
+grid limits remain independent. The tools menu closes on panel changes
+and Escape returns focus to its summary.
+
+- Three focused responsive tests and all 11 batch tests passed. The
+  connected visual-studio PostgreSQL scenario retained independent
+  widget and column ranges with linked motion. Architecture and
+  TypeScript passed. React Doctor covered seven changed files with no
+  skipped checks, zero errors and 15 warnings, including complexity in
+  BreakpointEditor and outstanding editor fetch and effect warnings.
+- The local mobocom-app comparison covered 6,428 files. Only the
+  existing tsconfig.json differed. The first desktop accessibility
+  pass found low contrast on hover. The first attempt to exit a batch
+  exposed a desktop menu obscuring the controls. Both were corrected.
+- A signed-in, scoped Chromium session checked localized digits, invalid
+  input, boundary shortcuts, mixed and uniform selections, reset, undo,
+  redo, selection changes, Escape and focus. The inspector had zero
+  horizontal overflow and zero scoped axe violations at 390 and 1440 px.
+  The batch panel passed scoped axe. Saving and reopening the draft kept
+  the shared kit unchanged.
+- Chromium, Firefox and WebKit each passed 22 CSS viewport sizes from
+  390 through 1440 px for type, padding, sticky behavior, motion, tablet
+  hiding, gaps and minimum height. WebKit's measured media viewport was
+  10 px narrower than the window. The fixture adjusted the window and
+  asserted the media width before reading computed styles. Local receipt
+  var/studio-responsive-layer.json. Temporary data removed.
+
+Earlier attempts encountered development server reloads and one memory
+restart. The final session filtered explicit development reload messages
+during editing. No public activation or physical device test. Three bands
+remain. Reset custom widths before reverting if editing with an older
+build, which ignores and can discard them on save. No migration.
+
 ## Direct manipulation of whole motion paths — 2026-12-30
 
 In **پیشرفته → مسیر حرکت** select a section, column or widget. Choose a

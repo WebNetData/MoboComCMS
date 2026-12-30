@@ -99,6 +99,36 @@ test('sticky ranges inherit independently and opt out without disturbing surface
   assert.doesNotMatch(inherited,/767px < width/)
 })
 
+test('layer limits apply to responsive styles and sticky positions without moving visibility or motion', () => {
+  const styleBreakpoints = { mobile: 500, tablet: 900 }
+  const input = {
+    styleBreakpoints, hiddenT:true, paddingT:{t:4,r:6,b:4,l:6}, marginM:{t:-7,r:0,b:0,l:0},
+    gapT:0, gapM:11, alignM:'end', widthM:75, orderT:3, minHeightM:92, fontSizeT:30, fontSizeM:18,
+    sticky:'top', stickyOffset:48, stickyT:'off', stickyM:'bottom', stickyOffsetM:0,
+    motion:'up', timing:{disabled:['mobile'],breakpoints:{mobile:550,tablet:960}},
+  }
+  const adv = validateAdvancedStyle(input)
+  const css = advancedCss('probe',adv)
+  assert.deepEqual(adv.styleBreakpoints,styleBreakpoints)
+  assert.match(css,/500px < width <= 900px.*order:3;.*padding.*font-size: 30px/)
+  assert.match(css,/width <= 500px.*max-inline-size:75%;.*min-height:92px;.*margin.*text-align: end;.*font-size: 18px/)
+  assert.match(css,/width <= 500px.*gap:11px/)
+  assert.match(css,/500px < width <= 900px.*gap:0px/)
+  assert.match(css,/width > 900px.*inset-block-start: 48px/)
+  assert.match(css,/width <= 500px.*inset-block-end: 0px/)
+  assert.doesNotMatch(css,/500px < width <= 900px.*position: sticky/)
+  assert.match(css,/768px.*1024px.*display:none/)
+  assert.match(css,/551px <= width < 961px.*animation: br-in-up/)
+  assert.deepEqual(transferableStyle(adv).styleBreakpoints,styleBreakpoints)
+  assert.equal(transferableStyle(adv).hiddenT,undefined)
+  const legacy = {widthT:70, stickyT:'top'}
+  for (const invalid of [{mobile:767,tablet:1024},{mobile:800,tablet:800},{mobile:300.5,tablet:600},
+    {mobile:239,tablet:500},{mobile:550,tablet:1921},{mobile:'500px) {}',tablet:900}]) {
+    assert.equal(validateAdvancedStyle({styleBreakpoints:invalid}),undefined)
+    assert.equal(advancedCss('probe',{...legacy,styleBreakpoints:invalid}),advancedCss('probe',legacy))
+  }
+})
+
 test('device settings constrain layout values and keep breakpoints independent', () => {
   const adv=validateAdvancedStyle({widthM:150,gapT:0,orderT:-1000,hiddenT:true,minHeightM:88})
   assert.deepEqual(adv,{widthM:100,gapT:0,orderT:-12,hiddenT:true,minHeightM:88})
