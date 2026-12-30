@@ -1,5 +1,22 @@
 # Visual site studio — 2026-11-07
 
+## Multi-level shared styles — 2026-12-30
+
+Branch `feat/studio-style-inheritance-1748` adds a bounded parent chain for
+custom shared styles. A style keeps its direct values separately from the
+resolved values returned to the editor. Parent changes flow into descendants,
+while a child override remains local. Missing parents keep the child's direct
+appearance, cycles are rejected atomically, and API responses retain the
+existing shape without exposing storage-only direct values. The linked-style
+manager now exposes the parent selector.
+
+Evidence includes the full builder suite, multi-level and cycle unit cases,
+connected `visual-studio` PostgreSQL checks and authenticated Chromium on
+`mobocom-app:3000` with shared-style history, read-only and scoped axe checks.
+Receipt `var/studio-linked-styles-browser.json` records no browser errors or
+axe violations. React Doctor remains unavailable because its pinned package is
+not installed in the container.
+
 ## Shared responsive style breakpoints in the design kit — 2026-12-30
 
 - The global BuilderKit can now store validated mobile and tablet style

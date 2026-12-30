@@ -65,6 +65,7 @@ function StyleManager({ source, styles, values, L }: {
 }) {
   const custom = source?.id.startsWith('ls_') ? source : undefined
   const [name, setName] = useState(custom?.name ?? '')
+  const [parentId, setParentId] = useState(custom?.parentId ?? '')
   const [busy, setBusy] = useState(false)
   const [review, setReview] = useState(false)
   const [message, setMessage] = useState('')
@@ -79,7 +80,8 @@ function StyleManager({ source, styles, values, L }: {
     try {
       const response = await fetch('/api/admin/builder/kit', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, id: item?.id, version: item?.version, revision, name, ...(action === 'create' || action === 'update' ? { values } : {}) }),
+        body: JSON.stringify({ action, id: item?.id, version: item?.version, revision, name, parentId: parentId || undefined,
+          ...(action === 'create' || action === 'update' ? { values } : {}) }),
       })
       if (response.status === 409) {
         setReview(true)
@@ -102,9 +104,17 @@ function StyleManager({ source, styles, values, L }: {
     <label className="bld-field"><span>{L('Style name', 'نام استایل')}</span>
       <input className="input" data-style-name value={name} onChange={event => setName(event.target.value)} maxLength={60} disabled={busy} />
     </label>
+    <label className="bld-field"><span>{L('Inherit from shared style', 'ارث‌بری از استایل مشترک')}</span>
+      <select className="select" data-style-parent value={parentId} disabled={busy} onChange={event => setParentId(event.target.value)}>
+        <option value="">{L('No parent', 'بدون والد')}</option>
+        {styles.filter(item => item.id !== custom?.id && !item.archived).map(item =>
+          <option value={item.id} key={item.id}>{displayName(item, L)}</option>)}
+      </select>
+    </label>
     {!values && <p>{L('Set a visual value in Advanced first.', 'ابتدا در «پیشرفته» یک ویژگی ظاهری تنظیم کنید.')}</p>}
     {review && <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
       setName(custom?.name ?? '')
+      setParentId(custom?.parentId ?? '')
       setReview(false)
       setMessage('')
     }}>{L('Use latest version', 'استفاده از آخرین نسخه')}</button>}

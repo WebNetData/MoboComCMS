@@ -39,6 +39,27 @@ test('linked styles propagate across documents, isolate local overrides and deta
   assert.equal(patchLinkedStyle(restored,panel,{borderWidth:3}).borderColor,panel.values.borderColor)
   assert.equal(validateAdvancedStyle({styleOff:['bg']}),undefined)
 })
+
+test('linked styles support bounded multi-level inheritance and reject cycles without masking parent edits',()=>{
+  const { readLinkedStyles, styleOverrides } = load('src/modules/site/domain/builder-linked-styles')
+  const base='ls_'+'1'.repeat(24), child='ls_'+'2'.repeat(24), grand='ls_'+'3'.repeat(24)
+  const styles=readLinkedStyles([
+    { id:base, name:'Base', version:1, values:{ bg:'#112233', padding:{t:8,r:8,b:8,l:8} } },
+    { id:child, name:'Child', version:1, parentId:base, values:{ color:'#ffffff' } },
+    { id:grand, name:'Grand', version:1, parentId:child, values:{ shadow:'lg' } },
+  ])
+  assert.equal(styles.length,3)
+  const childStyle=styles.find(item=>item.id===child), grandStyle=styles.find(item=>item.id===grand)
+  assert.equal(childStyle.values.bg,'#112233')
+  assert.equal(childStyle.values.color,'#ffffff')
+  assert.equal(grandStyle.values.padding.t,8)
+  assert.equal(grandStyle.values.shadow,'lg')
+  assert.deepEqual(styleOverrides(childStyle.values, styles.find(item=>item.id===base)), { color:'#ffffff' })
+  assert.equal(readLinkedStyles([
+    { id:base, name:'Base', version:1, parentId:child, values:{ bg:'#112233' } },
+    { id:child, name:'Child', version:1, parentId:base, values:{ color:'#ffffff' } },
+  ]).length,0)
+})
 test('detail samples apply exclusions before paging and never broaden a stale selection', () => {
   const {detailSampleRules,selectDetail}=load('src/modules/site/domain/preview-samples')
   const include = target => ({ mode:'include', target })

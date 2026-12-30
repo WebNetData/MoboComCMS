@@ -8,6 +8,9 @@ export type LinkedStyle = {
   name: string
   version: number
   values: AdvancedStyle
+  /** Direct values are kept separately so a parent can change without being masked by a flattened snapshot. */
+  ownValues?: AdvancedStyle
+  parentId?: string
   archived?: boolean
 }
 const square = (n: number) => ({ t: n, r: n, b: n, l: n })
@@ -31,12 +34,15 @@ export function styleName(name: unknown) {
 
 export function readStyle(input: unknown): LinkedStyle | undefined {
   if (!input || typeof input !== 'object') return
-  const { id, name, version, values, archived } = input as Record<string, unknown>
+  const { id, name, version, values, ownValues, parentId, archived } = input as Record<string, unknown>
   const label = styleName(name)
   if (typeof id !== 'string' || !id.startsWith('ls_') || !LINKED_STYLE_ID.test(id) || !label ||
       typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) return
-  const style = sharedValues(values)
-  if (style) return { id, name: label, version, values: style, ...(archived === true && { archived: true }) }
+  if (parentId !== undefined && (typeof parentId !== 'string' || parentId === id || !LINKED_STYLE_ID.test(parentId))) return
+  const style = sharedValues(ownValues ?? values) ?? {}
+  if ((values && typeof values === 'object') || (ownValues && typeof ownValues === 'object')) {
+    return { id, name: label, version, values: style, ownValues: style, ...(parentId && { parentId }), ...(archived === true && { archived: true }) }
+  }
 }
 
 export function readLinkedStyles(input: unknown) {
@@ -45,7 +51,38 @@ export function readLinkedStyles(input: unknown) {
     const item = readStyle(raw)
     if (item && !byId.has(item.id)) byId.set(item.id, item)
   }
-  return [...byId.values()]
+  const resolving = new Set<string>()
+  const resolved = new Map<string, AdvancedStyle>()
+  const resolve = (id: string): AdvancedStyle | undefined => {
+    if (resolved.has(id)) return resolved.get(id)
+    const style = byId.get(id)
+    if (!style || resolving.has(id)) return
+    resolving.add(id)
+    const parent = style.parentId ? resolve(style.parentId) : undefined
+    resolving.delete(id)
+    if (style.parentId && !parent && byId.has(style.parentId)) return
+    const values = validateAdvancedStyle({ ...parent, ...(style.ownValues ?? style.values) })
+    if (values) resolved.set(id, values)
+    return values
+  }
+  for (const style of byId.values()) {
+    const values = resolve(style.id)
+    if (values) style.values = values
+  }
+  return [...byId.values()].filter(style => resolved.has(style.id))
+}
+
+/** Values equal to a parent stay inherited. Whole visual groups are kept together when they differ. */
+export function styleOverrides(values: AdvancedStyle | undefined, parent?: LinkedStyle) {
+  if (!values) return values
+  if (!parent) return values
+  const own = { ...values }
+  for (const keys of groups) {
+    if (keys.every(key => JSON.stringify(values[key]) === JSON.stringify(parent.values[key]))) {
+      for (const key of keys) delete own[key]
+    }
+  }
+  return Object.keys(own).length ? validateAdvancedStyle(own) : {}
 }
 
 export function detachStyle(local: AdvancedStyle, source?: LinkedStyle) {

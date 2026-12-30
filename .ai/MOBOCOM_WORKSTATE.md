@@ -1,5 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
+## Multi-level shared styles continuation — 2026-12-30
+
+Current branch is `feat/studio-style-inheritance-1748`, based on commit
+`43ff3539` from the package asset slice. Shared styles now preserve direct
+values separately from their resolved values and can inherit from another
+custom shared style. Resolution is bounded, cycle-safe and keeps existing
+element links and public API responses backward compatible. The style manager
+offers a parent selector. Updating a parent therefore reaches descendants
+unless a descendant explicitly overrides that visual group.
+- Domain and full builder checks pass, including the new multi-level and cycle
+  cases in `scripts/visual-studio.cases.cjs`.
+- Connected `visual-studio` PostgreSQL checks pass on
+  `mobocom_studio_test_76d5ac28`.
+- `tsc --noEmit` passes in `mobocom-app`.
+- Authenticated Chromium on `mobocom-app:3000` passes the existing shared-style
+  editor, history, read-only and scoped axe scenarios. Receipt is
+  `var/studio-linked-styles-browser.json`.
+
+Next action is diff review, update the visual-studio handoff, commit and open a
+PR to `main`. Owner merges.
+
+## Package asset continuation — 2026-12-30
+
 Work in `.mobocom/perf-platform-1748`, branch `feat/studio-component-assets-1748`.
 Candidate slice adds declarative package dependency descriptors to portable Design
 Files. Export maps every package component to its stable `cc-p...` id and package
