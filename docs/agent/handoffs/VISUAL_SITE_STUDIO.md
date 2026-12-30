@@ -68,6 +68,12 @@ The connected visual-studio PostgreSQL scenario checked valid and invalid
 interval writes, permission denial, expected-appearance conflicts, readback
 and explicit clearing through a palette write.
 
+The existing design-file transfer already supplies the linked-style library
+path. Its versioned file records only shared-style names and layer
+inheritance, reviews destination revisions before mapping, rejects changed
+parents and preserves local overrides. The focused builder-transfer suite
+passed this audit. No parallel style-file system was added.
+
 ## Inspect the current design for a public item — 2026-12-31
 
 Theme Builder uses an authenticated, private, uncached GET on the existing

@@ -1,33 +1,29 @@
 ## Visual studio continuation — 2026-12-31
 
-### Completed criterion — reusable viewport intervals
+### Completed criterion — reusable viewport intervals and style-file audit
 
-In .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748,
-source candidate 609a376c4b98fd04490af11289371db135e2b812abbafe6948cc776244e05188
-matches /app on 25 source and test files. PR #744 is open against main
-with head commits 91911db4, 9d9ea35b and fa9056b4. No merge or deploy was
-performed.
+PR #744 remains open against main on feat/studio-kit-intervals-1748.
+The final source candidate 609a3764 matches mobocom-app on 25 source/test
+files before documentation-only updates. The interval API and kit browser
+checks passed, connected visual-studio PostgreSQL passed, container
+TypeScript passed and the focused builder-transfer suite confirms that the
+existing design-file linked-style mapping already covers the style-library
+path. No duplicate style-file system was introduced.
 
-Named intervals are stored in the existing kit, validated atomically,
-included in appearance transfer and copied literally by StyleRanges and
-WidthVisibility. Connected PostgreSQL, container TypeScript, focused kit
-transfer/style/interactivity tests, architecture and React Doctor passed.
-The authenticated kit browser receipt passed creation, export, selective
-transfer, conflict, reload, scoped axe and 390/1440 overflow. A follow-up
-picker browser attempt exposed and fixed form lookup, but the harness then
-failed to open the hidden style section after a development navigation.
-The temporary global interval key was explicitly removed and verified
-absent from page.builder.kit.v1. This is an evidence gap, not a product
-failure claim.
+A later browser attempt exposed the picker form lookup, which was fixed in
+9d9ea35. The follow-up harness was unable to open the hidden style section
+after a development navigation, so picker-specific browser evidence remains
+open. The temporary global interval setting was removed and verified absent
+from page.builder.kit.v1. Treat the picker evidence gap as open.
 
-### Next criterion — portable linked style library
+### Next criterion — deployed conditional presentation
 
-Inspect the existing LayerTransfer style mapping and kit linked-style API.
-Implement only if a real acceptance gap remains. Keep permission-scoped
-style writes in the existing settings owner, preserve mapping and
-compatibility checks, and verify an isolated export/import or API path
-before proposing another visual feature. Independent fallback is the
-existing LayerTransfer and visual-studio connected style history checks.
+Read the existing cache and public rendering paths for display rules.
+Verify whether a stale cache or additional placement can violate the
+presentation contract. Extend only the owning cache or renderer if a
+reproducible gap exists. Preserve authorization separation and native slots.
+Independent fallback is scripts/builder-interactive.test.cjs and the
+existing visual-studio public audience receipt.
 
 ### Verification — named viewport intervals
 
