@@ -332,6 +332,18 @@ disabled toggle remain local choices. An explicit value that matches today's
 default also stays local. Previously saved complete value sets retain their
 appearance until the editor chooses which fields to reset.
 
+## Name and find a layer
+
+Select a section, column or widget and type a **نام لایه** in its
+settings. The navigator shows the name immediately. Search still matches
+the original type, anchor and indexed content. Clear the name to restore
+the automatic label. Names are limited to 80 UTF-16 units. The editor
+keeps Persian half-spaces and removes directional controls when saving.
+
+Names travel with a copied design and saved versions. Avoid sensitive
+text in names. Renaming does not change public headings, anchors or
+links. In draft recovery choose **نام لایه** to restore only the name.
+
 ## Design a live media list
 
 Select **موزیک / فیلم / بازی / نرم‌افزار (زنده)**. Under **شیوهٔ نمایش فهرست**,
@@ -340,6 +352,16 @@ the track player. Choose **شبکه‌ای**, **آجری** or **اسلایدی**
 cards. Returning to the original presentation keeps the settings for
 later. A custom card opens the entry. Playback stays on the native music
 list or the entry page.
+
+Open **پیوند مشاهدهٔ همه** to choose the section, a custom address or
+a hidden link. For a curated list, enter a matching destination and
+optional Persian and English labels. Leave labels blank for the original
+text. An empty custom address suppresses the link. Switch the appearance
+between the layout default, primary, subtle or text, and place the link
+beside the title or below the list. These choices work with or without a
+title. Hiding a link preserves its valid settings. Restoring the media
+list link in draft recovery brings back the two labels, destination,
+appearance and position together.
 
 1. Pick a source and a limit. The widget uses the existing media feed
    and only searches and pages the loaded items, at most 16. The owner

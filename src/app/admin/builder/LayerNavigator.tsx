@@ -67,7 +67,7 @@ function layerKey(sel: Sel) {
     : sel.kind === 'column' ? [sel.sectionId, sel.columnId] : [sel.sectionId, sel.columnId, sel.widgetId])
 }
 
-type Layer = { target: Sel; en: string; fa: string; path: string; anchor?: string; group?: string; texts: string[] }
+type Layer = { target: Sel; layerName?: string; en: string; fa: string; path: string; anchor?: string; group?: string; texts: string[] }
 
 function collectLayers(sections: BuilderDoc['sections']) {
   const layers: Layer[] = []
@@ -75,15 +75,15 @@ function collectLayers(sections: BuilderDoc['sections']) {
     const sectionId = section.id
     const path = String(si + 1)
     const anchor = section.anchor
-    layers.push({ target: { kind: 'section', sectionId }, en: 'Section', fa: 'بخش', path, anchor, texts: [] })
+    layers.push({ target: { kind: 'section', sectionId }, en: 'Section', fa: 'بخش', layerName: section.layerName, path, anchor, texts: [] })
     section.columns.forEach((column, ci) => {
       const columnId = column.id
       const columnPath = `${path}.${ci + 1}`
       const groups = new Map(column.containers?.map(container => [container.id, container.name]))
-      layers.push({ target: { kind: 'column', sectionId, columnId }, en: 'Column', fa: 'ستون', path: columnPath, anchor, texts: [] })
+      layers.push({ target: { kind: 'column', sectionId, columnId }, en: 'Column', fa: 'ستون', layerName: column.layerName, path: columnPath, anchor, texts: [] })
       column.widgets.forEach((widget, wi) => layers.push({
         target: { kind: 'widget', sectionId, columnId, widgetId: widget.id },
-        ...WIDGET_LABELS[widget.type], path: `${columnPath}.${wi + 1}`, anchor,
+        ...WIDGET_LABELS[widget.type], layerName: widget.layerName, path: `${columnPath}.${wi + 1}`, anchor,
         group: widget.containerId ? groups.get(widget.containerId) : undefined, texts: widgetText(widget),
       }))
     })
@@ -102,7 +102,7 @@ function LayerMatches({ matches, sel, L, onReach }: {
       <button type="button" className="btn btn-ghost btn-sm bld-layer-result"
         aria-current={sel && layerKey(sel) === layerKey(layer.target) ? true : undefined}
         onClick={() => onReach(layer.target)}>
-        <span>{L(layer.en, layer.fa)}{context && <> · <bdi>{excerpt(context, 70)}</bdi></>}</span>
+        <span>{layer.layerName && <><bdi>{layer.layerName}</bdi> · </>}{L(layer.en, layer.fa)}{context && <> · <bdi>{excerpt(context, 70)}</bdi></>}</span>
         <small>{L('Path', 'مسیر')} <bdi dir="ltr">{layer.path}</bdi>{layer.anchor && <> · <bdi>#{layer.anchor}</bdi></>}
           {layer.group && <> · {L('Group', 'گروه')} <bdi>{layer.group}</bdi></>}</small>
       </button>
@@ -149,7 +149,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
   const selected = sel ? layerIndex.get(layerKey(sel)) : undefined
   const terms = discoveryTerms(query)
   const matches = terms.length ? [...layerIndex.values()]
-    .filter(layer => matchesDiscovery(terms, layer.en, layer.fa, layer.anchor, layer.path, layer.group, ...layer.texts))
+    .filter(layer => matchesDiscovery(terms, layer.layerName, layer.en, layer.fa, layer.anchor, layer.path, layer.group, ...layer.texts))
     .map(layer => ({ layer, context: layer.texts.find(text => matchesDiscovery(terms, text)) ?? layer.texts[0] })) : []
 
   function remember(key: string) {
@@ -194,7 +194,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
     if (fromRow) focusAfterMove.current = layerKey(target)
     onLayerMove(result.doc, target, true)
     const name = layerIndex.get(layerKey(target))
-    const label = parent ? name?.group || L('Group', 'گروه') : name ? L(name.en, name.fa) : L('Layer', 'لایه')
+    const label = parent ? name?.group || L('Group', 'گروه') : name ? name.layerName || L(name.en, name.fa) : L('Layer', 'لایه')
     const count = bulk?.selected.size.toLocaleString(L('en-US', 'fa-IR'))
     const text = 'position' in result
       ? L(`${label} moved to position ${result.position} of ${result.total}.`,
@@ -226,7 +226,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
     </div>
     {matches.length > 0 && <LayerMatches matches={matches} sel={sel} L={L} onReach={reach} />}
     <LayerMoveControls L={L} helpId={keyboardHelp} bulk={bulkActive} disabled={!!drag}
-      label={anchor && (bulkActive ? L('Reorder selection', 'تغییر ترتیب انتخاب‌ها') : L(`Reorder ${anchor.en}`, `تغییر ترتیب ${anchor.fa}`))}
+      label={anchor && (bulkActive ? L('Reorder selection', 'تغییر ترتیب انتخاب‌ها') : L(`Reorder ${anchor.layerName || anchor.en}`, `تغییر ترتیب ${anchor.layerName || anchor.fa}`))}
       group={bulkActive ? undefined : selected?.group}
       move={(direction, parent) => { if (anchor) reorder(anchor.target, direction, parent, false) }}
       feedback={notice?.doc === doc && notice.bulk === bulkActive ? notice : undefined} />
@@ -247,7 +247,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
               {...shortcut({ kind: 'section', sectionId: section.id })}
               onClick={() => onSelect({ kind: 'section', sectionId: section.id })}>
               <small>{sectionIndex + 1}</small>
-              <span>{section.anchor ? `#${section.anchor}` : L('Section', 'بخش')} · {section.columns.length}{L(' col', ' ستون')}{section.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
+              <span title={section.layerName}>{section.layerName ? <bdi>{section.layerName}</bdi> : section.anchor ? `#${section.anchor}` : L('Section', 'بخش')} · {section.columns.length}{L(' col', ' ستون')}{section.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
             </button>
           </div>
           {!folded[section.id] && section.columns.map((column, columnIndex) => <div className="bld-tree-col" key={column.id}>
@@ -256,7 +256,7 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
                 {...shortcut({ kind: 'column', sectionId: section.id, columnId: column.id })}
                 onClick={() => onSelect({ kind: 'column', sectionId: section.id, columnId: column.id })}>
                 <small>{sectionIndex + 1}.{columnIndex + 1}</small>
-                <span>{L('Column', 'ستون')} {column.width}%</span>
+                <span title={column.layerName}>{column.layerName ? <bdi>{column.layerName}</bdi> : L('Column', 'ستون')} {column.width}%</span>
               </button>
             </div>
             {column.widgets.map((widget, widgetIndex) => {
@@ -266,7 +266,9 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
               const snippet = layer?.texts[0]
               const protectedLayer = bulkActive && !bulk.canSelect(widget.id)
               const name = widget.type === 'media' ? L('Media', 'رسانه') : L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)
-              const text = <span title={snippet ? name + ' · ' + snippet : name}>{name}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}
+              const details = widget.layerName ? [name, snippet].filter(Boolean).join(' · ') : snippet
+              const label = widget.layerName || name
+              const text = <span title={details ? label + ' · ' + details : label}><bdi>{label}</bdi>{details && <i className="bld-tree-snip">{excerpt(details, 26)}</i>}
                 {layer?.group && <small className="bld-layer-group">{L('Group', 'گروه')} <bdi>{excerpt(layer.group, 32)}</bdi></small>}
                 {widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
               return <div

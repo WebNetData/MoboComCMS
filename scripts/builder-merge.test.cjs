@@ -7,6 +7,39 @@ const section = text => sec([col([w('heading', { text, level: 'h2' })])])
 const block = design => design.sections[0].columns[0].widgets[0]
 const pick = (design, key) => ({ sectionId: design.sections[0].id, widgetId: block(design).id, key })
 
+test('recover editor layer names independently of content, anchors and grouped media links', () => {
+  const local = doc([sec([col([w('media', { title: 'Local', moreMode: 'hidden' })])])])
+  const remote = structuredClone(local)
+  const row = remote.sections[0], column = row.columns[0]
+  row.layerName = '  خانه‌ من\u202e '
+  row.anchor = 'saved'
+  column.layerName = 'x'.repeat(79) + '😀'
+  block(remote).layerName = '  Picks  '
+  Object.assign(block(remote).props, { title: 'Saved', moreMode: 'custom', moreHref: '/films',
+    moreLabel: 'همه', moreLabelEn: 'All', morePosition: 'footer', moreStyle: 'ghost' })
+  const names = [
+    { sectionId: row.id, key: 'layerName', scope: 'section' },
+    { sectionId: row.id, columnId: column.id, key: 'layerName', scope: 'column' },
+    pick(local, 'layerName'),
+  ]
+  const saved = load('src/modules/site/domain/builder').validateBuilderDoc(remote)
+  const renamed = mergeBuilderDraft(local, saved, names)
+  assert.equal(renamed.sections[0].layerName, 'خانه‌ من')
+  assert.equal(renamed.sections[0].anchor, '')
+  assert.equal(renamed.sections[0].columns[0].layerName, 'x'.repeat(79))
+  assert.equal(block(renamed).layerName, 'Picks')
+  assert.equal(block(renamed).props.moreMode, 'hidden')
+  const recovered = mergeBuilderDraft(renamed, saved, [pick(renamed, 'moreMode')])
+  const { moreMode, moreHref, morePosition, moreLabel, moreLabelEn, moreStyle, title } = block(recovered).props
+  assert.deepEqual([moreMode, moreHref, morePosition, moreLabel, moreLabelEn, moreStyle, title],
+    ['custom', '/films', 'footer', 'همه', 'All', 'ghost', 'Local'])
+  const cleared = mergeBuilderDraft(recovered, local, names)
+  for (const layer of [cleared.sections[0], cleared.sections[0].columns[0], block(cleared)]) {
+    assert.equal(Object.hasOwn(layer, 'layerName'), false)
+  }
+  assert.equal(block(cleared).props.moreMode, 'custom')
+})
+
 test('recover a selected photo by unique source across reordering without replacing sibling edits', () => {
   const a = { src: '/a.webp', alt: 'first', photoFocus: 'top' }
   const b = { src: '/b.webp', alt: 'second' }

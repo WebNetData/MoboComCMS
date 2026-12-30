@@ -7,12 +7,13 @@ import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { alternateCard, loopCardClass } from '@/modules/site/domain/builder-grid'
 import { LiveGrid } from './FeedGrid'
 import { mediaLoopValues } from './media-loop-values'
+import MediaListLayout, { type MediaListLink } from './MediaListLayout'
 
 type Props = {
   widget: BuilderWidget
   feed: BuilderMediaFeed
   title: string
-  more: string
+  more: MediaListLink | null
   fa: boolean
   preview?: boolean
   resolve: (id: string) => ((values: BuilderValues) => ReactNode) | undefined
@@ -48,16 +49,14 @@ export default function MediaLoop({ widget, feed, title, more, fa, preview, reso
   const label = title || rows[0]?.values.kind || (fa ? 'رسانه‌ها' : 'Media')
   return <div className="br-media-loop" data-media-loop={props.presentation}
     data-card-ratio={coverRatio(feed.kind, props.mediaRatio)} data-card-fit={props.mediaFit}>
-    <div className="md-shelf-head">
-      {title && <h2>{title}</h2>}
-      <Link href={more} className="btn btn-ghost btn-sm">{fa ? 'مشاهدهٔ همه' : 'View all'}</Link>
-    </div>
-    {preview && missing && <p role="status">{fa
-      ? 'یکی از قالب‌های کارت در دسترس نیست. برای آن موارد کارت جایگزین نمایش داده می‌شود.'
-      : 'A card template is unavailable. The list uses a fallback for those cards.'}</p>}
-    <LiveGrid key={props.source} kind="media-grid" fa={fa} entries={entries} label={label}
-      filter={props.filter} pageSize={Number(props.pageSize)} navigation={props.paginationStyle}
-      deck={props.presentation === 'slides' ? deckOptions(props) : undefined}
-      masonry={props.presentation === 'masonry'}>{cards}</LiveGrid>
+    <MediaListLayout title={title} more={more} fa={fa} props={props}>
+      {preview && missing && <p role="status">{fa
+        ? 'یکی از قالب‌های کارت در دسترس نیست. برای آن موارد کارت جایگزین نمایش داده می‌شود.'
+        : 'A card template is unavailable. The list uses a fallback for those cards.'}</p>}
+      <LiveGrid key={props.source} kind="media-grid" fa={fa} entries={entries} label={label}
+        filter={props.filter} pageSize={Number(props.pageSize)} navigation={props.paginationStyle}
+        deck={props.presentation === 'slides' ? deckOptions(props) : undefined}
+        masonry={props.presentation === 'masonry'}>{cards}</LiveGrid>
+    </MediaListLayout>
   </div>
 }

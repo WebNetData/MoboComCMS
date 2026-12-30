@@ -35,6 +35,7 @@ const fieldLabels: Record<string, [string, string]> = {
   variant: ['Variant', 'گونهٔ نمایش'], items: ['Items', 'موارد'], html: ['Rich text', 'متن غنی'],
   style: ['Base appearance', 'ظاهر پایه'], adv: ['Advanced appearance', 'ظاهر پیشرفته'], display: ['Visibility rules', 'شرط‌های نمایش'],
   field: ['Dynamic field and specification key', 'فیلد پویا و کلید مشخصه'], as: ['Text element', 'عنصر متن'],
+  layerName: ['Layer name', 'نام لایه'], moreMode: ['Media list link', 'پیوند فهرست رسانه'],
   fallback: ['Fallback text', 'متن جایگزین'],
 }
 
@@ -49,6 +50,7 @@ const settingLabels: Record<string, [string, string]> = {
   hideOn: ['Device visibility', 'نمایش در دستگاه‌ها'],
   adv: ['Advanced appearance', 'ظاهر پیشرفته'],
   display: ['Visibility rules', 'شرط‌های نمایش'],
+  layerName: ['Layer name', 'نام لایه'],
   anchor: ['Section anchor', 'لنگر بخش'],
   layout: ['Block layout', 'چیدمان بلوک‌ها'],
   name: ['Name', 'نام'],
