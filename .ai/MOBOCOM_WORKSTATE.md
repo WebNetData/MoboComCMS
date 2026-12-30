@@ -1,14 +1,26 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — viewport-specific visibility
+### Next criterion — reusable viewport intervals
 
-In .mobocom/perf-platform-1748 on feat/studio-live-rule-probe-1748 run
-rg -n "hiddenT|transferableStyle|styleRanges|hideOn" src/modules/site/domain/builder-style.ts src/app/admin/builder src/components/content/builder/BuilderRenderer.tsx
-Extend local layer visibility to custom widths for sections, columns and
-blocks, retaining legacy hide rules and destination-specific visibility
-through paste and batch styles. Verify exact boundaries, editor recovery
-of hidden content and public rendering. Independent fallback is the existing
-range validator and CSS fixture. No pending sync.
+Run in .mobocom/perf-platform-1748 on feat/studio-visibility-ranges-1748
+rg -n "styleBreakpoints|kitAppearance|validateKit" src/modules/site/domain/builder-kit.ts src/modules/site/domain/builder-kit-transfer.ts src/modules/site/server/http/builder/kit.ts src/app/admin/builder/kit-panel.tsx
+Add owner-managed named ranges to the existing kit with validation, safe
+file transfer and a choice of preset when entering layer limits. Preserve
+saved local limits and visibility. Independent fallback is the existing
+style range validator and the kit transfer tests. No pending sync.
+
+### Layer visibility — local evidence
+
+Candidate 1cbf64ce59d017e3b7fd97c49abb97c6fdc349f1eb6f6328a80c9595ba473c7b
+matches 16 files in /app. Local var/studio-widthvis-synced.json and
+var/studio-widthvis-browser.json. First backup /tmp/widthvis1748-bejWtK,
+final /tmp/widthvis1748-1MJHLh. The unchanged public renderer and PG
+scenario were verified on 9ae5371cfa3c7d0874ed05cd0fc6acea7e5997282a6cef37f559b4f0d29c8c42.
+Guest browser receipt var/studio-widthvis-public.json. Later changes limited
+to admin batch editing and tests. Public, authenticated editor, mobile,
+desktop, isolated visual-studio PostgreSQL, TypeScript and focused tests
+passed. HMR initially interrupted the editor. Hold it only after hydration.
+See VISUAL_SITE_STUDIO for coverage and rollback.
 
 ### Current design probe — local evidence
 

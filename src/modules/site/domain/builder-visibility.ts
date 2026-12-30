@@ -1,4 +1,5 @@
 import type { BuilderDoc } from './builder'
+import { hasOwner, protectedWidget } from './builder-layout'
 import { DYNAMIC_FIELDS, entryText, validSpecKey, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 export const DISPLAY_MODULES = ['journal','store','music','cinema','games','software','forum','community','membership','businesses','prompt-master'] as const
@@ -68,12 +69,11 @@ export function visibleDesign(doc: BuilderDoc, locale: 'fa' | 'en', modules: Rec
     && (!rule.entry || matches(rule.entry))
     && (!rule.module || modules[rule.module] === true)
     && (!rule.startsAt || Date.parse(rule.startsAt) <= now) && (!rule.endsAt || now < Date.parse(rule.endsAt)))
-  const protectedWidget = (type: string) => type === 'surface-content' || type === 'content' || type === 'dashboard-part' || type.startsWith('post-') || type.startsWith('product-')
-  const hasOwner = (col: BuilderDoc['sections'][number]['columns'][number]) => col.widgets.some(w => protectedWidget(w.type))
-  const keepVisible = <T extends { adv?: { hiddenT?: boolean } }>(element: T) => {
-    if (!element.adv?.hiddenT) return element
+  const keepVisible = <T extends { adv?: { hiddenT?: boolean; widthVisibility?: unknown } }>(element: T) => {
+    if (!element.adv?.hiddenT && !element.adv?.widthVisibility) return element
     const adv = { ...element.adv }
     delete adv.hiddenT
+    delete adv.widthVisibility
     return { ...element, adv }
   }
   return { ...doc, sections: doc.sections.flatMap(section => {

@@ -33,6 +33,31 @@ test('range validation bounds each layer and rejects ambiguous or malformed over
   assert.equal(validateAdvancedStyle({ styleRanges: [] }), undefined)
 })
 
+test('width visibility intersects device rules, handles fractional gaps and stays local to the layer', () => {
+  const first = { min: 241, max: 480 }, second = { min: 481, max: 481 }, last = { min: 960, max: 2559 }
+  const only = { mode: 'only', ranges: [first, second, last] }
+  const hidden = { mode: 'hide', ranges: [last] }
+  const target = { widthVisibility: only, hiddenT: true }
+  const source = { widthVisibility: hidden, gapT: 5 }
+  assert.deepEqual(validateAdvancedStyle({ widthVisibility: { mode: 'only', ranges: [last, second, { ...first, css: '</style>' }] } }), { widthVisibility: only })
+  assert.deepEqual(transferableStyle(source, target), { ...target, gapT: 5 })
+  assert.deepEqual(transferableStyle(source), { gapT: 5 })
+  for (const ranges of [[], [first, null], [first, { min: 480, max: 500 }], [first, { min: 500, max: 499 }],
+    [{ min: 240, max: 300 }], [{ min: 241, max: 2560 }], [{ min: 300.1, max: 310 }], [first, { min: '600', max: 620 }],
+    [first, second, { min: 600, max: 700 }, { min: 710, max: 800 }, last]]) {
+    const adv = { widthVisibility: { mode: 'only', ranges } }
+    assert.equal(validateAdvancedStyle(adv), undefined)
+    assert.equal(advancedCss('layer', adv), '')
+  }
+  assert.equal(advancedCss('layer', { widthVisibility: { ...only, mode: '</style>' } }), '')
+  const css = advancedCss('layer', target)
+  assert.ok(css.includes('(width < 241px), (480px < width < 481px), (481px < width < 960px), (width > 2559px)'))
+  assert.match(css, /\.br-x-layer\.br-vis-only-241-480-481-481-960-2559 \{ display:none!important;/)
+  assert.match(css, /768px.*1024px.*display:none!important;/)
+  assert.doesNotMatch(css, /--br-clock-|display:(?!none)/)
+  assert.match(advancedCss('layer', source, true, true), /min-width: 960px.*max-width: 2559px.*br-vis-hide-960-2559.*--br-clock-layer: view\(\) !important/)
+})
+
 test('range CSS overlays chosen fields and preserves the normal bands and visibility', () => {
   const zero = { t: 0, r: 0, b: 0, l: 0 }
   const basic = {
@@ -68,14 +93,15 @@ test('local ranges survive all layer saves and portable transfer alongside kit s
   const { portableDesign } = load('src/modules/site/domain/builder-design-file')
   const title = STARTER_STYLES[1]
   const styleRanges = [{ min: 520, max: 700, fontSize: 42 }]
+  const widthVisibility = { mode: 'hide', ranges: [{ min: 450, max: 519 }] }
   const kitWidths = { mobile: 540, tablet: 940 }
   const localWidths = { mobile: 450, tablet: 850 }
   const draft = doc([sec([col([w('heading', { text: 'Title' })])])])
   const section = draft.sections[0]
   const column = section.columns[0]
   for (const layer of [section, column, column.widgets[0]]) {
-    layer.adv = patchLinkedStyle({ linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths }, title, { styleRanges })
-    assert.deepEqual(layer.adv, { linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths, styleRanges })
+    layer.adv = patchLinkedStyle({ linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths }, title, { styleRanges, widthVisibility })
+    assert.deepEqual(layer.adv, { linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths, styleRanges, widthVisibility })
   }
   const saved = validateBuilderDoc(draft)
   const prior = structuredClone(saved)
@@ -85,13 +111,40 @@ test('local ranges survive all layer saves and portable transfer alongside kit s
     assert.deepEqual(layer.adv.styleRanges, styleRanges)
     assert.deepEqual(layer.adv.styleBreakpoints, kitWidths)
     assert.deepEqual(transferableStyle(layer.adv).styleRanges, styleRanges)
-    assert.doesNotMatch(JSON.stringify(sharedValues(layer.adv)), /styleRanges/)
+    assert.deepEqual(layer.adv.widthVisibility, widthVisibility)
+    assert.doesNotMatch(JSON.stringify(sharedValues(layer.adv)), /styleRanges|widthVisibility/)
     const css = advancedCss(layer.id, layer.adv)
     assert.match(css, /540px < width <= 940px.*font-size: 36px;/)
     assert.match(css, /min-width: 520px.*font-size: 42px;/)
   }
   assert.equal(portableDesign({ kind: 'design', fragment: resolved }), true)
   assert.deepEqual(saved, prior)
+})
+
+test('a visibility batch keeps device flags, content, style ranges and protected slots independent', () => {
+  const { applyBulkAction } = load('src/app/admin/builder/bulk-operations')
+  const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const design = doc([sec([col([w('heading'), w('text'), w('spacer'), w('surface-content')])])])
+  const [first, second, other, owner] = design.sections[0].columns[0].widgets
+  const rule = { mode: 'only', ranges: [{ min: 810, max: 970 }] }
+  first.adv = { widthVisibility: rule, hiddenT: true }
+  second.adv = { linkedStyle: 'preset_title', styleRanges: [{ min: 241, max: 550, gap: 6 }] }
+  const ids = new Set([first.id, second.id])
+  const apply = (source, value, selected = ids) => applyBulkAction(source, selected, { kind: 'width-visibility', value })
+  const before = structuredClone(design)
+  const result = apply(design, rule)
+  const [a, b, c] = result.doc.sections[0].columns[0].widgets
+  assert.equal(a, first)
+  assert.equal(c, other)
+  assert.deepEqual(b.adv, { ...second.adv, widthVisibility: rule })
+  assert.notEqual(b.adv.widthVisibility.ranges, rule.ranges)
+  assert.equal(apply(result.doc, rule).doc, result.doc)
+  assert.deepEqual(apply(result.doc, { ...rule, ranges: [] }), { error: 'limits' })
+  assert.deepEqual(apply(design, rule, new Set([first.id, owner.id])), { error: 'stale' })
+  const [cleared, restored] = apply(result.doc).doc.sections[0].columns[0].widgets
+  assert.deepEqual(cleared.adv, { hiddenT: true })
+  assert.deepEqual(restored, second)
+  assert.deepEqual(design, before)
 })
 
 test('a batch replaces only ranges and preserves distinct per-block links and effects', () => {

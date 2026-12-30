@@ -21,6 +21,7 @@ export const STYLE_RANGE_BOX_LIMITS = {
 type NumberField = keyof typeof STYLE_RANGE_NUMBER_LIMITS
 type BoxField = keyof typeof STYLE_RANGE_BOX_LIMITS
 type StyleRangeBounds = { min: number; max: number }
+export type WidthVisibility = { mode: 'hide' | 'only'; ranges: StyleRangeBounds[] }
 
 /** A layer's local viewport override. Absent fields follow the underlying band. */
 export type StyleRange = StyleRangeBounds & Partial<Record<NumberField, number>> &
@@ -69,6 +70,37 @@ export function validateStyleRange(input: unknown): StyleRange | undefined {
 
 export function styleRangesOverlap(left: StyleRangeBounds, right: StyleRangeBounds): boolean {
   return left.min <= right.max && right.min <= left.max
+}
+
+/** Treat visibility as one condition. Dropping an invalid inclusion would hide valid content. */
+export function validateWidthVisibility(input: unknown): WidthVisibility | undefined {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return
+  const { mode, ranges: raw } = input as Record<string, unknown>
+  if ((mode !== 'hide' && mode !== 'only') || !Array.isArray(raw) || !raw.length || raw.length > STYLE_RANGE_LIMIT) return
+  const ranges: StyleRangeBounds[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return
+    const { min, max } = item
+    if (!boundedInteger(min, STYLE_RANGE_MIN, STYLE_RANGE_MAX) || !boundedInteger(max, min, STYLE_RANGE_MAX)) return
+    if (ranges.some(range => styleRangesOverlap(range, { min, max }))) return
+    ranges.push({ min, max })
+  }
+  return { mode, ranges: ranges.sort((a, b) => a.min - b.min) }
+}
+
+/** A rule-specific marker prevents a nested design with reused layer IDs from hiding another layer. */
+export function widthVisibilityRule(input?: WidthVisibility) {
+  const rule = validateWidthVisibility(input)
+  if (!rule) return
+  const { mode, ranges } = rule
+  const marker = 'br-vis-' + mode + ranges.map(({ min, max }) => '-' + min + '-' + max).join('')
+  // Strict comparisons also cover fractional CSS pixels at intermediate browser zoom levels.
+  const queries = mode === 'hide'
+    ? ranges.map(({ min, max }) => `(min-width: ${min}px) and (max-width: ${max}px)`)
+    : [`(width < ${ranges[0].min}px)`,
+      ...ranges.slice(1).map(({ min }, i) => `(${ranges[i].max}px < width < ${min}px)`),
+      `(width > ${ranges[ranges.length - 1].max}px)`]
+  return { marker, media: queries.join(', ') }
 }
 
 export function validateStyleRanges(input: unknown): StyleRange[] | undefined {

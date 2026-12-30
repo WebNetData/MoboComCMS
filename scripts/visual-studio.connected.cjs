@@ -443,7 +443,8 @@ async function verifyLinkedStyles(owner,editor) {
   const patch=(data,origin=true)=>call(kit.PATCH,'PATCH',path,data,origin)
   let historyType
   let queryHistory
-  const sample={action:'create',name:stamp,values:{bg:'#112233',customCss:'display:none',hiddenT:true}}
+  const sample={action:'create',name:stamp,values:{bg:'#112233',customCss:'display:none',hiddenT:true,
+    widthVisibility:{mode:'only',ranges:[{min:500,max:620}]}}}
   try {
     viewer=editor
     assert.equal((await call(kit.GET,'GET',path)).body.canManage,false)

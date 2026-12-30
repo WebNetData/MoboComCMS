@@ -1,5 +1,49 @@
 # Visual site studio — 2026-11-07
 
+## Layer visibility by viewport width — 2026-12-31
+
+The existing builder document stores an optional widthVisibility in
+AdvancedStyle. One mode applies to one through four disjoint, inclusive
+intervals. Malformed rules are discarded as a unit. Bulk edits reject
+malformed replacements and use an explicit clear action. The style
+clipboard keeps the destination rule. Shared styles cannot publish one.
+Personalized and device visibility remain independent.
+
+BuilderRenderer adds a marker for the validated intervals, so a reused ID
+in another template cannot target a layer without the same rule. CSS only
+hides. A hidden source gives the enclosing linked timeline its local view
+fallback. The protected widget predicate is shared by layout, inspector
+and visibility processing. Owner layers and their ancestors ignore these
+rules. Repeating cards still require a permanently visible title.
+
+No migration or site-wide settings change is needed. Revert the slice to
+stop applying the field. Older editors drop unknown fields on resave, so
+preserve affected documents before editing them on an older version.
+
+The isolated visual-studio PostgreSQL scenario rejected visibility from
+shared styles and exercised normal permissions. A disposable guest CMS
+page in mobocom-app on port 3000 verified 18 browser widths without
+JavaScript, including tablet intersection, section, column, widget and
+linked timeline behavior. Removing the document restored the original
+body. The fixture was removed. The local receipt is
+var/studio-widthvis-public.json. Later changes only affected the admin
+editor and its tests. This direct document check does not cover shared
+surface-default precedence.
+
+The final authenticated Chromium run (var/studio-widthvis-browser.json)
+on candidate 1cbf64ce59d017e3b7fd97c49abb97c6fdc349f1eb6f6328a80c9595ba473c7b
+covered Persian digit entry, overlap, editing, clear, undo and redo,
+selection of a hidden block, both modes, 11 live width checks, explicit
+save and reopening, mixed selection review, source reset on selection
+change, copy, batch edits, untouched siblings, preserved kit and 18 saved
+preview widths. The dev server reloaded an earlier attempt. The harness
+held HMR updates during interactions after hydration on the final run.
+Scoped axe and overflow checks at 390 and 1440 passed for single, mixed
+and uniform panels. Temporary user, role and template were removed.
+Focused range, bulk, interactive, architecture and container TypeScript
+checks passed. React Doctor analyzed six files with no skips or errors
+and ten warnings in the existing inspector and renderer components.
+
 ## Inspect the current design for a public item — 2026-12-31
 
 Theme Builder uses an authenticated, private, uncached GET on the existing

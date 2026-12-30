@@ -14,8 +14,8 @@ export function loopCardIds(widget: BuilderWidget) {
 const CARD_FIELDS = new Set<string>(BASE_DYNAMIC_FIELDS.filter(field => field !== 'url' && field !== 'author'))
 const MEDIA_CARD_FIELDS = new Set<string>([...CARD_FIELDS, ...MEDIA_DYNAMIC_FIELDS])
 const CARD_BLOCKS = new Set(['heading', 'divider', 'spacer'])
-const fullyVisible = (item: { display?: unknown; adv?: { opacity?: number; hiddenT?: boolean }; style?: { hideOn?: string } }) =>
-  !item.display && !item.adv?.hiddenT && item.adv?.opacity !== 0 && (item.style?.hideOn ?? 'none') === 'none'
+const fullyVisible = (item: { display?: unknown; adv?: BuilderWidget['adv']; style?: { hideOn?: string } }) =>
+  !item.display && !item.adv?.hiddenT && !item.adv?.widthVisibility && item.adv?.opacity !== 0 && (item.style?.hideOn ?? 'none') === 'none'
 
 /** Cards repeat inside a parent link. Admit only bounded, noninteractive content. */
 export function isLoopTemplate(doc: BuilderDoc, mediaCard = false): boolean {

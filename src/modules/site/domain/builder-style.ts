@@ -3,7 +3,7 @@
 // Everything is a bounded number, a choice from a list or a hex colour, so the CSS written from it can hold
 // nothing a writer typed: no free-form CSS reaches the page from here.
 
-import { STYLE_RANGE_ALIGNS as MOBILE_ALIGNS, validateStyleRanges, type Box, type StyleRange } from './builder-style-ranges'
+import { STYLE_RANGE_ALIGNS as MOBILE_ALIGNS, validateStyleRanges, validateWidthVisibility, widthVisibilityRule, type Box, type StyleRange, type WidthVisibility } from './builder-style-ranges'
 
 export { MOBILE_ALIGNS, type Box }
 
@@ -92,6 +92,7 @@ export type AdvancedStyle = {
   minHeightT?: number; minHeightM?: number
   orderT?: number; orderM?: number
   hiddenT?: boolean
+  widthVisibility?: WidthVisibility
   gapT?: number; gapM?: number
   /** Extra class names for the theme's own CSS (letters, digits, dash, underscore). */
   classes?: string[]
@@ -155,6 +156,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('orderT', int(raw.orderT, -12, 12), 0); set('orderM', int(raw.orderM, -12, 12), 0)
   set('gapT', int(raw.gapT, 0, 160)); set('gapM', int(raw.gapM, 0, 160))
   if (raw.hiddenT === true) out.hiddenT = true
+  set('widthVisibility', validateWidthVisibility(raw.widthVisibility))
   set('alignM', pick(raw.alignM, MOBILE_ALIGNS))
   set('sticky', pick(raw.sticky, STICKY)); if (out.sticky) set('stickyOffset', int(raw.stickyOffset, 0, 300), 0)
   for (const suffix of ['T', 'M'] as const) {
@@ -259,7 +261,7 @@ export const styleClass = (id: string) => (/^[a-zA-Z0-9_-]{1,64}$/.test(id) ? `b
  * has not asked for less of it and the browser can tie an animation to scrolling — elsewhere the element is
  * simply there.
  */
-export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewControl = false): string {
+export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewControl = false, clockSource = false): string {
   const name = styleClass(id)
   if (!adv || !name) return ''
   const sel = `.${name}`, base: string[] = [], text: string[] = [], phone: string[] = [], phoneText: string[] = [], tablet: string[] = [], tabletText: string[] = []
@@ -305,6 +307,13 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   if (text.length) out.push(`${sel}, ${sel} ${TEXT} { ${text.join(' ')} }`)
   // The shared visibility rules and named timeline guards always use the site tablet range.
   if (limits && adv.hiddenT) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${sel} { display:none!important; } }`)
+  const visibility = widthVisibilityRule(adv.widthVisibility)
+  if (visibility) {
+    const layer = `${sel}.${visibility.marker}`
+    // A hidden section cannot drive a linked view timeline. Override its inline clock only in its own scope.
+    const guard = clockSource ? ` .br-clock-scope:has(> .br-section${layer}) { --br-clock-${id}: view() !important; }` : ''
+    out.push(`@media ${visibility.media} { ${layer} { display:none!important; }${guard} }`)
+  }
   if (tablet.length || tabletText.length) out.push(`@media ${tabletMedia} { ${tablet.length ? `${sel} { ${tablet.join(' ')} } ` : ''}${tabletText.length ? `${sel}, ${sel} ${TEXT} { ${tabletText.join(' ')} }` : ''} }`)
   if (phone.length || phoneText.length) out.push(`@media ${phoneMedia} { ${phone.length ? `${sel} { ${phone.join(' ')} } ` : ''}${phoneText.length ? `${sel}, ${sel} ${TEXT} { ${phoneText.join(' ')} }` : ''} }`)
   if (adv.gapT !== undefined) out.push(`@media ${tabletMedia} { ${gapRule(sel, adv.gapT)} }`)
@@ -401,5 +410,6 @@ export function transferableStyle(source: AdvancedStyle, target?: AdvancedStyle)
   }
   if (target?.hiddenT) result.hiddenT = true
   else delete result.hiddenT
+  result.widthVisibility = target?.widthVisibility
   return validateAdvancedStyle(result)
 }
