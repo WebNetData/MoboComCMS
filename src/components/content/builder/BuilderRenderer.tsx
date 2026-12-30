@@ -186,6 +186,15 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
     }
   }
   if (style.paddingY) css.paddingBlock = `${style.paddingY}px`
+  // Only opt participating frames into responsive overrides. The outer cell
+  // already applies the requested percentage and padding inside a range.
+  const ranges = widget.adv?.styleRanges
+  if (ranges?.some(range => range.align)) {
+    delete css.textAlign
+    Object.assign(css, { '--br-frame-align': style.align })
+  }
+  if (style.width && ranges?.some(range => range.width)) css.maxWidth = `var(--br-range-width, ${style.width}%)`
+  if (style.paddingY && ranges?.some(range => range.padding)) css.paddingBlock = `var(--br-range-padding, ${style.paddingY}px)`
   return <div className={classes.join(' ')} style={css} data-bid={ctx.nested ? undefined : widget.id}>{node}</div>
 }
 
@@ -683,6 +692,9 @@ function renderNestedSections(sections: BuilderSection[], ctx: Ctx) {
 function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSection = false, clock?: string): ReactNode {
   const nested = nestedSection || !!ctx.nested
   const style: CSSProperties = { paddingBlock: `${section.style.paddingY}px` }
+  if (section.adv?.styleRanges?.some(range => range.padding)) {
+    style.paddingBlock = `var(--br-range-padding, ${section.style.paddingY}px)`
+  }
   if (section.style.bg) style.background = section.style.bg
   // Preserve existing same-site and HTTP(S) images. Never interpolate CSS string delimiters.
   if (section.style.bgImage && /^(?:\/(?!\/)|https?:\/\/)/i.test(section.style.bgImage) &&

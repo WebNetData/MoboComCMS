@@ -1,0 +1,83 @@
+.bld-style-ranges > p {
+  margin-block: .375rem .5rem;
+  font-size: .75rem;
+  line-height: 1.65;
+}
+
+.bld-style-ranges :is(.bld-style-range-form, .bld-style-range-list > li) {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  padding: .625rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .625rem;
+  background: var(--panel, var(--card));
+}
+
+.bld-style-range-form { margin-block-start: .5rem; }
+.bld-style-range-form :is(strong, legend), .bld-style-range-list strong {
+  font-size: .8125rem;
+  color: var(--text);
+}
+
+.bld-style-range-form p {
+  margin: 0;
+  line-height: 1.65;
+  font-size: .75rem;
+}
+
+.bld-style-ranges .bld-style-range-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: .375rem .5rem;
+}
+
+.bld-adv .bld-style-ranges .bld-field { margin: 0; min-inline-size: 0; }
+.bld-style-range-fields :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 2.25rem;
+  padding-inline: .5rem;
+}
+
+.bld-style-range-fields small {
+  font-size: .6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.bld-style-ranges .bld-style-range-box {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .375rem .5rem .5rem;
+  border: 1px solid var(--line, var(--border));
+  border-radius: .5rem;
+}
+
+.bld-style-range-box > legend { padding-inline: .25rem; }
+.bld-style-range-form [data-style-range-error] { color: var(--sds-color-text-danger-default, var(--text)); }
+.bld-style-range-form [aria-invalid="true"] { border-color: var(--sds-color-border-danger-default, var(--text)); }
+
+.bld-style-range-list {
+  display: grid;
+  gap: .5rem;
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bld-style-range-actions { display: flex; flex-wrap: wrap; gap: .25rem; }
+.bld-style-ranges :is(button, input, select):focus-visible {
+  outline: 2px solid var(--accent, var(--primary));
+  outline-offset: 2px;
+}
+
+.bld-style-ranges button { min-block-size: 2rem; white-space: normal; }
+.bld-style-range-list .bld-style-bands { margin: 0; }
+.bld-style-range-list .bld-style-bands > div {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr));
+}
+
+@media (pointer: coarse) {
+  .bld-style-ranges :is(button, input, select) { min-block-size: 44px; }
+}

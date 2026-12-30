@@ -5,6 +5,7 @@ import { detachStyle, patchLinkedStyle, STARTER_STYLES } from '@/modules/site/do
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
 import StyleBreakpoints from './StyleBreakpoints'
+import StyleRanges from './StyleRanges'
 import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
@@ -142,6 +143,8 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
     <StyleBreakpoints value={adv.styleBreakpoints} L={L} kit={kit} linked={adv.kitBreakpoints}
       follow={enabled => patch({ kitBreakpoints: enabled || undefined }, true)}
       change={styleBreakpoints => patch({ styleBreakpoints, kitBreakpoints: undefined }, true)} />
+    <StyleRanges value={adv.styleRanges} container={section} L={L}
+      change={styleRanges => patch({ styleRanges }, true)} />
     <div className="bld-adv-clip">
       <button type="button" className="btn btn-ghost btn-sm" onClick={copyStyle} disabled={!set}>{L('Copy style', 'کپی استایل')}</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={pasteStyle}>{L('Paste style', 'چسباندن استایل')}</button>

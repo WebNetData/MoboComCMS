@@ -714,6 +714,9 @@ async function main(){
   const { path: motionPath } = transformMotionPath({ trigger:'view', points:[[-120,0],[-100,-80],[-80,-80]],
     segments:[[[-60,0],[-40,80],[-20,80]]],duration:1200,delay:300,range:[10,90] }, 'reverse')
   nested.widgets[0].adv={styleBreakpoints:{mobile:500,tablet:800},widthT:84,fontSizeM:17,motionPath,motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
+  d1.sections[0].adv={styleRanges:[{min:1250,max:1630,minHeight:460}]}
+  nested.adv.styleRanges=[{min:640,max:670,gap:0}]
+  nested.widgets[0].adv.styleRanges=[{min:360,max:411,fontSize:19},{min:1190,max:1380,width:72,align:'center'}]
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
@@ -727,7 +730,9 @@ async function main(){
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:withMap,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
   assert.equal(saved.body.revision,(await builder.readBuilderState(pageId)).revision)
-  const stored = (await builder.readBuilderState(pageId)).doc.sections[0].columns[0]
+  const section = (await builder.readBuilderState(pageId)).doc.sections[0]
+  assert.deepEqual(section.adv,d1.sections[0].adv)
+  const stored = section.columns[0]
   assert.equal(stored.containers[0].layout.tracks.desktop,4)
   assert.deepEqual(stored.containers[0].layout.breakpoints,nested.containers[0].layout.breakpoints)
   assert.equal(stored.widgets[0].containerId,'inner')
@@ -859,6 +864,8 @@ async function main(){
   assert.equal(exported.status,200)
   const file=exported.body
   assert.deepEqual(file.sections[0].style.edges,d1.sections[0].style.edges)
+  assert.deepEqual(file.sections[0].adv.styleRanges,d1.sections[0].adv.styleRanges)
+  assert.deepEqual(file.sections[0].columns[0].widgets[0].adv.styleRanges,nested.widgets[0].adv.styleRanges)
   assert.deepEqual(file.sections[0].style.layers,d1.sections[0].style.layers)
   const badStack=structuredClone(file)
   badStack.sections[0].style.layers[2].src='javascript:alert(1)'
