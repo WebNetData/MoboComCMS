@@ -59,7 +59,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 69 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, nine detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, celebrity profiles, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 71 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eleven detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, celebrity profiles, studio profiles and product review archives, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. | More than three ranges and site-wide linked defaults across layers. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can choose one of nine built-in shapes, override the pattern and choose a crop anchor. | Embedded video providers and verification on physical devices. |
@@ -67,13 +67,27 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
-| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by artist, album, director, format, developer studio or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by primary artist, track credit, album, actor, producer, director, format, developer studio, publisher or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
+
+For **پروفایل سازندگان**, search for `/studios/`. For **دیدگاه‌های محصولات سازندگان**
+use `/studios/reviews`. These select two independent layouts, separate from
+the directory. Use **شرط نمایش** → **یک سازنده** to pick an individual studio
+by name or numeric ID. Only a public game or software product in an open
+catalog can qualify a developer or publisher. The review layout also
+requires Reviews to be enabled. An archive without approved comments keeps
+its native empty state. A missing or duplicate **محتوای اصلی همین بخش** block
+still leaves one copy of the original content.
+
+Publishing either layout requires Settings, Games and Software management.
+Review layouts also require review moderation. The default picker requires
+page management. The existing permission check for editing the actual
+studio record is unchanged.
 
 For **پروفایل چهره‌ها**, search for `/celebrities/`. The directory at
 `/celebrities` remains a separate destination. Choose a general layout
@@ -201,8 +215,9 @@ private playlist manager.
 
 1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
    every member page. The dashboard controls the overview inside that frame.
-   The nine detail choices cover an article, a product, a movie, a series,
-   a track, an album, a game, software and a celebrity profile. Each is
+   The eleven detail choices cover an article, a product, a movie, a series,
+   a track, an album, a game, software, a celebrity profile, a studio profile
+   and a studio product review archive. Each is
    independent of the corresponding section landing.
    Pick **مقالهٔ مجله** or **صفحهٔ محصول** to start with the classic layout.
    Article defaults require Magazine management. Product defaults require
@@ -364,11 +379,33 @@ the visitor opens. The sample in the editor is only a preview.
 
 | Detail page | Feed | Available rules |
 |---|---|---|
-| Track or album | Tracks | Same primary artist or tracks from the same album |
+| Track or album | Tracks | Same primary artist, tracks crediting that artist or tracks from the same album |
 | Track or album | Albums | Same primary artist |
-| Film or series | Cinema | One or more shared director credits or the same managed format |
-| Game | Games | Same developer studio |
-| Software | Software | Same developer studio or the same category |
+| Film or series | Cinema | Shared director, actor or producer in the same role, or the same managed format |
+| Celebrity | Cinema | Acting, directing or producing credits for this person |
+| Celebrity | Tracks | Primary artist or an explicit artist credit |
+| Celebrity | Albums | Primary artist |
+| Game | Games | Same developer or publisher |
+| Software | Software | Same developer, publisher or category |
+| Studio profile or product review archive | Games or software | Developed or published by this studio |
+
+For a studio that develops games and publishes software, add two media
+widgets to one template. Select a games feed with **همان استودیوی سازنده**
+and a software feed with **همان ناشر**. Each follows the studio being
+viewed. A matching numeric ID in the games or software catalog cannot
+hide a product from the studio list.
+
+On a celebrity profile, place separate lists for acting, directing and
+producing. **بازیگر مشترک** uses the person's cast credits. On a film or
+series it finds other titles sharing a cast member. **هنرمند در عوامل قطعه**
+uses a recorded music credit, even when another artist is the main performer.
+**همان هنرمند اصلی** uses the primary artist. Each list applies the chosen
+source and any manual selection before limiting the results.
+
+For a fixed surface, the inspector offers compatible relationships only.
+For example a celebrity has no single current album or film format.
+An incompatible saved rule stays visible until you remove or replace it.
+Portable widgets retain the full set of rules for their source.
 
 For example, choose new tracks and **همان آلبوم** on a song template.
 The album list omits the current song. A standalone single gets no

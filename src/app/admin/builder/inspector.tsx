@@ -675,19 +675,43 @@ function MediaSourceField({ field, value, L, onChange }: { field: Field; value: 
 }
 
 const MEDIA_RELATION_LABELS: Record<MediaRelation, [string, string]> = {
-  artist: ['Same artist', 'همان هنرمند'],
+  artist: ['Same primary artist', 'همان هنرمند اصلی'],
   album: ['Same album', 'همان آلبوم'],
+  credit: ['Artist in track credits', 'هنرمند در عوامل قطعه'],
   director: ['Shared director', 'کارگردان مشترک'],
+  actor: ['Shared cast member', 'بازیگر مشترک'],
+  producer: ['Shared producer', 'تهیه‌کنندهٔ مشترک'],
   format: ['Same format', 'همان قالب سینمایی'],
   studio: ['Same developer studio', 'همان استودیوی سازنده'],
+  publisher: ['Same publisher', 'همان ناشر'],
   category: ['Same category', 'همان دسته‌بندی'],
 }
 
-function MediaRelationField({ field, source, value, L, onChange }: { field: Field; source: string; value?: string; L: L; onChange: (value: string) => void }) {
+function mediaRelationHint(source: string, L: L) {
+  if (source.startsWith('cinema-')) return L(
+    'On celebrity profiles, role filters find films or series credited to that person. On film and series pages, they match shared credits and omit the current title.',
+    'در پروفایل چهره، فیلتر نقش آثار همان شخص را پیدا می‌کند. در صفحهٔ فیلم یا سریال، آثار با عوامل مشترک نمایش داده می‌شوند و اثر فعلی حذف می‌شود.',
+  )
+  if (source === 'music-albums') return L(
+    'Use the primary artist of the current track or album, or the artist linked to the celebrity profile.',
+    'آلبوم‌های هنرمند اصلیِ قطعه یا آلبوم فعلی، یا آلبوم‌های هنرمندِ پیوندخورده به پروفایل چهره نمایش داده می‌شوند.',
+  )
+  if (source.startsWith('music-')) return L(
+    'On celebrity profiles, choose primary tracks or tracks listing the artist in the credits. On track and album pages, the rules use the current artist or album.',
+    'در پروفایل چهره، قطعه‌های اصلی هنرمند یا قطعه‌هایی را بیاورید که نام او در عواملشان است. در صفحهٔ قطعه و آلبوم، فیلترها بر اساس هنرمند یا آلبوم فعلی عمل می‌کنند.',
+  )
+  return L(
+    'On studio profiles and review archives, choose games or software by this developer or publisher. Detail pages exclude the current item.',
+    'در پروفایل و دیدگاه‌های سازنده، بازی‌ها یا نرم‌افزارهای همین سازنده یا ناشر را انتخاب کنید. در صفحهٔ هر اثر، خود آن اثر در فهرست نمی‌آید.',
+  )
+}
+
+function MediaRelationField({ field, source, surface, value, L, onChange }: { field: Field; source: string; surface?: string; value?: string; L: L; onChange: (value: string) => void }) {
   const hintId = useId()
   const label = L(field.en, field.fa)
-  const relations = mediaRelationsFor(source)
+  const relations = mediaRelationsFor(source, surface)
   const saved = value || 'all'
+  if (!relations.length && saved === 'all') return null
   const unavailable = saved !== 'all' && !relations.some(relation => relation === saved)
   return <Row label={label}>
     <select className="select" value={unavailable ? '@missing' : saved} aria-label={label} aria-describedby={hintId} data-media-relation=""
@@ -696,10 +720,9 @@ function MediaRelationField({ field, source, value, L, onChange }: { field: Fiel
       {unavailable && <option value="@missing" disabled>{L('Saved relationship unavailable', 'شرط ارتباط ذخیره‌شده در دسترس نیست')}</option>}
       {relations.map(relation => <option key={relation} value={relation}>{L(...MEDIA_RELATION_LABELS[relation])}</option>)}
     </select>
-    <small className="muted text-sm" id={hintId} dir="auto">{L(
-      'On compatible detail pages, the filter finds related items and leaves the current item out.',
-      'در صفحهٔ جزئیات سازگار، آثار مرتبط نمایش داده می‌شوند. خودِ اثر فعلی در فهرست نمی‌آید.',
-    )}</small>
+    <small className="muted text-sm" id={hintId} dir="auto">{unavailable
+      ? L('This rule cannot run on this page. Pick another rule or remove the filter.', 'این شرط در این صفحه اجرا نمی‌شود. شرط دیگری انتخاب کنید یا فیلتر را بردارید.')
+      : mediaRelationHint(source, L)}</small>
   </Row>
 }
 
@@ -1004,7 +1027,7 @@ function SlideSettings({ props, L, onProp, feed }: {
   </>
 }
 
-function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
+function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; surface?: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const media = widget.type === 'media'
   const mediaSource = widget.props.source || 'music-new'
   const feed = media || widget.type === 'posts' || widget.type === 'products'
@@ -1041,7 +1064,7 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
       : null
     if (media && field.key === 'source') return <MediaSourceField key={field.key} field={field} value={mediaSource} L={L}
       onChange={value => onProp(field.key, value, true)} />
-    if (media && field.key === 'relation') return <MediaRelationField key={field.key} field={field} source={mediaSource} value={widget.props.relation} L={L}
+    if (media && field.key === 'relation') return <MediaRelationField key={field.key} field={field} source={mediaSource} surface={surface} value={widget.props.relation} L={L}
       onChange={value => onProp(field.key, value, true)} />
     const value = field.key === 'presentation' ? presentation : widget.props[field.key] || (field.key === 'paging' ? 'local' : '')
     let hintText = field.hint
@@ -1114,6 +1137,7 @@ const visibilityOptions = (L: L) => <>
 </>
 
 type InspectorProps = {
+  surface?: string
   pinCover?: string
   pageId: string
   doc: BuilderDoc
@@ -1126,7 +1150,7 @@ type InspectorProps = {
   onRemove: () => void
 }
 
-export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
+export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBusy, onChange, onDuplicate, onRemove }: InspectorProps) {
   const kit = useKit()
   if (!sel) return <div className="builder-panel builder-inspector"><h2>{L('Settings', 'تنظیمات')}</h2><p className="muted">{L('Select a section, column or block on the canvas.', 'یک بخش یا بلوک را روی بوم انتخاب کنید.')}</p></div>
 
@@ -1283,6 +1307,7 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
       <DynamicFields key={'bindings-' + widget.id} widget={widget} L={L}
         onApply={(props, history = true) => onChange(patchWidget(doc, ref, { props }), sel, history)} />
       <WidgetFields
+        surface={surface}
         pinCover={pinCover}
         widget={widget}
         pageId={pageId}
