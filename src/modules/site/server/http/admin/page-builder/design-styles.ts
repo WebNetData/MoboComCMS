@@ -3,7 +3,7 @@ import type { DesignFragment, DesignStyleMapping } from '@/modules/site/domain/b
 import { STARTER_STYLES, STYLE_LIMIT, styleName, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
 import { SHARED_GROUPS, validateAdvancedStyle, type AdvancedStyle, type SharedField } from '@/modules/site/domain/builder-style'
 import { builderRevision } from '@/modules/site/server/builder'
-import { getBuilderKit } from '@/modules/site/server/builder-kit'
+import type { BuilderKit } from '@/modules/site/domain/builder-kit'
 
 type Layer = { id: string; adv?: AdvancedStyle }
 type StyleLayer = { id: string; inherited: SharedField[]; off: SharedField[] }
@@ -62,7 +62,7 @@ export function readFileStyles(raw: unknown, doc: BuilderDoc): FileStyle[] | und
   return result
 }
 
-function validMappings(raw: unknown, count: number): raw is DesignStyleMapping[] {
+export function validMappings(raw: unknown, count: number): raw is DesignStyleMapping[] {
   if (!Array.isArray(raw) || !raw.length || raw.length > count) return false
   const seen = new Set<number>()
   for (const item of raw) {
@@ -75,13 +75,12 @@ function validMappings(raw: unknown, count: number): raw is DesignStyleMapping[]
 
 /** Re-read the destination at insertion. A change to an inherited value can
  * affect the result without advancing the child style's version. */
-export async function mapFileStyles(design: DesignFragment, styles: FileStyle[], mappings: unknown) {
+export function mapFileStyles(design: DesignFragment, styles: FileStyle[], mappings: unknown, kit: BuilderKit) {
   if (mappings !== undefined && !validMappings(mappings, styles.length)) return null
-  const kit = await getBuilderKit(true)
   const styleTargets = [...STARTER_STYLES, ...(kit.styles ?? [])].filter(style => !style.archived)
     .map(({ id, name, version, values }) => ({ id, name, revision: builderRevision(JSON.stringify([id, name, version, values])) }))
   if (mappings === undefined) return {
-    ...design, styleSources: styles.map(style => ({ name: style.name, count: style.layers.length })), styleTargets,
+    ...design, styleSources: styles.map(({ name, layers }) => ({ name, count: layers.length, firstLayer: layers[0].id })), styleTargets,
   }
   const elements = new Map(layers(design.fragment).map(layer => [layer.id, layer]))
   for (const { source, target, revision } of mappings) {

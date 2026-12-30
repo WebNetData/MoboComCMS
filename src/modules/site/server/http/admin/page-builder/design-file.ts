@@ -8,9 +8,11 @@ import { sanitizeBuilderDoc } from '@/modules/site/server/builder'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { componentRegistry } from '@/modules/site/server/components'
 import { fileStyles, mapFileStyles, readFileStyles, type FileStyle } from './design-styles'
+import { exportQueries, mapFileQueries, readFileQueries, type FileQuery } from './design-queries'
 
-function envelope({ kind, fragment, components }: DesignFragment, styles?: FileStyle[]) {
-  return { format: DESIGN_FORMAT, version: styles ? 2 : 1, kind, sections: fragment.sections,
+function envelope({ kind, fragment, components }: DesignFragment, styles?: FileStyle[], queries?: FileQuery[]) {
+  return { format: DESIGN_FORMAT, version: queries ? 3 : styles ? 2 : 1, kind, sections: fragment.sections,
+    ...(queries && { queries }),
     ...(styles && { styles }),
     ...(components?.length ? { components: components.map(({ id, package: pkg }) => ({ id, package: pkg })) } : {}) }
 }
@@ -44,29 +46,40 @@ export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
   const fragment = sanitizeBuilderDoc(validateBuilderDoc(resolved))
   const components = await packageComponents(fragment)
   const design = { fragment, kind, components: components && [...components.values()] }
-  if (!portableDesign(design)) return null
-  const file = envelope(design, fileStyles(doc, kit.styles ?? []))
+  const queries = await exportQueries(fragment, kit.queries)
+  if (queries === null || !portableDesign(design, new Set(queries?.flatMap(q => q.widgets)))) return null
+  const file = envelope(design, fileStyles(doc, kit.styles ?? []), queries)
   return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? file : null
 }
 
 /** A file must round-trip without fallback widgets, discarded properties or HTML repairs.
  * Compare JSON data independent of property order. Only validated sections leave this boundary. */
-export async function inspectDesign(text: unknown, mappings?: unknown): Promise<DesignFragment | { incompatible: string[] } | { changedStyles: boolean } | null> {
+export async function inspectDesign(text: unknown, mappings?: unknown, queryMappings?: unknown): Promise<
+  DesignFragment | { incompatible: string[] } | { changedStyles: boolean } |
+  { changedQueries: boolean } | { unavailableQueries: boolean } | null
+> {
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_DESIGN_BYTES) return null
   try {
     const file = JSON.parse(text)
-    if (file?.format !== DESIGN_FORMAT || ![1, 2].includes(file.version) || !TRANSFER_KINDS.includes(file.kind)) return null
+    if (file?.format !== DESIGN_FORMAT || ![1, 2, 3].includes(file.version) || !TRANSFER_KINDS.includes(file.kind)) return null
     const fragment = sanitizeBuilderDoc(validateBuilderDoc({ ...emptyDoc(), sections: file.sections }))
     const design: DesignFragment = { fragment, kind: file.kind, components: file.components }
-    if (!portableDesign(design)) return null
-    const styles = file.version === 2 ? readFileStyles(file.styles, fragment) : undefined
-    if ((!styles && mappings !== undefined) || !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design, styles))))) return null
+    const queries = file.version === 3 ? readFileQueries(file.queries, fragment) : undefined
+    if (!portableDesign(design, new Set(queries?.flatMap(q => q.widgets)))) return null
+    const styles = file.version >= 2 ? readFileStyles(file.styles, fragment) : undefined
+    if ((!styles && mappings !== undefined) || (!queries && queryMappings !== undefined) ||
+      (queries && mappings !== undefined && queryMappings === undefined) ||
+      !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design, styles, queries))))) return null
     if (design.components) {
       const installed = await packageComponents(fragment)
       const unmatched = design.components.filter(item => installed?.get(item.id)?.package !== item.package)
       if (unmatched.length) return { incompatible: [...new Set(unmatched.map(item => item.package))] }
     }
-    return styles ? await mapFileStyles(design, styles, mappings) : design
+    if (!styles && !queries) return design
+    const kit = await getBuilderKit(true)
+    const styled = styles ? mapFileStyles(design, styles, mappings, kit) : design
+    if (!styled || 'changedStyles' in styled || !queries) return styled
+    return await mapFileQueries(styled, queries, queryMappings, kit.queries)
   } catch {
     return null
   }

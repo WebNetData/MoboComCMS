@@ -396,12 +396,44 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual([query.values.entries,query.values.entryMode],['9,3,1','manual'])
     assert.deepEqual([query.values.tags,query.values.tagMode],['@current','all'])
     assert.deepEqual([query.values.authors,query.values.authorMode],['@current','exclude'])
+    const {exportDesign}=load('src/modules/site/server/http/admin/page-builder/design-file')
+    const journal=domain.createWidget('posts')
+    journal.props={...journal.props,...query.values,queryId:query.id}
+    const section=domain.createSection(1)
+    section.columns[0].widgets=[journal]
+    const exported=await exportDesign({...domain.emptyDoc(),sections:[section]},'widget')
+    assert.equal(exported.version,3)
+    assert.equal(JSON.stringify(exported).includes(query.id),false)
+    const transfer=load('src/app/api/admin/page-builder/route.ts').POST
+    const importQuery=(queryMappings,origin=true)=>call(transfer,'POST','/api/admin/page-builder',
+      {action:'import',pageId:'home',file:JSON.stringify(exported),queryMappings},origin)
+    const review=await importQuery()
+    assert.equal(review.status,200)
+    const choice=review.body.queryTargets.find(q=>q.id===query.id)
+    const mappings=[{source:0,target:choice.id,revision:choice.revision}]
+    assert.equal((await importQuery(mappings,false)).status,403)
+    viewer=editor
+    assert.equal((await importQuery(mappings)).status,403)
+    viewer=owner
+    disabledModules.add('journal')
+    try { assert.equal((await importQuery(mappings)).body.error,'unavailable-queries') }
+    finally { disabledModules.delete('journal') }
+    const beforeMap=await db.setting.findUnique({where:{key}})
+    const mapped=await importQuery(mappings)
+    assert.equal(mapped.status,200)
+    const props=mapped.body.fragment.sections[0].columns[0].widgets[0].props
+    assert.equal(props.queryId,query.id)
+    assert.deepEqual(readFeedQuery('posts',props,true),query.values)
+    assert.deepEqual(await db.setting.findUnique({where:{key}}),beforeMap)
     assert.equal((await patch(feed)).status,409)
     const edit={...feed,action:'update',version:query.version,id:query.id}
     const raced=await Promise.all(['popular','oldest'].map(sort=>patch({...edit,values:{...feed.values,sort}})))
     assert.deepEqual(raced.map(r=>r.status).sort(),[200,409])
     const changed=raced.find(r=>r.status===200).body.query
     assert.equal(changed.version,2)
+    const staleChoice=await importQuery(mappings)
+    assert.equal(staleChoice.status,409)
+    assert.equal(staleChoice.body.error,'changed-queries')
     const revisionsOfQuery=(tail='')=>call(kit.GET,'GET',path+'?queryHistory='+query.id+tail)
     const undoQuery={...edit,action:'revert',version:2,revision:1,values:changed.values}
     viewer=editor

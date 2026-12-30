@@ -68,7 +68,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     fileRequest.current?.abort()
   }, [])
 
-  async function exchange(payload: { action: 'import'; file: string; styleMappings?: DesignStyleMapping[] } | { action: 'export'; selection: TransferSelection; version?: string }) {
+  async function exchange(payload:
+    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[] }
+    | { action: 'export'; selection: TransferSelection; version?: string }
+  ) {
     fileRequest.current?.abort()
     const controller = new AbortController()
     fileRequest.current = controller
@@ -80,6 +83,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     if (response?.status === 409) {
       if (payload.action === 'import') {
         const problem = await response.json().catch(() => null)
+        if (problem?.error === 'changed-queries') throw new Error(L(
+          'The saved queries changed. Choose the file again and review the available queries.',
+          'تنظیمات ذخیره‌شده تغییر کرده‌اند. فایل را دوباره انتخاب کنید و تنظیمات موجود را بررسی کنید.',
+        ))
         if (problem?.error === 'changed-styles') throw new Error(L(
           'The destination styles changed. Choose the design file again and review the available styles.',
           'سبک‌های مقصد تغییر کرده‌اند. فایل طرح را دوباره انتخاب کنید و سبک‌های موجود را بررسی کنید.',
@@ -89,6 +96,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }
     if (response?.status === 422 && payload.action === 'import') {
       const problem = await response.json().catch(() => null)
+      if (problem?.error === 'unavailable-queries') throw new Error(L(
+        'A required section is unavailable. Check whether Journal or Store is disabled or under maintenance.',
+        'یکی از بخش‌های مورد نیاز در دسترس نیست. فعال بودن مجله یا فروشگاه و وضعیت تعمیرات آن را بررسی کنید.',
+      ))
       if (problem?.error === 'incompatible-components' && Array.isArray(problem.packages)) {
         throw new Error(L('Check the installation, activation and field compatibility of these packages',
           'نصب، فعال بودن و سازگاری فیلدهای این بسته‌ها را بررسی کنید') + ' — ' + problem.packages.join('، '))
@@ -96,8 +107,8 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }
     if (response?.status === 422) throw new Error(payload.action === 'import'
       ? L('Invalid file or unsupported site-specific content.', 'فایل معتبر نیست یا شامل محتوای وابسته به سایت مبدأ است.')
-      : L('Check package fields or choose a smaller layout without local components, forms, feeds, templates or code.',
-        'فیلدهای بسته‌ها را بررسی کنید یا طرح کوچک‌تری بدون کامپوننت محلی، فرم، فهرست پویا، قالب وابسته یا کد سفارشی انتخاب کنید.'))
+      : L('Feeds need a saved query with no local changes and standard cards. Check package fields, layout size, local components, forms, templates and code.',
+        'فهرست‌های پویا به تنظیمات ذخیره‌شده بدون تغییر محلی و کارت‌های استاندارد نیاز دارند. فیلدهای بسته‌ها، حجم طرح، کامپوننت‌های محلی، فرم‌ها، قالب‌ها و کد را بررسی کنید.'))
     if (!response?.ok) throw new Error(L('Transfer failed. Try again.', 'انتقال انجام نشد. دوباره تلاش کنید.'))
     return response
   }
@@ -206,6 +217,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
       selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
       L={L} exportFile={exportFile} insert={insert}
-      readFile={async (file, styleMappings) => (await exchange({ action: 'import', file, styleMappings })).json()} />
+      readFile={async (file, styleMappings, queryMappings) =>
+        (await exchange({ action: 'import', file, styleMappings, queryMappings })).json()} />
   </details>
 }

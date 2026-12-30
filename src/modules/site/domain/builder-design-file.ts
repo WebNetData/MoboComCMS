@@ -2,6 +2,7 @@ import type { BuilderDoc, WidgetType } from './builder'
 import { linkedTemplates } from './builder-embeds'
 import type { AdvancedStyle } from './builder-style'
 import type { TransferKind } from './builder-transfer'
+import type { NamedQuery } from './builder-queries'
 
 export const MAX_DESIGN_BYTES = 600_000
 export const DESIGN_FORMAT = 'mobocom.builder.design'
@@ -11,8 +12,10 @@ export type DesignFragment = {
   kind: TransferKind
   fragment: BuilderDoc
   components?: DesignComponent[]
-  styleSources?: { name: string; count: number }[]
+  styleSources?: { firstLayer: string; name: string; count: number }[]
   styleTargets?: { id: string; name: string; revision: string }[]
+  querySources?: { firstLayer: string; type: NamedQuery['type']; name: string; count: number }[]
+  queryTargets?: { type: NamedQuery['type']; id: string; name: string; revision: string }[]
 }
 
 const PACKAGE_COMPONENT_ID = /^cc-p[a-z0-9]{7}$/
@@ -57,7 +60,7 @@ export function conflictingAnchor(doc: BuilderDoc, fragment: BuilderDoc) {
   }
 }
 
-export function portableDesign({ fragment, kind, components }: DesignFragment) {
+export function portableDesign({ fragment, kind, components }: DesignFragment, querySlots?: ReadonlySet<string>) {
   const { sections } = fragment
   if (fragment.mode !== 'builder' || !sections.length || (kind !== 'design' && sections.length !== 1)) return false
   if (!validComponents(components, fragment)) return false
@@ -66,7 +69,8 @@ export function portableDesign({ fragment, kind, components }: DesignFragment) {
     for (const column of section.columns) {
       if (local(column.adv)) return false
       for (const widget of column.widgets) {
-        if ((!portable.has(widget.type) && widget.type !== 'component') || local(widget.adv) || linkedTemplates(widget).length) return false
+        const querySlot = (widget.type === 'posts' || widget.type === 'products') && querySlots?.has(widget.id)
+        if ((!portable.has(widget.type) && widget.type !== 'component' && !querySlot) || local(widget.adv) || linkedTemplates(widget).length) return false
         if (widget.type === 'text' && [widget.props.html, widget.props.htmlEn].some(
           html => /<(?:iframe|object|embed|script|style)\b/i.test(html || ''),
         )) return false
