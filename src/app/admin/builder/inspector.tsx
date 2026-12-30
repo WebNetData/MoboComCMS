@@ -27,6 +27,7 @@ import FeedPresets from './FeedPresets'
 import JournalAuthors from './JournalAuthors'
 import FeedEntries from './FeedEntries'
 import MediaMoreFields from './MediaMoreFields'
+import MenuFields from './MenuFields'
 import JournalTags from './JournalTags'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
@@ -1042,6 +1043,7 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
   const fields = media && customLayout ? [...baseFields, ...mediaLoopFields] : baseFields
   const isServerList = feed && !media && widget.props.paging === 'server'
   if (widget.type === 'component') return null
+  if (widget.type === 'nav') return <MenuFields props={widget.props} L={L} onProp={onProp} />
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
     if (feed && slides && GRID_ONLY_FIELDS.has(field.key)) return null
@@ -1328,6 +1330,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
           const props = editFeedField(stored, key, value, widget)
+          if (widget.type === 'nav' && key === 'menuSource') props.menuRoot = ''
           if (widget.type === 'dynamic-value' && key === 'field' && value !== 'productSpec') delete props.specKey
           const next = patchWidget(doc, ref, { props })
           onChange(next, sel, history)

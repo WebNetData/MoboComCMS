@@ -4,6 +4,7 @@ import type { VisualMask } from './builder-mask'
 import { artworkFields, hasImageSequence, photoOptions, type MaskPattern } from './builder-artwork'
 import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
+import { menuFields } from './builder-menu'
 import { MEDIA_RELATIONS, mediaRelationsFor } from '@/modules/media/domain/builder-relations'
 import { tagSelection } from './builder-tags'
 import { authorSelection } from './builder-authors'
@@ -283,7 +284,7 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
     sort: { enum: ['default','newest','title'] }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['3', '2', '4', '6', '8', '9', '12'] }, category: { max: 80 }, kind: { enum: ['', 'VIRTUAL', 'PHYSICAL'] } },
   network: { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200) },
   form: { title: TEXT(300), titleEn: TEXT(300), slug: { max: 80 } },
-  nav: {},
+  nav: menuFields,
   'post-header': {},
   'post-cover': {},
   content: {},
@@ -482,6 +483,7 @@ export function createWidget(type: WidgetType): BuilderWidget {
     else if (rule.json !== undefined) props[key] = '[]'
     else props[key] = ''
   }
+  if (type === 'nav') props.menuSource = 'navigation'
   if (type === 'hotspots') props.items = JSON.stringify([{ x: '50', y: '50', title: 'نقطهٔ اول', titleEn: 'First point' }])
   if (type === 'list' && props.items === '[]') props.items = JSON.stringify([{ title: 'ویژگی اول', titleEn: 'First feature', text: 'توضیح کوتاه', textEn: 'Short description' }])
   if (type === 'stats' && props.items === '[]') props.items = JSON.stringify([{ value: '۹۹٪', label: 'رضایت مشتری', labelEn: 'Happy customers' }])

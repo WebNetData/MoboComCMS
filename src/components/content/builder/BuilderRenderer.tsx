@@ -9,6 +9,9 @@ import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
 import MediaLoop from './MediaLoop'
 import MediaListLayout from './MediaListLayout'
+import SiteMenu from './SiteMenu'
+import SectionBarSlot from '@/components/site/SectionBarSlot'
+import { menuNeedsPages, menuSection } from '@/modules/site/domain/builder-menu'
 import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
@@ -612,6 +615,15 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}<PublicForm form={form} /></>)
     }
     case 'nav': {
+      if (props.menuSource === 'section') {
+        return frame(widget, ctx, <SectionBarSlot section={menuSection(props.menuSection)} />)
+      }
+      if (props.menuSource && props.menuSource !== 'legacy') {
+        const pages = menuNeedsPages(props) ? (ctx.nav || []).map(entry => ({
+          href: '/p/' + entry.slug, label: pick(locale, entry.title, entry.titleEn),
+        })) : []
+        return frame(widget, ctx, <SiteMenu props={props} pages={pages} locale={locale} preview={ctx.preview} />)
+      }
       const links = [
         { href: '/', label: locale === 'fa' ? 'خانه' : 'Home' },
         ...(ctx.modules.vpn !== false ? [{ href: '/plans', label: locale === 'fa' ? 'پلن‌ها' : 'Plans' }] : []),
@@ -798,7 +810,7 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     ])
     : [undefined, undefined]
   const landingWidgets = new Set(widgets.map(widget => widget.type).filter(type => DYNAMIC.has(type)))
-  const needsNav = widgets.some((widget) => widget.type === 'nav' || widget.type === 'site-header' || widget.type === 'site-footer')
+  const needsNav = widgets.some((widget) => (widget.type === 'nav' && menuNeedsPages(widget.props)) || widget.type === 'site-header' || widget.type === 'site-footer')
   const needsTheme = widgets.some((widget) => widget.type === 'site-header')
 
   const mediaQueries = new Map<string, NonNullable<ReturnType<typeof mediaQueryOf>>>()

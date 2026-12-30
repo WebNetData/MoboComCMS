@@ -36,6 +36,7 @@ const fieldLabels: Record<string, [string, string]> = {
   style: ['Base appearance', 'ظاهر پایه'], adv: ['Advanced appearance', 'ظاهر پیشرفته'], display: ['Visibility rules', 'شرط‌های نمایش'],
   field: ['Dynamic field and specification key', 'فیلد پویا و کلید مشخصه'], as: ['Text element', 'عنصر متن'],
   layerName: ['Layer name', 'نام لایه'], moreMode: ['Media list link', 'پیوند فهرست رسانه'],
+  menuSource: ['Menu settings', 'تنظیمات منو'],
   fallback: ['Fallback text', 'متن جایگزین'],
 }
 

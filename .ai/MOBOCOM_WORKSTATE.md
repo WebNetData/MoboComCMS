@@ -1,13 +1,46 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-media-links-1748.
-Active 7a35dab3a489f8656c6a032d4c5f032013a2a11ebf657b672117e71b1614c380.
-Pending none. See var/studio-media-link.json.
-Next extend the existing nav block with editable groups, site branding,
-safe links and accessible responsive navigation. Keep legacy templates
-compatible. Start with `rg -n "br-nav|nav: |getPublicNavigationPages" src/components/content/builder src/app/admin/builder src/modules/site`.
-Expected var/studio-menu.json. Fallback test normalization and module
-visibility. Check the media links PR before pushing a dependent slice.
+Work in .mobocom/perf-platform-1748, feat/studio-site-menus-1748.
+Active cc94d437448f8ced2c74f3fee021582e764a6eeb425172f5adf2dc40e0dacfe0.
+Pending none. See var/studio-menu.json.
+Next support visual content in a menu panel through the existing template
+resolver and NavigationBranch panelContent. Retain the public menu fallback,
+depth, permissions and module limits, with keyboard focus return.
+Start with `rg -n "panelContent|resolveTab|templateId" src/components/site/NavigationBranch.tsx src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-embeds.ts`.
+Expected var/studio-menu-panel.json. Fallback verify cycle and permission
+checks before browser work. Check the current menu PR before pushing.
+
+## Live menus in the page editor — 2026-12-30
+
+- New nav blocks follow the shared site menu. Existing saved blocks
+  preserve their original links and branding until the author switches
+  sources. Enable the main menu, footer, a top-level subgroup, published
+  navigation pages or a section's existing mega bar. Named menu settings
+  recover as a group. Editing a page cannot rewrite the menu registry.
+- Shared lists support horizontal or vertical flow, three link styles,
+  brand visibility and collapse by container width. Section bars retain
+  their owner's availability and layout. Avoid mutating streamed links
+  during hydration by handling native drag suppression on pointer down.
+- Local candidate cc94d437448f8ced2c74f3fee021582e764a6eeb425172f5adf2dc40e0dacfe0.
+  All 18 merge tests passed including disabled paths, missing groups,
+  restoration and legacy defaults. TypeScript, architecture and the
+  connected visual-studio PostgreSQL suite passed. React Doctor completed
+  six affected components with zero errors and ten warnings in three
+  existing files. The container differed only at tsconfig.json out of
+  6459 compared paths.
+- Authenticated Chromium on mobocom-app:3000 saved a disposable draft,
+  selected main and footer navigation, rendered the software section bar
+  and preserved the legacy block. Checked the canvas disclosure and actual
+  drag source from a link. In the loaded 390 px preview Enter opened the
+  menu and Escape returned focus, with 359/359 px content and available
+  width. Scoped axe checks found no violations in the controls or the
+  desktop and mobile navigation. No hydration mismatch on the final run.
+  Evidence in var/studio-menu.json and var/studio-menu-{editor,phone}.png.
+  The fixture was removed. Other sections and physical devices were not
+  independently exercised. An earlier pre-load keyboard run timed out.
+- No migration, automatic publish, or change to the live menu settings.
+  Revert the commit to roll back. Export edited templates before saving
+  with an older build, which discards the new properties.
 
 ## Media list links and layer names — 2026-12-30
 

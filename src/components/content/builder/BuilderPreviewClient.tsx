@@ -63,10 +63,13 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         if (insideWidget || insideSection) return
         if (el.getAttribute('draggable') !== 'true') el.setAttribute('draggable', 'true')
       })
-      // Images and links inside blocks would start a native drag instead of a block move.
-      doc.querySelectorAll<HTMLElement>('[data-bid] img, [data-bid] a, [data-sid] img, [data-sid] a').forEach((el) => {
-        if (el.getAttribute('draggable') !== 'false') el.setAttribute('draggable', 'false')
-      })
+    }
+    // Streamed links may still be hydrating. Disable native drag only on the
+    // pressed link/image chain, before the browser chooses the drag source.
+    const prepareDrag = (event: PointerEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest('[data-bid],[data-sid]')) return
+      event.target.closest('img')?.setAttribute('draggable', 'false')
+      event.target.closest('a')?.setAttribute('draggable', 'false')
     }
     let markQueued = false
     const queueMark = () => {
@@ -118,7 +121,8 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const more = node.closest('.br-grid-more > button[type="button"]')
       const photo = node.closest('.bri-collection > .bri-choice > button[type="button"], .bri-collection .bri-photo[type="button"], .bri-collection dialog.bri-lightbox button[type="button"]')
       const film = node.closest('.br-section > button.br-film-toggle[type="button"], .br-section > .br-show-nav > button[type="button"]')
-      if ((!tab && !point && !pager && !more && !photo && !film) || node.closest('a, form')) {
+      const menu = node.closest('.br-w-nav [data-builder-menu] button[type="button"][aria-expanded], .br-w-nav [data-mega-section] button[type="button"][aria-expanded]')
+      if ((!tab && !point && !pager && !more && !photo && !film && !menu) || node.closest('a, form')) {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -328,6 +332,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       post({ type: 'key', key, shift: event.shiftKey })
     }
 
+    doc.addEventListener('pointerdown', prepareDrag, true)
     doc.addEventListener('click', onClick, true)
     doc.addEventListener('submit', onSubmit, true)
     doc.addEventListener('dragstart', onDragStart, true)
@@ -357,6 +362,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       observer.disconnect()
       clearTimeout(scrollTimer)
       window.removeEventListener('scroll', onScroll)
+      doc.removeEventListener('pointerdown', prepareDrag, true)
       doc.removeEventListener('click', onClick, true)
       doc.removeEventListener('submit', onSubmit, true)
       doc.removeEventListener('dragstart', onDragStart, true)
