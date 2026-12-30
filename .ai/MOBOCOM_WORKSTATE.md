@@ -1,16 +1,26 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — portable linked styles
+### Next criterion — portable named queries
 
-Work in `.mobocom/perf-platform-1748` after `feat/studio-row-recovery-1748`.
-Run `node --test scripts/builder-transfer.test.cjs` when the next design
-file changes are ready. Current export in
-`src/modules/site/server/http/admin/page-builder/design-file.ts` resolves
-linked styles to local values. Extend the versioned file review contract
-to describe dependencies and preserve explicit choices without linking
-to unrelated destination styles. Keep the existing flattened import as a
-fallback. No pending candidate yet. Independent work is the per-destination
-browser evidence matrix under docs/specs/visual-site-studio.
+In .mobocom/perf-platform-1748 start from feat/studio-portable-styles-1748.
+Review src/modules/site/domain/builder-queries.ts and builder-design-file.ts.
+Keep feeds with local IDs out of files. Require an explicit same-type
+destination for every named query before insertion. Check the active module,
+permissions, and stale choices without changing the shared query library.
+Run node --test scripts/builder-transfer.test.cjs for a TAP receipt. No
+pending candidate. Independent fallback is the per-destination coverage
+matrix under docs/specs/visual-site-studio.
+
+### Portable linked styles — local evidence
+
+Candidate 444acf05efbeeec9004283e57377aecf8f35b31d3ee9c26094a4026878e9a516
+matched mobocom-app at /app. Source backup /tmp/portstyle1748-fdmLic.
+See var/studio-portstyle-synced.json and var/studio-portstyle-browser.json.
+Six transfer tests, architecture, tsc and visual-studio on PostgreSQL passed.
+Authenticated localhost:3000 rerun passed after handling a dev reload.
+Scoped axe and overflow clear at 390 and 1440. The separate cross-database
+probe did not start because automatic approval review reached its quota.
+See docs/agent/handoffs/VISUAL_SITE_STUDIO.md for scope and rollback.
 
 ### Selective row recovery — local evidence
 

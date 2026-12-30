@@ -87,6 +87,21 @@
 }
 
 .bld-design-file-types > li > span { min-inline-size: 0; }
+
+.bld-design-file-mapping {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: .625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, .5rem);
+}
+
+.bld-design-file-mapping legend { padding-inline: .25rem; font-weight: 650; }
+.bld-design-file-mapping label { display: grid; gap: .25rem; min-inline-size: 0; }
+.bld-design-file-mapping select { min-inline-size: 0; max-inline-size: 100%; }
+
 .bld-design-file [data-design-file-status]:empty { display: none; }
 .bld-design-file [data-design-file-error] { color: var(--admin-danger-text, var(--danger)); }
 

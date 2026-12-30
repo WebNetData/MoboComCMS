@@ -834,6 +834,28 @@ async function main(){
   assert.equal((await call(draftApi.DELETE,'DELETE',draftPath+'?pageId='+pageId+'&draftVersion='+draftCopy.body.version)).status,200)
   assert.equal((await paste(pageId,unsaved.body.reference)).status,409,'missing draft does not return stale content')
   viewer=owner
+  const styledDraft=structuredClone(d2)
+  styledDraft.sections[0].adv={linkedStyle:'preset_card',styleOff:['shadow'],fontSize:27}
+  const styleVersion=await builder.saveBuilderDraft(pageId,styledDraft,owner.id,source.revision)
+  const styleFile=await download(styleVersion,{kind:'section',id:styledDraft.sections[0].id})
+  assert.equal(styleFile.status,200)
+  assert.equal(styleFile.body.version,2)
+  const styleReview=await inspect(styleFile.body,'home')
+  assert.equal(styleReview.status,200)
+  assert.equal(styleReview.body.fragment.sections[0].adv.linkedStyle,undefined)
+  assert.equal(styleReview.body.fragment.sections[0].adv.padding.t,24)
+  const frame=styleReview.body.styleTargets.find(style=>style.id==='preset_panel')
+  const mapping={source:0,target:frame.id,revision:frame.revision}
+  const applyStyles=(choice,origin=true)=>call(transfer,'POST',path,{action:'import',pageId:'home',file:JSON.stringify(styleFile.body),styleMappings:[choice]},origin)
+  assert.equal((await applyStyles(mapping,false)).status,403)
+  assert.equal((await applyStyles({...mapping,revision:'stale'})).status,409)
+  const mapped=await applyStyles(mapping)
+  assert.equal(mapped.status,200)
+  assert.deepEqual(mapped.body.fragment.sections[0].adv,{linkedStyle:'preset_panel',styleOff:['shadow'],fontSize:27})
+  assert.equal((await read()).draft.version,styleVersion)
+  viewer=editor
+  assert.equal((await applyStyles(mapping)).status,403)
+  viewer=owner
   const guarded=structuredClone(d2)
   guarded.sections[0].columns[0].widgets.push(domain.createWidget('surface-content'))
   for (const blocked of [guarded,injected]) {
