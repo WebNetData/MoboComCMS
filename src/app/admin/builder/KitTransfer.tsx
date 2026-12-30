@@ -18,6 +18,7 @@ type ImportState =
   | { kind: 'error'; message: string }
 
 const settingLabels: Record<SettingKey, [string, string]> = {
+  styleBreakpoints: ['Phone / tablet limits', 'حد عرض موبایل و تبلت'],
   headingFont: ['Heading font', 'فونت تیترها'],
   bodyFont: ['Text font', 'فونت متن'],
   headingWeight: ['Heading weight', 'ضخامت تیترها'],
@@ -25,7 +26,7 @@ const settingLabels: Record<SettingKey, [string, string]> = {
   radius: ['Corners', 'گردی گوشه‌ها'],
   buttons: ['Main buttons', 'دکمه‌های اصلی'],
 }
-const valueLabels: Record<Exclude<SettingKey, 'headingWeight'>, Record<string, [string, string]>> = {
+const valueLabels: Record<Exclude<SettingKey, 'headingWeight' | 'styleBreakpoints'>, Record<string, [string, string]>> = {
   headingFont: FONT_NAMES,
   bodyFont: FONT_NAMES,
   scale: SCALE_NAMES,
@@ -45,6 +46,10 @@ function keyLabel(key: AppearanceKey, L: L) {
 }
 
 function KitValue({ kit, field, incoming, L }: { kit: BuilderKit; field: AppearanceKey; incoming?: boolean; L: L }) {
+  if (field === 'styleBreakpoints') {
+    const limits = kit.styleBreakpoints
+    return limits ? <bdi dir="ltr">{formatNumber(limits.mobile, L)} / {formatNumber(limits.tablet, L)} px</bdi> : L('Default', 'پیش‌فرض')
+  }
   if (field === 'headingWeight') {
     return kit.headingWeight ? formatNumber(kit.headingWeight, L) : L(...FONT_NAMES.theme)
   }

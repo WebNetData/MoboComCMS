@@ -12,7 +12,7 @@ function envelope({ kind, fragment }: DesignFragment) {
 
 export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
   const kit = await getBuilderKit(true)
-  const resolved = styleResolver(kit.styles ?? [])(doc)
+  const resolved = styleResolver(kit.styles ?? [], kit.styleBreakpoints)(doc)
   const fragment = sanitizeBuilderDoc(validateBuilderDoc(resolved))
   const design = { fragment, kind }
   if (!portableDesign(design)) return null

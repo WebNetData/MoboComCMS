@@ -19,7 +19,7 @@ const portable = new Set<WidgetType>([
 ])
 
 function local(style?: AdvancedStyle) {
-  return !!(style?.linkedStyle || style?.customCss || style?.classes?.length)
+  return !!(style?.linkedStyle || style?.kitBreakpoints || style?.customCss || style?.classes?.length)
 }
 
 /** Clearing an imported anchor would redirect its fragment links to another section. */

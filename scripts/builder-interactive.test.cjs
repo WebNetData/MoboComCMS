@@ -99,6 +99,40 @@ test('sticky ranges inherit independently and opt out without disturbing surface
   assert.doesNotMatch(inherited,/767px < width/)
 })
 
+test('kit breakpoints follow saved edits across layers and resolve to independent portable snapshots', () => {
+  const { styleResolver, patchLinkedStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles')
+  const { portableDesign } = load('src/modules/site/domain/builder-design-file')
+  const local = { mobile: 450, tablet: 850 }
+  const shared = { mobile: 540, tablet: 940 }
+  const design = doc([sec([col([w('heading', { text: 'Title' }), w('divider', {})])])])
+  const section = design.sections[0], column = section.columns[0]
+  section.adv = { kitBreakpoints: true, styleBreakpoints: local, paddingM:{ t:5, r:5, b:5, l:5 } }
+  column.adv = { kitBreakpoints: true }
+  column.widgets[0].adv = { kitBreakpoints: true, linkedStyle: 'preset_title', styleBreakpoints: local }
+  column.widgets[1].adv = { styleBreakpoints: local }
+  const saved = validateBuilderDoc(design)
+  const prior = structuredClone(saved)
+  assert.equal(portableDesign({ kind: 'design', fragment: saved }), false)
+  const resolved = styleResolver([], shared)(saved)
+  const result = resolved.sections[0], grid = result.columns[0], title = grid.widgets[0]
+  for (const layer of [result, grid, title]) {
+    assert.deepEqual(layer.adv.styleBreakpoints, shared)
+    assert.equal(layer.adv.kitBreakpoints, undefined)
+  }
+  assert.deepEqual(grid.widgets[1].adv.styleBreakpoints, local)
+  assert.match(advancedCss('probe', title.adv), /540px < width <= 940px.*font-size: 36px/)
+  assert.equal(portableDesign({ kind: 'design', fragment: resolved }), true)
+  const defaults = styleResolver([])(saved).sections[0]
+  assert.equal(defaults.adv.styleBreakpoints, undefined)
+  assert.equal(defaults.columns[0].adv, undefined)
+  assert.deepEqual(styleResolver([], local)(saved).sections[0].adv.styleBreakpoints, local)
+  const detached = patchLinkedStyle(column.widgets[0].adv, STARTER_STYLES[1], { kitBreakpoints: undefined })
+  assert.deepEqual(detached.styleBreakpoints, local)
+  assert.equal(detached.linkedStyle, 'preset_title')
+  assert.equal(validateAdvancedStyle({kitBreakpoints:'true'}), undefined)
+  assert.deepEqual(saved, prior)
+})
+
 test('layer limits apply to responsive styles and sticky positions without moving visibility or motion', () => {
   const styleBreakpoints = { mobile: 500, tablet: 900 }
   const input = {

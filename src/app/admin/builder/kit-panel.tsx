@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
+import { GRID_BREAKPOINT_DEFAULTS, viewportLimits } from '@/modules/site/domain/grid-breakpoints'
+import { BreakpointEditor } from './GridBreakpointFields'
 import KitTransfer from './KitTransfer'
 import { FONT_NAMES, SCALE_NAMES, RADIUS_NAMES, BUTTON_NAMES } from './kit-appearance-labels'
 import { DEFAULT_KIT, KIT_BUTTONS, KIT_COLOR_IDS, KIT_FONTS, KIT_RADII, KIT_SCALES, KIT_WEIGHTS, kitCss, validateKit, type BuilderKit } from '@/modules/site/domain/builder-kit'
@@ -72,6 +74,7 @@ export default function KitPanel({ open, ...props }: PanelProps) {
 
 function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
   const [kit, setKit] = useState<BuilderKit>(DEFAULT_KIT)
+  const [resetRevision, setResetRevision] = useState(0)
   const [loaded, setLoaded] = useState<EditorKit | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -185,6 +188,11 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
           <h3>{L('Shapes', 'فرم‌ها')}</h3>
           {choice('radius', L('Corners', 'گردی گوشه‌ها'), KIT_RADII, RADIUS_NAMES)}
           {choice('buttons', L('Main buttons', 'دکمه‌های اصلی'), KIT_BUTTONS, BUTTON_NAMES)}
+          <BreakpointEditor key={resetRevision} scope="kit" L={L} disabled={locked}
+            current={{ ...GRID_BREAKPOINT_DEFAULTS, ...kit.styleBreakpoints }}
+            change={limits => {
+              if (!locked) setKit(current => validateKit({ ...current, styleBreakpoints: viewportLimits(limits) }))
+            }} />
         </div>
         <div className="bld-kit-preview" aria-label={L('Sample', 'نمونه')}>
           <style>{css}</style>
@@ -204,7 +212,10 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
           'کیت تغییر کرده است. برای نگه داشتن تغییراتتان ابتدا خروجی بگیرید. بارگیری نسخهٔ جدید، پیش‌نمایش ذخیره‌نشده را کنار می‌گذارد.')}</p>
         <button type="button" className="btn btn-ghost" data-kit-reload="" onClick={retry}>{L('Reload saved kit', 'بارگیری کیت ذخیره‌شده')}</button>
       </div>}
-      {canManage && <footer className="bld-kit-foot"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setKit(DEFAULT_KIT)}>{L('Reset to defaults', 'بازگشت به پیش‌فرض')}</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || conflict}>{busy ? L('Saving…', 'در حال ذخیره…') : L('Save kit', 'ذخیرهٔ کیت')}</button></footer>}
+      {canManage && <footer className="bld-kit-foot"><button type="button" className="btn btn-ghost" disabled={busy} onClick={() => {
+        setKit(DEFAULT_KIT)
+        setResetRevision(previous => previous + 1)
+      }}>{L('Reset to defaults', 'بازگشت به پیش‌فرض')}</button><button type="button" className="btn btn-primary" onClick={() => void save()} disabled={busy || conflict}>{busy ? L('Saving…', 'در حال ذخیره…') : L('Save kit', 'ذخیرهٔ کیت')}</button></footer>}
     </div>
   </dialog>
 }

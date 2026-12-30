@@ -104,6 +104,13 @@ test('batch breakpoints change only selected style limits and reset without brea
   assert.equal(d, slot)
   assert.equal(next.selection, selected)
   assert.equal(apply(next.doc, limits).doc, next.doc)
+  const follow = (source, enabled) => applyBulkAction(source, selected, { kind: 'kit-breakpoints', follow: enabled }).doc
+  const linked = follow(next.doc, true)
+  assert.equal(linked.sections[0].columns[0].widgets[0].adv.kitBreakpoints, true)
+  assert.equal(linked.sections[0].columns[0].widgets[2], note)
+  assert.equal(follow(linked, true), linked)
+  assert.deepEqual(follow(linked, false), next.doc)
+  assert.deepEqual(apply(linked, limits).doc, next.doc)
   assert.deepEqual(apply(next.doc, { mobile: 820, tablet: 720 }), { error: 'limits' })
   assert.deepEqual(applyBulkAction(doc, new Set([slot.id, space.id]), { kind: 'style-breakpoints', limits }), { error: 'stale' })
   for (const reset of [undefined, { mobile: 767, tablet: 1024 }]) {

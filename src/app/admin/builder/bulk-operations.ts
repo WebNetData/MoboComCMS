@@ -13,6 +13,7 @@ export type BulkAction =
   | { kind: 'group'; name: string }
   | { kind: 'align'; align: BuilderWidget['style']['align'] }
   | { kind: 'style-breakpoints'; limits?: ViewportLimits }
+  | { kind: 'kit-breakpoints'; follow: boolean }
   | { kind: 'style'; style: AdvancedStyle }
   | { kind: 'move'; target: BulkDestination }
 
@@ -64,6 +65,17 @@ function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, acti
         selection,
         doc: mapWidgets(doc, selection, widget => widget.style.align === action.align ? widget : { ...widget, style: { ...widget.style, align: action.align } }),
       }
+    case 'kit-breakpoints':
+      return {
+        selection,
+        doc: mapWidgets(doc, selection, widget => {
+          if (!!widget.adv?.kitBreakpoints === action.follow) return widget
+          const adv = { ...widget.adv }
+          if (action.follow) adv.kitBreakpoints = true
+          else delete adv.kitBreakpoints
+          return { ...widget, adv: Object.keys(adv).length ? adv : undefined }
+        }),
+      }
     case 'style-breakpoints': {
       const limits = viewportLimits(action.limits)
       if (action.limits && !limits && (action.limits.mobile !== GRID_BREAKPOINT_DEFAULTS.mobile
@@ -72,8 +84,9 @@ function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, acti
         selection,
         doc: mapWidgets(doc, selection, widget => {
           const old = widget.adv?.styleBreakpoints
-          if (old?.mobile === limits?.mobile && old?.tablet === limits?.tablet) return widget
+          if (!widget.adv?.kitBreakpoints && old?.mobile === limits?.mobile && old?.tablet === limits?.tablet) return widget
           const adv = { ...widget.adv }
+          delete adv.kitBreakpoints
           if (limits) adv.styleBreakpoints = limits
           else delete adv.styleBreakpoints
           return { ...widget, adv: Object.keys(adv).length ? adv : undefined }

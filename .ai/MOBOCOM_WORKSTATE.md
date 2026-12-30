@@ -1,14 +1,20 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-site-menus-1748.
-Active 6d8d6349e72aa817f88944bc11a8110e4554e990c225d185779fc137e1b2ff18.
-Pending none. See var/studio-menu-panel.json.
-Next implement opt-in shared responsive style breakpoints in the design
-kit. Preserve local limits and existing designs. Start with
-`rg -n "styleBreakpoints|validateKit|styleResolver" src/modules/site/domain src/app/admin/builder src/components/content/builder`.
-Expected var/studio-kit-widths.json on mobocom-app:3000. Fallback test
-inheritance and detach semantics without changing the live design kit.
-Check PR #724 before pushing.
+Work in .mobocom/perf-platform-1748, feat/studio-kit-breakpoints-1748.
+Active candidate 33ba9b22 is on feat/studio-kit-breakpoints-1748.
+PR #725 is open against main. The owner review and merge are the next action.
+- Unit checks passed with 11 bulk, 46 interactive and 3 kit-transfer cases.
+- TypeScript passed in the executable mobocom-app source copy.
+- Connected visual-studio PostgreSQL passed on the disposable
+  mobocom_studio_test_76d5ac28 database.
+- Authenticated Chromium on mobocom-app:3000 passed the kit panel scenario
+  with shared mobile 510 and tablet 910 widths, conflict recovery, export,
+  reload, 1440 and 390 views, scoped axe with no violations and no overflow.
+  Evidence is var/studio-kit-widths.json and var/studio-kit-widths-*.png.
+- React Doctor was unavailable in the container because the pinned package is
+  not installed there. This is recorded as an evidence gap, not a pass.
+Next run the focused source diff review and the existing architecture check,
+then stage only the owned files. No migration or live kit default changed.
 
 ## Visual content in menu panels — 2026-12-30
 
