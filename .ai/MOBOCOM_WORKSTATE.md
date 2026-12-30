@@ -1,13 +1,30 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — recover selected list rows
+### Next criterion — portable linked styles
 
-Use `.mobocom/perf-platform-1748` after the audience batch. Inspect
-`src/modules/site/domain/builder-merge-photos.ts` and the existing DraftRecovery
-choice contract. Run `node --test scripts/builder-merge.test.cjs` for the merge
-cases and adapt `var/studio-merge-browser.cjs` for the integrated scenario.
-Pending candidate and browser receipt have not yet been created. Independent
-fallback is to check the row validation rules in the canonical builder.
+Work in `.mobocom/perf-platform-1748` after `feat/studio-row-recovery-1748`.
+Run `node --test scripts/builder-transfer.test.cjs` when the next design
+file changes are ready. Current export in
+`src/modules/site/server/http/admin/page-builder/design-file.ts` resolves
+linked styles to local values. Extend the versioned file review contract
+to describe dependencies and preserve explicit choices without linking
+to unrelated destination styles. Keep the existing flattened import as a
+fallback. No pending candidate yet. Independent work is the per-destination
+browser evidence matrix under docs/specs/visual-site-studio.
+
+### Selective row recovery — local evidence
+
+Use `.mobocom/perf-platform-1748` on `feat/studio-row-recovery-1748` after
+`4ca91d5c` (#729). Candidate `4d42f64b1bbc0d30df0acfb0655e6e40a1e182c39975188ba51e3637b8e8189f`
+passed 19 merge tests and the two-editor browser run in `var/studio-rows-browser.json`.
+Wrapped guide `612c7c6e0b41290ae4c6fa08c82c446ee45dd09a18e03abd345d34bb0f32667a`
+passed the four widths but Refresh wrapped alone. Compact controls candidate
+`d01b9f97a250603f3a658c93e71f00e4f6c827ecdb72905586e086273defb9e8`
+passed `node var/studio-rows-sync.cjs sync` then `node var/studio-toolbar-sample.cjs`
+with `var/studio-toolbar-browser.json`. No overflow or scoped axe violations.
+The browser scenario checks two PostgreSQL-backed editors, selective row
+recovery, undo, redo, revision conflicts and explicit save. Architecture
+and container tsc passed. React Doctor reported two warnings and no errors.
 
 ### Audience conditions — local evidence
 

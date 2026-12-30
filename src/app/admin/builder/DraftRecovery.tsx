@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type BuilderSection } from '@/modules/site/domain/builder'
-import { draftMergeOptions, mergeBuilderDraft, draftLayoutOptions, type DraftLayoutField, type DraftChoice } from '@/modules/site/domain/builder-merge'
+import { draftMergeOptions, mergeBuilderDraft, draftLayoutOptions, isItemKey, type DraftLayoutField, type DraftChoice } from '@/modules/site/domain/builder-merge'
 import './draft-recovery.css'
 
 type Props = {
@@ -66,12 +66,13 @@ function isChoice(left: DraftChoice, right: DraftChoice) {
     left.scope === right.scope && left.columnId === right.columnId && left.containerId === right.containerId && left.key === right.key
 }
 
-function fieldLabel({ widgetType, position, key, photo }: Field, L: L) {
+function fieldLabel({ widgetType, position, key, photo, row }: Field, L: L) {
   const widget = WIDGET_LABELS[widgetType]
-  if (photo) {
-    const number = photo.position.toLocaleString(L('en-US', 'fa-IR'))
-    const item = L(`Photo ${number}`, `عکس ${number}`)
-    return [L(widget.en, widget.fa) + ' ' + position.toLocaleString(L('en-US', 'fa-IR')), item, photo.name].filter(Boolean).join(' · ')
+  const match = photo ?? row
+  if (match) {
+    const number = match.position.toLocaleString(L('en-US', 'fa-IR'))
+    const item = photo ? L(`Photo ${number}`, `عکس ${number}`) : L(`Row ${number}`, `ردیف ${number}`)
+    return [L(widget.en, widget.fa) + ' ' + position.toLocaleString(L('en-US', 'fa-IR')), item, match.name].filter(Boolean).join(' · ')
   }
   const field = Object.hasOwn(fieldLabels, key) ? L(...fieldLabels[key]) : key
   const reference = L(widget.en, widget.fa)
@@ -149,13 +150,18 @@ function SectionChoices({ change, choices, choose, disabled, L }: {
           'Restore a photo and its settings in place, or choose Items to replace the entire list. Only photos with a unique matching source appear here.',
           'هر عکس با تنظیماتش در جای فعلی برمی‌گردد. برای جایگزینی کل فهرست «موارد» را انتخاب کنید. فقط عکس‌هایی که در هر دو نسخه یک نشانی یکسان و یکتا دارند جداگانه نمایش داده می‌شوند.',
         )}</p>}
+        {fields.some(item => item.row) && <p>{L(
+          'Choose individual rows to keep the current order. Only unique matches appear. Items replaces the entire list.',
+          'برای حفظ ترتیب فعلی، ردیف‌ها را جداگانه انتخاب کنید. فقط ردیف‌های با تطبیق یکتا نمایش داده می‌شوند. «موارد» کل فهرست را جایگزین می‌کند.',
+        )}</p>}
         {fields.map(item => {
           const choice = { sectionId: section.id, widgetId: item.widgetId, key: item.key }
           const label = fieldLabel(item, L)
-          const listChosen = item.photo && choices.some(picked => isChoice(picked, { ...choice, key: 'items' }))
+          const listChosen = isItemKey(item.key) && choices.some(picked => isChoice(picked, { ...choice, key: 'items' }))
           return <label key={`${item.widgetId}:${item.key}`} className="bld-draft-choice">
             <input type="checkbox" data-draft-merge="field" data-draft-section={section.id}
-              data-draft-widget={item.widgetId} data-draft-key={item.photo ? 'photo' : item.key}
+              data-draft-widget={item.widgetId} data-draft-key={item.photo ? 'photo' : item.row ? 'row' : item.key}
+              data-draft-row={item.row?.position}
               data-draft-photo={item.photo?.position}
               checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen || listChosen}
               aria-label={`${title} · ${label}`} onChange={event => choose(choice, event.currentTarget.checked)} />
@@ -182,7 +188,7 @@ function useDraftChoices(local: BuilderDoc, remote: BuilderDoc) {
     const whole = isChoice(choice, { sectionId: choice.sectionId })
     const remaining = choices.filter(picked => !isChoice(picked, choice) &&
       !(checked && choice.key === 'items' && picked.sectionId === choice.sectionId &&
-        picked.widgetId === choice.widgetId && picked.key?.startsWith('photo:')) &&
+        picked.widgetId === choice.widgetId && isItemKey(picked.key)) &&
       !(checked && whole && picked.sectionId === choice.sectionId))
     setPicked({ local, remote, layout, choices: checked ? [...remaining, choice] : remaining })
   }
