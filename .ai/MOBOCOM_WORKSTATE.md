@@ -1,15 +1,31 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — published destination coverage
+### Next criterion — remap images in portable designs
 
-Start from feat/studio-query-transfer-1748 in .mobocom/perf-platform-1748.
-Run rg -n "destination|sample" var/studio-destinations-browser.cjs and
-inspect the available Studio route receipts under var. Match published
-page visits and assertions to each canonical destination in the registry.
-Keep previews, controls, native fallbacks and published overrides distinct.
-Record coverage in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
-No pending candidate. Independent work is safe media reference mapping in
-the existing design file boundary.
+In .mobocom/perf-platform-1748 start from test/studio-public-destinations-1748.
+Run rg -n "LibraryPicker|layerImage|layerVideo|maskAsset" src/app/admin/builder/BackgroundMedia.tsx
+and review the existing design-file boundary. Let editors explicitly
+replace repeated source image references with a local library asset without
+fetching remote files. Preserve links, image metadata and non-image fields.
+Test using node --test scripts/builder-transfer.test.cjs before runtime sync.
+No pending candidate. Independent fallback is a public sample check for
+detail pages from docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+
+### Public scoped listings — local evidence
+
+On 3a447a7b, node scripts/studio-public-browse.browser.cjs --scoped (blob
+e542e226ae45e2039c726004f060285b3b7726e4) passed with actual public paths
+for 9/9 scoped listings, receipt var/studio-public-browse-scoped.json.
+All nine rendered native content. No changes to defaults or public data.
+
+### Fixed browse destinations — local evidence
+
+On 3a447a7b, node scripts/studio-public-browse.browser.cjs (script blob
+f48af4bfd15619795a2cfd9dd138fa616b48de67) passed the 28 fixed URLs with
+native content on mobocom-app:3000, receipt var/studio-public-browse.json.
+No published override credit. Preview receipts matched 37/37 browse IDs
+across historical candidates. See docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md
+for the exact grouping of 71 destinations and remaining acceptance.
 
 ### Named query transfer — local evidence
 

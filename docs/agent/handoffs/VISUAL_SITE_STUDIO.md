@@ -1,5 +1,21 @@
 # Visual site studio — 2026-11-07
 
+## Public listing baselines — 2026-12-30
+
+See the [71 destinations](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md#public-route-evidence-by-destination).
+The earlier preview receipts collectively identify 37 distinct listing
+surfaces. A new anonymous Chromium pass on mobocom-app:3000 at 3a447a7b
+checked the 15 fixed media and 13 fixed Forum pages, then a public record
+for each of the nine scoped surfaces. All 37 had one owner heading and
+no measured horizontal overflow at 390 and 1440 px. No
+published override credit. No assignments, credentials, fixture writes
+or application changes. The test filters media, API and off-site requests.
+Revert the manual runner and this record to remove the check.
+Use node scripts/studio-public-browse.browser.cjs to regenerate
+var/studio-public-browse.json. Add --scoped for the public path discovery
+pass and var/studio-public-browse-scoped.json. A targeted rerun accepts
+destination IDs.
+
 ## Importing named feeds — 2026-12-30
 
 The existing design-file reader adds v3 for linked Journal and Store
