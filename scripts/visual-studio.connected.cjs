@@ -1122,6 +1122,15 @@ async function main(){
     const choice='entry:'+sample.id
     assert.deepEqual(await detailOptions(meta,stamp),[{key:choice,title:sample.title,path:'/cinema/'+stamp}])
     assert.deepEqual(await detailOptions({...meta,surface:'series'},stamp),[])
+    const ruleOptions=async scope=>{
+      const response=await call(themeApi.GET,'GET','/api/admin/theme-templates?browseScope='+scope+'&q='+stamp+'&selected='+sample.id)
+      assert.equal(response.status,200)
+      return response.body.options
+    }
+    assert.deepEqual(await ruleOptions('movie'),[{id:sample.id,title:sample.title,slug:stamp}])
+    assert.deepEqual(await ruleOptions('series'),[])
+    disabledModules.add('cinema')
+    try{assert.deepEqual(await ruleOptions('movie'),[])}finally{disabledModules.delete('cinema')}
     const {getBuilderMedia}=load('src/modules/media/server/queries/page-builder-feed.ts')
     const {mediaLoopValues}=load('src/components/content/builder/media-loop-values.ts')
     const cardRow=async()=>mediaLoopValues(await getBuilderMedia('cinema-movies',16),true).find(row=>row.id===sample.id)
@@ -1135,6 +1144,7 @@ async function main(){
     assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[])
     assert.deepEqual(await detailOptions(meta,stamp),[])
     assert.deepEqual(await availableDetails(meta,{choice}),[])
+    assert.deepEqual(await ruleOptions('movie'),[])
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'private audience cannot become a public sample')
     assert.equal(await cardRow(),undefined,'a private movie cannot enter a loop card')
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'',status:'DRAFT'}})

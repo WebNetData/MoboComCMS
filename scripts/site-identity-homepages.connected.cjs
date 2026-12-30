@@ -122,6 +122,7 @@ try{
  await select('movie',null)
  assert.equal((await resolveSurfaceTemplate('movie',7)).meta.id,entry)
  assert.equal(await resolveSurfaceTemplate('movie',8),null)
+ const themeApi=load('src/modules/site/server/http/theme/templates.ts')
  const pageFrame=await surfaceDraft('content-page'),specificFrame=await surfaceDraft('content-page')
  const pageSlug=stamp+'-frame',draftSlug=pageSlug+'-draft'
  try{
@@ -146,6 +147,26 @@ try{
   assert(!(await publicSamples('surface-content-page')).some(item=>item.key===key))
   assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[publicOption])
   assert.deepEqual(await publicSamples('surface-content-page',draftSlug),[])
+  const ruleLookup=async(params,status=200)=>{
+   const res=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+new URLSearchParams(params)))
+   assert.equal(res.status,status)
+   if(status===200){assert.equal(res.headers.get('cache-control'),'private, no-store');return res.json()}
+  }
+  const selected={browseScope:'content-page',selected:String(page.id)}
+  perms.delete('settings.manage')
+  await ruleLookup(selected,403)
+  perms.add('settings.manage')
+  await ruleLookup({forumScope:'content-page'},400)
+  await ruleLookup({...selected,selected:'1.2'},400)
+  await ruleLookup({browseScope:'account'},400)
+  const pinned=(await ruleLookup(selected)).options
+  assert.equal(pinned.length,41)
+  assert.deepEqual(pinned[0],{id:page.id,title:stamp,slug:pageSlug})
+  assert.deepEqual((await ruleLookup({...selected,q:draftSlug})).options,[pinned[0]])
+  const labels=async()=> (await ruleLookup({browseLabels:'1'})).ruleLabels['content-page:'+key]
+  assert.equal(await labels(),stamp)
+  const {recordSamples}=load('src/modules/site/server/preview-samples.ts')
+  assert.equal((await recordSamples('content-page',{ids:pinned.map(item=>item.id)})).length,41)
   assert.equal((await resolvePreviewTarget(pageFrame,key)).sample,pageSlug)
   const excluded={...exact,conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]}
   const {availableDetails}=load('src/modules/site/server/preview-samples.ts')
@@ -155,6 +176,8 @@ try{
   assert.equal((await resolvePreviewTarget(pageFrame,'entry:'+hidden.id)).sample,null)
   assert.equal((await resolvePreviewTarget(String(hidden.id))).slug,draftSlug)
   await db.page.update({where:{id:page.id},data:{status:'DRAFT'}})
+  assert.deepEqual((await ruleLookup({...selected,q:pageSlug})).options,[])
+  assert.equal(await labels(),undefined)
   assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[])
   assert.equal((await resolvePreviewTarget(pageFrame,key)).sample,null)
   assert.equal((await resolvePreviewTarget(specificFrame,key)).sample,null)
@@ -168,7 +191,6 @@ try{
  }
  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
  const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
- const themeApi=load('src/modules/site/server/http/theme/templates.ts')
  const builderApi=load('src/modules/site/server/http/admin/page-builder/route.ts')
  const lookupSample=async(pageId,sampleQuery,status=200)=>{
   const params=new URLSearchParams({pageId,sampleQuery})

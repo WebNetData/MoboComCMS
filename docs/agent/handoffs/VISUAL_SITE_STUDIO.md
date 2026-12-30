@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Record rules in Theme Builder — 2026-12-31
+
+The rule editor and published-rule probe now share public search for
+movies, series, albums, tracks, games, software and CMS pages. Search,
+preview and labels use recordSamples with the same owner visibility
+filters. The existing surface permission guards the read. The legacy
+forumScope parameter remains restricted to Forum. Projection returns
+ID, title and slug only, with private, no-store caching. Labels load in
+batches of up to 200 referenced IDs per surface. The interactive list
+keeps 40 results plus the public selection if needed.
+
+Manual IDs on those seven surfaces retain their existing write semantics.
+Unavailable entries show a numerical fallback. Only the previous twelve
+scopes require an existing public record at save time. An exact ID in the
+probe simulates a rule match and cannot authorize access. Revert this
+slice to return to numeric editing for these seven types. No migration,
+assignment change or stored document conversion is required.
+
+Isolated PostgreSQL site-identity-homepages and visual-studio passed
+for selected items outside the first 40, a 41-ID batch, stale titles,
+permission and legacy parameter checks, the movie/series boundary,
+disabled Cinema and restricted content. Architecture and container
+type checking passed. React Doctor checked all three components with
+zero errors, twelve warnings in the probe and manager, and no skips.
+
+Authenticated Chromium on mobocom-app:3000 selected and reset all seven
+types in the probe. A temporary movie draft checked an invalid number,
+an unavailable ID, no results, slug search, selection retained outside a
+search, save, title on the card and reopening the rule. Scoped axe and
+width checks passed at 390 and 1440. A second pass confirmed the visible
+ID label and wider mobile probe after screenshot review. The temporary
+account and draft were removed. No published template was changed.
+
 ## Public examples for defaults and detail previews — 2026-12-30
 
 The homepage manager now requests a single destination's public samples

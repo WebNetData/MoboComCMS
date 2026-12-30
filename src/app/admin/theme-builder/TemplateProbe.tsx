@@ -1,7 +1,8 @@
 'use client'
 
 import ForumScopePicker from './ForumScopePicker'
-import { BUILDER_SURFACES, isBrowseSurface, isSampleScope, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { englishSurfaceName } from './surface-labels'
+import { BUILDER_SURFACES, hasSurfaceSamples, surfaceCondition, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { useState } from 'react'
 import {
   conditionsScore,
@@ -49,7 +50,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   const [productKind, setProductKind] = useState('')
   const labels = (persian: string, english: string) => (fa ? persian : english)
   const [surface,setSurface]=useState<BuilderSurface>('dashboard')
-  const surfaceHasEntry = surface !== 'dashboard' && surface !== 'account' && (!isBrowseSurface(surface) || isSampleScope(surface))
+  const surfaceHasEntry = hasSurfaceSamples(surface)
   const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
   const [slug,setSlug]=useState('')
   const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
@@ -65,7 +66,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   }
   const ctx: RenderContext = {
     route,
-    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry ? Number(entry)||undefined : undefined}:{}),
+    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry && surfaceCondition('entry:' + entry) ? Number(entry) : undefined}:{}),
     ...(route === 'post'
       ? { postId: Number(entry) || undefined, postCategoryIds: [...ancestors] }
       : route === 'product'
@@ -108,7 +109,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
         </label>}
         {route==='surface' && <label>{labels('محل نمایش','Surface')}
           <select value={surface} onChange={e=>{setSurface(e.target.value as BuilderSurface);setEntry('')}}>
-            {BUILDER_SURFACES.map(id=><option key={id} value={id}>{fa ? SURFACE_LABELS[id] : id === 'celebrity' ? 'Celebrity profile' : id === 'studio' ? 'Studio profile' : id === 'studio-reviews' ? 'Studio product reviews' : id}</option>)}
+            {BUILDER_SURFACES.map(id=><option key={id} value={id}>{fa ? SURFACE_LABELS[id] : englishSurfaceName(id, id)}</option>)}
           </select>
         </label>}
         {route==='archive' && <label>{labels('نوع آرشیو','Archive type')}
@@ -118,7 +119,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
         </label>}
         {(route === 'product' || route === 'post' || route==='archive' || (route==='surface' && surfaceHasEntry)) && (
           <>
-            {route === 'surface' && isSampleScope(surface) ?
+            {route === 'surface' && surfaceHasEntry ?
               <ForumScopePicker key={surface} surface={surface} fa={fa} value={entry} onChange={setEntry} optional />
               : route!=='archive' && <label>
               {labels('شناسه', 'ID')}

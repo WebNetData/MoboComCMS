@@ -2,7 +2,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { contentPath } from '@/platform/routing/aliases'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type SampleScope } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type RecordSurface } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
@@ -38,10 +38,17 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
 
 /** Use the same guest-visible set for rules, preview and validation. Explicit
  * IDs are queried separately so they remain selectable beyond the first page. */
-export async function browseScopeSamples(surface: SampleScope, filter: {
+export async function recordSamples(surface: RecordSurface, filter: {
   ids?: number[]; exclude?: number[]; query?: string
 } = {}) {
   const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
+  if (!isSampleScope(surface)) {
+    if (surface !== 'content-page') {
+      const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+      if (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin)) return []
+    }
+    return surfaceExamples(surface, filter.ids, filter.exclude, filter.query)
+  }
   if (isProfileSurface(surface)) return profileSamples(surface, { ...filter, limit })
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
@@ -89,13 +96,8 @@ export async function availableDetails(meta: SampleRules, { query, choice }: { q
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
   if (meta.type !== 'surface' || !hasSurfaceSamples(surface)) return []
-  if (!isSampleScope(surface) && surface !== 'content-page') {
-    const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
-    if (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin)) return []
-  }
-  const samples = (ids?: number[], exclude?: number[], search?: string) => isSampleScope(surface)
-    ? browseScopeSamples(surface, { ids, exclude, query: search })
-    : surfaceExamples(surface, ids, exclude, search)
+  const samples = (ids?: number[], exclude?: number[], search?: string) =>
+    recordSamples(surface, { ids, exclude, query: search })
   // A search result may lie outside the first page. Check its rule and
   // current owner visibility again when loading the actual preview.
   if (choice !== undefined && choice !== '') {

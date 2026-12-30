@@ -1,0 +1,30 @@
+import {
+  hasSurfaceSamples, isSampleScope, SURFACE_LABELS,
+  type BuilderSurface, type RecordSurface, type SampleScope,
+} from '@/modules/site/domain/builder-surfaces'
+
+const records = {
+  movie: ['Movie', 'فیلم'],
+  series: ['Series', 'سریال'],
+  track: ['Track', 'تک‌آهنگ'],
+  album: ['Album', 'آلبوم'],
+  game: ['Game', 'بازی'],
+  software: ['Software', 'نرم‌افزار'],
+  'content-page': ['Content page', 'برگهٔ محتوایی'],
+}
+
+export function recordLabel(surface: Exclude<RecordSurface, SampleScope>, fa: boolean) {
+  return records[surface][fa ? 1 : 0]
+}
+
+export function englishSurfaceName(surface: BuilderSurface, fallback: string) {
+  if (hasSurfaceSamples(surface) && !isSampleScope(surface)) return recordLabel(surface, false)
+  if (surface === 'celebrity') return 'Celebrity profile'
+  if (surface === 'studio') return 'Studio profile'
+  if (surface === 'studio-reviews') return 'Studio product reviews'
+  return fallback
+}
+
+export function surfaceName(surface: BuilderSurface, L: (en: string, fa: string) => string) {
+  return L(englishSurfaceName(surface, SURFACE_LABELS[surface]), SURFACE_LABELS[surface])
+}

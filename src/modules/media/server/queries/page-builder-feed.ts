@@ -21,7 +21,7 @@ export async function getBuilderMediaExamples(source: string, ids?: number[], ex
   const options = {
     select: { id: true, slug: true, title: true } as const,
     orderBy: [{ publishedAt: 'desc' as const }, { id: 'desc' as const }],
-    take: ids ? Math.min(ids.length, 40) : 40,
+    take: ids ? Math.min(ids.length, 200) : 40,
   }
   const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
   const match = { id, ...(query && { OR: [{ title: search }, { slug: search }] }) }
