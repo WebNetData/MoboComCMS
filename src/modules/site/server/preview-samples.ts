@@ -1,14 +1,14 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isScopedBrowse, type ScopedBrowse } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isSampleScope, type SampleScope } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import { singleSamples } from './single-preview-samples'
-import { surfaceExamples } from './builder-surfaces'
+import { profileSamples, surfaceExamples } from './builder-surfaces'
 import { closedSectionPlugins } from './maintenance'
 import { getPostCategoryOptions, getProductCategoryOptions } from './theme-templates'
 
@@ -37,12 +37,14 @@ export async function archiveOptions(meta: ThemeTemplateMeta): Promise<ArchiveOp
 
 /** Use the same guest-visible set for rules, preview and validation. Explicit
  * IDs are queried separately so they remain selectable beyond the first page. */
-export async function browseScopeSamples(surface: ScopedBrowse, filter: {
+export async function browseScopeSamples(surface: SampleScope, filter: {
   ids?: number[]; exclude?: number[]; query?: string
 } = {}) {
+  const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
+  if (surface === 'celebrity') return profileSamples({ ...filter, limit })
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
-  const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
+
   if (surface === 'browse-games-franchise') {
     const { publicFranchiseSamples } = await import('@/modules/games/server/portal')
     return publicFranchiseSamples({ ...filter, limit })
@@ -83,7 +85,7 @@ export async function browseScopeSamples(surface: ScopedBrowse, filter: {
 export async function availableDetails(meta: ThemeTemplateMeta, { query, choice }: { query?: string; choice?: unknown } = {}) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
-  if (meta.type === 'surface' && isScopedBrowse(surface)) {
+  if (meta.type === 'surface' && isSampleScope(surface)) {
     // A selected sample can be outside the first page. Check its current rule
     // and owner visibility again on each preview, independently of the picker.
     if (choice !== undefined && choice !== '') {
@@ -101,7 +103,7 @@ export async function availableDetails(meta: ThemeTemplateMeta, { query, choice 
     return [...exact.flatMap(id => byId.get(id) ?? []), ...remaining].slice(0, 40)
   }
   if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
-  const plugin = surface === 'content-page' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+  const plugin = surface === 'content-page' || surface === 'celebrity' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
   if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
 
   // Preserve include order for explicit examples, even outside the newest sixteen.
@@ -118,6 +120,7 @@ export async function detailOptions(meta: ThemeTemplateMeta, query?: string) {
   const scope = meta.surface
   return (await availableDetails(meta, { query })).map(({ id, title, slug }) => ({
     key: 'entry:' + id, title,
+    ...(scope === 'celebrity' && { path: '/celebrities/' + encodeURIComponent(slug) }),
     ...(isMediaTerm(scope) && { path: TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[scope]].base + '/' + slug }),
     ...(isCollectionScope(scope) && { path: COLLECTION_PATHS[scope] + encodeURIComponent(slug) }),
     ...(isForumScope(scope) && {

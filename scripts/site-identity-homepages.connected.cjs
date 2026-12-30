@@ -327,8 +327,16 @@ try{
    await select('browse-series',id,404)
    assert.equal(await resolveSurfaceTemplate(surface,0),null)
   }
+  if(surface==='celebrity'){
+   for(const permission of ['cinema.manage','music.manage']){
+    perms.delete(permission)
+    await select(surface,id,403)
+    perms.add(permission)
+   }
+  }
   await select(surface,id)
   assert.equal((await resolveSurfaceTemplate(surface,0)).meta.id,id)
+  if(surface==='celebrity')assert.deepEqual(await builder.activePagePermissions(id),['cinema.manage','music.manage'])
   if(surface==='browse-movie'){
    assert.equal(await resolveSurfaceTemplate('browse-series',0),null)
    assert.equal(await resolveSurfaceTemplate('browse-cinema',0),null)

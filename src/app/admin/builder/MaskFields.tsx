@@ -1,17 +1,12 @@
 'use client'
 
 import { MASK_PATHS, MASK_REPEAT, type MaskGeometry, type VisualMask } from '@/modules/site/domain/builder-mask'
+import { MASK_PRESET_NAMES, MASK_PRESETS, type MaskPreset } from './mask-presets'
 import { acceptsPattern, MASK_PATTERNS, type MaskPattern } from '@/modules/site/domain/builder-artwork'
 import { ImageSource } from './BackgroundMedia'
 import './mask-fields.css'
 
 type L = (en: string, fa: string) => string
-type Preset = keyof typeof MASK_PATHS
-const names: Record<Preset, [string, string]> = {
-  circle: ['Circle', 'دایره'], blob: ['Organic', 'آزاد'], arch: ['Arch', 'طاق'],
-  hexagon: ['Hexagon', 'شش‌ضلعی'], triangle: ['Triangle', 'مثلث'], flower: ['Flower', 'گل'],
-  brush: ['Brush', 'قلم‌مو'], heart: ['Heart', 'قلب'], diamond: ['Diamond', 'لوزی'],
-}
 const repeats: Record<MaskGeometry['repeat'], [string, string]> = {
   'no-repeat': ['Once', 'یک بار'], repeat: ['Tile', 'تکرار در همه‌جهت'], 'repeat-x': ['Horizontal', 'افقی'],
   'repeat-y': ['Vertical', 'عمودی'], round: ['Fit whole tiles', 'تکرار با تغییر اندازه'], space: ['Space evenly', 'تکرار با فاصلهٔ برابر'],
@@ -61,7 +56,7 @@ export default function MaskFields({ value, onChange, L, pattern, onPattern }: {
   value?: VisualMask; onChange: (next: VisualMask | undefined, history: boolean) => void; L: L
 }) {
   const current = value?.shape
-  function preset(shape: Preset) {
+  function preset(shape: MaskPreset) {
     onChange({ ...(value ?? initial), shape, src: undefined }, true)
   }
   function custom(src: string) {
@@ -73,13 +68,13 @@ export default function MaskFields({ value, onChange, L, pattern, onPattern }: {
       checked={!!value[field]} onChange={e => onChange({ ...value, [field]: e.target.checked || undefined }, true)} />{label}</label>
   }
   return <details className="bld-mask">
-    <summary>{L('Mask', 'ماسک')} · {current === 'custom' ? L('Custom', 'سفارشی') : current ? L(...names[current]) : L('Off', 'خاموش')}</summary>
+    <summary>{L('Mask', 'ماسک')} · {current === 'custom' ? L('Custom', 'سفارشی') : current ? L(...MASK_PRESET_NAMES[current]) : L('Off', 'خاموش')}</summary>
     <div className="bld-mask-body">
       <div className="bld-mask-shapes" role="group" aria-label={L('Shape', 'شکل ماسک')}>
-        {(Object.keys(names) as Preset[]).map(shape => <button type="button" key={shape} data-mask-shape={shape}
+        {MASK_PRESETS.map(shape => <button type="button" key={shape} data-mask-shape={shape}
           aria-pressed={shape === current} onClick={() => preset(shape)}>
           <svg aria-hidden="true" viewBox="0 0 100 100" width="24" height="24" fill="currentColor"><path d={MASK_PATHS[shape]} /></svg>
-          {L(...names[shape])}
+          {L(...MASK_PRESET_NAMES[shape])}
         </button>)}
       </div>
       <ImageSource key={current ?? 'empty'} kind="mask" value={value?.src ?? ''} change={custom} L={L} />

@@ -80,17 +80,24 @@ export function isScopedBrowse(value: unknown): value is ScopedBrowse {
   return isForumScope(value) || isMediaTerm(value) || isCollectionScope(value)
 }
 
+/** Searchable entry rules include public detail records as well as scoped listings. */
+export type SampleScope = ScopedBrowse | 'celebrity'
+export function isSampleScope(value: unknown): value is SampleScope {
+  return value === 'celebrity' || isScopedBrowse(value)
+}
+
 export function cinemaBrowseSurface(kind?: string) {
   return kind === 'MOVIE' ? 'browse-movie' : kind === 'SERIES' ? 'browse-series' : 'browse-cinema'
 }
 
 /** Closed presentation contexts. Owners still supply authorized content/actions. */
-export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
+export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'celebrity', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
 export type BuilderSurface = typeof BUILDER_SURFACES[number]
 export function surfacePreset(surface: BuilderSurface) {
   if (surface === 'dashboard') return 'surface-dashboard'
   if (surface === 'account') return 'surface-account'
   if (surface === 'content-page') return 'surface-content-page'
+  if (surface === 'celebrity') return 'surface-profile'
   if (isBrowseSurface(surface)) return 'surface-browse'
   return 'surface-entry'
 }
@@ -134,7 +141,7 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
     })),
   })) }
 }
-export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
+export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', celebrity: 'پروفایل چهره‌ها', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
   'browse-music-albums': 'آلبوم‌های موسیقی',

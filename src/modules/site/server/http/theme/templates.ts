@@ -13,7 +13,8 @@ import {
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { browseScopeSamples } from '@/modules/site/server/preview-samples'
-import { isBuilderSurface, isForumScope, isMediaTerm, isScopedBrowse, BROWSE_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { profileSources } from '@/modules/site/server/builder-surfaces'
+import { isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -46,7 +47,7 @@ async function anyBuilderUser(req: NextRequest) {
 // A deleted or no-longer-public target falls back to its stored numeric ID.
 async function browseLabels(templates: ThemeTemplateMeta[]) {
   const labels: Record<string, string> = {}
-  await Promise.all(BROWSE_SURFACES.filter(isScopedBrowse).map(async surface => {
+  await Promise.all(BUILDER_SURFACES.filter(isSampleScope).map(async surface => {
     const ids = new Set<number>()
     for (const meta of templates) {
       if (meta.surface !== surface) continue
@@ -69,7 +70,7 @@ export async function GET(req: NextRequest) {
   const scope = legacy ?? params.get('browseScope')
   if (scope !== null) {
     if (!await requirePerm(req, TYPE_PERMISSION('surface'))) return err('forbidden', 403)
-    if (!isScopedBrowse(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
+    if (!isSampleScope(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
     const query = req.nextUrl.searchParams.get('q')?.trim().slice(0, 80)
     const id = req.nextUrl.searchParams.get('selected')
     if (id && !/^[1-9]\d{0,8}$/.test(id)) return err('Invalid selection', 400)
@@ -152,13 +153,14 @@ export async function PATCH(req: NextRequest) {
   try {
     // The public listing readers use their own database clients. Finish that lookup
     // before locking the template index and reject a changed template on commit.
-    if (isScopedBrowse(existing.surface) && (patch.conditions !== undefined ||
+    if (isSampleScope(existing.surface) && (patch.conditions !== undefined ||
       (existing.status !== 'published' && patch.status === 'published'))) {
       if (patch.conditions !== undefined && !Array.isArray(patch.conditions)) return err('Invalid conditions', 400)
       const rules = validateConditions('surface', patch.conditions ?? existing.conditions)
       const ids = [...new Set(rules.flatMap(rule =>
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
       if (ids.length && (await browseScopeSamples(existing.surface, { ids })).length !== ids.length) {
+        if (existing.surface === 'celebrity') return err('چهرهٔ انتخاب‌شده دیگر پروفایل عمومی در دسترس ندارد.', 400)
         if (existing.surface === 'browse-games-franchise') return err('مجموعهٔ انتخاب‌شده بازی عمومی ندارد یا در دسترس نیست.', 400)
         if (existing.surface === 'browse-music-playlist') return err('پلی‌لیست انتخاب‌شده عمومی نیست یا در دسترس نیست.', 400)
         if (existing.surface === 'browse-music-language') return err('زبان یا گویش انتخاب‌شده در دسترس نیست.', 400)
@@ -169,6 +171,10 @@ export async function PATCH(req: NextRequest) {
     }
     const meta = await updateThemeTemplate(existing.id, patch, async (tx, updated, previous) => {
       await checkWrite(req, tx, previous, updated)
+      if (updated.surface === 'celebrity' && updated.status === 'published' && previous.status !== 'published') {
+        const { cinema, music } = await profileSources(tx)
+        if (!cinema && !music) throw new ThemeIndexError('بخش چهره‌ها در دسترس نیست')
+      }
       await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: { status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind } }, tx) })
     return ok({ template: meta })
   } catch (e) {

@@ -17,6 +17,7 @@ import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
 import { acceptsPattern, hasImageSequence, PHOTO_FOCUS } from '@/modules/site/domain/builder-artwork'
 import MaskFields from './MaskFields'
+import { MASK_PRESET_NAMES, MASK_PRESETS } from './mask-presets'
 import BackgroundLayers from './BackgroundLayers'
 import AiCodePanel from './AiCodePanel'
 import DisplayRules from './DisplayRules'
@@ -803,15 +804,16 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
             {PHOTO_FOCUS.map(point => <option key={point} value={point}>{L(...focusLabels[point])}</option>)}
           </select>
         </label>
-        {(masked || item.maskUse) && <label className="bld-item-row">
+        <label className="bld-item-row">
           <span>{L('Photo mask', 'ماسک این عکس')}</span>
           <select className="select" data-photo-mask="" value={item.maskUse || ''}
             onChange={event => setPhoto(index, 'maskUse', event.target.value)}>
             <option value="">{L('Follow order', 'طبق ترتیب نمایش')}</option>
-            <option value="on">{L('Use widget mask', 'با ماسک بلوک')}</option>
+            {(masked || item.maskUse === 'on') && <option value="on" disabled={!masked}>{L('Use widget mask', 'با ماسک بلوک')}</option>}
             <option value="off">{L('No mask', 'بدون ماسک')}</option>
+            {MASK_PRESETS.map(shape => <option key={shape} value={shape}>{L(...MASK_PRESET_NAMES[shape])}</option>)}
           </select>
-        </label>}
+        </label>
       </>}
       {tabs && mode === 'slides' && <label className="bld-item-row">
         <span>{L('Transition for this slide', 'افکت این اسلاید')}</span>

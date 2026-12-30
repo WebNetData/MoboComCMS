@@ -1,4 +1,5 @@
 import '@/app/ticket-center.css'
+import '@/app/celebrities.css'
 import '@/app/journal-design.css'
 import '@/app/journal-post-styles.css'
 import '@/app/shipping.css'
@@ -23,6 +24,7 @@ import DashboardHome from '@/app/dashboard/OverviewHome'
 import { getServerLocale } from '@/i18n/server'
 import DashboardDesign from '@/app/dashboard/DesignView'
 import TitlePage from '@/app/cinema/[slug]/detail-view'
+import CelebrityPage from '@/app/celebrities/[slug]/detail-view'
 import TrackPage from '@/app/music/track/[slug]/detail-view'
 import AlbumPage from '@/app/music/album/[slug]/detail-view'
 import GamePage from '@/app/games/[slug]/detail-view'
@@ -190,6 +192,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
       : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
       : meta.surface === 'content-page' ? <CustomPage {...props} samplePageId={target.contentPageId} />
+      : meta.surface === 'celebrity' ? <CelebrityPage {...props} />
       : meta.surface === 'movie' || meta.surface === 'series' ? <TitlePage {...props} />
       : meta.surface === 'track' ? <TrackPage {...props} />
       : meta.surface === 'album' ? <AlbumPage {...props} />

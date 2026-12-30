@@ -48,6 +48,7 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
+  if (target.surface === 'celebrity') return 'طرح صفحهٔ هر چهره را مشخص کنید. معرفی و آثار او در بلوک «محتوای اصلی همین بخش» نمایش داده می‌شوند. در قالب‌ساز می‌توانید برای یک چهرهٔ عمومی طرح جداگانه تعیین کنید.'
   if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
   if (target.surface === 'browse-music-playlist') return 'طرح صفحهٔ پلی‌لیست‌های عمومی را تعیین کنید. فهرست آهنگ‌ها و کنترل‌های پخش در بلوک «محتوای اصلی همین بخش» قرار دارند. پلی‌لیست‌های شخصی و ویژهٔ اعضا تغییر نمی‌کنند.'
   if (target.surface === 'browse-music-languages') return 'صفحهٔ فهرست زبان‌ها و گویش‌ها را طراحی کنید. جای فهرست و پیوندهای آن را با بلوک «محتوای اصلی همین بخش» تعیین کنید.'
@@ -63,6 +64,7 @@ function destinationDescription(target: PageDestination) {
 }
 
 function discoveryPath({ surface, href }: PageDestination) {
+  if (surface === 'celebrity') return '/celebrities/'
   if (surface === 'browse-forum-category') return '/forum/c/'
   if (surface === 'browse-forum-tag') return '/forum/tag/'
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface]
@@ -223,6 +225,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isForumScope(target.surface)
           ? target.surface === 'browse-forum-category' ? 'فهرست دسته‌های انجمن' : 'آخرین موضوع‌های انجمن'
+          : target.surface === 'celebrity' ? 'مشاهدهٔ فهرست چهره‌ها'
           : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'
           : target.surface === 'browse-music-playlist' ? 'مشاهدهٔ فهرست پلی‌لیست‌ها'
           : target.surface === 'browse-music-language' ? 'مشاهدهٔ فهرست زبان‌ها'

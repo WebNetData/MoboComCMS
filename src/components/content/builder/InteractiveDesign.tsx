@@ -58,7 +58,7 @@ export function PhotoCollection({
       {shown.map((photo, i) => <button key={photo.src + i} type="button" className="bri-photo" data-gallery-photo={i}
         aria-haspopup="dialog" aria-label={photo.title || photo.alt || (fa ? 'نمایش تصویر ' : 'View photo ') + (i + 1)}
         onClick={event => openPhoto(i, event.currentTarget)}>
-        <SiteImage className={artworkClass(artwork, i, photo.maskUse)} style={cropStyle(photo)} source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
+        <SiteImage className={artworkClass(artwork, i, photo.maskUse)} style={cropStyle(photo, artwork)} source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
         {photo.title && <span>{photo.title}</span>}
       </button>)}
     </div>

@@ -33,7 +33,7 @@ export async function homepageSettings(req: NextRequest) {
   const available = (id: string) => modules[id] !== false && !closed.has(id)
   const allowed = DESIGN_DESTINATIONS.filter(d => destinationPermissions(d).every(p => currentAdminHasPermission(actor, p)))
   const destinations = allowed.map(d => ({
-    id: d.id, enabled: (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
+    id: d.id, enabled: (d.surface !== 'celebrity' || !closed.has('celebrities')) && (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
   }))
   const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d) && (!d.archiveTarget || isDestinationDefault(t, d))))
@@ -72,6 +72,7 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
       if ((destination.ownerFrame === 'single-product' || destination.archiveTarget === 'shop') && !await storefrontEnabledFrom(tx)) throw new ThemeIndexError('فروشگاه غیرفعال است')
       const closed = await closedSectionPlugins(tx)
       const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id, tx)
+      if (destination.surface === 'celebrity' && closed.has('celebrities')) throw new ThemeIndexError('بخش چهره‌ها در دسترس نیست')
       if (destination.modules.length && !(await Promise.all(destination.modules.map(available))).some(Boolean)) throw new ThemeIndexError('مقصد غیرفعال یا در حال نگهداری است')
       if (chosen.solution && !await available(chosen.solution)) throw new ThemeIndexError('بخش این طرح غیرفعال یا در حال نگهداری است')
       const row = await tx.setting.findUnique({ where: { key: builderKey(chosen.id) } })

@@ -9,7 +9,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, isBrowseSurface, isScopedBrowse, isMediaTerm, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, isSampleScope, isMediaTerm, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -118,8 +118,8 @@ export default function ThemeBuilderPage() {
   const templates = (data?.templates || []).filter(entry => entry.type !== 'single-post' || entry.generation === 1)
   const words = discoveryTerms(query)
   function targetName(meta: ThemeTemplateMeta, target: string) {
-    if (isScopedBrowse(meta.surface)) {
-      if (target === 'all') return SURFACE_LABELS[meta.surface]
+    if (isSampleScope(meta.surface)) {
+      if (target === 'all') return meta.surface === 'celebrity' ? L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها') : SURFACE_LABELS[meta.surface]
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
       if (name) return name
     }
@@ -204,7 +204,7 @@ export default function ThemeBuilderPage() {
                 <span>{live ? L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
               </label>
             </div>
-            <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{SURFACE_LABELS[meta.surface]}</p>}
+            <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{meta.surface === 'celebrity' ? L('Celebrity profile', SURFACE_LABELS[meta.surface]) : SURFACE_LABELS[meta.surface]}</p>}
             <div className="tb-rules">
               {meta.type === 'page'
                 ? <span className={`tb-chip${meta.placement.kind === 'none' ? ' is-muted' : ''}`}>{meta.placement.kind === 'none' ? L('Not placed', 'بدون جایگاه') : meta.placement.kind === 'home' ? L('Home page', 'صفحه اصلی') : meta.placement.kind === 'blog' ? L('Journal landing', 'صفحه اصلی مجله') : meta.placement.kind === 'shop' ? L('Shop landing', 'صفحه فروشگاه') : <span dir="ltr">/{meta.placement.slug}</span>}</span>
@@ -279,7 +279,7 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
           <small>{L(THEME_TYPE_LABELS[entry].descEn, THEME_TYPE_LABELS[entry].descFa)}</small>
         </button>)}
       </div> : <>
-        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{SURFACE_LABELS[value]}</option>)}</select></label>}
+        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{value === 'celebrity' ? L('Celebrity profile', SURFACE_LABELS[value]) : SURFACE_LABELS[value]}</option>)}</select></label>}
         {type === 'surface' && isBrowseSurface(surface) && <p className="muted text-sm">{L(
           'This layout applies to the selected browse page. Place its results, filters and pagination with the main content block.',
           'این چیدمان برای صفحهٔ مرور انتخاب‌شده است. با بلوک «محتوای اصلی همین بخش»، جای نتایج، فیلترها و صفحه‌بندی را تعیین کنید.',
@@ -324,7 +324,7 @@ function fromDraft(rule: RuleDraft): ConditionRule | null {
 }
 
 function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean; meta: ThemeTemplateMeta; data: Payload; onClose: () => void; onSave: (body: Record<string, unknown>) => Promise<void> }) {
-  const scope = isScopedBrowse(meta.surface) ? meta.surface : undefined
+  const scope = isSampleScope(meta.surface) ? meta.surface : undefined
   const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
   const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !rule.value)
@@ -335,11 +335,13 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
-  if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
+  if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
+  else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
-  if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
+  if (scope === 'celebrity') labels.all = L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
+  else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
 
@@ -441,7 +443,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{scope === 'browse-music-language'
+        <p className="muted text-sm">{scope === 'celebrity'
+          ? L('Choose one public profile to override the default for that celebrity. Exclusions take precedence.',
+            'برای طرح اختصاصی یک چهره، پروفایل عمومی او را انتخاب کنید. استثناها اولویت دارند.')
+          : scope === 'browse-music-language'
           ? L('Each dialect has its own rule. Choosing a language applies the design only to its own page.',
             'طرح هر زبان فقط روی صفحهٔ همان زبان اعمال می‌شود. برای هر گویش می‌توانید شرط جداگانه تعیین کنید.')
           : scope === 'browse-games-franchise'

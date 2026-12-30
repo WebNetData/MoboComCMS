@@ -1,0 +1,75 @@
+const assert = require('node:assert/strict')
+
+module.exports = async function celebrityDesigns({ db, stamp, load, call, templateIds, role, owner, editor, setViewer }) {
+  const themes = load('src/modules/site/server/http/theme/templates.ts')
+  const surface = load('src/modules/site/server/builder-surfaces.ts')
+  const builder = load('src/modules/site/server/http/admin/page-builder/route.ts')
+  const { resolvePreviewTarget } = load('src/modules/site/server/builder-preview-admin.ts')
+  const { publicCelebritySamples } = load('src/modules/celebrities/server/celebrities.ts')
+  const api = '/api/admin/theme-templates'
+  const prefix = stamp + '-profile-'
+  const add = async name => {
+    const response = await call(themes.POST, 'POST', api, { type: 'surface', surface: 'celebrity', name: prefix + name })
+    assert.equal(response.status, 200)
+    templateIds.push(response.body.template.id)
+    return response.body.template.id
+  }
+  const patch = (id, data) => call(themes.PATCH, 'PATCH', api, { id, ...data })
+  const created = []
+  async function insert(key, data) {
+    const row = await db[key].create({ data })
+    created.unshift(() => db[key].delete({ where: { id: row.id } }))
+    return row.id
+  }
+  const work = name => ({ title: name, slug: prefix + name, publishedAt: new Date(Date.now() - 15000) })
+  try {
+    const musicArtistId = await insert('musicArtist', { name: prefix, slug: prefix + 'music' })
+    const cinemaPersonId = await insert('cinemaPerson', { name: prefix, normalizedName: prefix })
+    const singer = await insert('celebrity', { musicArtistId, name: prefix + 'A', slug: prefix + 'singer' })
+    const actor = await insert('celebrity', { cinemaPersonId, name: prefix + 'B', slug: prefix + 'actor' })
+    const titleId = await insert('cinemaTitle', work('movie'))
+    await insert('cinemaCredit', { titleId, personId: cinemaPersonId, role: 'CAST' })
+    const albumId = await insert('musicAlbum', { ...work('private'), artistId: musicArtistId, audienceGroups: '[1]' })
+    await insert('musicTrack', { ...work('inside'), artistId: musicArtistId, albumId })
+    const pick = (cinema, music) => publicCelebritySamples({ cinema, music, query: prefix, limit: 40 })
+    assert.deepEqual(await pick(false, true), [])
+    const song = await insert('musicTrack', { ...work('song'), artistId: musicArtistId })
+    assert.deepEqual((await pick(true, false)).map(row => row.id), [actor])
+    assert.deepEqual((await pick(false, true)).map(row => row.id), [singer])
+    assert.deepEqual(await pick(false, false), [])
+    const rules = await call(themes.GET, 'GET', api + '?browseScope=celebrity&q=' + prefix.toUpperCase())
+    assert.equal(rules.status, 200)
+    assert.deepEqual(rules.body.options, [
+      { id: singer, title: prefix + 'A', slug: prefix + 'singer' },
+      { id: actor, title: prefix + 'B', slug: prefix + 'actor' },
+    ])
+    const fallback = await add('general'), exact = await add('singer')
+    const key = 'entry:' + singer, conditions = [{ mode: 'include', target: key }]
+    assert.equal((await patch(exact, { conditions })).status, 200)
+    const result = await call(builder.GET, 'GET', '/api/admin/page-builder?pageId=' + exact + '&sampleQuery=' + prefix)
+    assert.deepEqual(result.body.options, [{ key, title: prefix + 'A', path: '/celebrities/' + prefix + 'singer' }])
+    assert.equal((await resolvePreviewTarget(exact, key)).sample, prefix + 'singer')
+    assert.equal((await resolvePreviewTarget(exact, 'entry:' + actor)).sample, null)
+    await db.role.update({ where: { id: role.id }, data: { permissions: 'dashboard.view,cms.pages,settings.manage,music.manage' } })
+    setViewer(editor)
+    assert.equal((await patch(exact, { status: 'published' })).status, 403)
+    setViewer(owner)
+    for (const id of [fallback, exact]) assert.equal((await patch(id, { status: 'published' })).status, 200)
+    assert.equal((await surface.resolveSurfaceTemplate('celebrity', singer)).meta.id, exact)
+    assert.equal((await surface.resolveSurfaceTemplate('celebrity', actor)).meta.id, fallback)
+    setViewer(editor)
+    assert.equal((await patch(exact, { status: 'draft' })).status, 403)
+    assert.equal((await call(themes.DELETE, 'DELETE', api + '?id=' + exact)).status, 403)
+    setViewer(owner)
+    await db.musicTrack.update({ where: { id: song }, data: { status: 'DRAFT' } })
+    assert.equal((await resolvePreviewTarget(exact, key)).sample, null)
+    assert.equal((await surface.exactSurfaceExample('celebrity', singer)), null)
+    assert.equal((await patch(exact, { conditions })).status, 400)
+    assert.equal((await patch(exact, { status: 'draft' })).status, 200)
+    assert.equal((await patch(exact, { status: 'published' })).status, 400)
+  } finally {
+    setViewer(owner)
+    await db.role.update({ where: { id: role.id }, data: { permissions: role.permissions } })
+    for (const remove of created) await remove()
+  }
+}

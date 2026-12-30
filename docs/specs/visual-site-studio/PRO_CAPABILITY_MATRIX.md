@@ -59,10 +59,10 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 68 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 69 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, nine detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, celebrity profiles, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. | More than three ranges and site-wide linked defaults across layers. |
-| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can override the pattern and choose a crop anchor. | Individual mask shapes per photo, embedded video providers and verification on physical devices. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can choose one of nine built-in shapes, override the pattern and choose a crop anchor. | Embedded video providers and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, segment zoom, six presets, quarter turns, reflections and reversal with proportional fitting, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. Linked paths matched the source at five scroll positions in Chromium and WebKit. Firefox retained the static fallback. Timed path, focus and reduced motion checked in all three. | Physical touch hardware and linked animation on browsers without native timeline support. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
@@ -74,6 +74,16 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft or a selected older layout in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Choosing defaults across the site
+
+For **پروفایل چهره‌ها**, search for `/celebrities/`. The directory at
+`/celebrities` remains a separate destination. Choose a general layout
+or use **شرط نمایش** → **یک چهره** in Theme Builder to select an individual
+by name or slug. An exact match takes precedence over the default. An
+exclusion takes precedence over an inclusion. Use **محتوای اصلی همین بخش**
+to place the profile, biography and works. Omitting that block keeps
+the original profile after the design. Publishing this shared layout
+requires Settings, Cinema and Music management. Only profiles with
+public work in an available section can be chosen as examples.
 
 In **جست‌وجوی مقصد** type a name, group or route such as `/forum/search`.
 The picker counts and filters permitted destinations, including alternate
@@ -191,8 +201,9 @@ private playlist manager.
 
 1. In **طرح خانه و بخش‌ها** choose **مقصد طراحی**. The account frame wraps
    every member page. The dashboard controls the overview inside that frame.
-   The eight detail choices cover an article, a product, a movie, a series,
-   a track, an album, a game and software independently of section landings.
+   The nine detail choices cover an article, a product, a movie, a series,
+   a track, an album, a game, software and a celebrity profile. Each is
+   independent of the corresponding section landing.
    Pick **مقالهٔ مجله** or **صفحهٔ محصول** to start with the classic layout.
    Article defaults require Magazine management. Product defaults require
    product management and a live storefront to publish. The picker omits
@@ -517,9 +528,17 @@ orientation. A custom mask supports positional selection only.
 
 In the item list, **Keep in frame** sets the crop anchor. Pick the part
 of the photo that matters when a frame is narrower or shorter. **Photo
-mask** can force the widget mask on or off for that item, even if its
-position changes. Choose **Follow order** to remove this override.
-Phone opt-out still applies to the whole widget.
+mask** (**ماسک این عکس**) offers nine built-in shapes. For example, put
+a heart on one picture and a diamond on the next. Reordering or filtering
+keeps each shape with its photo. A standalone shape fits the frame and
+starts in the centre. If the widget has a mask, the individual shape
+uses its size, position, repeat and phone settings. The individual
+shape takes precedence over alternating reflections.
+
+Choose **No mask** for a full rectangle, **Use widget mask** to force
+the shared shape on or **Follow order** to remove the override. Turning
+off the widget mask leaves individual presets in place. The widget's
+phone opt-out applies to all photos while its mask is active.
 
 Filtering a gallery starts the count again at the first visible photo.
 The lightbox shows the full photo. Links, captions and navigation controls
