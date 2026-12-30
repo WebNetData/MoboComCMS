@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Music language and dialect layouts and sample search — 2026-12-30
+
+Search for `/music/language` in **جست‌وجوی مقصد**. The language directory
+and the track lists of individual languages or dialects have independent
+defaults. Choose **یک زبان یا گویش** for an exact display rule. The
+registry now has 66 destinations including 20 media listings. Music owns
+the taxonomy and track list. The native hierarchy, paging, metadata and
+public paths are preserved.
+
+With 40 results in the preview selector, search by name or slug in scoped
+media or Forum templates. The current choice survives later filters. A
+reset restores automatic selection. Every explicit preview rechecks the
+current conditions, module state, maintenance and public owner visibility.
+
+- Isolated PostgreSQL site-identity-homepages passed for independent
+  defaults, exact overrides, foreign terms, exclusions, direct denial of
+  unauthorized lookup, query length and a child beyond the initial 40.
+- On mobocom-app:3000 authenticated Chromium checked the directory,
+  a draft dialect from beyond the first 40, the live heading and URL,
+  filtering without losing selection, reset, rule save and reopen and
+  rule testing. Guest checks covered the native canonical and parent link
+  and draft isolation. No horizontal overflow in the sample controls at
+  390 and 1440 px. Scoped axe checks found no violations. An initial
+  iframe timeout during a development server restart passed on retry.
+  Temporary fixtures were removed. Published defaults were tested in the
+  isolated database only. No local owner defaults were changed.
+- Container type check and architecture passed. React Doctor checked
+  nine files with no skipped checks, zero errors and 25 warnings.
+- To return to the native layout, clear the affected default and return
+  any active exact override to draft. No data migration.
+
 ## Nested media category archives — 2026-12-30
 
 In **جست‌وجوی مقصد** search for `/category/`. Cinema, Music, Games and

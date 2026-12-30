@@ -13,7 +13,7 @@ import {
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { browseScopeSamples } from '@/modules/site/server/preview-samples'
-import { isBuilderSurface, isForumScope, isMediaCategory, isScopedBrowse, MEDIA_CATEGORY_SCOPES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { isBuilderSurface, isForumScope, isMediaTerm, isScopedBrowse, MEDIA_TERM_SCOPES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -46,7 +46,7 @@ async function anyBuilderUser(req: NextRequest) {
 // A deleted or no-longer-public target falls back to its stored numeric ID.
 async function browseLabels(templates: ThemeTemplateMeta[]) {
   const labels: Record<string, string> = {}
-  await Promise.all(([...MEDIA_CATEGORY_SCOPES, 'browse-forum-category', 'browse-forum-tag'] as const).map(async surface => {
+  await Promise.all(([...MEDIA_TERM_SCOPES, 'browse-forum-category', 'browse-forum-tag'] as const).map(async surface => {
     const ids = new Set<number>()
     for (const meta of templates) {
       if (meta.surface !== surface) continue
@@ -159,7 +159,8 @@ export async function PATCH(req: NextRequest) {
       const ids = [...new Set(rules.flatMap(rule =>
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
       if (ids.length && (await browseScopeSamples(existing.surface, { ids })).length !== ids.length) {
-        if (isMediaCategory(existing.surface)) return err('دستهٔ انتخاب‌شده در این بخش در دسترس نیست.', 400)
+        if (existing.surface === 'browse-music-language') return err('زبان یا گویش انتخاب‌شده در دسترس نیست.', 400)
+        if (isMediaTerm(existing.surface)) return err('دستهٔ انتخاب‌شده در این بخش در دسترس نیست.', 400)
         return err('دسته یا برچسب انتخاب‌شده دیگر در فهرست عمومی انجمن نیست.', 400)
       }
       if (patch.expectedUpdatedAt === undefined) patch.expectedUpdatedAt = existing.updatedAt

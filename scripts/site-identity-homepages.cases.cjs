@@ -23,6 +23,8 @@ test('media and forum listings inherit their own section and reject item conditi
  const directories={
   'browse-cinema-category':'/cinema/browse',
   'browse-music-category':'/music/browse',
+  'browse-music-languages':'/music/language',
+  'browse-music-language':'/music/language',
   'browse-games-category':'/games/browse',
   'browse-software-category':'/software/browse',
   'browse-music-albums':'/music/albums',
@@ -57,7 +59,7 @@ test('media and forum listings inherit their own section and reject item conditi
   assert.deepEqual(target.modules,[section])
   assert.equal(target.href,directories[surface]??'/'+section+'/browse'+(kind?'?kind='+kind:''))
   const exact=()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]})
-  if(surface.endsWith('-category')||surface==='browse-forum-tag')assert.equal(exact().conditions[0].target,'entry:7')
+  if(surface==='browse-music-language'||surface.endsWith('-category')||surface==='browse-forum-tag')assert.equal(exact().conditions[0].target,'entry:7')
   else assert.throws(exact,/قالب فهرست/)
  }
  const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)

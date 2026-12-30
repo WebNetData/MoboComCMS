@@ -1,8 +1,9 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, isBrowseSurface, isForumScope, isMediaCategory, isScopedBrowse, type ScopedBrowse } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isScopedBrowse, type ScopedBrowse } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
+import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -42,8 +43,8 @@ export async function browseScopeSamples(surface: ScopedBrowse, filter: {
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
   const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
-  if (isMediaCategory(surface)) {
-    const taxonomy = BROWSE_PAGES[surface].section
+  if (isMediaTerm(surface)) {
+    const taxonomy = MEDIA_TERM_TAXONOMIES[surface]
     const { listTerms } = await import('@/modules/taxonomy/server/taxonomy')
     const terms = await listTerms(taxonomy)
     const query = filter.query?.toLowerCase()
@@ -71,14 +72,22 @@ export async function browseScopeSamples(surface: ScopedBrowse, filter: {
     .slice(0, limit).map(({ id, title, slug }) => ({ id, title, slug }))
 }
 
-export async function availableDetails(meta: ThemeTemplateMeta) {
+export async function availableDetails(meta: ThemeTemplateMeta, { query, choice }: { query?: string; choice?: unknown } = {}) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
   if (meta.type === 'surface' && isScopedBrowse(surface)) {
+    // A selected sample can be outside the first page. Check its current rule
+    // and owner visibility again on each preview, independently of the picker.
+    if (choice !== undefined && choice !== '') {
+      if (typeof choice !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(choice)) return []
+      const entryId = Number(choice.slice(6))
+      if (conditionsScore(meta.conditions, { route: 'surface', surface, entryId }) <= 0) return []
+      return browseScopeSamples(surface, { ids: [entryId] })
+    }
     const { exact, general, excluded } = detailSampleRules(meta.conditions)
     const [specific, remaining] = await Promise.all([
-      exact.length ? browseScopeSamples(surface, { ids: exact }) : [],
-      general ? browseScopeSamples(surface, { exclude: [...excluded, ...exact] }) : [],
+      exact.length ? browseScopeSamples(surface, { ids: exact, query }) : [],
+      general ? browseScopeSamples(surface, { query, exclude: [...excluded, ...exact] }) : [],
     ])
     const byId = new Map(specific.map(item => [item.id, item]))
     return [...exact.flatMap(id => byId.get(id) ?? []), ...remaining].slice(0, 40)
@@ -97,11 +106,11 @@ export async function availableDetails(meta: ThemeTemplateMeta) {
   return [...exact.flatMap(id => byId.get(id) ?? []), ...recent]
 }
 
-export async function detailOptions(meta: ThemeTemplateMeta) {
+export async function detailOptions(meta: ThemeTemplateMeta, query?: string) {
   const scope = meta.surface
-  return (await availableDetails(meta)).map(({ id, title, slug }) => ({
+  return (await availableDetails(meta, { query })).map(({ id, title, slug }) => ({
     key: 'entry:' + id, title,
-    ...(isMediaCategory(scope) && { path: TAXONOMY_INFO[BROWSE_PAGES[scope].section].base + '/' + slug }),
+    ...(isMediaTerm(scope) && { path: TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[scope]].base + '/' + slug }),
     ...(isForumScope(scope) && {
       path: (scope === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + encodeURIComponent(slug),
     }),

@@ -12,6 +12,7 @@ import ForumStaffPage from '@/app/forum/staff/BrowseView'
 import ForumFilterPage from '@/app/forum/[filter]/BrowseView'
 import CinemaCategory from '@/app/cinema/category/[...slug]/BrowseView'
 import MusicCategory from '@/app/music/category/[...slug]/BrowseView'
+import MusicLanguages from '@/app/music/language/[[...slug]]/BrowseView'
 import GamesCategory from '@/app/games/category/[...slug]/BrowseView'
 import SoftwareCategory from '@/app/software/category/[...slug]/BrowseView'
 import CinemaBrowse from '@/app/cinema/browse/BrowseView'
@@ -61,6 +62,8 @@ export default function BrowsePreview({ surface, preview, q, sample }: {
   switch (surface) {
     case 'browse-cinema-category': return <CinemaCategory {...category} />
     case 'browse-music-category': return <MusicCategory {...category} />
+    case 'browse-music-languages': return <MusicLanguages {...defaults} params={Promise.resolve({})} />
+    case 'browse-music-language': return <MusicLanguages {...category} />
     case 'browse-games-category': return <GamesCategory {...category} />
     case 'browse-software-category': return <SoftwareCategory {...category} />
     case 'browse-games': return <GamesBrowse {...search} />

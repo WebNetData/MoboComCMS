@@ -3,7 +3,8 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
-import { isBrowseSurface, isForumBrowse, isForumScope, isMediaCategory, BROWSE_PAGES } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
+import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
@@ -47,7 +48,9 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
-  if (isMediaCategory(target.surface)) return 'برای همهٔ دسته‌های این بخش طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای هر دسته یا زیردسته طرح جدا انتخاب کنید. بلوک «محتوای اصلی همین بخش» مسیر دسته، فهرست و صفحه‌بندی را حفظ می‌کند.'
+  if (target.surface === 'browse-music-languages') return 'صفحهٔ فهرست زبان‌ها و گویش‌ها را طراحی کنید. جای فهرست و پیوندهای آن را با بلوک «محتوای اصلی همین بخش» تعیین کنید.'
+  if (target.surface === 'browse-music-language') return 'برای فهرست آهنگ‌های هر زبان و گویش یک طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای یک زبان یا گویش طرح جداگانه تعیین کنید.'
+  if (isMediaTerm(target.surface)) return 'برای همهٔ دسته‌های این بخش طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای هر دسته یا زیردسته طرح جدا انتخاب کنید. بلوک «محتوای اصلی همین بخش» مسیر دسته، فهرست و صفحه‌بندی را حفظ می‌کند.'
   if (target.surface === 'browse-forum-category') return 'این طرح برای فهرست موضوع‌های هر دسته و زیرانجمن است. با انتخاب یک دستهٔ عمومی در پیش‌نمایش، جای عنوان، زیرانجمن‌ها و فهرست را در بلوک «محتوای اصلی همین بخش» ببینید.'
   if (target.surface === 'browse-forum-tag') return 'این طرح برای صفحهٔ هر برچسب انجمن است. در پیش‌نمایش یک برچسب عمومی انتخاب کنید. فهرست موضوع‌ها و فیلترهای آن در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
   if (isForumBrowse(target.surface)) return 'با بلوک «محتوای اصلی همین بخش» جای فهرست و ابزارهای آن را در صفحه تعیین کنید. هر بازدیدکننده فقط محتوایی را می‌بیند که به آن دسترسی دارد.'
@@ -55,6 +58,12 @@ function destinationDescription(target: PageDestination) {
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
   if (target.frame) return 'بلوک «محتوای اصلی همین بخش» را یک‌بار در جای دلخواه بگذارید. بدون این بلوک، ابزار اصلی پس از طرح شما نمایش داده می‌شود. صفحه‌های فیلترشده تغییر نمی‌کنند.'
   return 'برای هر بخش یک طرح مستقل انتخاب کنید. تا وقتی آن را منتشر نکنید، بازدیدکننده همان طرح قبلی را می‌بیند.'
+}
+
+function discoveryPath({ surface, href }: PageDestination) {
+  if (surface === 'browse-forum-category') return '/forum/c/'
+  if (surface === 'browse-forum-tag') return '/forum/tag/'
+  return isMediaTerm(surface) ? TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' : href
 }
 
 function DestinationPicker({ id, destinations, disabled, onSelect }: {
@@ -69,8 +78,7 @@ function DestinationPicker({ id, destinations, disabled, onSelect }: {
   const groups = destinationGroups.map(group => ({
     label: group.label,
     items: DESIGN_DESTINATIONS.filter(target => allowed.has(target.id) && group.matches(target)
-      && matchesDiscovery(terms, target.name, target.surface === 'browse-forum-category' ? '/forum/c/' :
-        target.surface === 'browse-forum-tag' ? '/forum/tag/' : isMediaCategory(target.surface) ? '/' + BROWSE_PAGES[target.surface].section + '/category/' : target.href, group.label)),
+      && matchesDiscovery(terms, target.name, discoveryPath(target), group.label)),
   })).filter(group => group.items.length)
   const results = groups.flatMap(group => group.items)
   const current = DESIGN_DESTINATIONS.find(target => target.id === id)
@@ -212,7 +220,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isForumScope(target.surface)
           ? target.surface === 'browse-forum-category' ? 'فهرست دسته‌های انجمن' : 'آخرین موضوع‌های انجمن'
-          : isMediaCategory(target.surface) ? 'مرور بخش' : (singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
+          : target.surface === 'browse-music-language' ? 'مشاهدهٔ فهرست زبان‌ها'
+          : isMediaTerm(target.surface) ? 'مرور بخش' : (singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         {target.surface === 'content-page' && <Link className="btn btn-ghost" href="/admin/pages">مدیریت صفحه‌ها</Link>}
         <Link className="btn btn-ghost" href="/admin/theme-builder">قالب‌ها و شرط‌های نمایش</Link></div>
     </header>

@@ -1,16 +1,47 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active e7993d317baa75bcd6da116c0978a182302c23e74ed5450faa8449fa148f0f89.
-Pending none. See var/studio-media-categories.json.
-Next support distinct defaults for the music language directory and
-nested language or dialect pages. Reuse scoped browse with taxonomy
-music-language, section music, preserving the unfiltered directory
-and parent path. Check review 718 before choosing the branch.
-Start with `rg -n "MusicLanguagePage|TAXONOMY|MediaShell|resolveTermPath" src/app/music/language`.
-Use the site-identity-homepages PostgreSQL scenario and adapt
-var/studio-media-categories.cjs for var/studio-languages.json.
-Independent fallback inspect category performance and the sample cap.
+Active f9d025dc397d45297da6229ee5de298fb44ea0118d90b854a5367564a789c174.
+Pending none. See var/studio-language-search.json and var/studio-languages.json.
+Next implement independent defaults and exact overrides for game franchises
+and public music playlists. Inspect visibility before choosing the sample
+source. Keep private playlists and viewer actions under their owner.
+Run `rg -n "franchisePage|getPlaylist|MediaShell" src/app/games/franchise src/app/music/playlist src/modules/games/server src/modules/music/server`.
+Check PR 718 before pushing. Use
+`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages`
+and authenticated Chromium on 3000. Expected var/studio-collections.json.
+Fallback verify foreign IDs, hidden playlists and module-off sample exclusion.
+
+## Music language and dialect layouts and sample search — 2026-12-30
+
+Search for `/music/language` in **جست‌وجوی مقصد**. The language directory
+and the track lists of individual languages or dialects have independent
+defaults. Choose **یک زبان یا گویش** for an exact display rule. The
+registry now has 66 destinations including 20 media listings. Music owns
+the taxonomy and track list. The native hierarchy, paging, metadata and
+public paths are preserved.
+
+With 40 results in the preview selector, search by name or slug in scoped
+media or Forum templates. The current choice survives later filters. A
+reset restores automatic selection. Every explicit preview rechecks the
+current conditions, module state, maintenance and public owner visibility.
+
+- Isolated PostgreSQL site-identity-homepages passed for independent
+  defaults, exact overrides, foreign terms, exclusions, direct denial of
+  unauthorized lookup, query length and a child beyond the initial 40.
+- On mobocom-app:3000 authenticated Chromium checked the directory,
+  a draft dialect from beyond the first 40, the live heading and URL,
+  filtering without losing selection, reset, rule save and reopen and
+  rule testing. Guest checks covered the native canonical and parent link
+  and draft isolation. No horizontal overflow in the sample controls at
+  390 and 1440 px. Scoped axe checks found no violations. An initial
+  iframe timeout during a development server restart passed on retry.
+  Temporary fixtures were removed. Published defaults were tested in the
+  isolated database only. No local owner defaults were changed.
+- Container type check and architecture passed. React Doctor checked
+  nine files with no skipped checks, zero errors and 25 warnings.
+- To return to the native layout, clear the affected default and return
+  any active exact override to draft. No data migration.
 
 ## Nested media category archives — 2026-12-30
 
