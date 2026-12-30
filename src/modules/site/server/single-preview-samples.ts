@@ -13,8 +13,18 @@ import { categoryMembership } from './categories'
 import { closedSectionPlugins } from './maintenance'
 
 type Sample = { id: number; slug: string; title: string }
+type SingleType = 'single-post' | 'single-product'
 type Kind = 'VIRTUAL' | 'PHYSICAL'
 const limit = 16
+
+/** Rule editing can target any public entry, independently of the current template's exclusions. */
+export function singleRuleSamples(type: SingleType, { query, ids }: { query?: string; ids?: number[] }) {
+  const prefix = type === 'single-post' ? 'post-id:' : 'product-id:'
+  const targets = ids ? ids.slice(0, 200).map(id => prefix + id) : ['all']
+  return singleSamples({
+    type, generation: 1, conditions: targets.map(target => ({ mode: 'include', target })),
+  }, { query })
+}
 
 /** Compile rule unions and vetoes before paging. Exact includes still obey every veto. */
 async function sampleScope(meta: Pick<ThemeTemplateMeta, 'conditions'>, route: 'post' | 'product') {

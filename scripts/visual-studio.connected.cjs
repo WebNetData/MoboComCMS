@@ -71,7 +71,7 @@ async function curatedFeeds(grid,cat,group) {
 }
 
 async function singlePreviewChecks(cat, group, grid) {
-  const {singleSamples}=load('src/modules/site/server/single-preview-samples.ts')
+  const {singleSamples,singleRuleSamples}=load('src/modules/site/server/single-preview-samples.ts')
   const include=target=>({mode:'include',target}), exclude=target=>({mode:'exclude',target})
   const posts=(...conditions)=>singleSamples({type:'single-post',generation:1,conditions})
   const products=(...conditions)=>singleSamples({type:'single-product',conditions})
@@ -126,11 +126,13 @@ async function singlePreviewChecks(cat, group, grid) {
       assert.deepEqual(await products(include('product-id:'+b.id)),[])
     }
     await db.membershipRule.create({data:{ownerType:'cat:post',ownerId:root.id,minRank:1}})
+    assert.deepEqual(await singleRuleSamples('single-post',{ids:[post.id]}),[])
     assert.deepEqual(await detailOptions(articleMeta,post.slug),[])
     assert.deepEqual(await availableDetails(articleMeta,{choice:'entry:'+post.id}),[])
     assert.deepEqual(await posts(include(article)),[])
     await db.membershipRule.deleteMany({where:{ownerType:'cat:post',ownerId:root.id}})
     await db.paidItem.create({data:{ownerType:'post',ownerId:post.id,priceMinor:100n}})
+    assert.deepEqual(await singleRuleSamples('single-post',{query:post.slug}),[])
     assert.deepEqual(await detailOptions(articleMeta,post.slug),[])
     assert.deepEqual(await availableDetails(articleMeta,{choice:'entry:'+post.id}),[])
     assert.deepEqual(await posts(include(article)),[])
