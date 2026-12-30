@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import type { DisplayAudience } from '@/modules/site/domain/builder-visibility'
 import { PREVIEW_WIDTH } from './preview-width'
 import PreviewCompareStage from './PreviewCompareStage'
 import './preview-comparison.css'
@@ -10,6 +11,7 @@ type L = (en: string, fa: string) => string
 type Props = {
   pageId: string
   sample: string
+  audience: DisplayAudience | ''
   revision?: string
   version: string
   width: number
@@ -103,7 +105,7 @@ export default function PreviewComparison(props: Props) {
   return <ComparisonDialog key={[props.pageId, props.revision].join(':')} {...props} />
 }
 
-function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props) {
+function ComparisonDialog({ pageId, sample, audience, revision, version, width, L }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selected, setSelected] = useState<number | null>(null)
@@ -122,6 +124,7 @@ function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props
     else if (chosenHistory !== null) query.set('historyVersion', String(chosenHistory))
     else query.set('draftVersion', version)
     if (sample) query.set('sample', sample)
+    if (audience) query.set('audience', audience)
     return '/builder-preview/' + encodeURIComponent(pageId) + '?' + query.toString()
   }
   const labels = {
@@ -186,7 +189,7 @@ function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props
           )}</p>
         </>}
       </div>}
-      {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, mode, activeVersion, revision].join(':')}
+      {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, audience, mode, activeVersion, revision].join(':')}
         savedSrc={src('saved')} draftSrc={src('draft', mode === 'three' ? 'draft' : 'active')}
         historySrc={mode === 'three' ? src('draft') : undefined} width={selected}
         draftLabel={mode === 'three' ? L('Private draft', 'پیش‌نویس خصوصی') : historyLabel}

@@ -55,6 +55,25 @@ test('entry conditions require an owner, trim blanks and preserve native slots a
   }
 })
 
+test('audience display rules separate guest, signed-in and member presentation without becoming authorization', () => {
+  const source = doc([sec([col([w('heading',{text:'Everyone'}), w('heading',{text:'Guest'})])]), sec([col([w('heading',{text:'Signed in'}), w('heading',{text:'Member'}), w('surface-content',{})])])])
+  source.sections[0].columns[0].widgets[1].display = { audience: 'guests' }
+  source.sections[1].display = { audience: 'logged-in' }
+  source.sections[1].columns[0].widgets[1].display = { audience: 'members' }
+  const design = validateBuilderDoc(source)
+  const blocks = audience => visibleDesign(design, 'fa', {}, 0, undefined, audience).sections.flatMap(s => s.columns.flatMap(c => c.widgets.map(item => item.props.text || item.type)))
+  assert.deepEqual(blocks('guest'), ['Everyone', 'Guest', 'surface-content'])
+  assert.deepEqual(blocks('logged-in'), ['Everyone', 'Signed in', 'surface-content'])
+  assert.deepEqual(blocks('member'), ['Everyone', 'Signed in', 'Member', 'surface-content'])
+  for (const audience of ['staff', '', false, null, ['members']]) {
+    assert.throws(() => validateBuilderDoc({ ...source, sections: [{ ...source.sections[0], display: { audience } }] }), /Invalid display audience/)
+  }
+  const parent = doc([sec([col([w('template',{templateId:'child'})])])])
+  assert.equal(builderContentText(parent, 'fa', new Map([['child', design]])), 'Everyone Guest')
+  source.sections[0].columns[0].display = { audience: 'members', locale:'en' }
+  assert.deepEqual(visibleDesign(validateBuilderDoc(source), 'fa', {}, 0, undefined, 'member').sections.map(s => s.id), [design.sections[1].id])
+})
+
 test('panels and both switch states project linked content without unbounded recursion', () => {
   const parent=doc([sec([col([w('content-switch',{templateId:'a',otherId:'b'})])])])
   const children=new Map([['a',doc([sec([col([w('heading',{text:'First'})])])])],['b',doc([sec([col([w('heading',{text:'Second'}),w('panel',{templateId:'b'})])])])]])

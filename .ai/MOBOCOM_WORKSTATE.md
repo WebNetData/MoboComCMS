@@ -1,5 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
+### Next criterion — recover selected list rows
+
+Use `.mobocom/perf-platform-1748` after the audience batch. Inspect
+`src/modules/site/domain/builder-merge-photos.ts` and the existing DraftRecovery
+choice contract. Run `node --test scripts/builder-merge.test.cjs` for the merge
+cases and adapt `var/studio-merge-browser.cjs` for the integrated scenario.
+Pending candidate and browser receipt have not yet been created. Independent
+fallback is to check the row validation rules in the canonical builder.
+
+### Audience conditions — local evidence
+
+Work in `.mobocom/perf-platform-1748`, branch `feat/studio-audience-conditions-1748`
+on `b83a336f`. First candidate `4c24a3b707f6fc9bf1a4691a659cbe02d7244e9803343b60c8943ac1935e8969`
+passed the audience unit case. Integrated candidate
+`cd6d5517ab07895cbd5a647701bdfffb9be209e3288efa747483a4cc16cfdbc1` adds
+the preview toolbar, comparison and request-scoped chrome.
+Verified on mobocom-app with `var/studio-audience-synced.json` and matching
+`var/studio-audience-browser.json`. Guest, signed-in, VIP, concurrent preview
+samples, draft isolation, saved/draft comparison and scoped axe passed. The
+temporary fixture was removed. Interactive 47/47, architecture, PostgreSQL
+visual-studio and tsc passed. Use a writable --tsBuildInfoFile in /tmp as
+the node user. React Doctor 0.9.17 completed with 13 warnings and no errors.
+
 ## Three-way preview comparison continuation — 2026-12-30
 
 Current branch is `feat/studio-three-way-compare-1748`, based on `cfaa0564`.

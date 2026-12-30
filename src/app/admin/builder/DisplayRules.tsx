@@ -1,4 +1,4 @@
-import { DISPLAY_MODULES, type DisplayRule } from '@/modules/site/domain/builder-visibility'
+import { DISPLAY_AUDIENCES, DISPLAY_MODULES, type DisplayRule } from '@/modules/site/domain/builder-visibility'
 import { DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import DynamicFieldOptions from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
@@ -27,6 +27,17 @@ export default function DisplayRules({ value = {}, onChange, L }: { value?: Disp
       <select className="select" value={value.module || ''} onChange={event => onChange({ ...value, module: DISPLAY_MODULES.find(id => id === event.target.value) })}>
         <option value="">{L('Any','بدون شرط')}</option>
         {DISPLAY_MODULES.map((id,i) => <option value={id} key={id}>{L(id, names[i])}</option>)}
+      </select>
+    </label>
+    <label className="bld-field"><span>{L('Show to', 'نمایش برای')}</span>
+      <select className="select" data-display-audience="" value={value.audience ?? ''} onChange={event => {
+        const audience = DISPLAY_AUDIENCES.find(id => id === event.currentTarget.value)
+        onChange({ ...value, audience })
+      }}>
+        <option value="">{L('All visitors', 'همهٔ بازدیدکنندگان')}</option>
+        <option value="guests">{L('Guests only', 'فقط مهمانان')}</option>
+        <option value="logged-in">{L('All signed-in users', 'همهٔ کاربران واردشده')}</option>
+        <option value="members">{L('VIP members only', 'فقط اعضای ویژه')}</option>
       </select>
     </label>
     <label className="bld-field"><span>{L('Content field', 'فیلد محتوا')}</span>
