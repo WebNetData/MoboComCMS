@@ -93,3 +93,32 @@ test('local ranges survive all layer saves and portable transfer alongside kit s
   assert.equal(portableDesign({ kind: 'design', fragment: resolved }), true)
   assert.deepEqual(saved, prior)
 })
+
+test('a batch replaces only ranges and preserves distinct per-block links and effects', () => {
+  const { applyBulkAction } = load('src/app/admin/builder/bulk-operations')
+  const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const design = doc([sec([col([w('heading'), w('text'), w('spacer'), w('surface-content')])])])
+  const [heading, text, space, slot] = design.sections[0].columns[0].widgets
+  const ranges = [{ min: 800, max: 920, fontSize: 34, order: 0 }]
+  heading.adv = { kitBreakpoints: true, linkedStyle: 'preset_title', styleRanges: ranges }
+  text.adv = { styleBreakpoints: { mobile: 460, tablet: 800 }, loop: 'pulse', styleRanges: [{ min: 450, max: 600, align: 'end' }] }
+  const selection = new Set([heading.id, text.id])
+  const apply = (source, ranges) => applyBulkAction(source, selection, { kind: 'style-ranges', ranges })
+  const original = structuredClone(design)
+  const changed = apply(design, ranges)
+  const [a, b, c] = changed.doc.sections[0].columns[0].widgets
+  assert.equal(changed.selection, selection)
+  assert.equal(a, heading)
+  assert.deepEqual(b.adv, { ...text.adv, styleRanges: ranges })
+  assert.notEqual(b.adv.styleRanges, a.adv.styleRanges)
+  assert.equal(c, space)
+  assert.equal(apply(changed.doc, ranges).doc, changed.doc)
+  for (const invalid of [[], [...ranges, ...ranges], [{ ...ranges[0], max: 0 }]]) {
+    assert.deepEqual(apply(design, invalid), { error: 'limits' })
+  }
+  assert.deepEqual(applyBulkAction(design, new Set([slot.id, heading.id]), { kind: 'style-ranges', ranges }), { error: 'stale' })
+  const [cleared, local] = apply(changed.doc).doc.sections[0].columns[0].widgets
+  assert.deepEqual(cleared.adv, { kitBreakpoints: true, linkedStyle: 'preset_title' })
+  assert.deepEqual(local.adv, { styleBreakpoints: text.adv.styleBreakpoints, loop: 'pulse' })
+  assert.deepEqual(design, original)
+})

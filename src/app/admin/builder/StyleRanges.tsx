@@ -140,7 +140,8 @@ function RangeEditor({ original, otherRanges, container, L, format, onSave, onCa
   </form>
 }
 
-export default function StyleRanges({ value, container, L, change }: {
+export default function StyleRanges({ value, container, L, change, batchCount }: {
+  batchCount?: string
   value?: StyleRange[]; container: boolean; L: L; change: (next?: StyleRange[]) => void
 }) {
   const preview = useContext(GridPreviewContext)
@@ -162,7 +163,9 @@ export default function StyleRanges({ value, container, L, change }: {
 
   return <details className="bld-width-limits bld-style-ranges" data-style-ranges="">
     <summary ref={summary}>{L('Custom responsive ranges', 'بازه‌های واکنش‌گرای سفارشی')}</summary>
-    <p className="muted">{L('Override selected styles on this layer for a range of viewport widths.', 'استایل‌های انتخاب‌شدهٔ این لایه را در یک بازهٔ عرض صفحه تغییر دهید.')}</p>
+    <p className="muted">{batchCount
+      ? L(`Apply each range edit to all ${batchCount} selected blocks.`, `هر تغییر بازه روی هر ${batchCount} بلوک انتخاب‌شده اعمال می‌شود.`)
+      : L('Override selected styles on this layer for a range of viewport widths.', 'استایل‌های انتخاب‌شدهٔ این لایه را در یک بازهٔ عرض صفحه تغییر دهید.')}</p>
     {room ? <button type="button" className="btn btn-ghost btn-sm" data-style-range-add="" disabled={open !== undefined}
       onClick={() => setEditing({ index: -1, source })}>{L('Add range', 'افزودن بازه')}</button>
       : <p className="muted">{L('This layer has four ranges.', 'این لایه چهار بازه دارد.')}</p>}

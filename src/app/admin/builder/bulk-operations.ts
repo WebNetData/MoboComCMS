@@ -1,4 +1,5 @@
 import { GRID_BREAKPOINT_DEFAULTS, viewportLimits, type ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
+import { validateStyleRanges, type StyleRange } from '@/modules/site/domain/builder-style-ranges'
 import { removeEntry, sequenceEdits, type SequenceOptions } from './motion-sequence'
 import { wrapWidget } from './container-edits'
 import { cloneSections, isSlotWidget, validateBuilderDoc, type BuilderColumn, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
@@ -13,6 +14,7 @@ export type BulkAction =
   | { kind: 'group'; name: string }
   | { kind: 'align'; align: BuilderWidget['style']['align'] }
   | { kind: 'style-breakpoints'; limits?: ViewportLimits }
+  | { kind: 'style-ranges'; ranges?: StyleRange[] }
   | { kind: 'kit-breakpoints'; follow: boolean }
   | { kind: 'style'; style: AdvancedStyle }
   | { kind: 'move'; target: BulkDestination }
@@ -76,6 +78,20 @@ function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, acti
           return { ...widget, adv: Object.keys(adv).length ? adv : undefined }
         }),
       }
+    case 'style-ranges': {
+      const ranges = validateStyleRanges(action.ranges)
+      // Never turn a partially invalid replacement into a reset.
+      if (action.ranges !== undefined && (!ranges || ranges.length !== action.ranges.length)) return { error: 'limits' }
+      const signature = JSON.stringify(ranges)
+      const next = mapWidgets(doc, selection, widget => {
+        if (JSON.stringify(widget.adv?.styleRanges) === signature) return widget
+        const adv = { ...widget.adv }
+        if (ranges) adv.styleRanges = structuredClone(ranges)
+        else delete adv.styleRanges
+        return { ...widget, adv: Object.keys(adv).length ? adv : undefined }
+      })
+      return next === doc ? { doc, selection } : validatedBatch(next, selection)
+    }
     case 'style-breakpoints': {
       const limits = viewportLimits(action.limits)
       if (action.limits && !limits && (action.limits.mobile !== GRID_BREAKPOINT_DEFAULTS.mobile

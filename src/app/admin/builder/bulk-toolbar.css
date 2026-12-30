@@ -10,6 +10,17 @@
 .bld-bulk-move label { width: 100%; }
 .bld-bulk-move label span { font-size: .8125rem; }
 .bld-bulk-move select { width: 100%; min-inline-size: 0; }
+.bld-bulk-toolbar [data-batch-ranges] { min-inline-size: 0; }
+.bld-bulk-toolbar [data-batch-range-source] { inline-size: 100%; min-inline-size: 0; }
+.bld-batch-range-review, .bld-batch-range-review ul, .bld-batch-range-review li {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+}
+.bld-batch-range-review li { gap: .125rem; font-size: .8125rem; }
+.bld-batch-range-review bdi { justify-self: start; font-variant-numeric: tabular-nums; font-weight: 600; }
 .bld-bulk-toolbar :is(button, select):focus-visible {
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 2px;
