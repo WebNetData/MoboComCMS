@@ -1,4 +1,5 @@
 import { validateBuilderDoc, type BuilderDoc, type BuilderSection, type BuilderWidget } from './builder'
+import { applyPhoto, changedPhotos, type PhotoDifference } from './builder-merge-photos'
 import { changedSettings, applySetting } from './builder-merge-settings'
 
 const layoutFields = ['header', 'footer', 'postStyle'] as const
@@ -13,7 +14,7 @@ export function draftLayoutOptions(local: BuilderDoc, remote: BuilderDoc) {
 }
 
 export type DraftChoice = { sectionId: string; widgetId?: string; key?: string; scope?: 'section' | 'column' | 'container'; columnId?: string; containerId?: string }
-type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string }
+type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string; photo?: PhotoDifference['photo'] }
 type Difference = {
   state: 'local' | 'remote' | 'changed' | 'moved'
   section: BuilderSection
@@ -23,7 +24,7 @@ type Difference = {
 }
 
 // A selected value includes both languages, its dynamic source and its decorations.
-// Rows have no stable identity. Import a complete collection, never zipped rows.
+// Collections stay atomic unless a photo can be matched independently of its position.
 const content = ['text', 'title', 'eyebrow', 'level', 'src', 'alt', 'label', 'href',
   'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html']
 function groupKeys(type: BuilderWidget['type'], key: string) {
@@ -49,7 +50,9 @@ function changedFields(local: BuilderSection, remote: BuilderSection) {
     if (widget.type === 'html' || widget.type === 'component') return
     for (const key of widget.type === 'dynamic-value' ? ['field', 'as', 'label', 'fallback'] : content) {
       if (key === 'html' && widget.type !== 'text') continue
-      if (groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) fields.push({ ...info, key })
+      if (!groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) continue
+      fields.push({ ...info, key })
+      if (key === 'items') for (const photo of changedPhotos(widget, other)) fields.push({ ...info, ...photo })
     }
   })
   return fields
@@ -160,7 +163,10 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const source = from && widgets(from).find(w => w.id === widgetId)
     const target = to && widgets(to).find(w => w.id === widgetId)
     if (!source || !target || source.type !== target.type) return null
-    copyField(target, structuredClone(source), key)
+    if (key.startsWith('photo:')) {
+      if (fields.some(field => field.sectionId === sectionId && field.widgetId === widgetId && field.key === 'items')) return null
+      if (!applyPhoto(target, source, key)) return null
+    } else copyField(target, structuredClone(source), key)
   }
   try {
     // Reject invalid element collisions and limits, without normalizing unrelated unsaved edits.
@@ -174,6 +180,7 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
       const target = before && widgets(before).find(widget => widget.id === widgetId)
       const normalized = after && widgets(after).find(widget => widget.id === widgetId)
       if (!target || !normalized) return null
+      if (key.startsWith('photo:') && normalized.props.items !== target.props.items) return null
       const spec = target.type === 'dynamic-value' ? 'specKey' : key + 'SpecKey'
       if (target.props[spec] !== normalized.props[spec] ||
         (target.type === 'dynamic-value' && target.props[key] !== normalized.props[key])) return null

@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Recover selected photos from a saved design — 2026-12-30
+
+In draft recovery expand **انتخاب فیلدهای جداگانه**. In galleries,
+filterable galleries, carousels and slides choose a changed photo by its
+current position and name. Its entire saved row replaces the local row
+in place, including captions, links, focus and mask overrides. Matches
+require the exact same non-empty source once on each side. Reordered
+photos retain their local positions. Missing, ambiguous and changed
+sources require the full Items option. Selecting Items clears individual
+choices for the same widget. The domain also rejects overlaps, forged
+choices and changes that would be silently normalized.
+
+- All 16 draft merge tests passed, covering all four photo widgets,
+  duplicates, reordering, stale choices and invalid lists. TypeScript and
+  architecture passed. React Doctor checked DraftRecovery with zero errors
+  and two warnings on complexity and lookups. Only the pre-existing
+  tsconfig.json differed among 6427 runtime files.
+- Two authenticated users on mobocom-app:3000 created a real PostgreSQL
+  revision conflict in a temporary template. Chromium verified that a
+  different user could not read the private draft. Duplicate photos
+  were excluded. Checked keyboard selection, whole list exclusion and
+  the exact saved and private documents after applying a single photo.
+  Scoped axe and overflow checks passed at 1440 and 390 px.
+  Undo restored the exact original draft and redo restored the merge.
+  The selected photo stayed checked through both viewport changes on
+  the final run. Local receipt var/studio-photo-recovery.json from
+  var/studio-photo-stable.cjs. Temporary fixtures were removed.
+
+Earlier runs hit development memory restarts, an interrupted login and
+reloads during recovery. One early interaction lost its selection while
+the editor was loading. The passing run waited for initial loading and
+isolated hot updates after hydration. No change to server configuration.
+Physical devices, other engines and non-photo row recovery remain open.
+No migration. Reverting this change restores whole-list recovery and
+leaves existing saved documents readable.
+
 ## Responsive masks and framing for photo collections — 2026-12-30
 
 Open **استایل → ماسک** on a hero, gallery, filterable gallery, carousel or
