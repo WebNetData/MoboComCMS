@@ -12,8 +12,8 @@ import {
 } from '@/modules/site/server/theme-templates'
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
-import { forumScopeSamples } from '@/modules/site/server/preview-samples'
-import { isBuilderSurface, isForumScope, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { browseScopeSamples } from '@/modules/site/server/preview-samples'
+import { isBuilderSurface, isForumScope, isMediaCategory, isScopedBrowse, MEDIA_CATEGORY_SCOPES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -44,9 +44,9 @@ async function anyBuilderUser(req: NextRequest) {
 
 // Fetch labels in batches for the manager, never one request per card.
 // A deleted or no-longer-public target falls back to its stored numeric ID.
-async function forumLabels(templates: ThemeTemplateMeta[]) {
+async function browseLabels(templates: ThemeTemplateMeta[]) {
   const labels: Record<string, string> = {}
-  await Promise.all((['browse-forum-category', 'browse-forum-tag'] as const).map(async surface => {
+  await Promise.all(([...MEDIA_CATEGORY_SCOPES, 'browse-forum-category', 'browse-forum-tag'] as const).map(async surface => {
     const ids = new Set<number>()
     for (const meta of templates) {
       if (meta.surface !== surface) continue
@@ -55,7 +55,7 @@ async function forumLabels(templates: ThemeTemplateMeta[]) {
       }
     }
     if (!ids.size) return
-    const items = await forumScopeSamples(surface, { ids: [...ids].slice(0, 200) })
+    const items = await browseScopeSamples(surface, { ids: [...ids].slice(0, 200) })
     for (const item of items) labels[surface + ':entry:' + item.id] = item.title
   }))
   return labels
@@ -64,16 +64,18 @@ async function forumLabels(templates: ThemeTemplateMeta[]) {
 export async function GET(req: NextRequest) {
   const off = await moduleGuard('page-builder')
   if (off) return off
-  const scope = req.nextUrl.searchParams.get('forumScope')
+  const params = req.nextUrl.searchParams
+  const legacy = params.get('forumScope')
+  const scope = legacy ?? params.get('browseScope')
   if (scope !== null) {
     if (!await requirePerm(req, TYPE_PERMISSION('surface'))) return err('forbidden', 403)
-    if (!isForumScope(scope)) return err('Invalid Forum scope', 400)
+    if (!isScopedBrowse(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
     const query = req.nextUrl.searchParams.get('q')?.trim().slice(0, 80)
     const id = req.nextUrl.searchParams.get('selected')
     if (id && !/^[1-9]\d{0,8}$/.test(id)) return err('Invalid selection', 400)
-    const rows = await forumScopeSamples(scope, { query })
+    const rows = await browseScopeSamples(scope, { query })
     if (id && !rows.some(row => row.id === Number(id))) {
-      rows.unshift(...await forumScopeSamples(scope, { ids: [Number(id)] }))
+      rows.unshift(...await browseScopeSamples(scope, { ids: [Number(id)] }))
     }
     return ok({ options: rows })
   }
@@ -84,8 +86,8 @@ export async function GET(req: NextRequest) {
   const presets = Object.fromEntries(THEME_TEMPLATE_TYPES.map((type) => [type, presetsFor(type).map((entry) => ({
     id: entry.id, fa: entry.fa, en: entry.en, descFa: entry.descFa, descEn: entry.descEn, sections: entry.doc.sections.length,
   }))]))
-  const ruleLabels = req.nextUrl.searchParams.get('forumLabels') === '1' && editableTypes.includes('surface')
-    ? await forumLabels(templates) : undefined
+  const ruleLabels = (params.get('browseLabels') === '1' || params.get('forumLabels') === '1') && editableTypes.includes('surface')
+    ? await browseLabels(templates) : undefined
   return ok({ editableTypes, ruleLabels, templates: templates.filter(meta => meta.type !== 'single-post' || meta.generation === 1), postCategories, productCategories, presets })
 }
 
@@ -148,15 +150,16 @@ export async function PATCH(req: NextRequest) {
   const patch: Record<string, unknown> = {}
   for (const key of ['name', 'nameEn', 'status', 'conditions', 'placement', 'priority', 'sticky', 'expectedUpdatedAt']) if (body && key in body) patch[key] = body[key]
   try {
-    // The public Forum reader uses its own database client. Finish that lookup
+    // The public listing readers use their own database clients. Finish that lookup
     // before locking the template index and reject a changed template on commit.
-    if (isForumScope(existing.surface) && (patch.conditions !== undefined ||
+    if (isScopedBrowse(existing.surface) && (patch.conditions !== undefined ||
       (existing.status !== 'published' && patch.status === 'published'))) {
       if (patch.conditions !== undefined && !Array.isArray(patch.conditions)) return err('Invalid conditions', 400)
       const rules = validateConditions('surface', patch.conditions ?? existing.conditions)
       const ids = [...new Set(rules.flatMap(rule =>
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
-      if (ids.length && (await forumScopeSamples(existing.surface, { ids })).length !== ids.length) {
+      if (ids.length && (await browseScopeSamples(existing.surface, { ids })).length !== ids.length) {
+        if (isMediaCategory(existing.surface)) return err('دستهٔ انتخاب‌شده در این بخش در دسترس نیست.', 400)
         return err('دسته یا برچسب انتخاب‌شده دیگر در فهرست عمومی انجمن نیست.', 400)
       }
       if (patch.expectedUpdatedAt === undefined) patch.expectedUpdatedAt = existing.updatedAt

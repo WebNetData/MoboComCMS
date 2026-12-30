@@ -141,6 +141,57 @@ try{
  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
  const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
  const themeApi=load('src/modules/site/server/http/theme/templates.ts')
+ // Resolve category designs by owner and exact term ID. Preview needs the full nested URL.
+ const categoryIds=[]
+ try{
+  const terms=[]
+  for(const taxonomy of ['cinema','music','games','software']){
+   const parent=await db.taxonomyTerm.create({data:{taxonomy,name:stamp,slug:stamp}})
+   categoryIds.push(parent.id)
+   const child=await db.taxonomyTerm.create({data:{taxonomy,name:'زیردسته',slug:'هنر',parentId:parent.id}})
+   categoryIds.push(child.id)
+   terms.push({taxonomy,parent,child})
+  }
+  for(const {taxonomy,parent,child} of terms){
+   const scope='browse-'+taxonomy+'-category',permission=taxonomy+'.manage'
+   const id=await surfaceDraft(scope),custom=await surfaceDraft(scope)
+   const key='entry:'+child.id,foreign='entry:'+terms.find(item=>item.taxonomy!==taxonomy).child.id
+   const slug=stamp+'/'+encodeURIComponent(child.slug)
+   const change=async(body,status=200)=>{
+    const res=await themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+     headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({id:custom,...body})}))
+    assert.equal(res.status,status,await res.clone().text())
+   }
+   const conditions=[{mode:'include',target:key}]
+   await change({conditions:[{mode:'include',target:foreign}]},400)
+   await change({conditions})
+   const meta=await templates.getThemeTemplate(custom)
+   assert.deepEqual(await detailOptions(meta),[{key,title:stamp+' / زیردسته',path:'/'+taxonomy+'/category/'+slug}])
+   assert.equal((await resolvePreviewTarget(custom,key)).sample,slug)
+   assert.equal((await resolvePreviewTarget(id,foreign)).sample,null)
+   const params=new URLSearchParams({browseScope:scope,q:'nomatch'+stamp,selected:String(child.id)})
+   const lookup=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+params))
+   assert.equal(lookup.status,200)
+   assert.deepEqual((await lookup.json()).options.map(row=>row.id),[child.id])
+   perms.delete(permission)
+   await select(scope,id,403)
+   await change({status:'published'},403)
+   perms.add(permission)
+   await select(scope,id)
+   await change({status:'published'})
+   assert.equal((await resolveSurfaceTemplate(scope,child.id)).meta.id,custom)
+   assert.equal((await resolveSurfaceTemplate(scope,parent.id)).meta.id,id)
+   assert.equal(await resolveSurfaceTemplate('browse-'+taxonomy,child.id),null)
+   await change({status:'draft'})
+   assert.equal((await resolveSurfaceTemplate(scope,child.id)).meta.id,id)
+   await change({conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]})
+   assert.equal((await resolvePreviewTarget(custom,key)).sample,null)
+   await select(scope,null)
+   assert.equal(await resolveSurfaceTemplate(scope,child.id),null)
+  }
+ }finally{
+  await db.taxonomyTerm.deleteMany({where:{id:{in:categoryIds}}})
+ }
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)

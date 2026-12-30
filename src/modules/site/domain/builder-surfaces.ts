@@ -1,6 +1,10 @@
 import type { BuilderDoc } from './builder'
 
 export const BROWSE_PAGES = {
+  'browse-cinema-category': { section: 'cinema', href: '/cinema/browse', searchable: false },
+  'browse-music-category': { section: 'music', href: '/music/browse', searchable: false },
+  'browse-games-category': { section: 'games', href: '/games/browse', searchable: false },
+  'browse-software-category': { section: 'software', href: '/software/browse', searchable: false },
   'browse-cinema': { section: 'cinema', href: '/cinema/browse', searchable: true },
   'browse-movie': { section: 'cinema', href: '/cinema/browse?kind=MOVIE', searchable: true },
   'browse-series': { section: 'cinema', href: '/cinema/browse?kind=SERIES', searchable: true },
@@ -41,9 +45,22 @@ export function isForumBrowse(value: unknown): value is Extract<BrowseSurface, `
   return isBrowseSurface(value) && BROWSE_PAGES[value].section === 'forum'
 }
 
+export const MEDIA_CATEGORY_SCOPES = [
+  'browse-cinema-category', 'browse-music-category', 'browse-games-category', 'browse-software-category',
+] as const satisfies readonly BrowseSurface[]
+export type MediaCategoryScope = typeof MEDIA_CATEGORY_SCOPES[number]
+export function isMediaCategory(value: unknown): value is MediaCategoryScope {
+  return MEDIA_CATEGORY_SCOPES.some(scope => scope === value)
+}
+
 export type ForumScope = 'browse-forum-category' | 'browse-forum-tag'
 export function isForumScope(value: unknown): value is ForumScope {
   return value === 'browse-forum-category' || value === 'browse-forum-tag'
+}
+
+export type ScopedBrowse = ForumScope | MediaCategoryScope
+export function isScopedBrowse(value: unknown): value is ScopedBrowse {
+  return isForumScope(value) || isMediaCategory(value)
 }
 
 export function cinemaBrowseSurface(kind?: string) {
@@ -104,6 +121,10 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
   'browse-music-albums': 'آلبوم‌های موسیقی',
+  'browse-cinema-category': 'دسته‌های فیلم و سریال',
+  'browse-music-category': 'دسته‌های موسیقی',
+  'browse-games-category': 'دسته‌های بازی',
+  'browse-software-category': 'دسته‌های نرم‌افزار',
   'browse-music-playlists': 'پلی‌لیست‌های عمومی',
   'browse-software-releases': 'نسخه‌های نرم‌افزار',
   'browse-games-calendar': 'تقویم انتشار بازی‌ها',

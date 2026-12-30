@@ -9,7 +9,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, isBrowseSurface, isForumScope, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, isScopedBrowse, isMediaCategory, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -75,7 +75,7 @@ export default function ThemeBuilderPage() {
   const [busy, setBusy] = useState('')
 
   const load = useCallback(async () => {
-    const response = await fetch('/api/admin/theme-templates?forumLabels=1', { cache: 'no-store' })
+    const response = await fetch('/api/admin/theme-templates?browseLabels=1', { cache: 'no-store' })
     const body = await response.json().catch(() => null)
     if (response.ok) { setData(body); setError('') } else setError(body?.error || L('Could not load templates.', 'بارگذاری قالب‌ها ممکن نشد.'))
   }, [L])
@@ -118,7 +118,7 @@ export default function ThemeBuilderPage() {
   const templates = (data?.templates || []).filter(entry => entry.type !== 'single-post' || entry.generation === 1)
   const words = discoveryTerms(query)
   function targetName(meta: ThemeTemplateMeta, target: string) {
-    if (isForumScope(meta.surface)) {
+    if (isScopedBrowse(meta.surface)) {
       if (target === 'all') return SURFACE_LABELS[meta.surface]
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
       if (name) return name
@@ -324,7 +324,7 @@ function fromDraft(rule: RuleDraft): ConditionRule | null {
 }
 
 function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean; meta: ThemeTemplateMeta; data: Payload; onClose: () => void; onSave: (body: Record<string, unknown>) => Promise<void> }) {
-  const scope = isForumScope(meta.surface) ? meta.surface : undefined
+  const scope = isScopedBrowse(meta.surface) ? meta.surface : undefined
   const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
   const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !rule.value)
@@ -438,7 +438,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{scope
+        <p className="muted text-sm">{isMediaCategory(scope)
+          ? L('Choose a category to override the section default. Subcategories have separate rules. Exclusions take precedence.',
+            'برای طرح اختصاصی یک دسته را انتخاب کنید. هر زیردسته شرط جداگانه دارد و استثناها اولویت دارند.')
+          : scope
           ? L('Choose one public category or tag to override the general layout. Exclusions take precedence. Subforums have their own rules.',
             'برای طرح اختصاصی، یک دسته یا برچسب عمومی انتخاب کنید. استثناها اولویت دارند و زیرانجمن‌ها شرط جداگانه دارند.')
           : browse

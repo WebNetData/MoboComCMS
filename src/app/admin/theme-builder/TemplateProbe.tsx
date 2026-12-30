@@ -1,7 +1,7 @@
 'use client'
 
 import ForumScopePicker from './ForumScopePicker'
-import { BUILDER_SURFACES, isBrowseSurface, isForumScope, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, isScopedBrowse, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { useState } from 'react'
 import {
   conditionsScore,
@@ -49,7 +49,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   const [productKind, setProductKind] = useState('')
   const labels = (persian: string, english: string) => (fa ? persian : english)
   const [surface,setSurface]=useState<BuilderSurface>('dashboard')
-  const surfaceHasEntry = surface !== 'dashboard' && surface !== 'account' && (!isBrowseSurface(surface) || isForumScope(surface))
+  const surfaceHasEntry = surface !== 'dashboard' && surface !== 'account' && (!isBrowseSurface(surface) || isScopedBrowse(surface))
   const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
   const [slug,setSlug]=useState('')
   const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
@@ -118,7 +118,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
         </label>}
         {(route === 'product' || route === 'post' || route==='archive' || (route==='surface' && surfaceHasEntry)) && (
           <>
-            {route === 'surface' && isForumScope(surface) ?
+            {route === 'surface' && isScopedBrowse(surface) ?
               <ForumScopePicker key={surface} surface={surface} fa={fa} value={entry} onChange={setEntry} optional />
               : route!=='archive' && <label>
               {labels('شناسه', 'ID')}

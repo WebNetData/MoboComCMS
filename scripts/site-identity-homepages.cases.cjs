@@ -21,6 +21,10 @@ test('media and forum listings inherit their own section and reject item conditi
  const {SURFACE_PRESETS}=load('src/modules/site/domain/builder-surface-presets.ts')
  assert.deepEqual(['MOVIE','SERIES','movie',undefined].map(cinemaBrowseSurface),['browse-movie','browse-series','browse-cinema','browse-cinema'])
  const directories={
+  'browse-cinema-category':'/cinema/browse',
+  'browse-music-category':'/music/browse',
+  'browse-games-category':'/games/browse',
+  'browse-software-category':'/software/browse',
   'browse-music-albums':'/music/albums',
   'browse-music-playlists':'/music/playlists',
   'browse-software-releases':'/software/releases',
@@ -53,7 +57,7 @@ test('media and forum listings inherit their own section and reject item conditi
   assert.deepEqual(target.modules,[section])
   assert.equal(target.href,directories[surface]??'/'+section+'/browse'+(kind?'?kind='+kind:''))
   const exact=()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]})
-  if(surface==='browse-forum-category'||surface==='browse-forum-tag')assert.equal(exact().conditions[0].target,'entry:7')
+  if(surface.endsWith('-category')||surface==='browse-forum-tag')assert.equal(exact().conditions[0].target,'entry:7')
   else assert.throws(exact,/قالب فهرست/)
  }
  const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)

@@ -10,6 +10,10 @@ import ForumActivityPage from '@/app/forum/activity/BrowseView'
 import GroupsPage from '@/app/forum/g/BrowseView'
 import ForumStaffPage from '@/app/forum/staff/BrowseView'
 import ForumFilterPage from '@/app/forum/[filter]/BrowseView'
+import CinemaCategory from '@/app/cinema/category/[...slug]/BrowseView'
+import MusicCategory from '@/app/music/category/[...slug]/BrowseView'
+import GamesCategory from '@/app/games/category/[...slug]/BrowseView'
+import SoftwareCategory from '@/app/software/category/[...slug]/BrowseView'
 import CinemaBrowse from '@/app/cinema/browse/BrowseView'
 import GamesBrowse from '@/app/games/browse/BrowseView'
 import MusicBrowse from '@/app/music/browse/BrowseView'
@@ -53,7 +57,12 @@ export default function BrowsePreview({ surface, preview, q, sample }: {
     }
     return <ForumLayout>{views[surface]()}</ForumLayout>
   }
+  const category = { ...defaults, params: Promise.resolve({ slug: sample?.split('/') ?? [] }) }
   switch (surface) {
+    case 'browse-cinema-category': return <CinemaCategory {...category} />
+    case 'browse-music-category': return <MusicCategory {...category} />
+    case 'browse-games-category': return <GamesCategory {...category} />
+    case 'browse-software-category': return <SoftwareCategory {...category} />
     case 'browse-games': return <GamesBrowse {...search} />
     case 'browse-music': return <MusicBrowse {...search} />
     case 'browse-software': return <SoftwareBrowse {...search} />

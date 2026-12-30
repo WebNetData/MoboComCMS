@@ -9,7 +9,7 @@ import {
 import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
-import { BROWSE_PAGES, isBrowseSurface, isForumScope } from '@/modules/site/domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isScopedBrowse } from '@/modules/site/domain/builder-surfaces'
 import { archiveOptions, detailOptions } from '@/modules/site/server/preview-samples'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
 import { RevisionError } from '@/modules/content/server/revisions'
@@ -28,10 +28,10 @@ async function locate(pageId: string): Promise<{ title: string; titleEn: string;
     if (!meta) return { title: pageId, titleEn: pageId, path: '' }
     const p = meta.placement
     const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) ? BROWSE_PAGES[meta.surface] : null
-    const path = isForumScope(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
+    const path = isScopedBrowse(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
-      ...((!browse || isForumScope(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
+      ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
   }

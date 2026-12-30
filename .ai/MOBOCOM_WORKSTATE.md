@@ -1,16 +1,52 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active 5cf75392d0ba29e5eb1f0e44a44f67a8013e9ba4ff046a066b6a9be5d2263d33.
-Pending none. Last receipt var/studio-responsive-layer.json.
-Next extend default designs to nested media category archives for
-Cinema, Music, Games and Software. Preserve breadcrumb, list, query,
-page, module and canonical route behavior. Check PR 718 before branching.
-Start with `rg -n "notFound|category|params" src/app/cinema/category src/app/music/category src/app/games/category src/app/software/category`.
-Use the existing browse and archive owners with the site-identity-homepages PG
-scenario. Target var/studio-media-categories.json for browser evidence.
-Independent fallback inspect the existing renderer and sample chooser
-for category filtering. Artists and cast already redirect to Celebrities.
+Active e7993d317baa75bcd6da116c0978a182302c23e74ed5450faa8449fa148f0f89.
+Pending none. See var/studio-media-categories.json.
+Next support distinct defaults for the music language directory and
+nested language or dialect pages. Reuse scoped browse with taxonomy
+music-language, section music, preserving the unfiltered directory
+and parent path. Check review 718 before choosing the branch.
+Start with `rg -n "MusicLanguagePage|TAXONOMY|MediaShell|resolveTermPath" src/app/music/language`.
+Use the site-identity-homepages PostgreSQL scenario and adapt
+var/studio-media-categories.cjs for var/studio-languages.json.
+Independent fallback inspect category performance and the sample cap.
+
+## Nested media category archives — 2026-12-30
+
+In **جست‌وجوی مقصد** search for `/category/`. Cinema, Music, Games and
+Software now have separate category defaults. Use a second design in
+**قالب‌ساز → شرط نمایش → یک دسته** for an individual category. The rule
+uses the numeric term ID in that section. It does not propagate to
+descendants. The picker shows the parent chain. The editor reconstructs
+each sample from the permitted section tree, encoding each URL segment
+once. The existing public owner supplies the listing, canonical path,
+breadcrumb, filters and pagination. Disabling a default retains the design.
+The registry now contains 64 destinations including 18 media listings.
+
+- The site-identity-homepages PostgreSQL scenario passed in an isolated
+  database. Four parent and child pairs exercised exact and general rules,
+  exclusions, other-section rejection, manager permissions and clearing.
+  Seven taxonomy tests and mocked owner checks passed. TypeScript,
+  architecture and independent owner/permission review passed. React
+  Doctor covered 14 files, no skipped checks, zero errors and 16 warnings
+  including complexity and response handling. Among 6,432 files only
+  the pre-existing local tsconfig.json differed in mobocom-app.
+- On mobocom-app:3000 Chromium checked all four destinations, search
+  by /category/, picker search, exact rule save and reopen, rule tester,
+  nested Persian preview, rejected parent sample, guest canonical URL
+  and breadcrumb, and draft isolation. Dialogs fit at 1440 px for
+  Cinema/Games and 390 px for Music/Software. Scoped axe passed on the
+  dialog and tester. Local receipt var/studio-media-categories.json.
+  The first run logged a React warning in Next hot-reload dispatch.
+  Blocking the whole hot-reload socket prevented hydration. The final
+  run filtered development reload notifications only. Fixtures removed.
+
+No live default was changed. Published routing was tested in disposable
+PostgreSQL, with draft preview and native visitor routes in the browser.
+No physical device or production test. No migration. Before reverting,
+clear any defaults and archive new templates since older versions cannot
+resolve these surface keys. Keep the saved documents for reactivation.
 
 ## Responsive style limits and batch editing — 2026-12-30
 

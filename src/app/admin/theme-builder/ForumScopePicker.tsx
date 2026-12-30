@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import type { ForumScope } from '@/modules/site/domain/builder-surfaces'
+import { isMediaCategory, type ScopedBrowse } from '@/modules/site/domain/builder-surfaces'
 
 type Row = { id: number; title: string; slug: string }
 function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: string, fa: string) => string) {
@@ -13,7 +13,7 @@ function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: 
 }
 
 type Props = {
-  surface: ForumScope
+  surface: ScopedBrowse
   value: string
   onChange: (id: string) => void
   fa: boolean
@@ -27,7 +27,7 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
   const [result, setResult] = useState<{ key: string; rows: Row[] | null }>()
   const tag = surface === 'browse-forum-tag'
   const L = (en: string, persian: string) => fa ? persian : en
-  const params = new URLSearchParams({ forumScope: surface, q: query.trim(), selected: value }).toString()
+  const params = new URLSearchParams({ browseScope: surface, q: query.trim(), selected: value }).toString()
   const key = attempt + ':' + params
   const rows = result?.key === key ? result.rows : undefined
   useEffect(() => {
@@ -46,7 +46,7 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
     return () => { clearTimeout(timer); controller.abort() }
   }, [key, params])
 
-  const label = tag ? L('Forum tag', 'برچسب انجمن') : L('Forum category', 'دستهٔ انجمن')
+  const label = isMediaCategory(surface) ? L('Section category', 'دستهٔ بخش') : tag ? L('Forum tag', 'برچسب انجمن') : L('Forum category', 'دستهٔ انجمن')
   const search = tag ? L('Search public tags', 'جست‌وجوی برچسب عمومی') : L('Search by name or slug', 'جست‌وجوی نام یا نامک دسته')
   const missing = !!value && !rows?.some(row => String(row.id) === value)
   return <div className="tb-forum-picker" data-forum-picker={surface}>
@@ -56,7 +56,7 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
       <option value="">{optional ? L('General default', 'پیش‌فرض عمومی') : label}</option>
       {missing && <option value={value} disabled>{rows ? L('Unavailable', 'خارج از فهرست عمومی') : label} · {value}</option>}
       {rows?.map(row => <option dir="auto" key={row.id} value={row.id}>
-        {tag ? row.title : row.title + ' · ' + row.slug}
+        {tag || isMediaCategory(surface) ? row.title : row.title + ' · ' + row.slug}
       </option>)}
     </select>
     <small role="status">{pickerStatus(rows, missing, L)}</small>
