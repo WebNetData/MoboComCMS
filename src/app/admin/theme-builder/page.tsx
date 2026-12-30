@@ -336,6 +336,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
   if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
+  else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
+  else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
@@ -442,6 +444,12 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
         <p className="muted text-sm">{scope === 'browse-music-language'
           ? L('Each dialect has its own rule. Choosing a language applies the design only to its own page.',
             'طرح هر زبان فقط روی صفحهٔ همان زبان اعمال می‌شود. برای هر گویش می‌توانید شرط جداگانه تعیین کنید.')
+          : scope === 'browse-games-franchise'
+          ? L('Choose a franchise with at least one public game. This rule leaves individual game pages unchanged.',
+            'مجموعه‌ای با دست‌کم یک بازی عمومی انتخاب کنید. صفحهٔ هر بازی طرح خودش را حفظ می‌کند.')
+          : scope === 'browse-music-playlist'
+          ? L('Choose a published public playlist. Personal and members-only playlists keep their own layout.',
+            'یک پلی‌لیست عمومی منتشرشده انتخاب کنید. پلی‌لیست‌های شخصی و ویژهٔ اعضا طرح خودشان را حفظ می‌کنند.')
           : isMediaTerm(scope)
           ? L('Choose a category to override the section default. Subcategories have separate rules. Exclusions take precedence.',
             'برای طرح اختصاصی یک دسته را انتخاب کنید. هر زیردسته شرط جداگانه دارد و استثناها اولویت دارند.')

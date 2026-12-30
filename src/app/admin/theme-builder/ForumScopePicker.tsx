@@ -13,6 +13,24 @@ function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: 
   return rows.length >= 40 ? L('Narrow the search for more choices.', 'برای یافتن گزینه‌های دیگر جست‌وجو کنید.') : ''
 }
 
+function scopeLabels(surface: ScopedBrowse, L: (en: string, fa: string) => string) {
+  switch (surface) {
+    case 'browse-music-language':
+      return [L('Language or dialect', 'زبان یا گویش'), L('Search languages and dialects', 'جست‌وجوی زبان یا گویش')]
+    case 'browse-games-franchise':
+      return [L('Game franchise', 'مجموعهٔ بازی'), L('Search game franchises', 'جست‌وجوی مجموعهٔ بازی')]
+    case 'browse-music-playlist':
+      return [L('Public playlist', 'پلی‌لیست عمومی'), L('Search public playlists', 'جست‌وجوی پلی‌لیست عمومی')]
+    case 'browse-forum-tag':
+      return [L('Forum tag', 'برچسب انجمن'), L('Search public tags', 'جست‌وجوی برچسب عمومی')]
+    default:
+      return [
+        isMediaTerm(surface) ? L('Section category', 'دستهٔ بخش') : L('Forum category', 'دستهٔ انجمن'),
+        L('Search by name or slug', 'جست‌وجوی نام یا نامک دسته'),
+      ]
+  }
+}
+
 type Props = {
   surface: ScopedBrowse
   value: string
@@ -25,15 +43,11 @@ type Props = {
 export default function ForumScopePicker({ surface, value, onChange, fa, optional }: Props) {
   const [query, setQuery] = useState('')
   const tag = surface === 'browse-forum-tag'
-  const language = surface === 'browse-music-language'
   const L = (en: string, persian: string) => fa ? persian : en
   const params = new URLSearchParams({ browseScope: surface, q: query.trim(), selected: value }).toString()
   const { rows, retry } = useBuilderOptions<Row>('/api/admin/theme-templates?' + params)
 
-  const label = language ? L('Language or dialect', 'زبان یا گویش')
-    : isMediaTerm(surface) ? L('Section category', 'دستهٔ بخش') : tag ? L('Forum tag', 'برچسب انجمن') : L('Forum category', 'دستهٔ انجمن')
-  const search = language ? L('Search languages and dialects', 'جست‌وجوی زبان یا گویش')
-    : tag ? L('Search public tags', 'جست‌وجوی برچسب عمومی') : L('Search by name or slug', 'جست‌وجوی نام یا نامک دسته')
+  const [label, search] = scopeLabels(surface, L)
   const missing = !!value && !rows?.some(row => String(row.id) === value)
   return <div className="tb-forum-picker" data-forum-picker={surface}>
     <input type="search" dir="auto" className="input" aria-label={search} placeholder={search}

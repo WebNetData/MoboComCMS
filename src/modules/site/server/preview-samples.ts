@@ -1,7 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isScopedBrowse, type ScopedBrowse } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isScopedBrowse, type ScopedBrowse } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
@@ -43,6 +43,14 @@ export async function browseScopeSamples(surface: ScopedBrowse, filter: {
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
   const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
+  if (surface === 'browse-games-franchise') {
+    const { publicFranchiseSamples } = await import('@/modules/games/server/portal')
+    return publicFranchiseSamples({ ...filter, limit })
+  }
+  if (surface === 'browse-music-playlist') {
+    const { publicPlaylistSamples } = await import('@/modules/media/server/queries')
+    return publicPlaylistSamples({ ...filter, limit })
+  }
   if (isMediaTerm(surface)) {
     const taxonomy = MEDIA_TERM_TAXONOMIES[surface]
     const { listTerms } = await import('@/modules/taxonomy/server/taxonomy')
@@ -111,6 +119,7 @@ export async function detailOptions(meta: ThemeTemplateMeta, query?: string) {
   return (await availableDetails(meta, { query })).map(({ id, title, slug }) => ({
     key: 'entry:' + id, title,
     ...(isMediaTerm(scope) && { path: TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[scope]].base + '/' + slug }),
+    ...(isCollectionScope(scope) && { path: COLLECTION_PATHS[scope] + encodeURIComponent(slug) }),
     ...(isForumScope(scope) && {
       path: (scope === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + encodeURIComponent(slug),
     }),

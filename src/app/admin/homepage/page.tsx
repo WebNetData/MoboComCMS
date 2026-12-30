@@ -3,7 +3,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
-import { isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
+import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -48,6 +48,8 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'dashboard') return 'چیدمان و ظاهر پیشخوان را با بلوک‌های واقعی هر کاربر تنظیم کنید. هر کاربر اطلاعات و ابزارهای حساب خودش را می‌بیند.'
   if (target.surface === 'account') return 'ظاهر صفحات حساب را طراحی کنید و بلوک «محتوای اصلی همین بخش» را برای جای‌گذاری ابزارهای حساب به کار ببرید.'
   if (target.surface === 'content-page') return 'قاب پیش‌فرض صفحه‌های سفارشی را طراحی کنید. بلوک «محتوای اصلی همین بخش» عنوان و بدنهٔ هر صفحه را در جای دلخواه نمایش می‌دهد. قالبی که برای یک صفحهٔ مشخص تعیین شده باشد اولویت دارد.'
+  if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
+  if (target.surface === 'browse-music-playlist') return 'طرح صفحهٔ پلی‌لیست‌های عمومی را تعیین کنید. فهرست آهنگ‌ها و کنترل‌های پخش در بلوک «محتوای اصلی همین بخش» قرار دارند. پلی‌لیست‌های شخصی و ویژهٔ اعضا تغییر نمی‌کنند.'
   if (target.surface === 'browse-music-languages') return 'صفحهٔ فهرست زبان‌ها و گویش‌ها را طراحی کنید. جای فهرست و پیوندهای آن را با بلوک «محتوای اصلی همین بخش» تعیین کنید.'
   if (target.surface === 'browse-music-language') return 'برای فهرست آهنگ‌های هر زبان و گویش یک طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای یک زبان یا گویش طرح جداگانه تعیین کنید.'
   if (isMediaTerm(target.surface)) return 'برای همهٔ دسته‌های این بخش طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای هر دسته یا زیردسته طرح جدا انتخاب کنید. بلوک «محتوای اصلی همین بخش» مسیر دسته، فهرست و صفحه‌بندی را حفظ می‌کند.'
@@ -63,6 +65,7 @@ function destinationDescription(target: PageDestination) {
 function discoveryPath({ surface, href }: PageDestination) {
   if (surface === 'browse-forum-category') return '/forum/c/'
   if (surface === 'browse-forum-tag') return '/forum/tag/'
+  if (isCollectionScope(surface)) return COLLECTION_PATHS[surface]
   return isMediaTerm(surface) ? TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' : href
 }
 
@@ -220,6 +223,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isForumScope(target.surface)
           ? target.surface === 'browse-forum-category' ? 'فهرست دسته‌های انجمن' : 'آخرین موضوع‌های انجمن'
+          : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'
+          : target.surface === 'browse-music-playlist' ? 'مشاهدهٔ فهرست پلی‌لیست‌ها'
           : target.surface === 'browse-music-language' ? 'مشاهدهٔ فهرست زبان‌ها'
           : isMediaTerm(target.surface) ? 'مرور بخش' : (singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
         {target.surface === 'content-page' && <Link className="btn btn-ghost" href="/admin/pages">مدیریت صفحه‌ها</Link>}

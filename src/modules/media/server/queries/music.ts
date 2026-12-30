@@ -237,8 +237,11 @@ export async function getArtist(slug: string) {
   return { artist: { ...row, bio: renderEditorialText(row.bio) }, albums: albums.map(toAlbum), tracks: tracks.map(toTrack), credited: [...credited.values()].sort((a, b) => (order.indexOf(a.role) + 1 || 99) - (order.indexOf(b.role) + 1 || 99)) }
 }
 
-export async function getPlaylist(slug: string) {
-  const row = await db.musicPlaylist.findFirst({ where: { slug, status: 'PUBLISHED' } }).catch(() => null)
+const publicPlaylistAccess = 'PUBLIC'
+const publicPlaylistWhere = { status: 'PUBLISHED', access: publicPlaylistAccess }
+
+export async function getPlaylist(slug: string, { publicOnly = false } = {}) {
+  const row = await db.musicPlaylist.findFirst({ where: { slug, ...(publicOnly ? publicPlaylistWhere : { status: 'PUBLISHED' }) } }).catch(() => null)
   if (!row) return null
   const ids = parseJsonList<number>(row.trackIds).map(Number).filter(Number.isSafeInteger)
   const rows = ids.length ? await db.musicTrack.findMany({ where: { id: { in: ids }, ...liveTrack() }, include: trackInclude }) : []
@@ -246,15 +249,30 @@ export async function getPlaylist(slug: string) {
   return { playlist: { ...toPlaylist(row), descriptionHtml: renderEditorialText(row.description) }, tracks: ids.flatMap((id) => (byId.has(id) ? [toTrack(byId.get(id))] : [])) }
 }
 
-const publicPlaylistAccess = 'PUBLIC'
-
 export function playlistIndexable(playlist: { access: string }) {
   return playlist.access === publicPlaylistAccess
 }
 
+export async function publicPlaylistSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  const q = musicSearch(query)
+  const search = { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' as const }
+  return db.musicPlaylist.findMany({
+    where: {
+      ...publicPlaylistWhere,
+      ...(ids || exclude ? { id: { in: ids, notIn: exclude } } : {}),
+      ...(q ? { OR: [{ title: search }, { titleEn: search }, { slug: search }] } : {}),
+    },
+    select: { id: true, title: true, slug: true },
+    orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }, { id: 'desc' }],
+    take: limit,
+  })
+}
+
 export async function publicPlaylistSitemapRows(after: number, take: number) {
   const rows = await db.musicPlaylist.findMany({
-    where: { id: { gt: after }, status: 'PUBLISHED', access: publicPlaylistAccess },
+    where: { id: { gt: after }, ...publicPlaylistWhere },
     select: { id: true, slug: true, updatedAt: true },
     orderBy: { id: 'asc' }, take,
   })

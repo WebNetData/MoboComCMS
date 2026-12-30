@@ -303,6 +303,7 @@ html[data-theme='light'] .cn-cal-vip { color: color-mix(in srgb, var(--vip-gold)
 .mu-detail-cover img { width: 100%; height: 100%; object-fit: cover; }
 .mu-detail-info { display: grid; gap: 10px; justify-items: start; min-width: 0; }
 .mu-detail-info h1 { font-size: clamp(1.8rem, 4.5vw, 3.2rem); }
+.mu-detail-hero.is-playlist .mu-detail-info { max-inline-size: 100%; overflow-wrap: anywhere; }
 .mu-detail-info .md-eyebrow a { text-decoration: underline; }
 .mu-detail-artist { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; }
 /* Who else made a song: featured artists under the main one, the rest (composer, lyricist…) as a list of roles. */

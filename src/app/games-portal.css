@@ -408,7 +408,7 @@ html[data-theme='light'] :is(.gv-ranked-copy p, .gv-notes, .gv-score-copy > p) {
 .gv-wants { position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 3px 8px; border-radius: 8px; background: #f5b301; color: #2a1e00; font-size: 11.5px; font-weight: 900; }
 .gv-fr-hero { position: relative; background: #111318 center 30% / cover no-repeat; isolation: isolate; }
 .gv-fr-veil { position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, var(--gx-bg) 4%, rgba(22, 24, 31, .75) 55%, rgba(22, 24, 31, .45)); }
-.gv-fr-inner { display: grid; gap: 10px; justify-items: start; padding-block: 90px 30px; }
+.gv-fr-inner { display: grid; gap: 10px; justify-items: start; padding-block: 90px 30px; overflow-wrap: anywhere; }
 .gv-fr-inner h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); font-weight: 900; }
 .gv-fr-en { margin: 0; color: var(--gx-muted); }
 .gv-fr-stats { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -1,16 +1,51 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active f9d025dc397d45297da6229ee5de298fb44ea0118d90b854a5367564a789c174.
-Pending none. See var/studio-language-search.json and var/studio-languages.json.
-Next implement independent defaults and exact overrides for game franchises
-and public music playlists. Inspect visibility before choosing the sample
-source. Keep private playlists and viewer actions under their owner.
-Run `rg -n "franchisePage|getPlaylist|MediaShell" src/app/games/franchise src/app/music/playlist src/modules/games/server src/modules/music/server`.
+Active b0aaf90a91a830d8f60eda2b098ac480d3419b2b62c79ed5190e5351c26ea30c.
+Pending none. See var/studio-collections-fit.json and var/studio-collections.json.
+Next support reusable and alternating card templates for the existing
+media widget, including tracks, albums, movies and series, games and
+software. Keep module/visibility checks and the native cards by default.
+Run `rg -n "loopCard|mediaQueries|ctx.media.get|cardsOnly" src/components/content/builder/BuilderRenderer.tsx src/app/admin/builder/inspector.tsx`.
 Check PR 718 before pushing. Use
-`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages`
-and authenticated Chromium on 3000. Expected var/studio-collections.json.
-Fallback verify foreign IDs, hidden playlists and module-off sample exclusion.
+`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and authenticated Chromium on 3000. Expected var/studio-media-loop.json.
+Fallback verify loop recursion guards, dynamic URL and image mappings and
+rendering after a card template is removed.
+
+## Game franchises and public playlist designs — 2026-12-30
+
+There are now 68 destinations including 22 media listings. In the
+destination picker use `/games/franchise/` or `/music/playlist/` for the
+individual collection layout. Directory defaults stay independent. Keep
+the native content block where the game timeline or track list belongs.
+**یک مجموعهٔ بازی** and **یک پلی‌لیست عمومی** select an exact override.
+
+The Games owner requires a currently listed game. The Music owner filters
+published public editorial playlists before preview track hydration.
+Member-only and personal playlists keep their own pages. Selected and
+searched samples, rule validation and preview use the same public criteria.
+The section permission is still required to publish or switch defaults.
+Long unbroken titles now wrap inside the two collection banners.
+
+- Isolated site-identity-homepages passed including the new collections
+  cases for defaults, exact overrides, authority, draft and restricted
+  rows, public visibility changes and stale rule rejection. All five
+  destination and identity cases passed. Architecture passed.
+- Authenticated Chromium on mobocom-app:3000 saved and reopened both
+  draft rules. Scoped axe found no violations in the dialogs. Previews
+  retained real owner headings, with the linked game on its timeline.
+  Guest pages retained canonical links and draft isolation. A members-only
+  playlist retained its VIP gate and noindex. The test playlist was empty.
+  Real playback and access as a paying member were outside this check.
+- Initial mobile inspection showed a clipped playlist title despite a
+  correct outer width. The repeat measured the actual text rectangles
+  inside both banners at 390 and 1440 px and passed. Synthetic fixtures
+  removed. No published local defaults changed.
+- React Doctor reviewed eight files with no skipped checks, zero errors
+  and 15 warnings. Two route folders retain the original page exports.
+  To roll back a design, clear its default and return overrides to draft.
+  No schema change.
 
 ## Music language and dialect layouts and sample search — 2026-12-30
 

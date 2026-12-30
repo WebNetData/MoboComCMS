@@ -59,7 +59,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 66 destinations. Nine landings, twenty media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Destinations | The manager supports 68 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. | More than three ranges and site-wide linked defaults across layers. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can override the pattern and choose a crop anchor. | Individual mask shapes per photo, embedded video providers and verification on physical devices. |
@@ -103,9 +103,23 @@ for each language. Select **یک زبان یا گویش** in the template rules
 to override one list. A language and its dialects can have different
 designs. The same path under music categories has separate rules.
 
+### Design a public playlist or game franchise
+
+In the destination picker search for `/music/playlist/` or
+`/games/franchise/`. The singular path selects the layout of an individual
+collection. The plural path opens its directory. Place **محتوای اصلی همین بخش**
+where the playlist controls or game list should appear. Use **یک پلی‌لیست عمومی**
+or **یک مجموعهٔ بازی** in a second template for an exact override.
+
+Samples and display rules require a published public playlist or a franchise
+with at least one publicly listed game. If eligibility changes, the picker
+and preview stop showing that item and the rule needs an eligible selection
+before publication. Members-only and personal playlists retain their own
+pages. The catalog still controls playback and access.
+
 ### Find a sample outside the first 40
 
-For long media category, language, Forum category or Forum tag lists,
+For long media category, language, collection, Forum category or Forum tag lists,
 use the search field beside **محتوای نمونه**. The editor asks for up
 to 40 matches by name or slug within the current template’s rules.
 Typing keeps the current preview. Choosing a result changes the frame

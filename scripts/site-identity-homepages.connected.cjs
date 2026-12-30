@@ -228,6 +228,9 @@ try{
  }finally{
   await db.taxonomyTerm.deleteMany({where:{id:{in:categoryIds}}})
  }
+ await require('./site-collections.cases.cjs')({
+  db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)

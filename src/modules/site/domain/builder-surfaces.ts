@@ -16,10 +16,12 @@ export const BROWSE_PAGES = {
   'browse-software': { section: 'software', href: '/software/browse', searchable: true },
   'browse-music-albums': { section: 'music', href: '/music/albums', searchable: true },
   'browse-music-playlists': { section: 'music', href: '/music/playlists', searchable: true },
+  'browse-music-playlist': { section: 'music', href: '/music/playlists', searchable: false },
   'browse-software-releases': { section: 'software', href: '/software/releases', searchable: true },
   'browse-games-calendar': { section: 'games', href: '/games/calendar', searchable: false },
   'browse-games-top': { section: 'games', href: '/games/top', searchable: false },
   'browse-games-franchises': { section: 'games', href: '/games/franchises', searchable: false },
+  'browse-games-franchise': { section: 'games', href: '/games/franchises', searchable: false },
   'browse-episodes-calendar': { section: 'cinema', href: '/cinema/calendar', searchable: false },
   'browse-films-calendar': { section: 'cinema', href: '/cinema/calendar?kind=films', searchable: false },
   'browse-forum-users': { section: 'forum', href: '/forum/users', searchable: true },
@@ -54,7 +56,7 @@ export const MEDIA_TERM_TAXONOMIES = {
   'browse-music-language': 'music-language',
 } as const satisfies Partial<Record<BrowseSurface, Taxonomy>>
 export type MediaTermScope = keyof typeof MEDIA_TERM_TAXONOMIES
-export const MEDIA_TERM_SCOPES = Object.keys(MEDIA_TERM_TAXONOMIES) as MediaTermScope[]
+
 export function isMediaTerm(value: unknown): value is MediaTermScope {
   return typeof value === 'string' && Object.hasOwn(MEDIA_TERM_TAXONOMIES, value)
 }
@@ -64,9 +66,18 @@ export function isForumScope(value: unknown): value is ForumScope {
   return value === 'browse-forum-category' || value === 'browse-forum-tag'
 }
 
-export type ScopedBrowse = ForumScope | MediaTermScope
+export const COLLECTION_PATHS = {
+  'browse-games-franchise': '/games/franchise/',
+  'browse-music-playlist': '/music/playlist/',
+} as const satisfies Partial<Record<BrowseSurface, string>>
+export type CollectionScope = keyof typeof COLLECTION_PATHS
+export function isCollectionScope(value: unknown): value is CollectionScope {
+  return typeof value === 'string' && Object.hasOwn(COLLECTION_PATHS, value)
+}
+
+export type ScopedBrowse = ForumScope | MediaTermScope | CollectionScope
 export function isScopedBrowse(value: unknown): value is ScopedBrowse {
-  return isForumScope(value) || isMediaTerm(value)
+  return isForumScope(value) || isMediaTerm(value) || isCollectionScope(value)
 }
 
 export function cinemaBrowseSurface(kind?: string) {
@@ -134,10 +145,12 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-games-category': 'دسته‌های بازی',
   'browse-software-category': 'دسته‌های نرم‌افزار',
   'browse-music-playlists': 'پلی‌لیست‌های عمومی',
+  'browse-music-playlist': 'صفحهٔ هر پلی‌لیست عمومی',
   'browse-software-releases': 'نسخه‌های نرم‌افزار',
   'browse-games-calendar': 'تقویم انتشار بازی‌ها',
   'browse-games-top': 'برترین بازی‌ها',
   'browse-games-franchises': 'مجموعه‌های بازی',
+  'browse-games-franchise': 'صفحهٔ هر مجموعهٔ بازی',
   'browse-episodes-calendar': 'تقویم پخش قسمت‌ها',
   'browse-films-calendar': 'تقویم اکران فیلم‌ها',
   'browse-forum-users': 'اعضای انجمن',
