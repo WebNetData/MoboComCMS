@@ -3,6 +3,7 @@ import EdgeDecoration from './SectionEdge'
 import SectionBackgrounds from './SectionBackgrounds'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import { layoutItems } from '@/modules/site/domain/builder-layout'
+import { artworkClass, artworkMask, cropStyle, hasImageSequence, photoOptions } from '@/modules/site/domain/builder-artwork'
 import { maskStyle } from '@/modules/site/domain/builder-mask'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
@@ -192,7 +193,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
   }
   const props = resolveBindings(widget, ctx.values, safeSrc)
   const radius = radiusOf(widget)
-  const mask = maskStyle(widget.style.mask)
+  const artwork = hasImageSequence(widget.type) ? artworkMask(widget.style) : undefined
+  const mask = artwork ? undefined : maskStyle(widget.style.mask)
   const imageProps = mask ? { className: 'br-masked', style: { ...radius, ...mask } } : { style: radius }
 
   switch (widget.type) {
@@ -205,7 +207,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         return renderNestedSections(design.sections, child)
       }
       const node = renderInteractiveBlock({ type: widget.type, props, fa: locale === 'fa', preview: !!ctx.preview,
-        images: itemsOf(props.items), values: ctx.values, safeHref, safeSrc, embedded })
+        artwork, images: itemsOf(props.items), values: ctx.values, safeHref, safeSrc, embedded })
       if (node) return frame(widget, ctx, node)
       return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'از پنل تنظیمات، تصویر یا قالب را انتخاب کنید' : 'Choose images or templates in the inspector'}</div>) : null
     }
@@ -336,10 +338,10 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         </div> })}
       </div>)
     case 'gallery': {
-      const pictures = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '' })).filter((item) => item.src)
+      const pictures = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '' })).filter((item) => item.src)
       if (!pictures.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
-      return frame(widget, ctx, <div className="br-gallery" style={{ ['--br-gallery-cols' as string]: ['2', '3', '4', '5'].includes(props.columns) ? props.columns : '3' }}>
-        {keyedItems(pictures).map(({ value: picture, key }) => <a key={key} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
+      return frame(widget, ctx, <div className="br-gallery" style={{ ...artwork?.vars, '--br-gallery-cols': ['2', '3', '4', '5'].includes(props.columns) ? props.columns : '3' } as CSSProperties}>
+        {keyedItems(pictures).map(({ value: picture, key }, index) => <a key={key} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage className={artworkClass(artwork, index, picture.maskUse)} style={cropStyle(picture)} source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
       </div>)
     }
     case 'accordion': {
@@ -427,15 +429,15 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       </div>)
     }
     case 'slides': {
-      const slides = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), eyebrow: pick(locale, item.eyebrow, item.eyebrowEn), title: pick(locale, item.title, item.titleEn), text: pick(locale, item.text, item.textEn), label: pick(locale, item.label, item.labelEn), href: safeHref(item.href), label2: pick(locale, item.label2, item.label2En), href2: safeHref(item.href2) })).filter((slide) => slide.src || slide.title)
+      const slides = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), eyebrow: pick(locale, item.eyebrow, item.eyebrowEn), title: pick(locale, item.title, item.titleEn), text: pick(locale, item.text, item.textEn), label: pick(locale, item.label, item.labelEn), href: safeHref(item.href), label2: pick(locale, item.label2, item.label2En), href2: safeHref(item.href2) })).filter((slide) => slide.src || slide.title)
       if (!slides.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
-      return frame(widget, ctx, <BuilderSlides slides={slides} effect={props.effect || 'slide'} autoplay={Number(props.autoplay) || 0} height={props.height || 'md'} overlay={props.overlay || 'soft'} align={props.align || 'start'} fa={locale === 'fa'} />, 'br-slides-frame')
+      return frame(widget, ctx, <BuilderSlides artwork={artwork} slides={slides} effect={props.effect || 'slide'} autoplay={Number(props.autoplay) || 0} height={props.height || 'md'} overlay={props.overlay || 'soft'} align={props.align || 'start'} fa={locale === 'fa'} />, 'br-slides-frame')
     }
     case 'carousel': {
-      const slides = itemsOf(props.items).map((item) => ({ src: safeSrc(item.src), alt: item.alt || '', title: pick(locale, item.title, item.titleEn), href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '' })).filter((item) => item.src)
+      const slides = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '', title: pick(locale, item.title, item.titleEn), href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '' })).filter((item) => item.src)
       if (!slides.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
-      return frame(widget, ctx, <div className="br-carousel" role="region" aria-roledescription="carousel" aria-label={locale === 'fa' ? 'اسلایدر تصویر' : 'Image carousel'} tabIndex={0}>
-        {keyedItems(slides).map(({ value: slide, key }, index) => { const picture = <><img src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'} />{slide.title && <span>{slide.title}</span>}</>; return slide.href ? <Link key={key} className="br-slide" style={radius} href={slide.href}>{picture}</Link> : <div key={key} className="br-slide" style={radius}>{picture}</div> })}
+      return frame(widget, ctx, <div className="br-carousel" style={artwork?.vars as CSSProperties} role="region" aria-roledescription="carousel" aria-label={locale === 'fa' ? 'اسلایدر تصویر' : 'Image carousel'} tabIndex={0}>
+        {keyedItems(slides).map(({ value: slide, key }, index) => { const picture = <><img className={artworkClass(artwork, index, slide.maskUse)} style={cropStyle(slide)} src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'} />{slide.title && <span>{slide.title}</span>}</>; return slide.href ? <Link key={key} className="br-slide" style={radius} href={slide.href}>{picture}</Link> : <div key={key} className="br-slide" style={radius}>{picture}</div> })}
       </div>)
     }
     case 'pricing': {
@@ -503,7 +505,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
             {secondary && props.secondaryHref && <Link className="btn btn-ghost" style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
           </div>
         </div>
-        {props.src && <div className="br-hero-art"><img src={props.src} alt={props.alt || ''} loading="eager" style={radius} /></div>}
+        {props.src && <div className="br-hero-art"><img src={props.src} alt={props.alt || ''} loading="eager" {...imageProps} /></div>}
       </div>)
     }
     case 'cta': {

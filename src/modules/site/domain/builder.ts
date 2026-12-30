@@ -1,6 +1,7 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { edgeFields, type SectionEdges } from './builder-edges'
-import { maskFields, type VisualMask } from './builder-mask'
+import type { VisualMask } from './builder-mask'
+import { artworkFields, hasImageSequence, photoOptions, type MaskPattern } from './builder-artwork'
 import { backgroundFields, type BackgroundLayer } from './builder-backgrounds'
 import { entrySelection } from './builder-entries'
 import { tagSelection } from './builder-tags'
@@ -52,6 +53,7 @@ export type SlotWidgetType = typeof SLOT_WIDGET_TYPES[number]
 
 export type WidgetStyle = {
   mask?: VisualMask
+  maskPattern?: MaskPattern
   align: 'start' | 'center' | 'end'
   color: string
   width: number
@@ -334,6 +336,11 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true
     }
+    if (hasImageSequence(type)) {
+      const options = photoOptions(out)
+      if (!options.photoFocus) delete out.photoFocus
+      if (!options.maskUse) delete out.maskUse
+    }
     return type === 'hotspots' ? normalizePoint(readPointBindings(out), BOX_ICONS) : out
   }))
 }
@@ -391,7 +398,7 @@ export function validateWidgetStyle(input: unknown, source: 'storage' | 'submiss
     width: numberIn(s.width, 0, 100, 0),
     paddingY: numberIn(s.paddingY, 0, 160, 0),
     tone: enumOf(s.tone, ['none', 'dark', 'light', 'accent'] as const, 'none'),
-    ...maskFields(s.mask, source),
+    ...artworkFields(s.mask, s.maskPattern, source),
     radius: numberIn(s.radius, 0, 48, 0),
     hideOn: enumOf(s.hideOn, VISIBILITY_RULES, 'none'),
   }

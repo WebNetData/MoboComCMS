@@ -14,6 +14,7 @@ import { DEFAULT_LAYOUT } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
+import { acceptsPattern, hasImageSequence, PHOTO_FOCUS } from '@/modules/site/domain/builder-artwork'
 import MaskFields from './MaskFields'
 import BackgroundLayers from './BackgroundLayers'
 import AiCodePanel from './AiCodePanel'
@@ -623,7 +624,13 @@ function Row({ label, children, ltr }: { label: string; children: React.ReactNod
   return <label className="bld-field"><span>{label}</span><div dir={ltr ? 'ltr' : undefined}>{children}</div></label>
 }
 
-function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, L }: { image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
+const focusLabels: Record<typeof PHOTO_FOCUS[number], [string, string]> = {
+  'left top': ['Top left', 'بالا چپ'], top: ['Top', 'بالا'], 'right top': ['Top right', 'بالا راست'],
+  left: ['Left', 'چپ'], right: ['Right', 'راست'],
+  'left bottom': ['Bottom left', 'پایین چپ'], bottom: ['Bottom', 'پایین'], 'right bottom': ['Bottom right', 'پایین راست'],
+}
+
+function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, masked, L }: { masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   const initialGroup = useId()
   let items: Record<string, string>[] = []
   let broken = false
@@ -649,6 +656,13 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
     onChange={(next, history) => onChange(JSON.stringify(next), history)} />
   const initial = Math.max(0, items.findIndex(item => item.initial === '1'))
   const full = tabs && items.length >= TAB_LIMIT
+  const setPhoto = (index: number, key: 'photoFocus' | 'maskUse', option: string) => emit(items.map((item, row) => {
+    if (row !== index) return item
+    const next = { ...item }
+    if (option) next[key] = option
+    else delete next[key]
+    return next
+  }), true)
   const chooseInitial = (index: number) => emit(items.map((item, row) => {
     if (row === index) return { ...item, initial: '1' }
     if (item.initial === undefined) return item
@@ -702,6 +716,25 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
           : tabs && key.key === 'titleEn'
           ? L(`${names.title[0]} (EN)`, `${names.title[1]} (انگلیسی)`)
           : L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>)}
+      {hasImageSequence(widgetType) && <>
+        <label className="bld-item-row">
+          <span>{L('Keep in frame', 'تمرکز کادر')}</span>
+          <select className="select" data-photo-focus="" value={item.photoFocus || ''}
+            onChange={event => setPhoto(index, 'photoFocus', event.target.value)}>
+            <option value="">{L('Centre', 'مرکز')}</option>
+            {PHOTO_FOCUS.map(point => <option key={point} value={point}>{L(...focusLabels[point])}</option>)}
+          </select>
+        </label>
+        {(masked || item.maskUse) && <label className="bld-item-row">
+          <span>{L('Photo mask', 'ماسک این عکس')}</span>
+          <select className="select" data-photo-mask="" value={item.maskUse || ''}
+            onChange={event => setPhoto(index, 'maskUse', event.target.value)}>
+            <option value="">{L('Follow order', 'طبق ترتیب نمایش')}</option>
+            <option value="on">{L('Use widget mask', 'با ماسک بلوک')}</option>
+            <option value="off">{L('No mask', 'بدون ماسک')}</option>
+          </select>
+        </label>}
+      </>}
       {tabs && mode === 'slides' && <label className="bld-item-row">
         <span>{L('Transition for this slide', 'افکت این اسلاید')}</span>
         <select className="select" data-slide-item-effect value={slideEffect(item.slideEffect) ?? ''}
@@ -946,7 +979,7 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
+    if (field.kind === 'items') return <ItemsField masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
       image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
       presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
@@ -1189,9 +1222,16 @@ export default function Inspector({ pageId, doc, sel, L, pinCover, onBusy, onCha
         <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {widget.style.paddingY}px</span>
           <input type="range" min={0} max={160} step={4} value={widget.style.paddingY} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { paddingY: Number(event.target.value) }), sel, false)} />
         </label>
-        {(widget.type === 'image' || (widget.type === 'dynamic-value' && widget.props.field === 'cover')) &&
+        {(widget.type === 'image' || widget.type === 'hero' || hasImageSequence(widget.type) ||
+          (widget.type === 'dynamic-value' && widget.props.field === 'cover')) &&
           <MaskFields key={widget.id} value={widget.style.mask} L={L}
-            onChange={(mask, history) => onChange(applyWidgetStyle(doc, ref, { mask }), sel, history)} />}
+            pattern={widget.style.maskPattern}
+            onPattern={hasImageSequence(widget.type) ? maskPattern => onChange(applyWidgetStyle(doc, ref, { maskPattern }), sel, true) : undefined}
+            onChange={(mask, history) => {
+              const pattern = widget.style.maskPattern
+              const maskPattern = mask && pattern && acceptsPattern(mask, pattern) ? pattern : undefined
+              onChange(applyWidgetStyle(doc, ref, { mask, maskPattern }), sel, history)
+            }} />}
         <label className="bld-field"><span>{L('Corner radius', 'گردی گوشه')} · {widget.style.radius}px</span>
           <input type="range" min={0} max={48} step={2} value={widget.style.radius} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { radius: Number(event.target.value) }), sel, false)} />
         </label>

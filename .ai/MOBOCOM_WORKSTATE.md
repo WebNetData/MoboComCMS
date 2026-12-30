@@ -1,13 +1,47 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-forum-scopes-1748.
-Active ad497d9d36e8726b4f00947bbbebd70996c2b231a7270ce8251b20e4588569e1.
-Pending none. Next extend the shared mask inspector to hero artwork,
-gallery and carousel images, preserving controls, labels and lightboxes.
-Check the latest merge before choosing the implementation branch. Start
-with `rg -n "MaskFields|imageProps|br-hero-art|br-slide|br-gallery" src/app/admin/builder/inspector.tsx src/components/content/builder/BuilderRenderer.tsx`.
-Reuse var/studio-mask-browser.cjs for var/studio-artwork-browser.json.
-Independent fallback inspect reusable style transfer and mask inheritance.
+Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
+Active 84e7859e4345026226d07b49f3fa295599cbbfcc74ba4b3f127409862b8a6af8.
+Pending none. Artwork passed, see var/studio-artwork-browser.json.
+Next support selective photo recovery from a saved draft without replacing
+other edits. Match only unique unchanged image sources, never by position.
+Start with `rg -n "changedFields|copyField|DraftChoice|fieldLabel" src/modules/site/domain/builder-merge.ts src/app/admin/builder/DraftRecovery.tsx`.
+Use var/studio-edge-recovery-browser.cjs for var/studio-photo-recovery.json.
+Independent fallback check duplicate sources and reordered arrays in the
+existing draft merge tests. Check PR head before starting.
+
+## Responsive masks and framing for photo collections — 2026-12-30
+
+Open **استایل → ماسک** on a hero, gallery, filterable gallery, carousel or
+slides. A sequence supports first, odd and even positions and alternating
+horizontal or vertical reflections for built-in masks. Reflection affects
+the shape only. Counting follows the current filtered results. Each item
+can follow or override the mask pattern and choose one of nine crop anchors.
+The group phone opt-out takes precedence. CSS mask variables are shared
+per group. Viewer photos, captions, hit areas and controls remain intact.
+No new permission, dependency, activation or schema change.
+
+- Two targeted mask tests passed, including malformed input, mobile,
+  per-item overrides and reflection. The connected visual-studio PostgreSQL
+  check verified saved pattern, geometry and photo settings. TypeScript and
+  architecture passed. React Doctor reviewed six components with zero errors
+  and eight warnings including label structure, index keys, complexity and
+  effect-based fetching. Only the existing runtime tsconfig.json differed
+  among 6426 files.
+- Authenticated Chromium on mobocom-app:3000 checked all five blocks in a
+  private template. Saved framing and per-photo overrides survived reopening
+  preview. Confirmed the published revision stayed unchanged, 22 unmasked
+  controls and labels, narrow preview opt-out and vertical reflection,
+  gallery filtering, slide navigation by pointer and keyboard, opening a
+  full-size photo, previous photo, Escape and focus return. Scoped axe on
+  the mask inspector passed. Local receipt var/studio-artwork-browser.json.
+  A prior attempt encountered a development server memory restart and
+  a stale test selector. The final run passed and test fixtures were removed.
+
+No public activation on the shared site, physical phone or cross-engine
+proof. Shapes are shared within a group. Reset the crop anchor to centre
+and remove the mask to restore native rendering. Export designs before
+reverting to an editor without sequence settings.
 
 ## Individual Forum category and tag overrides — 2026-12-30
 
