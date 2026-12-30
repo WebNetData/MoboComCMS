@@ -211,7 +211,7 @@ test('explicit image picks replace repeated slots once without rewriting links, 
   const design={kind:'design',fragment:validateBuilderDoc(doc,'submission')}
   const before=structuredClone(design)
   const review=await designImages(design,undefined,()=>assert.fail('review does not read any assets'))
-  assert.deepEqual(review.imageSources,[{url:a,count:23,mask:true},{url:b,count:4,mask:false},{url:c,count:2,mask:false}])
+  assert.deepEqual(review.imageSources,[{url:a,count:24,mask:true},{url:b,count:4,mask:false},{url:c,count:2,mask:false}])
   const id=require('node:crypto').randomUUID(),id2=require('node:crypto').randomUUID()
   const pick={source:0,assetId:id,revision:0}, second={source:1,assetId:id2,revision:4}
   const lookup=async()=>new Map([[id,{url:b,revision:0}],[id2,{url:'/images/c.jpg',revision:4}]])
@@ -221,7 +221,7 @@ test('explicit image picks replace repeated slots once without rewriting links, 
     output.style.layers[2].slides[0].src,image.props.src,image.style.mask.src,pair.props.before,cover.props.fallback,points.props.src],Array(9).fill(b))
   assert.deepEqual([hero.props.src,pair.props.after,output.style.layers[0].src,output.style.layers[2].slides[1].src],Array(4).fill('/images/c.jpg'))
   assert.deepEqual([image.props.alt,image.props.href,hero.props.href,video.props.url,title.props.fallback,button.props.href],Array(6).fill(a))
-  assert.equal(html.props.html,'<img src="'+a+'">')
+  assert.equal(html.props.html,'<img src="'+b+'" />')
   assert.equal(image.props.srcSource,'cover')
   assert.equal(video.props.cover,c)
   assert.equal(output.style.layers[0].phone.src,c)
@@ -241,6 +241,55 @@ test('explicit image picks replace repeated slots once without rewriting links, 
     assert.equal((await designImages(design,[pick],async()=>new Map([[id,{url,revision:0}]]))).incompatibleImages,true)
   }
   assert.deepEqual(design,before)
+})
+
+test('rich text and installed package image fields share choices, without trusting an imported field list', async () => {
+  const { cleanRichText }=load('src/shared/content/sanitize')
+  const { designImages }=load('src/modules/site/server/http/admin/page-builder/design-images')
+  const id='cc-pabcdefg', pkg='demo-images'
+  const src='/images/promo.webp?a=1&b=2', dest='/files/uploads/general/2026-12/here.webp'
+  const fields=[{key:'art',type:'image'},{key:'action',type:'url'},{key:'caption',type:'text'},
+    {key:'empty',type:'image',default:src}]
+  const read=require('./connected-source-loader.cjs')({
+    '@/extensions/server/modules':{},'@/modules/catalog/server/storefront':{},'@/modules/site/server/maintenance':{},
+    '@/modules/site/server/builder-kit':{getBuilderKit:async()=>({})},
+    '@/modules/site/server/builder':{sanitizeBuilderDoc:x=>x,builderRevision:v=>require('node:crypto').createHash('sha256').update(v).digest('hex')},
+    '@/modules/site/server/components':{componentRegistry:async()=>({components:new Map([[id,{id,package:pkg,fields,js:''}]])})},
+  })
+  const {exportDesign,inspectDesign}=read('src/modules/site/server/http/admin/page-builder/design-file')
+  const {doc,column}=fixture()
+  const text=createWidget('text'), component=createWidget('component')
+  const escaped=src.replace('&','&amp;')
+  text.props.html=cleanRichText('<p><a href="'+escaped+'"><img alt="keep" src="'+escaped+'"></a></p>'+
+    '<video src="/videos/trailer.mp4" poster="'+escaped+'"></video>'+
+    '<figure data-mc-media="video" data-mc-src="/videos/trailer.mp4" data-mc-poster="'+escaped+'"></figure>')
+  text.props.htmlEn=cleanRichText('<img src="'+escaped+'" title="unchanged">')
+  component.props={componentId:id,values:JSON.stringify({art:src,action:src,caption:src})}
+  column.widgets=[text,component]
+  const file=await exportDesign(doc,'design')
+  assert.deepEqual(file.components,[{id,package:pkg}])
+  const inspect=()=>inspectDesign(JSON.stringify(file))
+  const untrusted=structuredClone(file)
+  untrusted.components[0].imageFields=['action']
+  assert.equal(await inspectDesign(JSON.stringify(untrusted)),null)
+  const reviewed=await designImages(await inspect(),undefined,()=>assert.fail())
+  assert.deepEqual(reviewed.imageSources,[{url:src,count:5,mask:false}])
+  const assetId=require('node:crypto').randomUUID()
+  const picks=[{source:0,assetId,revision:0}]
+  const result=await designImages(await inspect(),picks,async()=>new Map([[assetId,{url:dest,revision:0}]]),reviewed.imageSchema)
+  const [rich,custom]=result.fragment.sections[0].columns[0].widgets
+  assert.ok(rich.props.html.includes('href="'+escaped+'"'))
+  assert.ok(rich.props.html.includes('src="/videos/trailer.mp4"'))
+  assert.ok(rich.props.html.includes('poster="'+dest+'"'))
+  assert.ok(rich.props.html.includes('data-mc-poster="'+dest+'"'))
+  assert.ok(rich.props.html.includes('alt="keep" src="'+dest+'"'))
+  assert.ok(rich.props.htmlEn.includes('src="'+dest+'" title="unchanged"'))
+  assert.equal(cleanRichText(rich.props.html),rich.props.html)
+  assert.deepEqual(JSON.parse(custom.props.values),{art:dest,action:src,caption:src})
+  fields[0].type='text'
+  fields[2].type='image'
+  assert.equal((await designImages(await inspect(),picks,()=>assert.fail(),reviewed.imageSchema)).changedImageFields,true)
+  assert.equal((await designImages(await inspect(),picks,()=>assert.fail())).changedImageFields,true)
 })
 
 test('copying an entire design inserts independent nested sections, preserving the destination chrome and unique anchors', () => {

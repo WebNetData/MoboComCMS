@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { cleanRichText, mapEditorialImages } from '@/shared/content/sanitize'
 import { safeSrc, validateBuilderDoc, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
 import { hasImageSequence } from '@/modules/site/domain/builder-artwork'
 import { layerImage } from '@/modules/site/domain/builder-backgrounds'
@@ -9,9 +10,9 @@ import {
 
 type LibraryLookup = (ids: string[]) => Promise<Map<string, { url: string; revision: number }>>
 
-// Visit only fields owned by these blocks. In particular an identical URL
-// in a link, label, rich text body or package setting is not an image slot.
-function visit(doc: BuilderDoc, image: (url: string, mask: boolean) => string) {
+// A component's slots come from the installed package, and rich text uses
+// the editorial owner. An identical URL in an ordinary link stays untouched.
+function visit(doc: BuilderDoc, components: DesignFragment['components'], image: (url: string, mask: boolean) => string) {
   function change(value: string) {
     return value ? image(value, false) : value
   }
@@ -31,6 +32,28 @@ function visit(doc: BuilderDoc, image: (url: string, mask: boolean) => string) {
     for (const column of columns) for (const widget of column.widgets) {
       const { type, props } = widget
       artwork(widget.style.mask)
+      if (type === 'text') {
+        for (const key of ['html', 'htmlEn']) {
+          const html = mapEditorialImages(props[key], change)
+          if (html !== props[key] && cleanRichText(html) !== html) throw new Error('Invalid editorial image')
+          props[key] = html
+        }
+      }
+      if (type === 'component') {
+        const fields = components?.find(item => item.id === props.componentId)?.imageFields
+        if (!fields?.length) continue
+        const values: JsonItem = JSON.parse(props.values || '{}')
+        let changed = false
+        for (const key of fields) {
+          if (!Object.hasOwn(values, key) || !values[key]) continue
+          const next = change(values[key])
+          if (next !== values[key]) {
+            values[key] = next
+            changed = true
+          }
+        }
+        if (changed) props.values = JSON.stringify(values)
+      }
       if (type === 'image' || type === 'hero' || type === 'hotspots') props.src = change(props.src)
       if (type === 'dynamic-value' && props.field === 'cover') props.fallback = change(props.fallback)
       if (type === 'video-box') props.cover = change(props.cover)
@@ -62,9 +85,10 @@ function validChoices(input: unknown, count: number): input is DesignImageMappin
 
 /** The order comes from validated fields, never from an uploaded index or
  * an object property enumeration. Resolve the original addresses only once. */
-export async function designImages(design: DesignFragment, input: unknown, lookup: LibraryLookup) {
+export async function designImages(design: DesignFragment, input: unknown, lookup: LibraryLookup, schema?: unknown) {
+  if (input !== undefined && schema !== design.imageSchema) return { changedImageFields: true }
   const sources = new Map<string, DesignImageSource>()
-  visit(design.fragment, (url, mask) => {
+  visit(design.fragment, design.components, (url, mask) => {
     const item = sources.get(url) ?? { url, count: 0, mask: false }
     item.count++
     item.mask ||= mask
@@ -86,10 +110,10 @@ export async function designImages(design: DesignFragment, input: unknown, looku
     replacements.set(url, asset.url)
   }
   const fragment = structuredClone(design.fragment)
-  visit(fragment, url => replacements.get(url) ?? url)
   // A longer replacement can exceed a row, serialized list, or document
   // limit. Never insert a silently shortened URL or a partially repaired list.
   try {
+    visit(fragment, design.components, url => replacements.get(url) ?? url)
     if (Buffer.byteLength(JSON.stringify(fragment.sections)) > MAX_DESIGN_BYTES ||
       !isDeepStrictEqual(validateBuilderDoc(fragment, 'submission'), fragment)) return { incompatibleImages: true }
   } catch {

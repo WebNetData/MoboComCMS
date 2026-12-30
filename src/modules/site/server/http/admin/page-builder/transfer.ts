@@ -94,8 +94,9 @@ export async function POST(req: NextRequest) {
     if (!design) return err('invalid', 422)
     try {
       const result = await designImages(design, body.imageMappings, async ids =>
-        selectedLibraryImages(await libraryActor(req), ids))
+        selectedLibraryImages(await libraryActor(req), ids), body.imageSchema)
       if (!result) return err('invalid', 422)
+      if ('changedImageFields' in result) return err('changed-image-fields', 409)
       if ('changedImages' in result) return err('changed-images', 409)
       if ('incompatibleImages' in result) return err('incompatible-images', 422)
       return respond(result)

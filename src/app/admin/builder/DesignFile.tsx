@@ -15,7 +15,7 @@ type Props = {
   group?: TransferSelection
   L: L
   exportFile: (selection: TransferSelection) => Promise<void>
-  readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[], imageMappings?: DesignImageMapping[]) => Promise<Design>
+  readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[], imageMappings?: DesignImageMapping[], imageSchema?: string) => Promise<Design>
   insert: (file: Design, append: boolean, rechecked?: boolean) => boolean
 }
 
@@ -282,6 +282,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
         upload.styleMappings.length ? upload.styleMappings : undefined,
         upload.queryMappings.length ? upload.queryMappings : undefined,
         upload.images.length ? upload.images.map(({ source, assetId, revision }) => ({ source, assetId, revision })) : undefined,
+        upload.images.length ? upload.design.imageSchema : undefined,
       ) : upload.design
       if (id !== generation.current) return
       if (design.querySources?.length) throw new Error(L(

@@ -69,7 +69,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   }, [])
 
   async function exchange(payload:
-    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; imageMappings?: DesignImageMapping[] }
+    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; imageMappings?: DesignImageMapping[]; imageSchema?: string }
     | { action: 'export'; selection: TransferSelection; version?: string }
   ) {
     fileRequest.current?.abort()
@@ -83,6 +83,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     if (response?.status === 409) {
       if (payload.action === 'import') {
         const problem = await response.json().catch(() => null)
+        if (problem?.error === 'changed-image-fields') throw new Error(L(
+          'The package image fields changed. Choose the design file again to review the new fields.',
+          'فیلدهای تصویر بسته تغییر کرده‌اند. برای بررسی دوباره، فایل طرح را از نو انتخاب کنید.',
+        ))
         if (problem?.error === 'changed-images') throw new Error(L(
           'A selected image changed or is no longer available. Choose the replacement again.',
           'یکی از تصاویر انتخابی تغییر کرده یا دیگر در دسترس نیست. تصویر جایگزین را دوباره انتخاب کنید.',
@@ -225,7 +229,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
       selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
       L={L} exportFile={exportFile} insert={insert}
-      readFile={async (file, styleMappings, queryMappings, imageMappings) =>
-        (await exchange({ action: 'import', file, styleMappings, queryMappings, imageMappings })).json()} />
+      readFile={async (file, styleMappings, queryMappings, imageMappings, imageSchema) =>
+        (await exchange({ action: 'import', file, styleMappings, queryMappings, imageMappings, imageSchema })).json()} />
   </details>
 }

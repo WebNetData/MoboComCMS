@@ -15,7 +15,7 @@ const builtInPlugin = {
 };
 function load(relative){const file=path.resolve(relative);if(cache.has(file))return cache.get(file).exports;const mod={exports:{}};cache.set(file,mod);new Function('require','module','exports',ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText)(name=>{
  if(name==='@/extensions/server/state')return{getPublicExtensionRuntime:async()=>({})};
- if(name==='@/platform/database/prisma')return{db};if(name==='@/extensions/generated/catalog')return{extensionCatalog:[builtInPlugin]};if(name==='@/themes/generated/catalog')return{codeThemeCatalog:[]};if(name==='@/themes/registry')return{bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial'};if(name==='react')return{cache:fn=>fn};if(name==='@/modules/catalog/server/storefront')return{isStoreEnabled:async()=>false};if(name==='@/modules/public-api/server/availability')return{isPublicApiEnabled:async()=>false};if(name==='@/modules/identity/server/access')return{requirePerm:async()=>actor};if(name==='@/modules/packages/server/code-apply')return{};if(name==='@/platform/observability/logger')return{logEvent:()=>{},requestIdFrom:()=>id};
+ if(name==='@/platform/database/prisma')return{db};if(name==='@/extensions/generated/catalog')return{extensionCatalog:[builtInPlugin],extensionPermissionIds:builtInPlugin.permissions.map(permission=>permission.id)};if(name==='@/themes/generated/catalog')return{codeThemeCatalog:[]};if(name==='@/themes/registry')return{bundledThemes: [], bundledThemeCatalog: [], sectionThemes: [], isSectionThemeId: id => id === 'businesses-editorial'};if(name==='react')return{cache:fn=>fn};if(name==='@/modules/catalog/server/storefront')return{isStoreEnabled:async()=>false};if(name==='@/modules/public-api/server/availability')return{isPublicApiEnabled:async()=>false};if(name==='@/modules/identity/server/access')return{requirePerm:async()=>actor};if(name==='@/modules/packages/server/code-apply')return{};if(name==='@/platform/observability/logger')return{logEvent:()=>{},requestIdFrom:()=>id};
  if(name.endsWith('.json'))return require(name.startsWith('@/')?path.resolve('src',name.slice(2)):path.resolve(path.dirname(file),name));if(name.startsWith('@/')){const p='src/'+name.slice(2);return load(fs.existsSync(p+'.ts')?p+'.ts':p+'/index.ts')}if(name.startsWith('.'))return load(path.resolve(path.dirname(file),name)+'.ts');return require(name)
  },mod,mod.exports);return mod.exports}
 async function main(){try{
@@ -109,7 +109,9 @@ async function main(){try{
  const { packageComponentId } = load('src/modules/site/domain/components.ts');
  const component = name => ({ name, title: { fa: 'نمونه', en: 'Fixture' }, template: 'card.html' });
  const componentFiles = [['card.html', Buffer.from('<p>Fixture component</p>')]];
- const firstComponent = { ...declarative, id: 'owned-component-a', components: [component('fixture-d4992ccfae9a')] };
+ const firstComponent = { ...declarative, id: 'owned-component-a', components: [{
+   ...component('fixture-d4992ccfae9a'), fields: [{ key: 'art', type: 'image' }, { key: 'target', type: 'url' }],
+ }] };
  const secondComponent = { ...declarative, id: 'owned-component-b', components: [component('fixture-e51375a8a234')] };
  const componentId = data => packageComponentId(data.id, data.components[0].name);
  assert.equal(componentId(firstComponent), componentId(secondComponent));
@@ -231,6 +233,18 @@ async function main(){try{
  assert.deepEqual(portable.components, [{ id: custom.id, package: firstComponent.id }]);
  const readPortable = (file = portable) => inspectDesign(JSON.stringify(file));
  assert.deepEqual((await readPortable()).fragment.sections, portable.sections);
+ const { designImages } = load('src/modules/site/server/http/admin/page-builder/design-images.ts');
+ const art = '/images/network-earth.webp', replacement = '/images/nova/forum.webp';
+ const withImage = structuredClone(portable);
+ withImage.sections[0].columns[0].widgets[0].props.values = JSON.stringify({ art, target: art });
+ const reviewedImage = await designImages(await readPortable(withImage), undefined, () => assert.fail());
+ assert.deepEqual(reviewedImage.imageSources, [{ url: art, count: 1, mask: false }]);
+ const assetId = require('node:crypto').randomUUID(), picks = [{ source: 0, assetId, revision: 1 }];
+ const changed = await designImages(await readPortable(withImage), picks, () => assert.fail(), 'obsolete');
+ assert.equal(changed.changedImageFields, true);
+ const appliedImage = await designImages(await readPortable(withImage), picks,
+   async () => new Map([[assetId, { url: replacement, revision: 1 }]]), reviewedImage.imageSchema);
+ assert.deepEqual(JSON.parse(appliedImage.fragment.sections[0].columns[0].widgets[0].props.values), { art: replacement, target: art });
  const wrongOwner = { id: custom.id, package: secondComponent.id };
  assert.deepEqual(await readPortable({ ...portable, components: [wrongOwner] }), { incompatible: [secondComponent.id] });
  assert.equal(await readPortable({ ...portable, components: [{ ...wrongOwner, script: 'ignored' }] }), null);
