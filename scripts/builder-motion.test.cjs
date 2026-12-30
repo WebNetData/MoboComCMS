@@ -52,6 +52,31 @@ test('cubic paths accept bounded geometry only and keep easing and device filter
   assert.notEqual(css.match(/@keyframes ([^\{]+)/)[1], other.match(/@keyframes ([^\{]+)/)[1])
 })
 
+test('whole-path edits reverse handles, preserve joints, fit uniformly and leave timing and the original alone', () => {
+  const { readMotionPath, transformMotionPath } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-motion-path')
+  const source = readMotionPath({
+    points: [[-30, 20], [-30, -60], [-25, -50]],
+    segments: [[[-10, -5], [15, 40], [60, 0]]],
+    trigger: 'view', duration: 1800, delay: 200, range: [25, 85],
+  })
+  const before = structuredClone(source)
+  const change = (path, action) => transformMotionPath(path, action).path
+  const reverse = change(source, 'reverse')
+  assert.deepEqual(reverse.points, [[30, -20], [90, -20], [45, 20]])
+  assert.deepEqual(reverse.segments, [[[20, -25], [5, -70], [0, -80]]])
+  for (const action of ['reverse', 'flip-x', 'flip-y', 'turn-left', 'turn-right']) {
+    const result = change(source, action)
+    const inverse = action === 'turn-right' ? 'turn-left' : action === 'turn-left' ? 'turn-right' : action
+    assert.deepEqual(change(result, inverse), before)
+    assert.deepEqual(readMotionPath(result), result)
+  }
+  assert.deepEqual(source, before)
+  const wide = readMotionPath({ ...source, points: [[120, 80], [0, -40], [-120, 40]], segments: [] })
+  const fitted = transformMotionPath(wide, 'reverse')
+  assert.equal(fitted.scale, 0.5)
+  assert.deepEqual(fitted.path, { ...wide, points: [[-60, -40], [-120, -20], [-60, -60]] })
+})
+
 test('multi-segment curves preserve legacy trajectories and reach each waypoint under global easing', () => {
   const { pathFrames, readMotionPath, splitMotionSegment } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-motion-path')
   const points = [[-80,40], [-80,-80], [24,-64]]

@@ -1,15 +1,50 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active 19e9937a8264363ca8de2e9be7993678ff4380e97b46b33c3bd112beb0b44706.
-Pending none. Photo recovery passed, see var/studio-photo-recovery.json.
-Next support reversing and reflecting complete multi-segment motion paths
-in the inspector, preserving geometry, device settings and undo. Check
-PR 718 before choosing a branch. Start with
-`rg -n "path|segment|points" src/app/admin/builder/MotionPath.tsx`.
-Adapt var/studio-motion-path-browser.cjs for var/studio-path-edit.json.
-Independent fallback check linked scroll paths in Firefox and WebKit using
-the existing motion fixtures on mobocom-app:3000.
+Active e4c2a981261995026f684f0d5bc6b57f2402dc1ea995ed06cf20138d1b76f84d.
+Pending none. See var/studio-path-edit.json and var/studio-path-engines.json.
+Next extend responsive authoring with editable phone and tablet thresholds
+for non-grid layer styling, reusing existing breakpoint validation and
+preserving legacy layout, visibility and motion filters. Check PR 718
+before choosing a branch. Start with
+`rg -n "768px|1024px|stickyCss|breakpoints" src/modules/site/domain/builder-style.ts src/modules/site/domain/grid-breakpoints.ts`.
+Adapt var/studio-widths-webkit.cjs for var/studio-responsive-layer.json.
+Independent fallback check the current style transfer and recovery owners.
+
+## Direct manipulation of whole motion paths — 2026-12-30
+
+In **پیشرفته → مسیر حرکت** select a section, column or widget. Choose a
+double wave, three bounces or a full circle alongside the previous three
+presets. Zoom to the current segment for close control points. Dragging
+uses the same scale until release. Rotate a quarter turn in either
+direction, reflect across either axis or reverse a complete path. The
+block finishes at its original position. When reversed coordinates exceed
+±120 px the button shows the proportional fit before applying it. Rounding
+to pixels can lose precision. Undo restores the original coordinates.
+
+- 15 motion tests and the connected visual-studio PostgreSQL check passed.
+  A transformed path survived with linked timing, device filters and
+  other effects. Architecture, TypeScript and React Doctor on MotionPath
+  passed with zero reported React diagnostics. Only the existing local
+  tsconfig.json differed among 6427 runtime files.
+- Signed-in Chromium on mobocom-app:3000 exercised all transforms, fit,
+  presets, segment zoom and dragging, undo, redo, replay, reduced motion,
+  mobile opt-out, saved geometry and reopening. Handle spacing went from
+  14.48 to 36.20 CSS px in the fixture. The reversed wave reached 60 px at
+  half time and 59.98 px midway through its scroll range. The 390 px
+  editor had no horizontal overflow in the panel. Scoped axe passed.
+  No change to the shared kit. Local receipt var/studio-path-edit.json.
+- Chromium and WebKit matched the referenced section at five scroll
+  positions. The installed Firefox lacked native view timelines and kept
+  the static fallback. Timed midpoints were 60 px in all three engines.
+  Keyboard focus and reduced motion kept the control at rest. Local
+  receipt var/studio-path-engines.json. Fixtures removed.
+
+Earlier development reloads and test timing affected preview checks.
+The final editor run allowed hot messages, waited for the saved draft
+and replay frames, and received the update without a manual refresh.
+No physical touch test or public activation. No migration. Older builds
+can render saved curves. Revert the editor changes to remove these tools.
 
 ## Recover selected photos from a saved design — 2026-12-30
 

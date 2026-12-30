@@ -63,7 +63,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can override the pattern and choose a crop anchor. | Individual mask shapes per photo, embedded video providers and verification on physical devices. |
-| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
+| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, segment zoom, six presets, quarter turns, reflections and reversal with proportional fitting, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. Linked paths matched the source at five scroll positions in Chromium and WebKit. Firefox retained the static fallback. Timed path, focus and reduced motion checked in all three. | Physical touch hardware and linked animation on browsers without native timeline support. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
@@ -753,7 +753,8 @@ still need a mouse and a fine pointer that supports hover.
 ## Editable motion paths
 
 Open **Advanced → Motion path** on a section, column or block. Start from
-an arc, S curve or lift. Drag the start and two control points, use arrow
+an arc, S curve, lift, double wave, three bounces or a full circle.
+Drag the start and two control points, use arrow
 keys for 1 px steps or Shift plus arrows for 10 px, or type the physical
 X and Y offsets. Each axis is limited to ±120 px. The cubic curve always
 finishes at the normal layout position. Reset points keeps timing. Remove
@@ -765,6 +766,22 @@ and shows the others for context. Edit its start to move the join with
 the preceding segment. Remove a later segment to connect the previous
 curve to the next start or the final resting position. Choose a preset to
 replace all segments while keeping timing.
+
+Use **Zoom to segment** to spread nearby handles apart. The plot fits
+the selected segment, including its end and control points. It stays
+fixed during the drag and updates on release. The stored coordinates
+and animation are unchanged by zooming. Use the numeric inputs for
+points in the same position.
+
+Under **Entire path**, flip the route horizontally or vertically, or turn
+it 90 degrees left or right around its final position. This moves every
+waypoint and handle together. The block keeps its original orientation.
+**Reverse direction** swaps the start and end, then moves the reversed
+route so it still finishes in the layout. When this would exceed the
+120 px limit, the button shows the scale before you apply it. The editor
+scales both axes equally and rounds to whole pixels. Use Undo to get
+the exact previous size back. The duration, delay, scroll window,
+easing and device switches stay in place.
 
 Splitting preserves the geometric trace to pixel precision. The segments
 receive equal shares of path progress, so splitting one of several curves

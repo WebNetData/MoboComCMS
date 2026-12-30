@@ -53,6 +53,37 @@ export function readMotionPath(input: unknown): MotionPathSpec | undefined {
   }
 }
 
+export type PathTransform = 'flip-x' | 'flip-y' | 'turn-left' | 'turn-right' | 'reverse'
+
+/** The final point is always the resting position. Reversing the complete
+ * control polygon swaps both the curves and each pair of handles. Translate
+ * it to finish at rest, then fit uniformly only if the editor limits require it. */
+export function transformMotionPath(path: MotionPathSpec, action: PathTransform) {
+  const points = [path.points, ...(path.segments ?? [])].flat()
+  const [ox, oy] = path.points[0]
+  if (action === 'reverse') {
+    points.push([0, 0])
+    points.reverse().pop()
+  }
+  const moved = points.map(([x, y]): Pair => {
+    switch (action) {
+      case 'reverse': return [x - ox, y - oy]
+      case 'flip-x': return [-x, y]
+      case 'flip-y': return [x, -y]
+      case 'turn-left': return [y, -x]
+      case 'turn-right': return [-y, x]
+    }
+  })
+  const extent = Math.max(120, ...moved.flat().map(Math.abs))
+  const scale = 120 / extent
+  const fit = (n: number) => Math.sign(n) * Math.round(Math.abs(n) * scale) || 0
+  const adjusted = moved.map(([x, y]): Pair => [fit(x), fit(y)])
+  const segmentAt = (i: number): Segment => [adjusted[i], adjusted[i + 1], adjusted[i + 2]]
+  const result = { ...path, points: segmentAt(0) }
+  if (path.segments) result.segments = path.segments.map((_, i) => segmentAt(3 * (i + 1)))
+  return { path: result, scale }
+}
+
 const midpoint = (a: Pair, b: Pair): Pair => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 const pixel = ([x, y]: Pair): Pair => [Math.round(x), Math.round(y)]
 

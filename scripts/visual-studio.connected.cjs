@@ -607,7 +607,10 @@ async function main(){
   nested.widgets[0].display={entry:{field:'director',test:'present'}}
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
   nested.adv={bg:'#112233',bg2:'kit:c2',bgAngle:26,gradient:{kind:'conic',x:75,y:35,stops:[{at:40,color:'kit:c3'},{at:80,color:'#33445588'}]}}
-  nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
+  const { transformMotionPath } = load('src/modules/site/domain/builder-motion-path')
+  const { path: motionPath } = transformMotionPath({ trigger:'view', points:[[-120,0],[-100,-80],[-80,-80]],
+    segments:[[[-60,0],[-40,80],[-20,80]]],duration:1200,delay:300,range:[10,90] }, 'reverse')
+  nested.widgets[0].adv={motionPath,motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.

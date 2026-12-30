@@ -1,5 +1,40 @@
 # Visual site studio — 2026-11-07
 
+## Direct manipulation of whole motion paths — 2026-12-30
+
+In **پیشرفته → مسیر حرکت** select a section, column or widget. Choose a
+double wave, three bounces or a full circle alongside the previous three
+presets. Zoom to the current segment for close control points. Dragging
+uses the same scale until release. Rotate a quarter turn in either
+direction, reflect across either axis or reverse a complete path. The
+block finishes at its original position. When reversed coordinates exceed
+±120 px the button shows the proportional fit before applying it. Rounding
+to pixels can lose precision. Undo restores the original coordinates.
+
+- 15 motion tests and the connected visual-studio PostgreSQL check passed.
+  A transformed path survived with linked timing, device filters and
+  other effects. Architecture, TypeScript and React Doctor on MotionPath
+  passed with zero reported React diagnostics. Only the existing local
+  tsconfig.json differed among 6427 runtime files.
+- Signed-in Chromium on mobocom-app:3000 exercised all transforms, fit,
+  presets, segment zoom and dragging, undo, redo, replay, reduced motion,
+  mobile opt-out, saved geometry and reopening. Handle spacing went from
+  14.48 to 36.20 CSS px in the fixture. The reversed wave reached 60 px at
+  half time and 59.98 px midway through its scroll range. The 390 px
+  editor had no horizontal overflow in the panel. Scoped axe passed.
+  No change to the shared kit. Local receipt var/studio-path-edit.json.
+- Chromium and WebKit matched the referenced section at five scroll
+  positions. The installed Firefox lacked native view timelines and kept
+  the static fallback. Timed midpoints were 60 px in all three engines.
+  Keyboard focus and reduced motion kept the control at rest. Local
+  receipt var/studio-path-engines.json. Fixtures removed.
+
+Earlier development reloads and test timing affected preview checks.
+The final editor run allowed hot messages, waited for the saved draft
+and replay frames, and received the update without a manual refresh.
+No physical touch test or public activation. No migration. Older builds
+can render saved curves. Revert the editor changes to remove these tools.
+
 ## Recover selected photos from a saved design — 2026-12-30
 
 In draft recovery expand **انتخاب فیلدهای جداگانه**. In galleries,

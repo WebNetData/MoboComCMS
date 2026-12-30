@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useRef, useState, type PointerEvent } from 'react'
-import { MAX_PATH_SEGMENTS, splitMotionSegment, type MotionPathSpec } from '@/modules/site/domain/builder-motion-path'
+import { MAX_PATH_SEGMENTS, splitMotionSegment, transformMotionPath, type PathTransform, type MotionPathSpec } from '@/modules/site/domain/builder-motion-path'
 import './motion-path.css'
 
 type Props = {
@@ -21,10 +21,16 @@ const pointNames = [
   ['Second control point', 'نقطهٔ کنترل دوم'],
 ] as const
 
-const presets: { id: string; label: [string, string]; points: MotionPathSpec['points'] }[] = [
+const presets: { id: string; label: [string, string]; points: Segment; segments?: Segment[] }[] = [
   { id: 'arch', label: ['Arc', 'قوس'], points: [[-90, 45], [-85, -80], [25, -65]] },
   { id: 'swoop', label: ['S curve', 'منحنی S'], points: [[-100, -35], [-70, 95], [85, -85]] },
   { id: 'rise', label: ['Lift', 'بالا آمدن'], points: [[30, 95], [-50, 80], [-30, 18]] },
+  { id: 'wave', label: ['Double wave', 'موج دوتایی'], points: [[-120, 0], [-100, -80], [-80, -80]],
+    segments: [[[-60, 0], [-40, 80], [-20, 80]]] },
+  { id: 'bounce', label: ['Three bounces', 'سه پرش'], points: [[-120, 0], [-100, -108], [-80, -108]],
+    segments: [[[-60, 0], [-48, -54], [-36, -54]], [[-24, 0], [-16, -22], [-8, -22]]] },
+  { id: 'orbit', label: ['Full circle', 'دایرهٔ کامل'], points: [[0, 0], [-28, 0], [-50, -22]],
+    segments: [[[-50, -50], [-50, -78], [-28, -100]], [[0, -100], [28, -100], [50, -78]], [[50, -50], [50, -22], [28, 0]]] },
 ]
 
 const keyboardDeltas: Record<string, Point> = {
@@ -34,7 +40,17 @@ const keyboardDeltas: Record<string, Point> = {
   ArrowDown: [0, 1],
 }
 
-const edge = 150
+/** Derive the viewport from committed points so dragging never moves the axes under the pointer. */
+function pathViewport(segment: Segment, end: Point, zoom: boolean) {
+  if (!zoom) return { left: -150, top: -150, size: 300 }
+  const shape = [...segment, end]
+  const xs = shape.map(point => point[0]), ys = shape.map(point => point[1])
+  const width = Math.max(...xs) - Math.min(...xs)
+  const height = Math.max(...ys) - Math.min(...ys)
+  const size = Math.min(300, Math.max(48, Math.max(width, height) * 1.5))
+  const origin = (min: number, span: number) => Math.max(-150, Math.min(150 - size, min + (span - size) / 2))
+  return { left: origin(Math.min(...xs), width), top: origin(Math.min(...ys), height), size }
+}
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)))
 const coord = (value: number) => clamp(value, -120, 120)
 const same = (points: MotionPathSpec['points'], other: MotionPathSpec['points']) =>
@@ -101,6 +117,7 @@ function PathDiagram({ value, segments, selected, onPoint, L }: {
   L: Props['L']
 }) {
   const plane = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(false)
   const active = useRef<Drag | null>(null)
   const [draft, setDraft] = useState<{ drag: Drag; point: Point } | null>(null)
   const help = useId()
@@ -109,6 +126,7 @@ function PathDiagram({ value, segments, selected, onPoint, L }: {
   const preview = segments.map((segment, index) => index === selected ? points : segment)
   const [[sx, sy], [ax, ay], [bx, by]] = points
   const end = preview[selected + 1]?.[0] ?? rest
+  const { left, top, size } = pathViewport(segments[selected], end, zoom)
   const context = preview.map((segment, index) => index === selected
     ? ''
     : curvePath(segment, preview[index + 1]?.[0] ?? rest)).join(' ').trim()
@@ -120,27 +138,31 @@ function PathDiagram({ value, segments, selected, onPoint, L }: {
   }
   const cancel = () => { active.current = null; setDraft(null) }
   return <div className="bld-path-diagram">
+    <button type="button" className="btn btn-ghost btn-sm" data-path-field="zoom" aria-pressed={zoom}
+      onClick={() => setZoom(current => !current)}>
+      {L('Zoom to segment', 'بزرگ‌نمایی قطعه')}
+    </button>
     <div className="bld-path-plane" dir="ltr" ref={plane}>
-      <svg viewBox={`-${edge} -${edge} ${2 * edge} ${2 * edge}`} aria-hidden="true" focusable="false">
+      <svg viewBox={`${left} ${top} ${size} ${size}`} aria-hidden="true" focusable="false">
         <path className="bld-path-axes" d="M -120 0 H 120 M 0 -120 V 120" />
         {context && <path className="bld-path-context" d={context} />}
         <path className="bld-path-guides" d={`M ${sx} ${sy} L ${ax} ${ay} M ${bx} ${by} L ${end.join(' ')}`} />
         <path className="bld-path-curve" d={curvePath(points, end)} />
-        <circle className="bld-path-finish" cx="0" cy="0" r="6" />
+        <circle className="bld-path-finish" cx="0" cy="0" r={size / 50} />
       </svg>
       {pointIndices.map(index => {
         const point = points[index]
         const name = pointName(selected, index)
         return <button key={index} type="button" className="bld-path-handle" data-path-field={`point-${index}`}
           data-path-dragging={draft?.drag.point === index ? '' : undefined}
-          style={{ left: `${(point[0] + edge) * 50 / edge}%`, top: `${(point[1] + edge) * 50 / edge}%` }}
+          style={{ left: `${(point[0] - left) * 100 / size}%`, top: `${(point[1] - top) * 100 / size}%` }}
           aria-label={L(`${name[0]}, X ${point[0]}, Y ${point[1]}`, `${name[1]}، افقی ${point[0].toLocaleString('fa-IR')}، عمودی ${point[1].toLocaleString('fa-IR')}`)}
           aria-describedby={help}
           onPointerDown={event => {
             if (event.button !== 0 || !event.isPrimary) return
             const bounds = plane.current?.getBoundingClientRect()
             if (!bounds?.width || !bounds.height) return
-            const scale: Point = [2 * edge / bounds.width, 2 * edge / bounds.height]
+            const scale: Point = [size / bounds.width, size / bounds.height]
             const drag = { scale, pointer: event.pointerId, point: index, x: event.clientX, y: event.clientY, base: value, origin: point }
             active.current = drag
             event.currentTarget.setPointerCapture(event.pointerId)
@@ -178,13 +200,46 @@ function PathDiagram({ value, segments, selected, onPoint, L }: {
   </div>
 }
 
+const operations: { action: PathTransform; label: [string, string] }[] = [
+  { action: 'flip-x', label: ['Flip horizontally', 'قرینهٔ افقی'] },
+  { action: 'flip-y', label: ['Flip vertically', 'قرینهٔ عمودی'] },
+  { action: 'turn-left', label: ['Turn left 90°', '۹۰ درجه چپ'] },
+  { action: 'turn-right', label: ['Turn right 90°', '۹۰ درجه راست'] },
+  { action: 'reverse', label: ['Reverse direction', 'معکوس کردن جهت'] },
+]
+
+function PathTools({ value, onChange, L }: { value: MotionPathSpec; onChange: (path: MotionPathSpec, reverse: boolean) => void; L: Props['L'] }) {
+  const help = useId()
+  const reverse = transformMotionPath(value, 'reverse')
+  const fit = reverse.scale < 1
+  const size = Math.round(reverse.scale * 100)
+  return <fieldset className="bld-path-tools">
+    <legend>{L('Entire path', 'کل مسیر')}</legend>
+    <div>
+      {operations.map(({ action, label }) => {
+        const reversing = action === 'reverse'
+        return <button key={action} className="btn btn-ghost btn-sm" type="button" data-path-field={action}
+          aria-describedby={reversing && fit ? help : undefined}
+          onClick={() => onChange(reversing ? reverse.path : transformMotionPath(value, action).path, reversing)}>
+          {reversing && fit ? L(`Reverse and fit to ${size}%`, `معکوس و کوچک‌سازی به ${size.toLocaleString('fa-IR')}٪`) : L(...label)}
+        </button>
+      })}
+    </div>
+    {fit && <p id={help}>{L('Reversing this path needs a smaller curve to keep the end fixed and all points within 120 px.',
+      'برای ثابت ماندن نقطهٔ پایان و حفظ همهٔ نقاط در محدودهٔ ۱۲۰ پیکسل، مسیر معکوس کوچک‌تر می‌شود.')}</p>}
+  </fieldset>
+}
+
 export default function MotionPath({ value, onChange, L }: Props) {
   const [segmentIndex, setSegmentIndex] = useState(0)
   const segmentSelect = useRef<HTMLSelectElement>(null)
   const segments = value ? [value.points, ...(value.segments ?? [])] : []
   const selected = Math.min(segmentIndex, Math.max(0, segments.length - 1))
   const points = segments[selected]
-  const matchingPreset = value && segments.length === 1 && presets.find(item => same(value.points, item.points))
+  const matchingPreset = value && presets.find(item => {
+    const parts = [item.points, ...(item.segments ?? [])]
+    return parts.length === segments.length && parts.every((part, i) => same(part, segments[i]))
+  })
   const preset = !value ? '' : matchingPreset ? matchingPreset.id : 'custom'
   const applyPreset = (id: string) => {
     const found = presets.find(item => item.id === id)
@@ -194,7 +249,8 @@ export default function MotionPath({ value, onChange, L }: Props) {
         trigger: 'load', duration: 900, delay: 0, range: [0, 100],
         ...value, points: found.points,
       }
-      delete next.segments
+      if (found.segments) next.segments = found.segments
+      else delete next.segments
       onChange(next)
     } else if (!id) onChange(undefined)
   }
@@ -256,6 +312,10 @@ export default function MotionPath({ value, onChange, L }: Props) {
           </div>
         </div>
         <PathDiagram key={`diagram-${selected}`} value={value} segments={segments} selected={selected} onPoint={onPoint} L={L} />
+        <PathTools value={value} L={L} onChange={(path, reverse) => {
+          if (reverse) setSegmentIndex(segments.length - 1 - selected)
+          onChange(path)
+        }} />
         <div className="bld-path-points" key={`points-${selected}`}>
           {pointIndices.map(index => <fieldset key={index}>
             <legend>{L(...pointName(selected, index))}</legend>
