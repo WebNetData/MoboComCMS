@@ -4,19 +4,37 @@ import { useState } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import type { BulkAction } from './bulk-operations'
+import { GRID_BREAKPOINT_DEFAULTS } from '@/modules/site/domain/grid-breakpoints'
+import { BreakpointEditor } from './GridBreakpointFields'
 import BulkMotion from './BulkMotion'
 import './bulk-toolbar.css'
 
 type Props = {
   doc: BuilderDoc
-  count: number
+  selected: ReadonlySet<string>
   L: (en: string, fa: string) => string
   onAction: (action: BulkAction) => void
   onReadStyle: () => AdvancedStyle | undefined
   onExit: () => void
 }
 
-export function BulkToolbar({ doc, count, L, onAction, onReadStyle, onExit }: Props) {
+function SelectionBreakpoints({ doc, selected, onAction, L }: Pick<Props, 'doc' | 'selected' | 'onAction' | 'L'>) {
+  const blocks = doc.sections.flatMap(section => section.columns.flatMap(column =>
+    column.widgets.filter(widget => selected.has(widget.id))))
+  const first = blocks[0]?.adv?.styleBreakpoints
+  const mixed = blocks.some(({ adv }) => adv?.styleBreakpoints?.mobile !== first?.mobile
+    || adv?.styleBreakpoints?.tablet !== first?.tablet)
+  return <details className="bld-width-limits" data-batch-breakpoints="">
+    <summary>{L('Style breakpoints', 'نقطه‌های شکست استایل')}</summary>
+    {blocks.length ? <BreakpointEditor key={blocks.map(w => w.id).join(':')}
+      current={{ ...GRID_BREAKPOINT_DEFAULTS, ...first }} scope="style" batch={mixed ? 'mixed' : 'uniform'} L={L}
+      change={value => onAction({ kind: 'style-breakpoints', limits: value && { mobile: value.mobile, tablet: value.tablet } })} />
+      : <p>{L('Select blocks to edit their breakpoints.', 'برای تغییر نقطه‌های شکست، بلوک‌ها را انتخاب کنید.')}</p>}
+  </details>
+}
+
+export function BulkToolbar({ doc, selected, L, onAction, onReadStyle, onExit }: Props) {
+  const count = selected.size
   const [columnId, setColumnId] = useState('')
   const destinations = doc.sections.flatMap((section, sectionIndex) => section.columns.map((column, columnIndex) => ({
     columnId: column.id,
@@ -46,6 +64,7 @@ export function BulkToolbar({ doc, count, L, onAction, onReadStyle, onExit }: Pr
         if (style) onAction({ kind: 'style', style })
       }}>{L('Paste advanced style to selection', 'چسباندن استایل پیشرفته به انتخاب')}</button>
     </div>
+    <SelectionBreakpoints doc={doc} selected={selected} L={L} onAction={onAction} />
     <BulkMotion doc={doc} L={L} onAction={onAction} />
     <fieldset disabled={!count} className="bld-bulk-align">
       <legend>{L('Align selected blocks', 'تراز بلوک‌های انتخاب‌شده')}</legend>

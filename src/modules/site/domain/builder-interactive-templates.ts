@@ -60,6 +60,21 @@ export const INTERACTIVE_SECTIONS: BundledTemplate[] = [
     doc: loopCard('loop-brief', [title(), caption('excerpt'), w('divider', {}), caption('date'), caption('price')]),
   },
   {
+    id: 'loop-sound', fa: 'کارت آهنگ و آلبوم', en: 'Track and album card',
+    descFa: 'جلد، هنرمند، عنوان، زمان پخش و سال انتشار', descEn: 'Cover, artist, title, duration and release year',
+    doc: loopCard('loop-sound', [field('cover'), caption('artist'), title(), caption('duration'), caption('year')]),
+  },
+  {
+    id: 'loop-screen', fa: 'کارت فیلم و سریال', en: 'Movie and series card',
+    descFa: 'پوستر، نوع اثر، عنوان، ژانر و سال', descEn: 'Poster, format, title, genre and year',
+    doc: loopCard('loop-screen', [field('cover'), caption('kind'), title(), caption('genre'), caption('year')]),
+  },
+  {
+    id: 'loop-release', fa: 'کارت بازی و نرم‌افزار', en: 'Game and software card',
+    descFa: 'تصویر، سازنده، عنوان، پلتفرم و نسخه', descEn: 'Artwork, developer, title, platforms and version',
+    doc: loopCard('loop-release', [field('cover'), caption('developer'), title(), caption('platforms'), caption('version')]),
+  },
+  {
     id: 'editorial-index', fa: 'فهرست زندهٔ مجله', en: 'Live journal index',
     descFa: 'جست‌وجو و دسته‌بندی میان مطالب پرخواننده', descEn: 'Search and filter popular articles',
     doc: doc([sec([col([journal()])], { paddingY: 32 })]),

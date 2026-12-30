@@ -1,6 +1,13 @@
 import type { BuilderDoc } from './builder'
+import type { Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 
 export const BROWSE_PAGES = {
+  'browse-cinema-category': { section: 'cinema', href: '/cinema/browse', searchable: false },
+  'browse-music-category': { section: 'music', href: '/music/browse', searchable: false },
+  'browse-music-languages': { section: 'music', href: '/music/language', searchable: false },
+  'browse-music-language': { section: 'music', href: '/music/language', searchable: false },
+  'browse-games-category': { section: 'games', href: '/games/browse', searchable: false },
+  'browse-software-category': { section: 'software', href: '/software/browse', searchable: false },
   'browse-cinema': { section: 'cinema', href: '/cinema/browse', searchable: true },
   'browse-movie': { section: 'cinema', href: '/cinema/browse?kind=MOVIE', searchable: true },
   'browse-series': { section: 'cinema', href: '/cinema/browse?kind=SERIES', searchable: true },
@@ -9,10 +16,12 @@ export const BROWSE_PAGES = {
   'browse-software': { section: 'software', href: '/software/browse', searchable: true },
   'browse-music-albums': { section: 'music', href: '/music/albums', searchable: true },
   'browse-music-playlists': { section: 'music', href: '/music/playlists', searchable: true },
+  'browse-music-playlist': { section: 'music', href: '/music/playlists', searchable: false },
   'browse-software-releases': { section: 'software', href: '/software/releases', searchable: true },
   'browse-games-calendar': { section: 'games', href: '/games/calendar', searchable: false },
   'browse-games-top': { section: 'games', href: '/games/top', searchable: false },
   'browse-games-franchises': { section: 'games', href: '/games/franchises', searchable: false },
+  'browse-games-franchise': { section: 'games', href: '/games/franchises', searchable: false },
   'browse-episodes-calendar': { section: 'cinema', href: '/cinema/calendar', searchable: false },
   'browse-films-calendar': { section: 'cinema', href: '/cinema/calendar?kind=films', searchable: false },
   'browse-forum-users': { section: 'forum', href: '/forum/users', searchable: true },
@@ -41,9 +50,34 @@ export function isForumBrowse(value: unknown): value is Extract<BrowseSurface, `
   return isBrowseSurface(value) && BROWSE_PAGES[value].section === 'forum'
 }
 
+export const MEDIA_TERM_TAXONOMIES = {
+  'browse-cinema-category': 'cinema', 'browse-music-category': 'music',
+  'browse-games-category': 'games', 'browse-software-category': 'software',
+  'browse-music-language': 'music-language',
+} as const satisfies Partial<Record<BrowseSurface, Taxonomy>>
+export type MediaTermScope = keyof typeof MEDIA_TERM_TAXONOMIES
+
+export function isMediaTerm(value: unknown): value is MediaTermScope {
+  return typeof value === 'string' && Object.hasOwn(MEDIA_TERM_TAXONOMIES, value)
+}
+
 export type ForumScope = 'browse-forum-category' | 'browse-forum-tag'
 export function isForumScope(value: unknown): value is ForumScope {
   return value === 'browse-forum-category' || value === 'browse-forum-tag'
+}
+
+export const COLLECTION_PATHS = {
+  'browse-games-franchise': '/games/franchise/',
+  'browse-music-playlist': '/music/playlist/',
+} as const satisfies Partial<Record<BrowseSurface, string>>
+export type CollectionScope = keyof typeof COLLECTION_PATHS
+export function isCollectionScope(value: unknown): value is CollectionScope {
+  return typeof value === 'string' && Object.hasOwn(COLLECTION_PATHS, value)
+}
+
+export type ScopedBrowse = ForumScope | MediaTermScope | CollectionScope
+export function isScopedBrowse(value: unknown): value is ScopedBrowse {
+  return isForumScope(value) || isMediaTerm(value) || isCollectionScope(value)
 }
 
 export function cinemaBrowseSurface(kind?: string) {
@@ -104,11 +138,19 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
   'browse-music-albums': 'آلبوم‌های موسیقی',
+  'browse-cinema-category': 'دسته‌های فیلم و سریال',
+  'browse-music-category': 'دسته‌های موسیقی',
+  'browse-music-languages': 'فهرست زبان‌ها و گویش‌های موسیقی',
+  'browse-music-language': 'آهنگ‌های هر زبان یا گویش',
+  'browse-games-category': 'دسته‌های بازی',
+  'browse-software-category': 'دسته‌های نرم‌افزار',
   'browse-music-playlists': 'پلی‌لیست‌های عمومی',
+  'browse-music-playlist': 'صفحهٔ هر پلی‌لیست عمومی',
   'browse-software-releases': 'نسخه‌های نرم‌افزار',
   'browse-games-calendar': 'تقویم انتشار بازی‌ها',
   'browse-games-top': 'برترین بازی‌ها',
   'browse-games-franchises': 'مجموعه‌های بازی',
+  'browse-games-franchise': 'صفحهٔ هر مجموعهٔ بازی',
   'browse-episodes-calendar': 'تقویم پخش قسمت‌ها',
   'browse-films-calendar': 'تقویم اکران فیلم‌ها',
   'browse-forum-users': 'اعضای انجمن',

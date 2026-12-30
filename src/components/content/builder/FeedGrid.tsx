@@ -7,7 +7,7 @@ import { formatAmount } from '@/shared/money/format'
 import type { LandingPost, LandingProduct } from '@/modules/site/domain/homepage'
 import type { BuilderWidget } from '@/modules/site/domain/builder'
 import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
-import { GRID_HEADER, appendsCards, gridWindow, gridRequest, alternateCard } from '@/modules/site/domain/builder-grid'
+import { GRID_HEADER, appendsCards, gridWindow, gridRequest, alternateCard, loopCardClass } from '@/modules/site/domain/builder-grid'
 import { deckOptions } from '@/modules/site/domain/builder-deck'
 import FeedCarousel from './FeedCarousel'
 import FeedMasonry from './FeedMasonry'
@@ -16,7 +16,7 @@ import type { BuilderLocale } from './BuilderRenderer'
 import GridControls, { FeedCover } from './LiveGrid'
 import GridNavigator from './GridNavigator'
 
-function LiveGrid(props: React.ComponentProps<typeof GridControls>) {
+export function LiveGrid(props: React.ComponentProps<typeof GridControls>) {
   if (props.deck || props.masonry) return <GridControls {...props} />
   if ((!props.filter || props.filter === 'none') && (!props.pageSize || props.pageSize >= props.entries.length)) {
     return <div className={'br-' + props.kind}>{props.children}</div>
@@ -91,9 +91,8 @@ export default async function FeedGrid({ widget, kind, locale, path, context, pr
   const cards = items.map(({ id, values }, index) => {
     const featured = alternate && alternateCard(segment.offset + index, props.alternateEvery)
     const template = featured ? alternate : renderCard
-    const width = !deck && !masonry && featured && (props.alternateWidth === 'full' || (props.alternateWidth === 'wide' && Number(props.columnsD) >= 2))
-      ? ' br-loop-' + props.alternateWidth : ''
-    return <Link key={id} href={values.url} className={template ? 'br-loop-card' + width : journal ? 'br-post' : 'br-product'}>
+    const className = template ? loopCardClass(props, !!featured) : journal ? 'br-post' : 'br-product'
+    return <Link key={id} href={values.url} className={className}>
       {template ? template(values) : defaultCard(values, journal)}
     </Link>
   })

@@ -4,6 +4,7 @@ import { useId, useState } from 'react'
 import { detachStyle, patchLinkedStyle, STARTER_STYLES } from '@/modules/site/domain/builder-linked-styles'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
+import StyleBreakpoints from './StyleBreakpoints'
 import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
@@ -138,6 +139,8 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
     <div className="bld-adv-device" role="group" aria-label={L('Values for', 'مقدارها برای')}>
       {([['desktop', L('Desktop', 'دسکتاپ')], ['tablet', L('Tablet', 'تبلت')], ['phone', L('Phone', 'موبایل')]] as const).map(([id, label]) => <button key={id} type="button" className={device === id ? 'is-on' : ''} aria-pressed={device === id} onClick={() => setDevice(id)}>{label}</button>)}
     </div>
+    <StyleBreakpoints value={adv.styleBreakpoints} L={L}
+      change={styleBreakpoints => patch({ styleBreakpoints }, true)} />
     <div className="bld-adv-clip">
       <button type="button" className="btn btn-ghost btn-sm" onClick={copyStyle} disabled={!set}>{L('Copy style', 'کپی استایل')}</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={pasteStyle}>{L('Paste style', 'چسباندن استایل')}</button>

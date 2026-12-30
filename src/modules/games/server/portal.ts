@@ -5,6 +5,7 @@ import { ratingsFor } from '@/modules/reviews/server/reviews'
 import { getGamesHome, publicLinks, toGame, type GameCard } from '@/modules/media/server/queries'
 import { calendarMonth, cleanReleases, memberScore, normalizeGamesSettings, type GamesSettings, type UpdateKind } from '@/modules/games/domain/games'
 import { libraryCounts, libraryEntry, mostWanted } from '@/modules/games/server/library'
+import { containsLiteral } from '@/shared/text/search'
 
 // Public read models of the GameUp-style games portal.
 
@@ -143,6 +144,23 @@ export function nextPublicFranchiseForMarkup(afterId: number) {
   })
 }
 
+/** Studio samples use the same public game visibility as franchise pages. */
+export function publicFranchiseSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
+  return db.gameFranchise.findMany({
+    where: {
+      games: { some: live() },
+      id: { ...(ids && { in: ids }), ...(exclude && { notIn: exclude }) },
+      ...(query && { OR: [{ title: search }, { titleEn: search }, { slug: search }] }),
+    },
+    orderBy: [{ title: 'asc' }, { id: 'asc' }],
+    take: limit,
+    select: { id: true, title: true, slug: true },
+  })
+}
+
 export async function franchiseList() {
   const rows = await db.gameFranchise.findMany({ include: { games: { where: live(), orderBy: { releaseDate: 'desc' }, take: 1, select: { cover: true, backdrop: true } }, _count: { select: { games: { where: live() } } } }, orderBy: { title: 'asc' } }).catch(() => [])
   return rows.filter((row) => row._count.games > 0).map((row) => ({ slug: row.slug, title: row.title, titleEn: row.titleEn, image: row.image || row.games[0]?.backdrop || row.games[0]?.cover || '', count: row._count.games }))
@@ -154,7 +172,7 @@ export async function franchisePage(slug: string) {
   const games = row.games.map(toGame)
   const scored = games.filter((game) => game.score !== null)
   return {
-    franchise: { slug: row.slug, title: row.title, titleEn: row.titleEn, description: row.description, image: row.image || games[games.length - 1]?.backdrop || '' },
+    franchise: { id: row.id, slug: row.slug, title: row.title, titleEn: row.titleEn, description: row.description, image: row.image || games[games.length - 1]?.backdrop || '' },
     games,
     average: scored.length ? Math.round(scored.reduce((sum, game) => sum + (game.score || 0), 0) / scored.length) : null,
     span: [games.find((game) => game.releaseDate)?.releaseDate, [...games].reverse().find((game) => game.releaseDate)?.releaseDate],

@@ -88,6 +88,31 @@ test('stagger plans fit delay and scroll bounds, with symmetric starts for even 
   }
 })
 
+test('batch breakpoints change only selected style limits and reset without breaking links or effects', () => {
+  const { doc, heading, note, space, slot } = fixture()
+  const timing = { disabled: ['mobile'], breakpoints: { mobile: 550, tablet: 920 } }
+  heading.adv = { linkedStyle: 'brand', fontSizeT: 24, loop: 'pulse', timing, hiddenT: true }
+  note.adv = { styleBreakpoints: { mobile: 560, tablet: 880 } }
+  const selected = new Set([heading.id, space.id])
+  const limits = { mobile: 510, tablet: 905 }
+  const apply = (source, limits) => applyBulkAction(source, selected, { kind: 'style-breakpoints', limits })
+  const next = apply(doc, limits)
+  const [a, b, c, d] = next.doc.sections[0].columns[0].widgets
+  assert.deepEqual(a.adv, { ...heading.adv, styleBreakpoints: limits })
+  assert.deepEqual(b.adv, { styleBreakpoints: limits })
+  assert.equal(c, note)
+  assert.equal(d, slot)
+  assert.equal(next.selection, selected)
+  assert.equal(apply(next.doc, limits).doc, next.doc)
+  assert.deepEqual(apply(next.doc, { mobile: 820, tablet: 720 }), { error: 'limits' })
+  assert.deepEqual(applyBulkAction(doc, new Set([slot.id, space.id]), { kind: 'style-breakpoints', limits }), { error: 'stale' })
+  for (const reset of [undefined, { mobile: 767, tablet: 1024 }]) {
+    const [first, second] = apply(next.doc, reset).doc.sections[0].columns[0].widgets
+    assert.deepEqual(first.adv, heading.adv)
+    assert.equal(second.adv, undefined)
+  }
+})
+
 test('align and paste act on the batch while preserving visibility and protected widgets', () => {
   const { doc, heading, space, slot } = fixture()
   heading.adv = { customCss: 'selector { color: red }', fontSize: 24, hiddenT: true }

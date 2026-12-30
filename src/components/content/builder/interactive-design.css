@@ -120,17 +120,26 @@
 .br-grid-more > .btn { max-inline-size: 100%; white-space: normal; }
 .br-grid-more > .btn[aria-disabled="true"] { cursor: progress; }
 .bri-page[aria-busy=true]{cursor:progress}
+.br-media-loop{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.br-media-loop>.md-shelf-head{flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}
+.br-media-loop>.md-shelf-head>a{margin-inline-start:auto}
+.br-media-loop[data-card-ratio=square]{--br-card-ratio:1}
+.br-media-loop[data-card-ratio=poster]{--br-card-ratio:2/3}
+.br-media-loop[data-card-ratio=wide]{--br-card-ratio:16/9}
+.br-media-loop[data-card-fit=contain]{--br-card-fit:contain}
+.br-media-loop .br-loop-card .br-w-dynamic-value img{aspect-ratio:var(--br-card-ratio,16/10);object-fit:var(--br-card-fit,cover)}
+.br-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1.1rem}
 .bri-page :is(.br-products,.br-posts){grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
-.br-widget.br-grid-custom :is(.br-posts,.br-products){
+.br-widget.br-grid-custom :is(.br-posts,.br-products,.br-media-grid){
   grid-template-columns:var(--br-grid-d,repeat(auto-fit,minmax(min(100%,14rem),1fr)));
   gap:var(--br-grid-gap,1.1rem)
 }
 .br-grid-custom :is(.br-post,.br-product){min-inline-size:0;overflow-wrap:anywhere}
 @media (max-width:1024px){
-  .br-widget.br-grid-custom :is(.br-posts,.br-products){grid-template-columns:var(--br-grid-t,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
+  .br-widget.br-grid-custom :is(.br-posts,.br-products,.br-media-grid){grid-template-columns:var(--br-grid-t,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
 }
 @media (max-width:767px){
-  .br-widget.br-grid-custom :is(.br-posts,.br-products){grid-template-columns:var(--br-grid-m,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
+  .br-widget.br-grid-custom :is(.br-posts,.br-products,.br-media-grid){grid-template-columns:var(--br-grid-m,repeat(auto-fit,minmax(min(100%,14rem),1fr)))}
 }
 .br-loop-full{grid-column:1 / -1}
 .br-masonry { align-items: start; }

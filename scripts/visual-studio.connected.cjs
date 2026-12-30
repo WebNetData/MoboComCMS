@@ -606,15 +606,20 @@ async function main(){
   nested.widgets[0].props.textSource='director'
   nested.widgets[0].display={entry:{field:'director',test:'present'}}
   nested.widgets[0].span={desktop:2,tablet:1,mobile:1,rows:1}
-  nested.adv={bg:'#112233',bg2:'kit:c2',bgAngle:26,gradient:{kind:'conic',x:75,y:35,stops:[{at:40,color:'kit:c3'},{at:80,color:'#33445588'}]}}
-  nested.widgets[0].adv={motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
+  nested.adv={styleBreakpoints:{mobile:480,tablet:880},gapT:0,gapM:11,bg:'#112233',bg2:'kit:c2',bgAngle:26,gradient:{kind:'conic',x:75,y:35,stops:[{at:40,color:'kit:c3'},{at:80,color:'#33445588'}]}}
+  const { transformMotionPath } = load('src/modules/site/domain/builder-motion-path')
+  const { path: motionPath } = transformMotionPath({ trigger:'view', points:[[-120,0],[-100,-80],[-80,-80]],
+    segments:[[[-60,0],[-40,80],[-20,80]]],duration:1200,delay:300,range:[10,90] }, 'reverse')
+  nested.widgets[0].adv={styleBreakpoints:{mobile:500,tablet:800},widthT:84,fontSizeM:17,motionPath,motion:'up',parallax:15,loop:'float',timing:{timeline:'linked',sourceSection:'other-section',trigger:'load',duration:850,axis:'x',depth:[5,85],iterations:3,breakpoints:{mobile:560,tablet:900},disabled:['mobile']}}
   const map = domain.createWidget('hotspots')
   map.props = {src:'/images/network-earth.webp',alt:'Earth',items:JSON.stringify([{x:'25.5',y:'۷۵',title:'جهان',textEn:'Atlas',href:'/journal',titleSource:'productSpec',titleSpecKey:'screen_size',marker:'icon',icon:'star',detail:'right'}])}
   // Keep the later AI fixture restricted to proposal-safe widgets.
   const withMap=structuredClone(d1)
   const gallery = domain.createWidget('filter-gallery')
+  gallery.style.mask={shape:'brush',fit:'contain',size:80,x:20,y:50,repeat:'no-repeat',phone:'off'}
+  gallery.style.maskPattern='mirror-x'
   gallery.props = {columns:'4',compact:'3',narrow:'2',galleryGap:'0',swipe:'off',thumbnails:'on',
-    shape:'square',items:JSON.stringify([{src:'/images/network-earth.webp',alt:'Earth'}])}
+    shape:'square',items:JSON.stringify([{src:'/images/network-earth.webp',alt:'Earth',maskUse:'off',photoFocus:'right top'}])}
   withMap.sections[0].columns[0].widgets.push(map,gallery)
   const initial=await call(api.GET,'GET',path+'?pageId='+pageId)
   let saved=await call(api.PUT,'PUT',path,{pageId,doc:withMap,expectedRevision:initial.body.revision});assert.equal(saved.status,200)
@@ -630,6 +635,9 @@ async function main(){
   assert.deepEqual(stored.widgets[0].adv,nested.widgets[0].adv)
   assert.deepEqual(stored.widgets[1].props,map.props)
   assert.deepEqual(stored.widgets[2].props,gallery.props)
+  assert.deepEqual(stored.widgets[2].style.mask,gallery.style.mask)
+  assert.equal(stored.widgets[2].style.maskPattern,'mirror-x')
+  assert.deepEqual(JSON.parse(stored.widgets[2].props.items), JSON.parse(gallery.props.items))
   assert.equal(stored.containers[1].parentId,'outer')
   viewer=editor
   const injected=structuredClone(d1)
@@ -835,6 +843,26 @@ async function main(){
     assert.equal(safe.status,200)
     await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
     assert.equal((await paste(pageId,safe.body.reference)).status,422,'recheck linked template after a protected slot was added')
+    const mediaDoc=structuredClone(d2)
+    const media=domain.createWidget('media')
+    Object.assign(media.props,{source:'cinema-movies',presentation:'grid',cardId:'loop-feature',alternateCardId:stamp,alternateEvery:'2'})
+    mediaDoc.sections[0].columns[0].widgets.push(media)
+    const mediaVersion=await builder.saveBuilderDraft(pageId,mediaDoc,owner.id,source.revision)
+    assert.equal((await copy(pageId,mediaVersion,all)).status,422,'a protected slot cannot be an alternate card')
+    const card=structuredClone(d2)
+    const field=name=>({...domain.createWidget('dynamic-value'),props:{field:name}})
+    card.sections[0].columns[0].widgets=[field('title'),field('genre')]
+    await db.setting.update({where:{key:templateKey},data:{value:withLink(card)}})
+    const mediaCopy=await copy(pageId,mediaVersion,all)
+    assert.equal(mediaCopy.status,200)
+    assert.equal((await paste(pageId,mediaCopy.body.reference)).status,200)
+    await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
+    assert.equal((await paste(pageId,mediaCopy.body.reference)).status,422,'paste revalidates the current card')
+    media.props.presentation='native'
+    const nativeVersion=await builder.saveBuilderDraft(pageId,mediaDoc,owner.id,source.revision)
+    const nativeCopy=await copy(pageId,nativeVersion,all)
+    assert.equal(nativeCopy.status,200,'dormant card IDs cannot block native media')
+    assert.equal((await paste(pageId,nativeCopy.body.reference)).status,200)
     await db.setting.update({where:{key:templateKey},data:{value}})
     const tabDoc=structuredClone(d2)
     const tabs=domain.createWidget('tabs')
@@ -930,6 +958,10 @@ async function main(){
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})
+    const {getBuilderMedia}=load('src/modules/media/server/queries/page-builder-feed.ts')
+    const {mediaLoopValues}=load('src/components/content/builder/media-loop-values.ts')
+    const cardRow=async()=>mediaLoopValues(await getBuilderMedia('cinema-movies',16),true).find(row=>row.id===sample.id)
+    assert.equal((await cardRow()).values.title,sample.title)
     assert.equal(await surface.exactSurfaceExample('series',sample.id),null)
     assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[{id:sample.id,slug:stamp,title:sample.title}])
     assert.deepEqual(await surface.surfaceExamples('movie',[sample.id],[sample.id]),[])
@@ -938,8 +970,10 @@ async function main(){
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'["private-group"]'}})
     assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[])
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'private audience cannot become a public sample')
+    assert.equal(await cardRow(),undefined,'a private movie cannot enter a loop card')
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'',status:'DRAFT'}})
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'unpublished media cannot become a public sample')
+    assert.equal(await cardRow(),undefined,'a draft cannot enter a loop card')
   } finally { await db.cinemaTitle.delete({where:{id:sample.id}}) }
   const landing=await themes.createThemeTemplate({type:'page',name:stamp,doc:d1})
   templateIds.push(landing.id)

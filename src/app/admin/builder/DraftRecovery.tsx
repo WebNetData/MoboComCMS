@@ -63,8 +63,13 @@ function isChoice(left: DraftChoice, right: DraftChoice) {
     left.scope === right.scope && left.columnId === right.columnId && left.containerId === right.containerId && left.key === right.key
 }
 
-function fieldLabel({ widgetType, position, key }: Field, L: L) {
+function fieldLabel({ widgetType, position, key, photo }: Field, L: L) {
   const widget = WIDGET_LABELS[widgetType]
+  if (photo) {
+    const number = photo.position.toLocaleString(L('en-US', 'fa-IR'))
+    const item = L(`Photo ${number}`, `عکس ${number}`)
+    return [L(widget.en, widget.fa) + ' ' + position.toLocaleString(L('en-US', 'fa-IR')), item, photo.name].filter(Boolean).join(' · ')
+  }
   const field = Object.hasOwn(fieldLabels, key) ? L(...fieldLabels[key]) : key
   const reference = L(widget.en, widget.fa)
   return `${reference} ${position.toLocaleString(L('en-US', 'fa-IR'))} · ${field}`
@@ -137,13 +142,19 @@ function SectionChoices({ change, choices, choose, disabled, L }: {
             <span>{target}{name && <> · <bdi>{name}</bdi></>} · {label}</span>
           </label>
         })}
+        {fields.some(item => item.photo) && <p>{L(
+          'Restore a photo and its settings in place, or choose Items to replace the entire list. Only photos with a unique matching source appear here.',
+          'هر عکس با تنظیماتش در جای فعلی برمی‌گردد. برای جایگزینی کل فهرست «موارد» را انتخاب کنید. فقط عکس‌هایی که در هر دو نسخه یک نشانی یکسان و یکتا دارند جداگانه نمایش داده می‌شوند.',
+        )}</p>}
         {fields.map(item => {
           const choice = { sectionId: section.id, widgetId: item.widgetId, key: item.key }
           const label = fieldLabel(item, L)
+          const listChosen = item.photo && choices.some(picked => isChoice(picked, { ...choice, key: 'items' }))
           return <label key={`${item.widgetId}:${item.key}`} className="bld-draft-choice">
             <input type="checkbox" data-draft-merge="field" data-draft-section={section.id}
-              data-draft-widget={item.widgetId} data-draft-key={item.key}
-              checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen}
+              data-draft-widget={item.widgetId} data-draft-key={item.photo ? 'photo' : item.key}
+              data-draft-photo={item.photo?.position}
+              checked={choices.some(picked => isChoice(picked, choice))} disabled={disabled || sectionChosen || listChosen}
               aria-label={`${title} · ${label}`} onChange={event => choose(choice, event.currentTarget.checked)} />
             <span>{label}</span>
           </label>
@@ -167,6 +178,8 @@ function useDraftChoices(local: BuilderDoc, remote: BuilderDoc) {
   const choose = (choice: DraftChoice, checked: boolean) => {
     const whole = isChoice(choice, { sectionId: choice.sectionId })
     const remaining = choices.filter(picked => !isChoice(picked, choice) &&
+      !(checked && choice.key === 'items' && picked.sectionId === choice.sectionId &&
+        picked.widgetId === choice.widgetId && picked.key?.startsWith('photo:')) &&
       !(checked && whole && picked.sectionId === choice.sectionId))
     setPicked({ local, remote, layout, choices: checked ? [...remaining, choice] : remaining })
   }

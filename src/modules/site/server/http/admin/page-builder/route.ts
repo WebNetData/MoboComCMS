@@ -9,7 +9,7 @@ import {
 import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
-import { BROWSE_PAGES, isBrowseSurface, isForumScope } from '@/modules/site/domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isScopedBrowse } from '@/modules/site/domain/builder-surfaces'
 import { archiveOptions, detailOptions } from '@/modules/site/server/preview-samples'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
 import { RevisionError } from '@/modules/content/server/revisions'
@@ -22,16 +22,17 @@ function readPageId(value: unknown): string | null {
   return BUILDER_PAGE_ID.test(id) ? id : null
 }
 
-async function locate(pageId: string): Promise<{ title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; detailOptions?: DetailOption[] }> {
+async function locate(pageId: string): Promise<{ title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }> {
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
     if (!meta) return { title: pageId, titleEn: pageId, path: '' }
     const p = meta.placement
     const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) ? BROWSE_PAGES[meta.surface] : null
-    const path = isForumScope(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
+    const path = isScopedBrowse(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
-      ...((!browse || isForumScope(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
+      ...(isScopedBrowse(meta.surface) && { sampleLookup: true }),
+      ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
   }
@@ -59,6 +60,13 @@ export async function GET(req: NextRequest) {
   if (!pageId) return err('Invalid page ID')
   const admin = await requirePerm(req, permFor(pageId))
   if (!admin) return err('forbidden', 403)
+  const search = req.nextUrl.searchParams.get('sampleQuery')
+  if (search !== null) {
+    if (templateTypeOf(pageId) !== 'surface' || search.length > 80) return err('Invalid sample query', 400)
+    const template = await getThemeTemplate(pageId)
+    if (!template || !isScopedBrowse(template.surface)) return err('Sample list not found', 404)
+    return ok({ options: await detailOptions(template, search.trim()) })
+  }
   const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, admin.id)])
   const visible = draft.present && (!draft.legacy || await requirePerm(req, SCRIPT_PERMISSION))
   return ok({ revision: snapshot.revision, pageId, templateType: templateTypeOf(pageId), meta: await locate(pageId), doc: snapshot.doc || emptyDoc(), draft: visible ? { doc: draft.doc, version: draft.version, baseRevision: draft.baseRevision ?? null } : null })

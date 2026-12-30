@@ -1,9 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { artworkClass, cropStyle, type ArtworkMask, type PhotoOptions } from '@/modules/site/domain/builder-artwork'
 import Link from '@/components/AppLink'
 
-export type Slide = { src: string; eyebrow: string; title: string; text: string; label: string; href: string; label2: string; href2: string }
+export type Slide = PhotoOptions & { src: string; eyebrow: string; title: string; text: string; label: string; href: string; label2: string; href2: string }
 
 /**
  * A full-width slider: one slide in view, moved by arrows, dots, a swipe or the arrow keys (which follow the page's
@@ -11,7 +12,8 @@ export type Slide = { src: string; eyebrow: string; title: string; text: string;
  * shows how long until the next slide, and can be paused. Those who ask for less motion get still slides that only
  * change when they say so. Slides out of view are inert, so the keyboard never lands in a hidden one.
  */
-export default function BuilderSlides({ slides, effect, autoplay, height, overlay, align, fa }: {
+export default function BuilderSlides({ slides, effect, autoplay, height, overlay, align, fa, artwork }: {
+  artwork?: ArtworkMask
   slides: Slide[]; effect: string; autoplay: number; height: string; overlay: string; align: string; fa: boolean
 }) {
   const count = slides.length
@@ -58,10 +60,13 @@ export default function BuilderSlides({ slides, effect, autoplay, height, overla
     go(index + (forward ? 1 : -1))
   }
 
+  const style: CSSProperties & Record<`--${string}`, string | number> = {
+    ...artwork?.vars, '--br-i': index, '--br-autoplay': `${autoplay}s`,
+  }
   return <section
     ref={root}
     className={`br-slides is-${effect} h-${height} ov-${overlay} al-${align}${playing ? ' is-playing' : ''}`}
-    style={{ ['--br-i' as string]: index, ['--br-autoplay' as string]: `${autoplay}s` }}
+    style={style}
     aria-roledescription={L('اسلایدر', 'carousel')}
     aria-label={slides[0]?.title || L('اسلایدر', 'Slider')}
     tabIndex={0}
@@ -75,7 +80,7 @@ export default function BuilderSlides({ slides, effect, autoplay, height, overla
       {slides.map((slide, at) => {
         const on = at === index
         return <div key={at} className={`br-sld${on ? ' is-on' : ''}`} role="group" aria-roledescription={L('اسلاید', 'slide')} aria-label={L(`${(at + 1).toLocaleString('fa-IR')} از ${count.toLocaleString('fa-IR')}`, `${at + 1} of ${count}`)} aria-hidden={!on} inert={!on}>
-          {slide.src && <img className="br-sld-bg" src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" />}
+          {slide.src && <img className={['br-sld-bg', artworkClass(artwork, at, slide.maskUse)].filter(Boolean).join(' ')} style={cropStyle(slide)} src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" />}
           <div className="br-sld-copy">
             {slide.eyebrow && <span className="br-sld-eyebrow">{slide.eyebrow}</span>}
             {slide.title && (at === 0 ? <h2>{slide.title}</h2> : <h3 className="br-sld-title">{slide.title}</h3>)}

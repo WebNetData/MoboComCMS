@@ -1,3 +1,4 @@
+import { photoOptions, type ArtworkMask } from '@/modules/site/domain/builder-artwork'
 import type { ReactNode } from 'react'
 import { BOX_ICONS, type JsonItem } from '@/modules/site/domain/builder'
 import type { BuilderValues } from '@/modules/site/domain/builder-surfaces'
@@ -7,7 +8,8 @@ import { PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDes
 import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
 import { markerFor, percentage } from '@/modules/site/domain/builder-hotspots'
 
-export function renderInteractiveBlock({ type, props, fa, preview, images, values, safeHref, safeSrc, embedded }: {
+export function renderInteractiveBlock({ type, props, fa, preview, images, values, safeHref, safeSrc, embedded, artwork }: {
+  artwork?: ArtworkMask
   type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'
   props: JsonItem
   fa: boolean
@@ -35,8 +37,8 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, value
         previewCover={preview && props.srcSource === 'cover' && src === values?.cover?.trim()} /> : null
     }
     case 'filter-gallery': {
-      const photos = images.map(row => ({ src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)
-      return photos.length ? <PhotoCollection photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa}
+      const photos = images.map(row => ({ ...photoOptions(row), src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)
+      return photos.length ? <PhotoCollection artwork={artwork} photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa}
         compact={Number(props.compact) || 2} narrow={Number(props.narrow) || 1}
         gap={props.galleryGap && props.galleryGap !== 'auto' ? Number(props.galleryGap) : undefined}
         thumbnails={props.thumbnails === 'on'} swipe={props.swipe !== 'off'} /> : null

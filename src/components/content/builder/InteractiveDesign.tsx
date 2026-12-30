@@ -1,12 +1,14 @@
 'use client'
 
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { artworkClass, cropStyle, type ArtworkMask, type PhotoOptions } from '@/modules/site/domain/builder-artwork'
 import SiteImage from '@/components/media/SiteImage'
 import PhotoViewer, { type GalleryPhoto } from './PhotoViewer'
 import './interactive-design.css'
 
 type CollectionProps = {
-  photos: GalleryPhoto[]
+  artwork?: ArtworkMask
+  photos: (GalleryPhoto & PhotoOptions)[]
   columns: number
   shape: string
   fa: boolean
@@ -18,7 +20,7 @@ type CollectionProps = {
 }
 
 export function PhotoCollection({
-  photos, columns, shape, fa, compact, narrow, gap, thumbnails = false, swipe = true,
+  photos, columns, shape, fa, compact, narrow, gap, thumbnails = false, swipe = true, artwork,
 }: CollectionProps) {
   const [group, setGroup] = useState('')
   const [index, setIndex] = useState<number | null>(null)
@@ -27,12 +29,13 @@ export function PhotoCollection({
   const groups = Array.from(new Set(photos.map(item => item.group).filter(Boolean)))
   const selected = groups.includes(group) ? group : ''
   const shown = selected ? photos.filter(photo => photo.group === selected) : photos
-  const style = {
+  const style: CSSProperties & Record<`--${string}`, string | number | undefined> = {
+    ...artwork?.vars,
     '--bri-cols': columns,
     '--bri-cols-compact': compact,
     '--bri-cols-narrow': narrow,
     '--bri-gap': gap === undefined ? undefined : gap + 'px',
-  } as CSSProperties
+  }
 
   function openPhoto(position: number, button: HTMLButtonElement) {
     trigger.current = button
@@ -55,7 +58,7 @@ export function PhotoCollection({
       {shown.map((photo, i) => <button key={photo.src + i} type="button" className="bri-photo" data-gallery-photo={i}
         aria-haspopup="dialog" aria-label={photo.title || photo.alt || (fa ? 'نمایش تصویر ' : 'View photo ') + (i + 1)}
         onClick={event => openPhoto(i, event.currentTarget)}>
-        <SiteImage source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
+        <SiteImage className={artworkClass(artwork, i, photo.maskUse)} style={cropStyle(photo)} source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
         {photo.title && <span>{photo.title}</span>}
       </button>)}
     </div>

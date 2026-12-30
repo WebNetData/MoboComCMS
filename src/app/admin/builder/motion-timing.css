@@ -90,8 +90,8 @@
 }
 .bld-motion-timing > button { justify-self: start; min-block-size: 36px; white-space: normal; }
 .bld-motion-timing [data-motion-source-missing] { color: var(--sds-color-text-warning-default, var(--text)); }
-.bld-motion-breakpoints { min-inline-size: 0; overflow-wrap: anywhere; }
-.bld-motion-breakpoints > summary {
+.bld-width-limits { min-inline-size: 0; overflow-wrap: anywhere; }
+.bld-width-limits > summary {
   min-block-size: 2rem;
   align-content: center;
   cursor: pointer;
@@ -99,25 +99,49 @@
   font-size: .8125rem;
   font-weight: 600;
 }
-.bld-motion-breakpoints > summary:focus-visible {
+.bld-width-limits > summary:focus-visible {
   outline: 2px solid var(--accent, var(--primary));
   outline-offset: 2px;
 }
-.bld-motion-breakpoints > summary > small {
+.bld-width-limits > summary > small {
   display: block;
   text-align: end;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
-.bld-motion-breakpoints .bld-grid-breakpoints {
+.bld-width-limits .bld-grid-breakpoints {
   margin-block-start: .4rem;
   padding: .5rem;
   border: 1px solid var(--line, var(--border));
 }
-.bld-motion-breakpoints .bld-grid-breakpoints legend { padding-inline: .2rem; }
+.bld-width-limits .bld-grid-breakpoints legend { padding-inline: .2rem; }
+.builder-workspace .bld-width-limits .btn.btn-ghost:is(:hover, :focus-visible, :active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 6%, var(--panel, var(--card)));
+}
+.bld-style-bands { margin-block: .5rem; font-size: .8rem; }
+.bld-style-bands > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: .3rem;
+  margin-block-start: .35rem;
+}
+.bld-style-bands button {
+  min-inline-size: 0;
+  min-block-size: 2rem;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding-inline: .25rem;
+  white-space: normal;
+}
+.bld-style-bands button[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--panel, var(--card)));
+}
 @media (pointer: coarse) {
-  .bld-motion-breakpoints > summary { min-block-size: 44px; }
+  .bld-style-bands button { min-block-size: 44px; }
+  .bld-width-limits > summary { min-block-size: 44px; }
   .bld-motion-timing :is(input[type="number"], select, button, .bld-motion-check) { min-block-size: 44px; }
 }
 

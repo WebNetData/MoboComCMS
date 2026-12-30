@@ -59,15 +59,15 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
-| Destinations | The manager supports 60 destinations. Nine landings, fourteen media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
-| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and individual list rows. |
-| Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. | More than three grid ranges and responsive thresholds shared across non-grid controls. |
-| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. | Masks on additional media surfaces, embedded video providers and verification on physical devices. |
-| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. | Linked scroll timelines and paths across engines, physical touch hardware. |
+| Destinations | The manager supports 68 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eight detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
+| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore a uniquely matched photo with its settings across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review and anchor checks. | Cross-installation asset mapping, three-way comparison and other individual list rows. |
+| Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. | More than three ranges and site-wide linked defaults across layers. |
+| Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Linked styles share a whole fill. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can override the pattern and choose a crop anchor. | Individual mask shapes per photo, embedded video providers and verification on physical devices. |
+| Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, segment zoom, six presets, quarter turns, reflections and reversal with proportional fitting, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. Linked paths matched the source at five scroll positions in Chromium and WebKit. Firefox retained the static fallback. Timed path, focus and reduced motion checked in all three. | Physical touch hardware and linked animation on browsers without native timeline support. |
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Media item selection and ordering, more relationship sources, and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
@@ -79,6 +79,54 @@ In **جست‌وجوی مقصد** type a name, group or route such as `/forum/se
 The picker counts and filters permitted destinations, including alternate
 Persian letter forms. Enter selects a single match. Escape restores the
 full list. Filtering alone leaves the current design and URL unchanged.
+
+Search for `/category/` to find the four media category layouts, or
+enter `/games/category/` to show just game categories. Set the default
+independently for Cinema, Music, Games or Software. Keep the **محتوای اصلی همین بخش**
+block where the native breadcrumb, heading, filters, list and pagination
+should appear. Removing that block leaves the listing below the design.
+The main browse page has a separate default.
+
+For one category, open another template for the same destination in
+**قالب‌ساز**. In **شرط نمایش**, replace the general rule with **یک دسته**.
+Search by name or slug and confirm the parent names in the result.
+The rule matches that category alone. Descendants can have their own
+rules. The rule tester and editor preview use the same section and term
+IDs. The preview keeps the full path, including non-Latin segments.
+The picker returns up to 40 samples, prioritizing explicitly included
+terms. A missing sample leaves the canvas editable. Publishing and
+clearing require the corresponding section permission.
+
+Search for `/music/language` to see two designs. **فهرست زبان‌ها و گویش‌های موسیقی**
+controls the directory. **آهنگ‌های هر زبان یا گویش** controls the song list
+for each language. Select **یک زبان یا گویش** in the template rules
+to override one list. A language and its dialects can have different
+designs. The same path under music categories has separate rules.
+
+### Design a public playlist or game franchise
+
+In the destination picker search for `/music/playlist/` or
+`/games/franchise/`. The singular path selects the layout of an individual
+collection. The plural path opens its directory. Place **محتوای اصلی همین بخش**
+where the playlist controls or game list should appear. Use **یک پلی‌لیست عمومی**
+or **یک مجموعهٔ بازی** in a second template for an exact override.
+
+Samples and display rules require a published public playlist or a franchise
+with at least one publicly listed game. If eligibility changes, the picker
+and preview stop showing that item and the rule needs an eligible selection
+before publication. Members-only and personal playlists retain their own
+pages. The catalog still controls playback and access.
+
+### Find a sample outside the first 40
+
+For long media category, language, collection, Forum category or Forum tag lists,
+use the search field beside **محتوای نمونه**. The editor asks for up
+to 40 matches by name or slug within the current template’s rules.
+Typing keeps the current preview. Choosing a result changes the frame
+and its link. Clear the query to keep that choice alongside the original
+list, or use **بازنشانی نمونه** to return to the automatic sample.
+Every preview checks the current section, visibility and template rules
+again. The sample does not change the stored design or its audience.
 
 Under **صفحه‌های انجمن** select the member directory, categories,
 leaderboard, badges, clubs, Forum search, activity, groups, public team
@@ -258,6 +306,37 @@ disabled toggle remain local choices. An explicit value that matches today's
 default also stays local. Previously saved complete value sets retain their
 appearance until the editor chooses which fields to reset.
 
+## Design a live media list
+
+Select **موزیک / فیلم / بازی / نرم‌افزار (زنده)**. Under **شیوهٔ نمایش فهرست**,
+**کارت‌های اصلی** preserves the original section presentation, including
+the track player. Choose **شبکه‌ای**, **آجری** or **اسلایدی** for linked
+cards. Returning to the original presentation keeps the settings for
+later. A custom card opens the entry. Playback stays on the native music
+list or the entry page.
+
+1. Pick a source and a limit. The widget uses the existing media feed
+   and only searches and pages the loaded items, at most 16. The owner
+   determines which entries the viewer may see.
+2. Under **قالب کارت** select the image or text card, a compatible saved
+   section, or one of the three media designs. **کارت آهنگ و آلبوم** uses
+   the artist, duration and year. **کارت فیلم و سریال** includes format,
+   genre and year. **کارت بازی و نرم‌افزار** includes developer, platforms
+   and version. Missing fields are omitted. Each card uses the canonical
+   entry link. Choose a visible title and a dynamic cover when building
+   your own card.
+3. Use **قالب کارت شاخص** for the first item or a repeating pattern.
+   The regular grid supports full-row and two-column highlights. Set at
+   least two desktop columns for the latter. Masonry packs cards in
+   source order. The carousel uses the same slide controls as other feeds.
+4. **نسبت تصویر کارت** defaults to square for music, portrait for cinema
+   and landscape for games and software. Switch to widescreen or a fixed
+   ratio for a single list. Choose **نمایش کامل تصویر** to avoid cropping.
+5. A missing primary template uses the built-in image card. A missing
+   alternate uses the primary card. Preview reports the missing template.
+   Local copy and paste check active references again. A portable design
+   file still excludes local feeds.
+
 ## One set of entries, three presentations
 
 1. Insert **Tabs, accordion & slides**. Choose a presentation and give the
@@ -393,6 +472,26 @@ A missing asset can hide the masked image. Keep the file available, and
 check its transparency and path when moving a design. Reuse is by local
 path. No files are copied. Remove the mask to recover the full image.
 
+## Design a series of images
+
+Select the hero, gallery, filterable gallery, carousel or slides in the
+editor and open **Mask**. Choose a shape. On a series, **Apply in display
+order** can target all images, just the first, odd or even positions.
+For built-in shapes, alternate horizontal or vertical reflections to
+reverse the cutout on every second image. The photos keep their original
+orientation. A custom mask supports positional selection only.
+
+In the item list, **Keep in frame** sets the crop anchor. Pick the part
+of the photo that matters when a frame is narrower or shorter. **Photo
+mask** can force the widget mask on or off for that item, even if its
+position changes. Choose **Follow order** to remove this override.
+Phone opt-out still applies to the whole widget.
+
+Filtering a gallery starts the count again at the first visible photo.
+The lightbox shows the full photo. Links, captions and navigation controls
+keep their shape. Turn the mask off for phones to show the complete image
+at the narrow breakpoint.
+
 ## Compose a background slideshow
 
 In **لایه‌های پس‌زمینه** choose **اسلایدشو**. Add up to 12 photos using
@@ -476,6 +575,34 @@ value. Escape cancels editing. Reverse swaps endpoints and mirrors every stop.
 Reset keeps the endpoints and gradient type. Clearing the second endpoint
 returns to a solid colour. A local override replaces the entire linked fill.
 Existing two-colour gradients retain their original angle and CSS.
+
+## Choose the widths for a layer
+
+Select a section, column or block. In **Advanced → Style breakpoints**
+choose the widest phone and tablet viewports. Use whole numbers from
+240 to 1200 px for phones and 320 to 1920 px for tablets. The tablet
+limit must be higher. Press Enter or choose **Apply breakpoints**.
+
+With limits of 500 and 900 px, 500 still shows the phone style. The
+tablet style starts above 500 and includes 900. Desktop starts above
+900. The preview buttons open 500, 501, 900 and 901 px. A single-pixel
+tablet range needs just one tablet button. The indicator reports the
+style active in this layer. Use the device tabs to edit each style.
+
+These limits travel with a copied advanced style. They apply to spacing,
+text size and alignment, maximum width, minimum height, order, gaps
+and sticky settings. They leave other layers, visibility, grid tracks
+and effect limits alone. Tablet hiding still follows the site range
+of 768–1024 px. Reset the limits to return to 767 and 1024 px without
+losing individual values.
+
+To match a set of blocks, use **Multi-select → Style breakpoints**.
+If the blocks have different limits, the fields show the first selected
+block in page order. Apply that pair or enter new widths for the whole
+selection. Each block keeps its own text size, spacing, visibility,
+links and effects. Changing selection discards pending input. Reset
+restores the default widths on all selected blocks. One Undo restores
+each block’s previous pair.
 
 ## Sticky edges by device
 
@@ -733,7 +860,8 @@ still need a mouse and a fine pointer that supports hover.
 ## Editable motion paths
 
 Open **Advanced → Motion path** on a section, column or block. Start from
-an arc, S curve or lift. Drag the start and two control points, use arrow
+an arc, S curve, lift, double wave, three bounces or a full circle.
+Drag the start and two control points, use arrow
 keys for 1 px steps or Shift plus arrows for 10 px, or type the physical
 X and Y offsets. Each axis is limited to ±120 px. The cubic curve always
 finishes at the normal layout position. Reset points keeps timing. Remove
@@ -745,6 +873,22 @@ and shows the others for context. Edit its start to move the join with
 the preceding segment. Remove a later segment to connect the previous
 curve to the next start or the final resting position. Choose a preset to
 replace all segments while keeping timing.
+
+Use **Zoom to segment** to spread nearby handles apart. The plot fits
+the selected segment, including its end and control points. It stays
+fixed during the drag and updates on release. The stored coordinates
+and animation are unchanged by zooming. Use the numeric inputs for
+points in the same position.
+
+Under **Entire path**, flip the route horizontally or vertically, or turn
+it 90 degrees left or right around its final position. This moves every
+waypoint and handle together. The block keeps its original orientation.
+**Reverse direction** swaps the start and end, then moves the reversed
+route so it still finishes in the layout. When this would exceed the
+120 px limit, the button shows the scale before you apply it. The editor
+scales both axes equally and rounds to whole pixels. Use Undo to get
+the exact previous size back. The duration, delay, scroll window,
+easing and device switches stay in place.
 
 Splitting preserves the geometric trace to pixel precision. The segments
 receive equal shares of path progress, so splitting one of several curves
@@ -883,11 +1027,16 @@ one installation. A second installation and asset migration remain open.
    surface, inner padding or corner radius. Select the saved top divider
    or bottom divider independently, including a removal. Keeping one
    edge or the local background does not require replacing the section.
-   Group membership and local
-   ordering stay intact. Collections and each of base
-   appearance, advanced appearance and visibility transfer as groups.
-   The comparison lists block field names without embedding code or raw
-   block content. A missing layout name falls back to the reference ID.
+   Group membership and local ordering stay intact. Base appearance,
+   advanced appearance and visibility transfer as groups.
+   In galleries, filterable galleries, carousels and slides, select a
+   photo by its current number and name to recover its saved caption,
+   crop anchor, mask override, links and other row settings in place.
+   This requires an unchanged source that appears once in each version.
+   Added, removed, renamed and duplicate sources have no separate choice.
+   Choose **Items** to replace a collection including its order. This clears
+   selections for individual photos in that block. Other collections still
+   transfer as groups. A missing layout name falls back to the reference ID.
 5. Apply to the private draft. Verify that Undo and Redo cover the whole
    selection. A subsequent change by another author still requires review
    before an explicit save. The saved preview reads the latest authorized

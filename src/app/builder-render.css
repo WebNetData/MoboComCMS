@@ -19,6 +19,10 @@
 }
 .br-section>.br-edge~.br-container,
 .br-section>.br-background~.br-container { position:relative }
+.br-masked.br-mask-reflected {
+  --br-mask-image:var(--br-mask-reflected);
+  --br-mask-phone-image:var(--br-mask-reflected-phone);
+}
 .br-masked {
   -webkit-mask-image:var(--br-mask-image);
   mask-image:var(--br-mask-image);

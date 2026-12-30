@@ -110,11 +110,11 @@ function LoopTiming({ loop, timing, change, L }: TimingFields & { loop: NonNulla
 function MotionBreakpoints({ timing, change, L }: TimingFields) {
   const current = { ...GRID_BREAKPOINT_DEFAULTS, ...timing.breakpoints }
   const format = (value: number) => value.toLocaleString(L('en-US', 'fa-IR'), { useGrouping: false })
-  return <details className="bld-motion-breakpoints" data-motion-breakpoints="">
+  return <details className="bld-motion-breakpoints bld-width-limits" data-motion-breakpoints="">
     <summary>{L('Effect breakpoints', 'نقطه‌های شکست جلوه‌ها')}
       {timing.breakpoints && <small dir="ltr">{format(current.mobile)} / {format(current.tablet)} px</small>}
     </summary>
-    <BreakpointEditor current={current} L={L} motion change={next => change({
+    <BreakpointEditor current={current} L={L} scope="motion" change={next => change({
       breakpoints: next && { mobile: next.mobile, tablet: next.tablet },
     }, true)} />
   </details>

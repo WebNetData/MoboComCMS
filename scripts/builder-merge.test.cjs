@@ -7,6 +7,33 @@ const section = text => sec([col([w('heading', { text, level: 'h2' })])])
 const block = design => design.sections[0].columns[0].widgets[0]
 const pick = (design, key) => ({ sectionId: design.sections[0].id, widgetId: block(design).id, key })
 
+test('recover a selected photo by unique source across reordering without replacing sibling edits', () => {
+  const a = { src: '/a.webp', alt: 'first', photoFocus: 'top' }
+  const b = { src: '/b.webp', alt: 'second' }
+  const restored = { ...a, alt: 'saved', maskUse: 'off' }
+  for (const type of ['gallery', 'filter-gallery', 'slides', 'carousel']) {
+    const local = doc([sec([col([w(type, { items: JSON.stringify([a, b]) })])])])
+    const remote = structuredClone(local)
+    const save = rows => { block(remote).props.items = JSON.stringify(rows) }
+    save([{ ...b, alt: 'remote' }, restored])
+    const fields = draftMergeOptions(local, remote)[0].fields.filter(field => field.photo)
+    assert.deepEqual(fields.map(f => f.photo.position), [1, 2])
+    const choice = pick(local, fields[0].key)
+    const merged = mergeBuilderDraft(local, remote, [choice])
+    assert.deepEqual(JSON.parse(block(merged).props.items), [restored, b])
+    assert.deepEqual(JSON.parse(block(local).props.items), [a, b])
+    assert.equal(mergeBuilderDraft(local, remote, [choice, pick(local, 'items')]), null)
+    assert.equal(mergeBuilderDraft(local, remote, [pick(local, 'photo:/missing')]), null)
+    save([restored, restored])
+    assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+    save([restored, b])
+    block(local).props.items = JSON.stringify([a, b, a])
+    assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+    block(local).props.items = '{'
+    assert.equal(mergeBuilderDraft(local, remote, [choice]), null)
+  }
+})
+
 test('recover background layers as one ordered group without changing base image, dividers or content', () => {
   const local = doc([section('mine')]), remote = structuredClone(local)
   const saved = remote.sections[0].style

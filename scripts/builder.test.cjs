@@ -367,6 +367,37 @@ test('builder media and VIP widgets validate their props', () => {
   assert.doesNotThrow(() => validateBuilderDoc(doc(createWidget('vip-cta'))))
 })
 
+test('artwork masks follow the visible sequence and preserve mobile opt-out across reflections', () => {
+  const { artworkClass, artworkMask, cropStyle, photoOptions } = load('src/modules/site/domain/builder-artwork.ts')
+  const { validateWidgetStyle } = load('src/modules/site/domain/builder.ts')
+  const mask = { shape: 'brush', fit: 'contain', size: 80, x: 0, y: 30, repeat: 'no-repeat', phone: 'off' }
+  const sequence = maskPattern => artworkMask(validateWidgetStyle({ mask, maskPattern }, 'submission'))
+  for (const [pattern, shown] of [[undefined, [0,1,2]], ['odd', [0,2]], ['even', [1]], ['first', [0]]]) {
+    assert.deepEqual([0,1,2].filter(i => artworkClass(sequence(pattern), i)), shown)
+  }
+  for (const [pattern, scale] of [['mirror-x', 'scale(-1 1)'], ['mirror-y', 'scale(1 -1)']]) {
+    const artwork = sequence(pattern)
+    assert.equal(artworkClass(artwork, 0), 'br-masked')
+    assert.equal(artworkClass(artwork, 1), 'br-masked br-mask-reflected')
+    assert.equal(artwork.vars['--br-mask-reflected-phone'], 'none')
+    assert.ok(decodeURIComponent(artwork.vars['--br-mask-reflected']).includes(scale))
+  }
+  const forced = photoOptions({ maskUse: 'on', photoFocus: 'left top' })
+  assert.deepEqual(cropStyle(forced), { objectPosition: 'left top' })
+  assert.deepEqual(photoOptions({ maskUse: 'auto', photoFocus: 'url(unsafe)' }), {})
+  assert.equal(artworkClass(sequence('odd'), 1, forced.maskUse), 'br-masked')
+  assert.equal(artworkClass(sequence('mirror-x'), 1, 'off'), undefined)
+  assert.equal(artworkClass(undefined, 0, 'on'), undefined)
+  assert.throws(() => sequence('url(invalid)'))
+  assert.equal(artworkClass(undefined, 0), undefined)
+  assert.throws(() => validateWidgetStyle({ maskPattern: 'first' }, 'submission'))
+  const custom = { ...mask, shape: 'custom', src: '/images/nova/ridge.webp' }
+  assert.throws(() => validateWidgetStyle({ mask: custom, maskPattern: 'mirror-x' }, 'submission'))
+  const stored = validateWidgetStyle({ mask: custom, maskPattern: 'mirror-x' })
+  assert.deepEqual(stored.mask, custom)
+  assert.equal(stored.maskPattern, undefined)
+})
+
 test('visual masks round-trip on media and layers, reject unsafe submissions and isolate damaged legacy masks', () => {
   const { parseBuilderDoc, emptyDoc, createSection, createWidget } = load('src/modules/site/domain/builder.ts')
   const { maskStyle, maskAsset, MASK_PATHS } = load('src/modules/site/domain/builder-mask.ts')

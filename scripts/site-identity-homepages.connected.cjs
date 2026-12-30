@@ -141,6 +141,96 @@ try{
  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')
  const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
  const themeApi=load('src/modules/site/server/http/theme/templates.ts')
+ const builderApi=load('src/modules/site/server/http/admin/page-builder/route.ts')
+ const lookupSample=async(pageId,sampleQuery,status=200)=>{
+  const params=new URLSearchParams({pageId,sampleQuery})
+  const response=await builderApi.GET(new NextRequest('https://owned.test/api/admin/page-builder?'+params))
+  assert.equal(response.status,status,await response.clone().text())
+  if(status===200)return (await response.json()).options
+ }
+ // Resolve category designs by owner and exact term ID. Preview needs the full nested URL.
+ const categoryIds=[]
+ try{
+  const terms=[]
+  for(const taxonomy of ['cinema','music','games','software','music-language']){
+   const parent=await db.taxonomyTerm.create({data:{taxonomy,name:stamp,slug:stamp}})
+   categoryIds.push(parent.id)
+   const child=await db.taxonomyTerm.create({data:{taxonomy,name:'زیردسته',slug:'هنر',parentId:parent.id}})
+   categoryIds.push(child.id)
+   terms.push({taxonomy,parent,child})
+  }
+  for(const {taxonomy,parent,child} of terms){
+   const language=taxonomy==='music-language'
+   const scope=language?'browse-music-language':'browse-'+taxonomy+'-category'
+   const permission=language?'music.manage':taxonomy+'.manage'
+   const base=language?'/music/language/':'/'+taxonomy+'/category/'
+   const id=await surfaceDraft(scope),custom=await surfaceDraft(scope)
+   const foreignTerm=terms.find(item=>language?item.taxonomy==='music':item.taxonomy==='music-language')
+   const key='entry:'+child.id,foreign='entry:'+foreignTerm.child.id
+   const slug=stamp+'/'+encodeURIComponent(child.slug)
+   const change=async(body,status=200)=>{
+    const res=await themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+     headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({id:custom,...body})}))
+    assert.equal(res.status,status,await res.clone().text())
+   }
+   const conditions=[{mode:'include',target:key}]
+   await change({conditions:[{mode:'include',target:foreign}]},400)
+   await change({conditions})
+   const meta=await templates.getThemeTemplate(custom)
+   assert.deepEqual(await detailOptions(meta),[{key,title:stamp+' / زیردسته',path:base+slug}])
+   assert.equal((await resolvePreviewTarget(custom,key)).sample,slug)
+   assert.equal((await resolvePreviewTarget(id,foreign)).sample,null)
+   const params=new URLSearchParams({browseScope:scope,q:'nomatch'+stamp,selected:String(child.id)})
+   const lookup=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+params))
+   assert.equal(lookup.status,200)
+   assert.deepEqual((await lookup.json()).options.map(row=>row.id),[child.id])
+   perms.delete(permission)
+   await select(scope,id,403)
+   await change({status:'published'},403)
+   perms.add(permission)
+   await select(scope,id)
+   await change({status:'published'})
+   assert.equal((await resolveSurfaceTemplate(scope,child.id)).meta.id,custom)
+   assert.equal((await resolveSurfaceTemplate(scope,parent.id)).meta.id,id)
+   assert.equal(await resolveSurfaceTemplate(language?'browse-music-languages':'browse-'+taxonomy,child.id),null)
+   if(language){
+    assert.equal(await resolveSurfaceTemplate('browse-music-category',child.id),null)
+    const directory=await surfaceDraft('browse-music-languages')
+    const filler=Array.from({length:41},(_,i)=>({taxonomy,name:stamp+'-'+i,slug:stamp+'-'+i,sortOrder:-100}))
+    const rows=await db.taxonomyTerm.createManyAndReturn({data:filler,select:{id:true}})
+    categoryIds.push(...rows.map(row=>row.id))
+    assert(!(await detailOptions(await templates.getThemeTemplate(id))).some(item=>item.key===key))
+    assert.deepEqual(await lookupSample(id,child.slug),[{key,title:stamp+' / زیردسته',path:base+slug}])
+    assert.equal((await resolvePreviewTarget(id,key)).sample,slug)
+    assert.deepEqual(await lookupSample(custom,stamp),[])
+    await lookupSample(directory,child.slug,404)
+    perms.delete('settings.manage')
+    await lookupSample(id,child.slug,403)
+    perms.add('settings.manage')
+    await lookupSample(id,'x'.repeat(81),400)
+    perms.delete('music.manage')
+    await select('browse-music-languages',directory,403)
+    perms.add('music.manage')
+    await select('browse-music-languages',directory)
+    assert.equal((await resolveSurfaceTemplate('browse-music-languages',0)).meta.id,directory)
+    assert.equal((await resolveSurfaceTemplate(scope,child.id)).meta.id,custom)
+    assert.equal((await resolveSurfaceTemplate(scope,parent.id)).meta.id,id)
+    await select('browse-music-languages',null)
+   }
+   await change({status:'draft'})
+   assert.equal((await resolveSurfaceTemplate(scope,child.id)).meta.id,id)
+   await change({conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]})
+   assert.equal((await resolvePreviewTarget(custom,key)).sample,null)
+   if(language)assert.deepEqual(await lookupSample(custom,child.slug),[])
+   await select(scope,null)
+   assert.equal(await resolveSurfaceTemplate(scope,child.id),null)
+  }
+ }finally{
+  await db.taxonomyTerm.deleteMany({where:{id:{in:categoryIds}}})
+ }
+ await require('./site-collections.cases.cjs')({
+  db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)
@@ -215,6 +305,7 @@ try{
    await change({status:'published'},400)
    perms.delete('forum.moderate')
    assert.equal((await resolvePreviewTarget(id,key)).sample,null)
+   assert.deepEqual(await lookupSample(id,byTag?tags[0].name:stamp),[])
    await db.forumCategory.update({where:{id:forumCategory.id},data:{access:'PUBLIC'}})
   }
  }finally{

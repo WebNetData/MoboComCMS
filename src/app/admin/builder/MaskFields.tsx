@@ -1,6 +1,7 @@
 'use client'
 
 import { MASK_PATHS, MASK_REPEAT, type MaskGeometry, type VisualMask } from '@/modules/site/domain/builder-mask'
+import { acceptsPattern, MASK_PATTERNS, type MaskPattern } from '@/modules/site/domain/builder-artwork'
 import { ImageSource } from './BackgroundMedia'
 import './mask-fields.css'
 
@@ -50,7 +51,13 @@ function Geometry({ value, change, L, device }: {
   </fieldset>
 }
 
-export default function MaskFields({ value, onChange, L }: {
+const patterns: Record<MaskPattern, [string, string]> = {
+  first: ['First only', 'فقط اولین تصویر'], odd: ['Odd positions', 'تصویرهای فرد'], even: ['Even positions', 'تصویرهای زوج'],
+  'mirror-x': ['Alternate horizontally', 'قرینهٔ افقی یک‌درمیان'], 'mirror-y': ['Alternate vertically', 'قرینهٔ عمودی یک‌درمیان'],
+}
+
+export default function MaskFields({ value, onChange, L, pattern, onPattern }: {
+  pattern?: MaskPattern; onPattern?: (value?: MaskPattern) => void
   value?: VisualMask; onChange: (next: VisualMask | undefined, history: boolean) => void; L: L
 }) {
   const current = value?.shape
@@ -83,6 +90,14 @@ export default function MaskFields({ value, onChange, L }: {
         {current !== 'custom' && toggle('flipX', L('Flip horizontally', 'قرینهٔ افقی'))}
         {current !== 'custom' && toggle('flipY', L('Flip vertically', 'قرینهٔ عمودی'))}
         {toggle('inverse', L('Show outside the shape', 'نمایش بیرون شکل'))}
+        {onPattern && <label className="bld-field"><span>{L('Apply in display order', 'اعمال به ترتیب نمایش')}</span>
+          <select className="select" data-mask-pattern="" value={pattern ?? ''}
+            onChange={event => onPattern(MASK_PATTERNS.find(item => item === event.target.value))}>
+            <option value="">{L('All images', 'همهٔ تصویرها')}</option>
+            {MASK_PATTERNS.filter(item => acceptsPattern(value, item)).map(item =>
+              <option key={item} value={item}>{L(...patterns[item])}</option>)}
+          </select>
+        </label>}
         <Geometry device="base" value={geometry(value)} L={L} change={(g, history) => onChange({ ...value, ...g }, history)} />
         <label className="bld-field"><span>{L('On phones', 'در موبایل')}</span>
           <select className="select" data-mask-phone="" value={value.phone === 'off' ? 'off' : value.phone ? 'custom' : 'inherit'}

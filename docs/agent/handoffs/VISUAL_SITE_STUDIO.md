@@ -1,5 +1,284 @@
 # Visual site studio — 2026-11-07
 
+## Reusable media cards — 2026-12-30
+
+In a live media widget, **شیوهٔ نمایش فهرست** offers the native layout
+(default), a responsive grid, masonry and a carousel. Choose a main
+and optional repeating alternate card. Three new templates bind music,
+cinema and release fields. An unavailable design falls back to a safe
+card and displays an editor notice. A linked card opens the entry.
+Choose the native music presentation for inline playback.
+
+- Covers match the source or use a fixed shape and crop or contain.
+  Local title filtering and paging operate on up to 16 authorized results.
+  No media feed now requires a library query just to render the default
+  feature card. Disabled modules skip their feed query. Active card
+  references are revalidated on clipboard copy and paste. Dormant card
+  IDs do not prevent copying a native list.
+- The connected visual-studio PostgreSQL suite passed for allowed and
+  protected transfers, native fallback after a template change and
+  exclusion of private and draft movies. 48 focused interactive, transfer
+  and feed preset cases passed. Container type check and architecture
+  passed. React Doctor reviewed seven files, no skipped checks, zero
+  errors and nine warnings (complexity, labels, effects and list keys).
+- Chromium on mobocom-app:3000 used temporary editorial entries for
+  tracks, albums, movies, series, games and software. Native track links
+  matched custom links. Hidden content stayed out. Missing template
+  fallback, local paging, search, masonry sizing and carousel navigation
+  passed. Eight custom lists had no horizontal overflow at 1440, 830
+  and 390 px. The configured grid showed three, two and one columns.
+  Image ratios and fit were measured. Scoped axe passed on grids.
+  The editor saved a native-to-custom switch, poster shape and contain.
+  After an editor iframe timeout, a focused rerun opened the saved
+  preview and verified the ratio, artist and destination. Keeping the
+  caret visible during Playwright capture eliminated a transient hydration
+  warning from the screenshot itself. Temporary fixtures were removed.
+  No public design was changed. Return to native presentation to revert.
+
+## Game franchises and public playlist designs — 2026-12-30
+
+There are now 68 destinations including 22 media listings. In the
+destination picker use `/games/franchise/` or `/music/playlist/` for the
+individual collection layout. Directory defaults stay independent. Keep
+the native content block where the game timeline or track list belongs.
+**یک مجموعهٔ بازی** and **یک پلی‌لیست عمومی** select an exact override.
+
+The Games owner requires a currently listed game. The Music owner filters
+published public editorial playlists before preview track hydration.
+Member-only and personal playlists keep their own pages. Selected and
+searched samples, rule validation and preview use the same public criteria.
+The section permission is still required to publish or switch defaults.
+Long unbroken titles now wrap inside the two collection banners.
+
+- Isolated site-identity-homepages passed including the new collections
+  cases for defaults, exact overrides, authority, draft and restricted
+  rows, public visibility changes and stale rule rejection. All five
+  destination and identity cases passed. Architecture passed.
+- Authenticated Chromium on mobocom-app:3000 saved and reopened both
+  draft rules. Scoped axe found no violations in the dialogs. Previews
+  retained real owner headings, with the linked game on its timeline.
+  Guest pages retained canonical links and draft isolation. A members-only
+  playlist retained its VIP gate and noindex. The test playlist was empty.
+  Real playback and access as a paying member were outside this check.
+- Initial mobile inspection showed a clipped playlist title despite a
+  correct outer width. The repeat measured the actual text rectangles
+  inside both banners at 390 and 1440 px and passed. Synthetic fixtures
+  removed. No published local defaults changed.
+- React Doctor reviewed eight files with no skipped checks, zero errors
+  and 15 warnings. Two route folders retain the original page exports.
+  To roll back a design, clear its default and return overrides to draft.
+  No schema change.
+
+## Music language and dialect layouts and sample search — 2026-12-30
+
+Search for `/music/language` in **جست‌وجوی مقصد**. The language directory
+and the track lists of individual languages or dialects have independent
+defaults. Choose **یک زبان یا گویش** for an exact display rule. The
+registry now has 66 destinations including 20 media listings. Music owns
+the taxonomy and track list. The native hierarchy, paging, metadata and
+public paths are preserved.
+
+With 40 results in the preview selector, search by name or slug in scoped
+media or Forum templates. The current choice survives later filters. A
+reset restores automatic selection. Every explicit preview rechecks the
+current conditions, module state, maintenance and public owner visibility.
+
+- Isolated PostgreSQL site-identity-homepages passed for independent
+  defaults, exact overrides, foreign terms, exclusions, direct denial of
+  unauthorized lookup, query length and a child beyond the initial 40.
+- On mobocom-app:3000 authenticated Chromium checked the directory,
+  a draft dialect from beyond the first 40, the live heading and URL,
+  filtering without losing selection, reset, rule save and reopen and
+  rule testing. Guest checks covered the native canonical and parent link
+  and draft isolation. No horizontal overflow in the sample controls at
+  390 and 1440 px. Scoped axe checks found no violations. An initial
+  iframe timeout during a development server restart passed on retry.
+  Temporary fixtures were removed. Published defaults were tested in the
+  isolated database only. No local owner defaults were changed.
+- Container type check and architecture passed. React Doctor checked
+  nine files with no skipped checks, zero errors and 25 warnings.
+- To return to the native layout, clear the affected default and return
+  any active exact override to draft. No data migration.
+
+## Nested media category archives — 2026-12-30
+
+In **جست‌وجوی مقصد** search for `/category/`. Cinema, Music, Games and
+Software now have separate category defaults. Use a second design in
+**قالب‌ساز → شرط نمایش → یک دسته** for an individual category. The rule
+uses the numeric term ID in that section. It does not propagate to
+descendants. The picker shows the parent chain. The editor reconstructs
+each sample from the permitted section tree, encoding each URL segment
+once. The existing public owner supplies the listing, canonical path,
+breadcrumb, filters and pagination. Disabling a default retains the design.
+The registry now contains 64 destinations including 18 media listings.
+
+- The site-identity-homepages PostgreSQL scenario passed in an isolated
+  database. Four parent and child pairs exercised exact and general rules,
+  exclusions, other-section rejection, manager permissions and clearing.
+  Seven taxonomy tests and mocked owner checks passed. TypeScript,
+  architecture and independent owner/permission review passed. React
+  Doctor covered 14 files, no skipped checks, zero errors and 16 warnings
+  including complexity and response handling. Among 6,432 files only
+  the pre-existing local tsconfig.json differed in mobocom-app.
+- On mobocom-app:3000 Chromium checked all four destinations, search
+  by /category/, picker search, exact rule save and reopen, rule tester,
+  nested Persian preview, rejected parent sample, guest canonical URL
+  and breadcrumb, and draft isolation. Dialogs fit at 1440 px for
+  Cinema/Games and 390 px for Music/Software. Scoped axe passed on the
+  dialog and tester. Local receipt var/studio-media-categories.json.
+  The first run logged a React warning in Next hot-reload dispatch.
+  Blocking the whole hot-reload socket prevented hydration. The final
+  run filtered development reload notifications only. Fixtures removed.
+
+No live default was changed. Published routing was tested in disposable
+PostgreSQL, with draft preview and native visitor routes in the browser.
+No physical device or production test. No migration. Before reverting,
+clear any defaults and archive new templates since older versions cannot
+resolve these surface keys. Keep the saved documents for reactivation.
+
+## Responsive style limits and batch editing — 2026-12-30
+
+In **پیشرفته ← نقطه‌های شکست استایل** set phone and tablet limits for
+a section, column or block and preview either side of each boundary.
+Use **انتخاب گروهی** to apply a pair across blocks or reset to the site
+ranges. Mixed selections start with the first block in document order.
+Each action can be undone in one step. Links, visibility, motion and
+grid limits remain independent. The tools menu closes on panel changes
+and Escape returns focus to its summary.
+
+- Three focused responsive tests and all 11 batch tests passed. The
+  connected visual-studio PostgreSQL scenario retained independent
+  widget and column ranges with linked motion. Architecture and
+  TypeScript passed. React Doctor covered seven changed files with no
+  skipped checks, zero errors and 15 warnings, including complexity in
+  BreakpointEditor and outstanding editor fetch and effect warnings.
+- The local mobocom-app comparison covered 6,428 files. Only the
+  existing tsconfig.json differed. The first desktop accessibility
+  pass found low contrast on hover. The first attempt to exit a batch
+  exposed a desktop menu obscuring the controls. Both were corrected.
+- A signed-in, scoped Chromium session checked localized digits, invalid
+  input, boundary shortcuts, mixed and uniform selections, reset, undo,
+  redo, selection changes, Escape and focus. The inspector had zero
+  horizontal overflow and zero scoped axe violations at 390 and 1440 px.
+  The batch panel passed scoped axe. Saving and reopening the draft kept
+  the shared kit unchanged.
+- Chromium, Firefox and WebKit each passed 22 CSS viewport sizes from
+  390 through 1440 px for type, padding, sticky behavior, motion, tablet
+  hiding, gaps and minimum height. WebKit's measured media viewport was
+  10 px narrower than the window. The fixture adjusted the window and
+  asserted the media width before reading computed styles. Local receipt
+  var/studio-responsive-layer.json. Temporary data removed.
+
+Earlier attempts encountered development server reloads and one memory
+restart. The final session filtered explicit development reload messages
+during editing. No public activation or physical device test. Three bands
+remain. Reset custom widths before reverting if editing with an older
+build, which ignores and can discard them on save. No migration.
+
+## Direct manipulation of whole motion paths — 2026-12-30
+
+In **پیشرفته → مسیر حرکت** select a section, column or widget. Choose a
+double wave, three bounces or a full circle alongside the previous three
+presets. Zoom to the current segment for close control points. Dragging
+uses the same scale until release. Rotate a quarter turn in either
+direction, reflect across either axis or reverse a complete path. The
+block finishes at its original position. When reversed coordinates exceed
+±120 px the button shows the proportional fit before applying it. Rounding
+to pixels can lose precision. Undo restores the original coordinates.
+
+- 15 motion tests and the connected visual-studio PostgreSQL check passed.
+  A transformed path survived with linked timing, device filters and
+  other effects. Architecture, TypeScript and React Doctor on MotionPath
+  passed with zero reported React diagnostics. Only the existing local
+  tsconfig.json differed among 6427 runtime files.
+- Signed-in Chromium on mobocom-app:3000 exercised all transforms, fit,
+  presets, segment zoom and dragging, undo, redo, replay, reduced motion,
+  mobile opt-out, saved geometry and reopening. Handle spacing went from
+  14.48 to 36.20 CSS px in the fixture. The reversed wave reached 60 px at
+  half time and 59.98 px midway through its scroll range. The 390 px
+  editor had no horizontal overflow in the panel. Scoped axe passed.
+  No change to the shared kit. Local receipt var/studio-path-edit.json.
+- Chromium and WebKit matched the referenced section at five scroll
+  positions. The installed Firefox lacked native view timelines and kept
+  the static fallback. Timed midpoints were 60 px in all three engines.
+  Keyboard focus and reduced motion kept the control at rest. Local
+  receipt var/studio-path-engines.json. Fixtures removed.
+
+Earlier development reloads and test timing affected preview checks.
+The final editor run allowed hot messages, waited for the saved draft
+and replay frames, and received the update without a manual refresh.
+No physical touch test or public activation. No migration. Older builds
+can render saved curves. Revert the editor changes to remove these tools.
+
+## Recover selected photos from a saved design — 2026-12-30
+
+In draft recovery expand **انتخاب فیلدهای جداگانه**. In galleries,
+filterable galleries, carousels and slides choose a changed photo by its
+current position and name. Its entire saved row replaces the local row
+in place, including captions, links, focus and mask overrides. Matches
+require the exact same non-empty source once on each side. Reordered
+photos retain their local positions. Missing, ambiguous and changed
+sources require the full Items option. Selecting Items clears individual
+choices for the same widget. The domain also rejects overlaps, forged
+choices and changes that would be silently normalized.
+
+- All 16 draft merge tests passed, covering all four photo widgets,
+  duplicates, reordering, stale choices and invalid lists. TypeScript and
+  architecture passed. React Doctor checked DraftRecovery with zero errors
+  and two warnings on complexity and lookups. Only the pre-existing
+  tsconfig.json differed among 6427 runtime files.
+- Two authenticated users on mobocom-app:3000 created a real PostgreSQL
+  revision conflict in a temporary template. Chromium verified that a
+  different user could not read the private draft. Duplicate photos
+  were excluded. Checked keyboard selection, whole list exclusion and
+  the exact saved and private documents after applying a single photo.
+  Scoped axe and overflow checks passed at 1440 and 390 px.
+  Undo restored the exact original draft and redo restored the merge.
+  The selected photo stayed checked through both viewport changes on
+  the final run. Local receipt var/studio-photo-recovery.json from
+  var/studio-photo-stable.cjs. Temporary fixtures were removed.
+
+Earlier runs hit development memory restarts, an interrupted login and
+reloads during recovery. One early interaction lost its selection while
+the editor was loading. The passing run waited for initial loading and
+isolated hot updates after hydration. No change to server configuration.
+Physical devices, other engines and non-photo row recovery remain open.
+No migration. Reverting this change restores whole-list recovery and
+leaves existing saved documents readable.
+
+## Responsive masks and framing for photo collections — 2026-12-30
+
+Open **استایل → ماسک** on a hero, gallery, filterable gallery, carousel or
+slides. A sequence supports first, odd and even positions and alternating
+horizontal or vertical reflections for built-in masks. Reflection affects
+the shape only. Counting follows the current filtered results. Each item
+can follow or override the mask pattern and choose one of nine crop anchors.
+The group phone opt-out takes precedence. CSS mask variables are shared
+per group. Viewer photos, captions, hit areas and controls remain intact.
+No new permission, dependency, activation or schema change.
+
+- Two targeted mask tests passed, including malformed input, mobile,
+  per-item overrides and reflection. The connected visual-studio PostgreSQL
+  check verified saved pattern, geometry and photo settings. TypeScript and
+  architecture passed. React Doctor reviewed six components with zero errors
+  and eight warnings including label structure, index keys, complexity and
+  effect-based fetching. Only the existing runtime tsconfig.json differed
+  among 6426 files.
+- Authenticated Chromium on mobocom-app:3000 checked all five blocks in a
+  private template. Saved framing and per-photo overrides survived reopening
+  preview. Confirmed the published revision stayed unchanged, 22 unmasked
+  controls and labels, narrow preview opt-out and vertical reflection,
+  gallery filtering, slide navigation by pointer and keyboard, opening a
+  full-size photo, previous photo, Escape and focus return. Scoped axe on
+  the mask inspector passed. Local receipt var/studio-artwork-browser.json.
+  A prior attempt encountered a development server memory restart and
+  a stale test selector. The final run passed and test fixtures were removed.
+
+No public activation on the shared site, physical phone or cross-engine
+proof. Shapes are shared within a group. Reset the crop anchor to centre
+and remove the mask to restore native rendering. Export designs before
+reverting to an editor without sequence settings.
+
 ## Individual Forum category and tag overrides — 2026-12-30
 
 Open **قالب‌ساز → شرط نمایش** for a separate category or tag template.

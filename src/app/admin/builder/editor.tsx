@@ -16,6 +16,7 @@ import Inspector from './inspector'
 import PreviewReview from './PreviewReview'
 import { reviewPreview } from './preview-review-data'
 import PreviewSampleFields from './PreviewSampleFields'
+import ScopedSampleFields from './ScopedSampleFields'
 import { validSpecKey } from '@/modules/site/domain/builder-surfaces'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import { templateTypeOf } from '@/modules/site/domain/theme-templates'
@@ -50,7 +51,7 @@ function specChoices(input: unknown): SpecChoice[] {
   return Array.from(choices, ([key, label]) => ({ key, label }))
 }
 
-type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; detailOptions?: DetailOption[] }
+type Meta = { title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }
 
 const HISTORY_LIMIT = 80
 /** Typing into one field within this window is one undo step. */
@@ -114,8 +115,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }, [])
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [tabConflict, setTabConflict] = useState(false)
-  const [sample, setSample] = useState('')
-  const selectedExample = sample ? meta?.detailOptions?.find(item => item.key === sample) : meta?.detailOptions?.[0]
+  const [sampleChoice, setSampleChoice] = useState<{ key: string; item?: DetailOption }>({ key: '' })
+  const sample = sampleChoice.key
+  const setSample = (key: string) => setSampleChoice({ key })
+  const selectedExample = sample ? meta?.detailOptions?.find(item => item.key === sample) ?? sampleChoice.item : meta?.detailOptions?.[0]
   const pagePath = selectedExample?.path || meta?.path
   const [specs, setSpecs] = useState<{ page: string; sample: string; choices: SpecChoice[] }>()
   const [pinCover, setPinCover] = useState<{ widgetId: string; sample: string; src: string } | null>(null)
@@ -359,6 +362,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
 
   const [gridBand, setGridBand] = useState<TrackPreview['band']>('desktop')
   const trackPreview = useMemo<TrackPreview>(() => ({
+    viewportWidth: previewWidth, setViewportWidth: setPreviewWidth,
     device, switchDevice: setDevice, band: gridBand, switchBand: setGridBand,
     resize(groupId, widths, commit = false, band = device) {
       const current = selRef.current
@@ -368,7 +372,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         sectionId: current?.sectionId, columnId: current && current.kind !== 'section' ? current.columnId : undefined, groupId,
       }, window.location.origin)
     },
-  }), [pageId, device, gridBand, setDevice])
+  }), [pageId, device, gridBand, setDevice, previewWidth])
 
   const sendMotion = useCallback((replay = false) => {
     iframeRef.current?.contentWindow?.postMessage({
@@ -556,7 +560,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       ...(narrow ? { left: false, right: false } : {}),
       [side]: forceOpen || !current[side],
     }))
-    if (narrow && toolMenu.current) {
+    closeToolMenu()
+  }
+
+  function closeToolMenu() {
+    if (toolMenu.current?.open) {
       toolMenu.current.open = false
       toolMenu.current.querySelector('summary')?.focus()
     }
@@ -595,6 +603,12 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
       if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog]')) return
+      if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
+        && event.target instanceof Node && toolMenu.current.contains(event.target)) {
+        event.preventDefault()
+        closeToolMenu()
+        return
+      }
       if (!isTyping(event.target)) {
         const command = bulk.active ? null : layerShortcut(event)
         if (command && runLayerCommand(command)) { event.preventDefault(); return }
@@ -905,7 +919,11 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                   type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
                 {meta?.browse && <PreviewSampleFields
                   type="browse" options={[]} value={sample} onChange={setSample} L={L} />}
-                {meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields
+                {meta?.sampleLookup && meta.detailOptions && meta.detailOptions.length >= 40
+                  ? <ScopedSampleFields key={pageId} pageId={pageId} options={meta.detailOptions} L={L}
+                    selected={sample ? selectedExample : undefined}
+                    onChange={item => setSampleChoice({ key: item?.key ?? '', item })} />
+                  : meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields
                   type={templateKind} options={meta.detailOptions} value={sample} onChange={setSample} L={L} />}
                 <LivePreviewFrame device={device} width={previewWidth} onWidth={setPreviewWidth} L={L}
                   src={frameSrc} frameRef={iframeRef} title={L('Live preview', 'پیش‌نمایش زنده')} />
@@ -923,7 +941,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           )
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
-      {bulk.active ? <BulkToolbar doc={doc} count={bulk.selected.size} L={L}
+      {bulk.active ? <BulkToolbar doc={doc} selected={bulk.selected} L={L}
         onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
         pageId={pageId}
         doc={doc} sel={sel} fa={fa} L={L}

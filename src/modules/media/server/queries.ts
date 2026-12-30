@@ -1,6 +1,6 @@
 // What the rest of the code imports. The parts live in ./queries/, one file per concern.
 export { toTrack, browseMusicArtists, browseMusicAlbums, browseMusicPlaylists, getMusicHome, browseMusic, albumsByIds, tracksByIds, getMusicGenres, getTrack, getAlbum, getArtist, getPlaylist } from '@/modules/media/server/queries/music'
-export { playlistIndexable, publicPlaylistSitemapRows } from '@/modules/media/server/queries/music'
+export { playlistIndexable, publicPlaylistSamples, publicPlaylistSitemapRows } from '@/modules/media/server/queries/music'
 export type { ArtistRef, TrackCard, AlbumCard, PlaylistCard } from '@/modules/media/server/queries/music'
 export { publicLinks, getCinemaHome, browseCinema, getTitle, episodeCalendar, filmCalendar } from '@/modules/media/server/queries/cinema'
 export type { TitleCard, PublicLink } from '@/modules/media/server/queries/cinema'
