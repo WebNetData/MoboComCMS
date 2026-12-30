@@ -5,7 +5,25 @@ import type { TransferKind } from './builder-transfer'
 
 export const MAX_DESIGN_BYTES = 600_000
 export const DESIGN_FORMAT = 'mobocom.builder.design'
-export type DesignFragment = { kind: TransferKind; fragment: BuilderDoc }
+export type DesignComponent = { id: string; package: string }
+export type DesignFragment = { kind: TransferKind; fragment: BuilderDoc; components?: DesignComponent[] }
+
+const PACKAGE_COMPONENT_ID = /^cc-p[a-z0-9]{7}$/
+const PACKAGE_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+export function designComponentWidgets(fragment: BuilderDoc) {
+  return fragment.sections.flatMap(section => section.columns.flatMap(column => column.widgets
+    .filter(widget => widget.type === 'component')))
+}
+
+function validComponents(components: DesignComponent[] | undefined, fragment: BuilderDoc) {
+  const refs = new Set(designComponentWidgets(fragment).map(widget => widget.props.componentId))
+  if (!refs.size) return components === undefined
+  if (!Array.isArray(components) || components.length !== refs.size) return false
+  return components.every(item => item && typeof item.id === 'string' && PACKAGE_COMPONENT_ID.test(item.id)
+    && typeof item.package === 'string' && item.package.length >= 2 && item.package.length <= 50
+    && PACKAGE_ID.test(item.package) && refs.delete(item.id))
+}
 
 // New widgets require a portability decision. Do not silently broaden a local feed,
 // switch a form to a different owner or resolve a component against another site.
@@ -32,15 +50,16 @@ export function conflictingAnchor(doc: BuilderDoc, fragment: BuilderDoc) {
   }
 }
 
-export function portableDesign({ fragment, kind }: DesignFragment) {
+export function portableDesign({ fragment, kind, components }: DesignFragment) {
   const { sections } = fragment
   if (fragment.mode !== 'builder' || !sections.length || (kind !== 'design' && sections.length !== 1)) return false
+  if (!validComponents(components, fragment)) return false
   for (const section of sections) {
     if (local(section.adv)) return false
     for (const column of section.columns) {
       if (local(column.adv)) return false
       for (const widget of column.widgets) {
-        if (!portable.has(widget.type) || local(widget.adv) || linkedTemplates(widget).length) return false
+        if ((!portable.has(widget.type) && widget.type !== 'component') || local(widget.adv) || linkedTemplates(widget).length) return false
         if (widget.type === 'text' && [widget.props.html, widget.props.htmlEn].some(
           html => /<(?:iframe|object|embed|script|style)\b/i.test(html || ''),
         )) return false

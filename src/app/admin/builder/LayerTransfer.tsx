@@ -76,9 +76,17 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }).catch(() => null)
     if (response?.status === 403) throw new Error(L('Page access required.', 'دسترسی ویرایش این صفحه لازم است.'))
     if (response?.status === 409) throw new Error(L('Sync the design and try again.', 'ابتدا طرح را همگام‌سازی کنید و دوباره تلاش کنید.'))
+    if (response?.status === 422 && payload.action === 'import') {
+      const problem = await response.json().catch(() => null)
+      if (problem?.error === 'incompatible-components' && Array.isArray(problem.packages)) {
+        throw new Error(L('Check the installation, activation and field compatibility of these packages',
+          'نصب، فعال بودن و سازگاری فیلدهای این بسته‌ها را بررسی کنید') + ' — ' + problem.packages.join('، '))
+      }
+    }
     if (response?.status === 422) throw new Error(payload.action === 'import'
       ? L('Invalid file or unsupported site-specific content.', 'فایل معتبر نیست یا شامل محتوای وابسته به سایت مبدأ است.')
-      : L('Select a smaller layout without local forms, feeds, templates or code.', 'طرح کوچک‌تری بدون فرم، فهرست پویا، قالب وابسته یا کد سفارشی انتخاب کنید.'))
+      : L('Check package fields or choose a smaller layout without local components, forms, feeds, templates or code.',
+        'فیلدهای بسته‌ها را بررسی کنید یا طرح کوچک‌تری بدون کامپوننت محلی، فرم، فهرست پویا، قالب وابسته یا کد سفارشی انتخاب کنید.'))
     if (!response?.ok) throw new Error(L('Transfer failed. Try again.', 'انتقال انجام نشد. دوباره تلاش کنید.'))
     return response
   }

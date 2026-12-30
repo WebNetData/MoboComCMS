@@ -1,20 +1,47 @@
 import { isDeepStrictEqual } from 'node:util'
 import { emptyDoc, validateBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
-import { DESIGN_FORMAT, MAX_DESIGN_BYTES, portableDesign, type DesignFragment } from '@/modules/site/domain/builder-design-file'
+import { DESIGN_FORMAT, MAX_DESIGN_BYTES, designComponentWidgets, portableDesign, type DesignComponent, type DesignFragment } from '@/modules/site/domain/builder-design-file'
+import { componentOverrides } from '@/modules/site/domain/components'
 import { styleResolver } from '@/modules/site/domain/builder-linked-styles'
 import { TRANSFER_KINDS, type TransferKind } from '@/modules/site/domain/builder-transfer'
 import { sanitizeBuilderDoc } from '@/modules/site/server/builder'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
+import { componentRegistry } from '@/modules/site/server/components'
 
-function envelope({ kind, fragment }: DesignFragment) {
-  return { format: DESIGN_FORMAT, version: 1, kind, sections: fragment.sections }
+function envelope({ kind, fragment, components }: DesignFragment) {
+  return { format: DESIGN_FORMAT, version: 1, kind, sections: fragment.sections,
+    ...(components?.length ? { components: components.map(({ id, package: pkg }) => ({ id, package: pkg })) } : {}) }
+}
+
+async function packageComponents(fragment: BuilderDoc) {
+  const widgets = designComponentWidgets(fragment)
+  if (!widgets.length) return undefined
+  const registry = await componentRegistry('fa')
+  const components = new Map<string, DesignComponent>()
+  const invalid = new Set<string>()
+  for (const { props } of widgets) {
+    const id = props.componentId
+    const component = registry.components.get(id)
+    if (!component?.package || component.js || invalid.has(id)) continue
+    // Unknown, removed or invalid overrides must never disappear into the destination defaults.
+    let values: unknown
+    try { values = JSON.parse(props.values || '{}') } catch { values = null }
+    if (!isDeepStrictEqual(values, componentOverrides(component, values))) {
+      invalid.add(id)
+      components.delete(id)
+      continue
+    }
+    components.set(id, { id, package: component.package })
+  }
+  return components
 }
 
 export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
   const kit = await getBuilderKit(true)
   const resolved = styleResolver(kit.styles ?? [], kit.styleBreakpoints)(doc)
   const fragment = sanitizeBuilderDoc(validateBuilderDoc(resolved))
-  const design = { fragment, kind }
+  const components = await packageComponents(fragment)
+  const design = { fragment, kind, components: components && [...components.values()] }
   if (!portableDesign(design)) return null
   const file = envelope(design)
   return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? file : null
@@ -22,14 +49,19 @@ export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
 
 /** A file must round-trip without fallback widgets, discarded properties or HTML repairs.
  * Compare JSON data independent of property order. Only validated sections leave this boundary. */
-export function inspectDesign(text: unknown): DesignFragment | null {
+export async function inspectDesign(text: unknown): Promise<DesignFragment | { incompatible: string[] } | null> {
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_DESIGN_BYTES) return null
   try {
     const file = JSON.parse(text)
     if (file?.format !== DESIGN_FORMAT || file.version !== 1 || !TRANSFER_KINDS.includes(file.kind)) return null
     const fragment = sanitizeBuilderDoc(validateBuilderDoc({ ...emptyDoc(), sections: file.sections }))
-    const design = { fragment, kind: file.kind as TransferKind }
+    const design: DesignFragment = { fragment, kind: file.kind, components: file.components }
     if (!portableDesign(design) || !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design))))) return null
+    if (design.components) {
+      const installed = await packageComponents(fragment)
+      const unmatched = design.components.filter(item => installed?.get(item.id)?.package !== item.package)
+      if (unmatched.length) return { incompatible: [...new Set(unmatched.map(item => item.package))] }
+    }
     return design
   } catch {
     return null
