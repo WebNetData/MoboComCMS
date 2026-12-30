@@ -48,6 +48,9 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
       const owner = PAGE_DESTINATIONS.find(page => page.id === section)!
       return { ...owner, id: 'surface-' + surface, surface, href, name: SURFACE_LABELS[surface] }
     }
+    if (surface === 'celebrity') return {
+      id: 'surface-celebrity', surface, name: SURFACE_LABELS[surface], href: '/celebrities', modules: ['cinema', 'music'],
+    }
     const parent = surface === 'content-page'
       ? { href: '', modules: [], permission: 'cms.pages' }
       : surface === 'account' || surface === 'dashboard'
@@ -132,7 +135,7 @@ export function templatePermissions(template: ThemeTemplateMeta): string[] {
   if (template.type !== 'surface') return placementPermissions(template.placement)
   if (template.status !== 'published') return []
   const destination = DESIGN_DESTINATIONS.find(d => d.surface && d.surface === template.surface)
-  return destination?.permission ? [destination.permission] : []
+  return destination ? destinationPermissions(destination) : []
 }
 
 function archivePermissions(targets: string[]) {
@@ -143,6 +146,7 @@ function archivePermissions(targets: string[]) {
 }
 
 export function destinationPermissions(target: PageDestination) {
+  if (target.surface === 'celebrity') return ['cinema.manage', 'music.manage']
   if (target.ownerFrame === 'archive') return archivePermissions([target.archiveTarget ?? 'all'])
   return target.permission ? [target.permission] : []
 }

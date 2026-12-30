@@ -1,9 +1,10 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { normalizePersonName } from '@/modules/cinema/domain/people'
-import { live as liveMusic } from '@/modules/media/server/queries/core'
+import { live as liveMusic, liveTrack } from '@/modules/media/server/queries/core'
 import { CELEBRITY_ROLES, celebritySlug, suggestedCelebritySlug, type CelebrityRole } from '@/modules/celebrities/domain/celebrities'
 import { parseFacts } from '@/modules/celebrities/domain/fields'
+import { containsLiteral } from '@/shared/text/search'
 
 const PAGE = 36
 const liveTitle = (now: Date) => ({ status: 'PUBLISHED', publishedAt: { lte: now }, audienceGroups: '' })
@@ -169,10 +170,36 @@ export type CelebritySort = 'known' | 'new' | 'name'
 export type CelebritySection = '' | 'cinema' | 'music'
 
 /** Only people of one section: those with a public film or series, or a public song, album or song credit. */
-function sectionWhere(now: Date, section: CelebritySection): Prisma.CelebrityWhereInput | null {
+function sectionWhere(now: Date, section: CelebritySection, checkTrackAlbum = false): Prisma.CelebrityWhereInput | null {
   if (section === 'cinema') return { cinemaPerson: { is: { mergedIntoId: null, credits: { some: { title: liveTitle(now) } } } } }
-  if (section === 'music') { const music = liveMusic(); return { musicArtist: { is: { mergedIntoId: null, OR: [{ tracks: { some: music } }, { albums: { some: music } }, { credits: { some: { track: music } } }] } } } }
+  if (section === 'music') {
+    const music = liveMusic()
+    const track = checkTrackAlbum ? liveTrack() : music
+    return { musicArtist: { is: { mergedIntoId: null, OR: [{ tracks: { some: track } }, { albums: { some: music } }, { credits: { some: { track } } }] } } }
+  }
   return null
+}
+
+/** Read public profile choices without running the directory's synchronization. */
+export async function publicCelebritySamples({ ids, exclude, query, limit, cinema, music }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number; cinema: boolean; music: boolean
+}): Promise<{ id: number; title: string; slug: string }[]> {
+  if ((!cinema && !music) || ids?.length === 0 || limit <= 0) return []
+  const now = new Date()
+  const sources = [...(cinema ? [sectionWhere(now, 'cinema')!] : []), ...(music ? [sectionWhere(now, 'music', true)!] : [])]
+  const q = query?.trim()
+  const search = { contains: containsLiteral(q ?? ''), mode: 'insensitive' as const }
+  const rows = await db.celebrity.findMany({
+    where: {
+      id: { ...(ids && { in: ids }), ...(exclude && { notIn: exclude }) },
+      OR: sources,
+      ...(q && { AND: { OR: [{ name: search }, { slug: search }] } }),
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: limit,
+    select: { id: true, name: true, slug: true },
+  })
+  return rows.map(({ id, name, slug }) => ({ id, title: name, slug }))
 }
 
 /** Names written in Latin letters or starting with a digit: the «A–Z» letter of the directory. */

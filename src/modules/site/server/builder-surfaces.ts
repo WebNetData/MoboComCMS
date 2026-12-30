@@ -1,3 +1,5 @@
+import type { Prisma } from '@prisma/client'
+import { closedSectionPlugins } from './maintenance'
 import { db } from '@/platform/database/prisma'
 import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
@@ -28,9 +30,28 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   return general ? { meta: fallback, doc: general } : null
 }
 
-const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page' | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
+/** The joint directory has a maintenance switch but no plugin of its own. */
+export async function profileSources(reader?: Prisma.TransactionClient) {
+  const [closed, cinema, music] = await Promise.all([
+    closedSectionPlugins(reader), isModuleEnabled('cinema', reader), isModuleEnabled('music', reader),
+  ])
+  return {
+    cinema: cinema && !closed.has('celebrities') && !closed.has('cinema'),
+    music: music && !closed.has('celebrities') && !closed.has('music'),
+  }
+}
+
+export async function profileSamples(filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
+  const sources = await profileSources()
+  if (!sources.cinema && !sources.music) return []
+  const { publicCelebritySamples } = await import('@/modules/celebrities/server/celebrities')
+  return publicCelebritySamples({ ...filter, ...sources })
+}
+
+const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page' | 'celebrity' | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
 export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[]) {
   if (isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account') return []
+  if (surface === 'celebrity') return profileSamples({ ids, exclude, limit: ids ? Math.min(ids.length, 40) : 16 })
   if (surface === 'content-page') return db.page.findMany({
     where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] } },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
@@ -41,6 +62,6 @@ export async function surfaceExamples(surface: BuilderSurface, ids?: number[], e
 }
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
-  if (surface === 'content-page') return (await surfaceExamples(surface, [id]))[0] ?? null
+  if (surface === 'content-page' || surface === 'celebrity') return (await surfaceExamples(surface, [id]))[0] ?? null
   return isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account' ? null : getBuilderMediaExample(SOURCE[surface], id)
 }

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useBuilderOptions } from '../builder/useBuilderOptions'
-import { isMediaTerm, type ScopedBrowse } from '@/modules/site/domain/builder-surfaces'
+import { isMediaTerm, type SampleScope } from '@/modules/site/domain/builder-surfaces'
 
 type Row = { id: number; title: string; slug: string }
 function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: string, fa: string) => string) {
@@ -13,8 +13,10 @@ function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: 
   return rows.length >= 40 ? L('Narrow the search for more choices.', 'برای یافتن گزینه‌های دیگر جست‌وجو کنید.') : ''
 }
 
-function scopeLabels(surface: ScopedBrowse, L: (en: string, fa: string) => string) {
+function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string) {
   switch (surface) {
+    case 'celebrity':
+      return [L('Celebrity profile', 'پروفایل چهره'), L('Search celebrities by name or slug', 'جست‌وجوی نام یا نامک چهره')]
     case 'browse-music-language':
       return [L('Language or dialect', 'زبان یا گویش'), L('Search languages and dialects', 'جست‌وجوی زبان یا گویش')]
     case 'browse-games-franchise':
@@ -32,7 +34,7 @@ function scopeLabels(surface: ScopedBrowse, L: (en: string, fa: string) => strin
 }
 
 type Props = {
-  surface: ScopedBrowse
+  surface: SampleScope
   value: string
   onChange: (id: string) => void
   fa: boolean

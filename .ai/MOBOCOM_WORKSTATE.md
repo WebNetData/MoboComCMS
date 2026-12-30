@@ -1,16 +1,46 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-photo-shapes-1748.
-Active 1e6be8c7604e778dd6905201a0991f294e6575ebfd3ebd4f2b44baf15db38dc0.
-Pending none. See var/studio-photo-shapes.json.
-Next enable default and specific layouts on public celebrity profiles.
-The /celebrities directory already has its own frame. Keep the existing
-guest visibility, maintenance, owner permission and canonical redirects.
-Start with `rg -n "celebrityBySlug|publicWhere|detailOptions|surfaceExamples|isDetailTemplate|DESIGN_DESTINATIONS" src/modules/celebrities src/modules/site src/app/admin/builder`.
-Use `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-and authenticated Chromium on 3000. Expected var/studio-celebrity-profile.json.
-Fallback verify content preservation, invalid samples and module-off access.
+Active 68e745f856bd38c1eefa36e20a015f387c716852181e103f0f92817cfdb23369.
+Pending none. See var/studio-celebrity-profile.json.
+Next support /studios/[id] independently of the /studios directory.
+Reuse profile surfaces with a numeric sample path. Preserve the public
+title filters for developer and publisher, both module switches, maintenance,
+section permissions, review actions and the link to the reviews page.
+Start with `rg -n "studioProfile|studioDirectory|profileSources|publicCelebritySamples|isSampleScope" src/modules/studios src/modules/site src/app/studios`.
+Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio site-identity-homepages`
+and authenticated Chromium on 3000. Expected var/studio-profile.json.
+Fallback verify content preservation and hidden, stale or disabled samples.
 Check the branch PR before pushing.
+
+## Celebrity profile designs — 2026-12-30
+
+- Use **طرح خانه و بخش‌ها** → **پروفایل چهره‌ها** for a general profile
+  design, or **شرط نمایش** → **یک چهره** in Theme Builder for one person.
+  The directory and existing URLs remain independent. Original contents,
+  works and actions remain in their native section. Dynamic widgets can
+  use the name, profile URL, biography excerpt and available profile data.
+- Search, samples and exact rules use public work in open sections.
+  A track inside a private album cannot qualify a profile. No directory
+  sync runs on preview. Shared publication and changes to a live template
+  require Settings, Cinema and Music management. Reset the design to
+  restore the default, and unpublish any specific rules separately.
+  No migration, automatic activation or production deployment.
+- Eight focused builder cases, TypeScript, architecture and both connected
+  PostgreSQL suites (visual-studio and site-identity-homepages) passed.
+  These cover the public selection, stale entries, permission checks,
+  exact priority and fallback. React Doctor reviewed eight TSX files with
+  zero skips or errors and 15 warnings including complexity and index keys.
+- On mobocom-app:3000 authenticated Chromium saved and reopened the
+  draft rule, found the destination by path and showed the selected
+  profile, dynamic name, songs and biography once with duplicate content
+  slots. A stale selection showed an empty preview message. The first
+  browser run exposed missing profile CSS in preview and a failed fetch
+  on the defaults page. With the stylesheet included and the local API
+  warmed, the repeat passed at 390 and 1440 px, including computed style
+  checks and scoped axe on the rule and destination controls. Temporary
+  data was removed. No live default was changed. Published resolution
+  was checked in isolated PostgreSQL, not on a published public URL.
 
 ## Independent photo shapes — 2026-12-30
 

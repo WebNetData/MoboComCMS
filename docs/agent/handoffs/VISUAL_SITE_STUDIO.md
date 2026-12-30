@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Celebrity profile designs — 2026-12-30
+
+- Use **طرح خانه و بخش‌ها** → **پروفایل چهره‌ها** for a general profile
+  design, or **شرط نمایش** → **یک چهره** in Theme Builder for one person.
+  The directory and existing URLs remain independent. Original contents,
+  works and actions remain in their native section. Dynamic widgets can
+  use the name, profile URL, biography excerpt and available profile data.
+- Search, samples and exact rules use public work in open sections.
+  A track inside a private album cannot qualify a profile. No directory
+  sync runs on preview. Shared publication and changes to a live template
+  require Settings, Cinema and Music management. Reset the design to
+  restore the default, and unpublish any specific rules separately.
+  No migration, automatic activation or production deployment.
+- Eight focused builder cases, TypeScript, architecture and both connected
+  PostgreSQL suites (visual-studio and site-identity-homepages) passed.
+  These cover the public selection, stale entries, permission checks,
+  exact priority and fallback. React Doctor reviewed eight TSX files with
+  zero skips or errors and 15 warnings including complexity and index keys.
+- On mobocom-app:3000 authenticated Chromium saved and reopened the
+  draft rule, found the destination by path and showed the selected
+  profile, dynamic name, songs and biography once with duplicate content
+  slots. A stale selection showed an empty preview message. The first
+  browser run exposed missing profile CSS in preview and a failed fetch
+  on the defaults page. With the stylesheet included and the local API
+  warmed, the repeat passed at 390 and 1440 px, including computed style
+  checks and scoped axe on the rule and destination controls. Temporary
+  data was removed. No live default was changed. Published resolution
+  was checked in isolated PostgreSQL, not on a published public URL.
+
 ## Independent photo shapes — 2026-12-30
 
 - In the picture list of a gallery, filtered gallery, carousel or
