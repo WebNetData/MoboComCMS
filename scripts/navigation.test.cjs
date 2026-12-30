@@ -424,7 +424,8 @@ test('the site header: it can stay at the top, its links carry icons, and the ac
   assert.match(read('src/modules/forum/server/forum.ts'), /await ensureUserProfiles\(ids\)/)
   // An article tells its whole path once: home, the magazine, the categories above it, its category, the title — on the page and to search engines.
   const article = read('src/modules/site/server/pages/blog/[slug]/page.tsx')
-  assert.match(article, /const filedUnder = post\.category \?\? postCategories\(post\)\[0\] \?\? null/)
+  assert.match(article, /const tagList = postCategories\(post\)/)
+  assert.match(article, /const filedUnder = post\.category \?\? tagList\[0\] \?\? null/)
   assert.match(article, /depth < 4/, 'a loop in the category tree cannot hang the page')
   assert.match(article, /breadcrumbJsonLd\(base, \[\.\.\.trail\.map/)
   assert.doesNotMatch(article, /breadcrumbs=\{\[/, 'the header no longer repeats the path above the navigation')

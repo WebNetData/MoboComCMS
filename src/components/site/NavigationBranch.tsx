@@ -9,13 +9,15 @@ import NavigationIcon from './NavigationIcon'
 import styles from './NavigationBranch.module.css'
 
 /** Ordinary navigation links with a separate disclosure or a standalone section picker. */
-export default function NavigationBranch({ link, children, inline = false, onNavigate, panelClassName, panelContent }: {
+export default function NavigationBranch({ link, children, inline = false, onNavigate, panelClassName, panelContent, supplement, supplementAfter }: {
   link: PublicMenuLink
   children?: ReactNode
   inline?: boolean
   onNavigate?: () => void
   panelClassName?: string
   panelContent?: ReactNode
+  supplement?: ReactNode
+  supplementAfter?: boolean
 }) {
   const { locale } = useI18n()
   const fa = locale === 'fa'
@@ -28,7 +30,13 @@ export default function NavigationBranch({ link, children, inline = false, onNav
   const id = useId(), pathname = usePathname(), mega = link.menuDisplay === 'mega' && !inline
   const clear = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
   const owns = (target: Node | null) => !!target && (!!root.current?.contains(target) || !!panel.current?.contains(target))
-  const focusEdge = (edge: 'first' | 'last') => { const items = navigationTargets(panel.current).filter(el => !el.hasAttribute('data-navigation-close')); (edge === 'first' ? items[0] : items.at(-1))?.focus() }
+  const focusEdge = (edge: 'first' | 'last') => {
+    const targets = navigationTargets(panel.current)
+    const items = targets.filter(el => !el.hasAttribute('data-navigation-close'))
+    // A supplement can contain only text or images. Keep the floating close action reachable.
+    const target = (edge === 'first' ? items[0] : items.at(-1)) ?? targets[0]
+    target?.focus()
+  }
   const dismiss = (restore = false) => { clear(); setOpen(false); if (restore) trigger.current?.focus({ preventScroll: true }) }
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   useEffect(() => { setOpen(false) }, [pathname])
@@ -67,9 +75,14 @@ export default function NavigationBranch({ link, children, inline = false, onNav
   }, [open, inline, mega, link.menuColumns])
   useLayoutEffect(() => { if (open && (inline || position) && intent.current) { focusEdge(intent.current); intent.current = null } }, [open, inline, position])
   const links = link.children ?? []
-  if (!links.length && panelContent == null) return <>{children}</>
+  const hasSupplement = supplement != null && typeof supplement !== 'boolean'
+  if (!links.length && panelContent == null && !hasSupplement) return <>{children}</>
   const leave = () => { clear(); if (!owns(document.activeElement)) timer.current = setTimeout(() => setOpen(false), 200) }
   const navigate = () => { dismiss(); onNavigate?.() }
+  const extra = hasSupplement ? <div className={styles.supplement} data-navigation-supplement="">{supplement}</div> : null
+  const items = links.length > 0 || !hasSupplement
+    ? <NavigationItems links={links} mega={mega} onNavigate={navigate} />
+    : null
   const panelClasses = [styles.panel, inline ? styles.inlinePanel : styles.floating, mega && styles.mega, panelClassName].filter(Boolean).join(' ')
   const content = <div ref={panel} id={id} hidden={!open} className={panelClasses} data-navigation-panel={inline ? 'inline' : mega ? 'mega' : 'dropdown'} style={inline ? undefined : { ...position, visibility: position ? 'visible' : 'hidden', '--navigation-columns': link.menuColumns || 3 } as CSSProperties} dir={inline ? undefined : root.current ? getComputedStyle(root.current).direction : 'rtl'} onPointerEnter={clear} onPointerLeave={hover ? leave : undefined} onKeyDown={event => {
     if (inline || event.key !== 'Tab') return
@@ -81,17 +94,26 @@ export default function NavigationBranch({ link, children, inline = false, onNav
       dismiss(); (targets[index + 1] || trigger.current)?.focus()
     }
   }}>
-    {inline ? <NavigationItems links={links} onNavigate={navigate} /> : <nav aria-label={standalone ? link.label : submenuLabel}>
+    {inline ? <>{!supplementAfter && extra}{items}{supplementAfter && extra}</> : <nav aria-label={standalone ? link.label : submenuLabel}>
       <div className={styles.panelHead}>
         {link.icon && <span className={styles.headIcon} aria-hidden="true"><NavigationIcon name={link.icon} /></span>}
         <div className={styles.headCopy}><strong>{link.label}</strong>{link.description && <p>{link.description}</p>}</div>
         {link.href.startsWith('/') && !link.href.startsWith('//') && <Link href={link.href} className={styles.viewAll} onClick={navigate}>{fa ? 'مشاهدهٔ همه' : 'View all'}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg></Link>}
         <button type="button" data-navigation-close="" className={styles.close} aria-label={fa ? `بستن ${submenuLabel}` : `Close ${submenuLabel}`} onClick={() => dismiss(true)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
       </div>
-      {panelContent ?? <NavigationItems links={links} mega={mega} onNavigate={navigate} />}
+      {!supplementAfter && extra}
+      {panelContent ?? items}
+      {supplementAfter && extra}
     </nav>}
   </div>
-  return <div ref={root} data-navigation-branch="" data-open={open ? '' : undefined} data-menu-display={link.menuDisplay || 'dropdown'} className={`${styles.branch}${inline ? ` ${styles.inline}` : ''}`} onPointerEnter={event => { if (hover && event.pointerType === 'mouse') { clear(); timer.current = setTimeout(() => setOpen(true), 110) } }} onPointerLeave={hover ? leave : undefined} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); dismiss(true) } }} onBlur={event => { if (event.relatedTarget instanceof Node && !owns(event.relatedTarget)) dismiss() }} onClickCapture={event => { if (event.target instanceof Element && event.target.closest('a[href]')) navigate() }}>
+  return <div ref={root} data-navigation-branch="" data-open={open ? '' : undefined} data-menu-display={link.menuDisplay || 'dropdown'} className={`${styles.branch}${inline ? ` ${styles.inline}` : ''}`} onPointerEnter={event => { if (hover && event.pointerType === 'mouse') { clear(); timer.current = setTimeout(() => setOpen(true), 110) } }} onPointerLeave={hover ? leave : undefined} onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); dismiss(true) } }} onBlur={event => { if (event.relatedTarget instanceof Node && !owns(event.relatedTarget)) dismiss() }} onClickCapture={event => {
+    const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null
+    if (!anchor) return
+    if (anchor.closest('[data-navigation-supplement]') &&
+        (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+         (anchor.target && anchor.target !== '_self') || anchor.hasAttribute('download'))) return
+    navigate()
+  }}>
     <div className={styles.heading}>{children}<button ref={trigger} type="button" data-navigation-trigger={standalone ? '' : undefined} className={standalone ? styles.standalone : styles.toggle} aria-expanded={open} aria-controls={open || inline ? id : undefined} aria-label={standalone ? undefined : submenuLabel} onClick={() => { clear(); setOpen(value => !value) }} onKeyDown={event => {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); event.stopPropagation(); const edge = event.key === 'ArrowDown' ? 'first' : 'last'; if (open) focusEdge(edge); else { intent.current = edge; setOpen(true) } }
       if (!inline && open && event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); focusEdge('first') }

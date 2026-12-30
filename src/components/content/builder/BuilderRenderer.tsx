@@ -9,6 +9,10 @@ import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
 import MediaLoop from './MediaLoop'
 import MediaListLayout from './MediaListLayout'
+import SiteMenu from './SiteMenu'
+import { resolveBranchPanels, type BranchPanels } from './menu-panels'
+import SectionBarSlot from '@/components/site/SectionBarSlot'
+import { menuNeedsPages, menuSection } from '@/modules/site/domain/builder-menu'
 import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
@@ -76,6 +80,7 @@ type Ctx = {
   templates: Map<string, BuilderDoc> | null
   loopCard: (id: string, media?: boolean) => BuilderDoc | undefined
   resolveTab: TabResolver
+  branchPanels: BranchPanels
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
   components?: Map<string, ComponentDef>
@@ -101,16 +106,17 @@ type Ctx = {
 const DYNAMIC = new Set(['plans', 'network', 'form'])
 const SLOT_TYPES = new Set<string>(['post-header', 'post-cover', 'content', 'post-footer', 'product-hero', 'product-gallery', 'product-info', 'product-purchase', 'product-usp', 'product-tabs', 'surface-content'])
 /** All widgets of a document, including those inside saved templates it embeds. */
-function collectWidgets(doc: BuilderDoc, templates: Map<string, BuilderDoc> | null, resolveTab: TabResolver, depth = 0): BuilderWidget[] {
+function collectWidgets(doc: BuilderDoc, templates: Map<string, BuilderDoc> | null, resolveTab: TabResolver, branchPanels: BranchPanels, depth = 0): BuilderWidget[] {
   const own = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
   if (!templates || depth >= 3) return own
   const ids = new Set(own.flatMap(widget => {
+    if (widget.type === 'nav') return branchPanels(widget).map(row => row.templateId).filter(id => resolveTab(id, depth, true))
     const links = linkedTemplates(widget)
     return widget.type === 'tabs' ? links.filter(id => resolveTab(id, depth)) : links
   }))
   return own.concat([...ids].flatMap(id => {
     const child = templates.get(id)
-    return child ? collectWidgets(child, templates, resolveTab, depth + 1) : []
+    return child ? collectWidgets(child, templates, resolveTab, branchPanels, depth + 1) : []
   }))
 }
 const LEVELS = new Set(['h1', 'h2', 'h3', 'h4', 'p'])
@@ -612,6 +618,24 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}<PublicForm form={form} /></>)
     }
     case 'nav': {
+      if (props.menuSource === 'section') {
+        return frame(widget, ctx, <SectionBarSlot section={menuSection(props.menuSection)} />)
+      }
+      if (props.menuSource && props.menuSource !== 'legacy') {
+        const pages = menuNeedsPages(props) ? (ctx.nav || []).map(entry => ({
+          href: '/p/' + entry.slug, label: pick(locale, entry.title, entry.titleEn),
+        })) : []
+        const panels = ctx.branchPanels(widget).flatMap(({ target, templateId, width, after }) => {
+          const design = ctx.resolveTab(templateId, ctx.depth, true)
+          if (!design) return []
+          const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
+            gridPath: JSON.stringify([ctx.gridPath, widget.id, target, templateId]) }
+          const content = <div className="br-page" data-builder-menu-content="">{renderNestedSections(design.sections, child)}</div>
+          return [{ target, width, after, content }]
+        })
+        const { menuPanels: _assignments, ...appearance } = props
+        return frame(widget, ctx, <SiteMenu props={appearance} panels={panels} pages={pages} locale={locale} preview={ctx.preview} />)
+      }
       const links = [
         { href: '/', label: locale === 'fa' ? 'خانه' : 'Home' },
         ...(ctx.modules.vpn !== false ? [{ href: '/plans', label: locale === 'fa' ? 'پلن‌ها' : 'Plans' }] : []),
@@ -742,7 +766,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
-  const { templates, loopCard, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
+  const { templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
 
   const [landing, navPages, theme, postResults, productResults, mediaResults] = await Promise.all([
     data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
@@ -754,7 +778,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   ])
 
   const ctx: Ctx = {
-    locale, landing, templates, loopCard, resolveTab, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
+    locale, landing, templates, loopCard, resolveTab, branchPanels, components, brand, depth: 0, slots, values, nav: navPages, preview, nested: !editable, context,
     posts: new Map(postResults), products: new Map(productResults), media: new Map(mediaResults), theme: String(theme || 'dark'), modules,
   }
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
@@ -785,12 +809,13 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     return isLoopTemplate(resolved, media) ? resolved : undefined
   }
   const eligible = tabResolver(registry, retiredTemplates(userTemplates || []), doc)
-  const resolveTab: TabResolver = (id, depth) => {
-    if (!eligible(id, depth)) return
+  const resolveTab: TabResolver = (id, depth, menu) => {
+    if (!eligible(id, depth, menu)) return
     const design = templates?.get(id)
     return hasTabContent(design, modules, ref => templates?.get(ref), depth + 1) ? design : undefined
   }
-  const widgets = collectWidgets(doc, templates, resolveTab)
+  const branchPanels = await resolveBranchPanels(doc, templates, locale)
+  const widgets = collectWidgets(doc, templates, resolveTab, branchPanels)
   const [components, brand] = widgets.some((widget) => widget.type === 'component')
     ? await Promise.all([
       componentRegistry(locale).then(registry => registry.components),
@@ -798,7 +823,7 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     ])
     : [undefined, undefined]
   const landingWidgets = new Set(widgets.map(widget => widget.type).filter(type => DYNAMIC.has(type)))
-  const needsNav = widgets.some((widget) => widget.type === 'nav' || widget.type === 'site-header' || widget.type === 'site-footer')
+  const needsNav = widgets.some((widget) => (widget.type === 'nav' && menuNeedsPages(widget.props)) || widget.type === 'site-header' || widget.type === 'site-footer')
   const needsTheme = widgets.some((widget) => widget.type === 'site-header')
 
   const mediaQueries = new Map<string, NonNullable<ReturnType<typeof mediaQueryOf>>>()
@@ -815,5 +840,5 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }
 
-  return { templates, loopCard, resolveTab, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
+  return { templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
 }

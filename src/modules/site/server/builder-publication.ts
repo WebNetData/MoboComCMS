@@ -27,7 +27,7 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       if (owner && modules[owner] === false) continue
       const props = widget.props
       if (depth < 3) for (const id of linkedTemplates(widget)) {
-        const nested = widget.type === 'tabs' ? resolveTab(id, depth) : templates.get(id)
+        const nested = widget.type === 'tabs' || widget.type === 'nav' ? resolveTab(id, depth, widget.type === 'nav') : templates.get(id)
         if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'html' || widget.type === 'text') add(props.html || '')

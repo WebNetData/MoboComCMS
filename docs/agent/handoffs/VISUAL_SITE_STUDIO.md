@@ -1,5 +1,70 @@
 # Visual site studio — 2026-11-07
 
+## Visual content in menu panels — 2026-12-30
+
+- Attach up to ten individual visual templates to main or footer entries
+  in one builder menu. Choose compact or wide desktop display, before
+  or after the original sublinks. Collapsed and vertical menus use the
+  same design inline. Shared navigation records remain unchanged.
+- Limit eligibility to visible unique targets and the existing visual
+  template graph. Recheck links on save, draft, transfer, publication
+  checklist and rendering. Exclude navigation from page summaries.
+  A stale or missing panel preserves the normal navigation. Changing
+  source or root clears the panel assignments with editor undo.
+- Local candidate 6d8d6349e72aa817f88944bc11a8110e4554e990c225d185779fc137e1b2ff18.
+  Connected visual-studio PostgreSQL checked a valid menu copy and
+  paste, then rejected changed dependencies with indirect advanced
+  code, another menu or an owner slot on paste, save and draft writes.
+  Four focused builder checks and three header checks passed. Updated
+  one stale source assertion to follow the existing article tagList
+  variable without altering the breadcrumb contract. Architecture and
+  TypeScript passed. React Doctor checked five TSX files, no omissions
+  or errors, ten warnings on complexity, keys, labels and effect usage.
+  Source comparison on mobocom-app:3000 differed only at tsconfig.json
+  across 6460 paths.
+- Authenticated Chromium on a disposable draft exercised two menu
+  assignments, save, loaded preview, wide and compact panels, link
+  retention and focus return. Checked both content orders on desktop
+  and inline mobile at 390 px with no horizontal spill. Scoped axe checks
+  found no violations in the controls, panel or mobile menu. Evidence
+  in var/studio-menu-panel.json and var/studio-menu-panel-*.png. Cleaned
+  the fixtures. Physical touch, other browsers and locales remain open.
+- No migration or public defaults changed. Revert this commit to remove
+  panel assignments from rendering. Keep exports before editing designs
+  on older builds, which can discard these assignments on save.
+
+## Live menus in the page editor — 2026-12-30
+
+- New nav blocks follow the shared site menu. Existing saved blocks
+  preserve their original links and branding until the author switches
+  sources. Enable the main menu, footer, a top-level subgroup, published
+  navigation pages or a section's existing mega bar. Named menu settings
+  recover as a group. Editing a page cannot rewrite the menu registry.
+- Shared lists support horizontal or vertical flow, three link styles,
+  brand visibility and collapse by container width. Section bars retain
+  their owner's availability and layout. Avoid mutating streamed links
+  during hydration by handling native drag suppression on pointer down.
+- Local candidate cc94d437448f8ced2c74f3fee021582e764a6eeb425172f5adf2dc40e0dacfe0.
+  All 18 merge tests passed including disabled paths, missing groups,
+  restoration and legacy defaults. TypeScript, architecture and the
+  connected visual-studio PostgreSQL suite passed. React Doctor completed
+  six affected components with zero errors and ten warnings in three
+  existing files. The container differed only at tsconfig.json out of
+  6459 compared paths.
+- Authenticated Chromium on mobocom-app:3000 saved a disposable draft,
+  selected main and footer navigation, rendered the software section bar
+  and preserved the legacy block. Checked the canvas disclosure and actual
+  drag source from a link. In the loaded 390 px preview Enter opened the
+  menu and Escape returned focus, with 359/359 px content and available
+  width. Scoped axe checks found no violations in the controls or the
+  desktop and mobile navigation. No hydration mismatch on the final run.
+  Evidence in var/studio-menu.json and var/studio-menu-{editor,phone}.png.
+  The fixture was removed. Other sections and physical devices were not
+  independently exercised. An earlier pre-load keyboard run timed out.
+- No migration, automatic publish, or change to the live menu settings.
+  Revert the commit to roll back. Export edited templates before saving
+  with an older build, which discards the new properties.
+
 ## Media list links and layer names — 2026-12-30
 
 - Native media lists and custom card layouts share an optional catalog,

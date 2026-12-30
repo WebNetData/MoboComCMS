@@ -1,0 +1,58 @@
+.surface { container: builder-menu / inline-size }
+.menu {
+  --collapse: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sds-size-space-300, .75rem);
+  padding-block: .5rem;
+  color: inherit;
+  text-align: start;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sds-size-space-200, .5rem);
+  max-inline-size: 100%;
+}
+.brand, .link, .toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+}
+.brand { font-weight: 800; margin-inline-end: auto }
+.link { padding-inline: .5rem; font-weight: 600 }
+.toggle {
+  display: var(--collapse);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  padding-inline: .8rem;
+  font: inherit;
+  cursor: pointer;
+}
+.toggle svg { flex: none }
+.menu :is(a,button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px }
+.link:is(:hover,[aria-current]) { color: var(--primary) }
+.menu[data-skin="pills"] .link { background: var(--bg-soft); border-radius: 999px; padding-inline: 1rem }
+.menu[data-skin="pills"] .link:is(:hover,[aria-current]) { box-shadow: inset 0 0 0 1px currentColor }
+.menu[data-skin="underline"] .link { text-decoration: underline; text-underline-offset: .4em }
+.menu[data-layout="column"] .links { flex-direction: column; align-items: stretch; inline-size: 100% }
+.menu[data-collapse="always"] { --collapse: inline-flex; --closed: none; --width: 100%; --direction: column }
+@container builder-menu (max-width: 1024px) {
+  .menu[data-collapse="tablet"] { --collapse: inline-flex; --closed: none; --width: 100%; --direction: column }
+}
+@container builder-menu (max-width: 767px) {
+  .menu[data-collapse="mobile"] { --collapse: inline-flex; --closed: none; --width: 100%; --direction: column }
+}
+.toggle[aria-expanded="false"] + .links { display: var(--closed, flex) }
+.toggle[aria-expanded="true"] + .links { inline-size: var(--width, auto); flex-direction: var(--direction, row); align-items: flex-start }
+.links > [data-navigation-branch] { max-inline-size: 100%; min-inline-size: 0 }
+.links > [data-navigation-branch][data-open] { inline-size: var(--width, auto) }
+.menu[data-layout="column"] .links > [data-navigation-branch] { inline-size: 100% }

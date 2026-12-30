@@ -889,6 +889,25 @@ async function main(){
     assert.equal((await paste(pageId,tabCopy.body.reference)).status,422,'recheck indirect tab links on paste')
     await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
     assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:tabDoc})).status,422,'an owner slot cannot render in a tab')
+    const menuDoc=structuredClone(d2)
+    const navigation=domain.createWidget('nav')
+    navigation.props.menuPanels=JSON.stringify([{target:'href:/',templateId:stamp,width:'mega',after:true}])
+    menuDoc.sections[0].columns[0].widgets.push(navigation)
+    await db.setting.update({where:{key:templateKey},data:{value}})
+    const menuVersion=await builder.saveBuilderDraft(pageId,menuDoc,owner.id,source.revision)
+    const menuCopy=await copy(pageId,menuVersion,all)
+    assert.equal(menuCopy.status,200)
+    assert.equal((await paste(pageId,menuCopy.body.reference)).status,200)
+    const withMenu=structuredClone(d2)
+    withMenu.sections[0].columns[0].widgets.push(domain.createWidget('nav'))
+    for (const changed of [poisoned,withLink(withMenu),withLink(guarded)]) {
+      await db.setting.update({where:{key:templateKey},data:{value:changed}})
+      assert.equal((await paste(pageId,menuCopy.body.reference)).status,422,'reject changed panel template on paste')
+      viewer=editor
+      assert.equal((await call(api.PUT,'PUT',path,{pageId,doc:menuDoc,expectedRevision:source.revision})).status,422)
+      assert.equal((await call(draftApi.PUT,'PUT',draftPath,{pageId,doc:menuDoc})).status,422)
+      viewer=owner
+    }
   } finally {
     if (previous) await db.setting.update({where:{key:templateKey},data:{value:previous.value}})
     else await db.setting.deleteMany({where:{key:templateKey}})

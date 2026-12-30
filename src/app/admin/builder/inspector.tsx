@@ -27,6 +27,7 @@ import FeedPresets from './FeedPresets'
 import JournalAuthors from './JournalAuthors'
 import FeedEntries from './FeedEntries'
 import MediaMoreFields from './MediaMoreFields'
+import MenuFields from './MenuFields'
 import JournalTags from './JournalTags'
 import NamedFeedQueries from './NamedFeedQueries'
 import { useKit } from './kit-panel'
@@ -917,7 +918,7 @@ function useTemplateListing(pageId: string | null) {
   return listing?.pageId === pageId ? listing : null
 }
 
-function useTabListing(pageId: string | null) {
+function useTabListing(pageId: string | null, menu = false) {
   const listing = useTemplateListing(pageId)
   return useMemo(() => {
     const data = listing?.data
@@ -929,9 +930,9 @@ function useTabListing(pageId: string | null) {
       if (entry.doc) templates.set(entry.id, entry.doc)
     }
     const resolve = tabResolver(templates, retiredTemplates(mine))
-    const compatible = (entry: { id: string; doc?: BuilderDoc }) => !!entry.doc && !!resolve(entry.id, 0)
+    const compatible = (entry: { id: string; doc?: BuilderDoc }) => !!entry.doc && !!resolve(entry.id, 0, menu)
     return { ...listing, data: { bundled: bundled.filter(compatible), mine: mine.filter(compatible) } }
-  }, [listing])
+  }, [listing, menu])
 }
 
 function TabTemplateStatus({ status, empty, L }: { status: 'loading' | 'loaded' | 'error'; empty: boolean; L: L }) {
@@ -952,6 +953,7 @@ const TEMPLATE_PICKER_LABELS = {
   card: { label: ['Card template', 'قالب کارت'], empty: ['Default card', 'کارت پیش‌فرض'] },
   alternate: { label: ['Alternate template', 'قالب کارت شاخص'], empty: ['Off', 'غیرفعال'] },
   tab: { label: null, empty: ['Text only', 'فقط متن'] },
+  menu: { label: ['Panel template', 'قالب پنل'], empty: ['Original links only', 'فقط پیوندهای اصلی'] },
 } as const
 
 type TemplateSelectProps = {
@@ -966,7 +968,7 @@ type TemplateSelectProps = {
 
 function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCard = false, description }: TemplateSelectProps) {
   const data = listing?.data
-  const tab = mode === 'tab'
+  const tab = mode === 'tab' || mode === 'menu'
   const cardsOnly = mode === 'card' || mode === 'alternate'
   const allowed = (entry: { doc?: BuilderDoc }) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc, mediaCard))
   const mine = (data?.mine ?? []).filter(entry => entry.kind !== 'post' && allowed(entry))
@@ -981,7 +983,8 @@ function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCa
   const status = data ? 'loaded' : listing ? 'error' : 'loading'
   const empty = mine.length + bundled.length === 0
   return <select aria-label={labels.label ? L(labels.label[0], labels.label[1]) : undefined}
-    aria-describedby={description} data-tab-template={tab ? '' : undefined} className="select" value={value} onChange={(event) => onChange(event.target.value)}>
+    aria-describedby={description} data-tab-template={mode === 'tab' ? '' : undefined} data-menu-template={mode === 'menu' ? '' : undefined}
+    className="select" value={value} onChange={(event) => onChange(event.target.value)}>
     <option value="">{initialLabel}</option>
     {!known && <option value={value}>{missingTemplateLabel(value, L, !!data, tab, cardsOnly)}</option>}
     {tab && <TabTemplateStatus status={status} empty={empty} L={L} />}
@@ -989,6 +992,11 @@ function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCa
     {!!mine.length && <optgroup label={L('My templates', 'قالب‌های من')}>{mine.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
     {!!bundled.length && <optgroup label={L('Built-in', 'آماده')}>{bundled.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}</optgroup>}
   </select>
+}
+
+function MenuTemplatePicker({ pageId, ...props }: Omit<TemplateSelectProps, 'listing' | 'mode'> & { pageId: string }) {
+  const listing = useTabListing(pageId, true)
+  return <TemplateSelect listing={listing} mode="menu" {...props} />
 }
 
 function TemplatePicker({ pageId, ...props }: Omit<TemplateSelectProps, 'listing' | 'mode'> & { pageId: string; mode: 'pattern' | 'card' | 'alternate' }) {
@@ -1042,6 +1050,8 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
   const fields = media && customLayout ? [...baseFields, ...mediaLoopFields] : baseFields
   const isServerList = feed && !media && widget.props.paging === 'server'
   if (widget.type === 'component') return null
+  if (widget.type === 'nav') return <MenuFields key={widget.id} props={widget.props} L={L} onProp={onProp}
+    picker={(value, onChange) => <MenuTemplatePicker pageId={pageId} value={value} L={L} onChange={onChange} />} />
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
     if (feed && slides && GRID_ONLY_FIELDS.has(field.key)) return null
@@ -1328,6 +1338,8 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
           const props = editFeedField(stored, key, value, widget)
+          if (widget.type === 'nav' && key === 'menuSource') props.menuRoot = ''
+          if (widget.type === 'nav' && (key === 'menuSource' || key === 'menuRoot')) delete props.menuPanels
           if (widget.type === 'dynamic-value' && key === 'field' && value !== 'productSpec') delete props.specKey
           const next = patchWidget(doc, ref, { props })
           onChange(next, sel, history)

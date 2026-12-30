@@ -1,6 +1,7 @@
 import { validateBuilderDoc, type BuilderDoc, type BuilderSection, type BuilderWidget } from './builder'
 import { applyPhoto, changedPhotos, type PhotoDifference } from './builder-merge-photos'
 import { changedSettings, applySetting } from './builder-merge-settings'
+import { menuKeys } from './builder-menu'
 
 const layoutFields = ['header', 'footer', 'postStyle'] as const
 export type DraftLayoutField = typeof layoutFields[number]
@@ -26,8 +27,9 @@ type Difference = {
 // A selected value includes both languages, its dynamic source and its decorations.
 // Collections stay atomic unless a photo can be matched independently of its position.
 const content = ['text', 'title', 'eyebrow', 'level', 'src', 'alt', 'label', 'href',
-  'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html', 'moreMode']
+  'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html', 'moreMode', 'menuSource']
 function groupKeys(type: BuilderWidget['type'], key: string) {
+  if (type === 'nav' && key === 'menuSource') return menuKeys
   if (type === 'media' && key === 'moreMode') return ['moreMode', 'moreLabel', 'moreLabelEn', 'moreHref', 'morePosition', 'moreStyle']
   // Comparison-table rows only make sense alongside their original column names.
   if (type === 'comparison' && key === 'items') return ['items', 'names', 'highlight']
@@ -50,6 +52,7 @@ function changedFields(local: BuilderSection, remote: BuilderSection) {
     }
     if (widget.type === 'html' || widget.type === 'component') return
     for (const key of widget.type === 'dynamic-value' ? ['field', 'as', 'label', 'fallback'] : content) {
+      if (key === 'menuSource' && widget.type !== 'nav') continue
       if (key === 'moreMode' && widget.type !== 'media') continue
       if (key === 'html' && widget.type !== 'text') continue
       if (!groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) continue

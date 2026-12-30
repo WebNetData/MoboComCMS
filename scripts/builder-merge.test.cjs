@@ -7,6 +7,41 @@ const section = text => sec([col([w('heading', { text, level: 'h2' })])])
 const block = design => design.sections[0].columns[0].widgets[0]
 const pick = (design, key) => ({ sectionId: design.sections[0].id, widgetId: block(design).id, key })
 
+test('menu blocks use live filtered groups, preserve legacy documents and recover settings together', () => {
+  const { validateBuilderDoc } = load('src/modules/site/domain/builder')
+  const { menuLinks, menuNeedsPages, menuSelection } = load('src/modules/site/domain/builder-menu')
+  const current = doc([sec([col([w('nav', { menuSkin: 'pills', menuRoot: 'id:news', menuPages: 'on' })])])])
+  const old = structuredClone(current)
+  block(old).props = {}
+  const legacy = validateBuilderDoc(old)
+  assert.equal(block(legacy).props.menuSource, 'legacy')
+  assert.equal(menuNeedsPages(block(legacy).props), true)
+  const merged = mergeBuilderDraft(legacy, current, [pick(legacy, 'menuSource')])
+  const props = block(merged).props
+  assert.equal(props.menuSource, 'navigation')
+  assert.equal(props.menuSkin, 'pills')
+  assert.equal(menuNeedsPages(props), false)
+  const page = { href: '/p/one', label: 'One' }
+  const link = { href: page.href, label: { fa: 'یک', en: 'One' } }
+  const site = { navigation: [{ ...link, id: 'news', children: [link, { ...link, enabled: false }] }], footer: [] }
+  const links = menuLinks(site, props.menuSource, {}, 'fa')
+  const off = { music: { enabled: false, paths: ['/music'] } }
+  const track = { ...link, href: '/music/tracks/1' }
+  const music = { navigation: [{ ...link, id: 'news', children: [track] }, track], footer: [] }
+  assert.deepEqual(menuSelection(menuLinks(music, 'navigation', off, 'fa'), props.menuRoot, []), [])
+  assert.equal(menuLinks(music, 'navigation', off, 'fa').length, 1)
+  assert.equal(menuSelection(menuLinks(music, 'navigation', {}, 'fa'), props.menuRoot, [])[0].href, track.href)
+  assert.deepEqual(menuSelection(links, props.menuRoot, [page]).map(item => item.label), ['یک'])
+  assert.deepEqual(menuSelection(links, 'id:gone', [page]), [])
+  assert.deepEqual(menuSelection([...links, ...links], props.menuRoot, [page]), [])
+  assert.equal(menuSelection(links, '', [page]).length, 1)
+  block(old).props = { menuSource: 'section', menuSection: 'invalid', menuCollapse: 'bad' }
+  const sectionMenu = block(validateBuilderDoc(old)).props
+  assert.equal(sectionMenu.menuSection, 'home')
+  assert.equal(sectionMenu.menuCollapse, 'mobile')
+  assert.equal(menuNeedsPages(sectionMenu), false)
+})
+
 test('recover editor layer names independently of content, anchors and grouped media links', () => {
   const local = doc([sec([col([w('media', { title: 'Local', moreMode: 'hidden' })])])])
   const remote = structuredClone(local)

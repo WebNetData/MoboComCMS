@@ -27,6 +27,10 @@
 
 .panel { color: var(--text); text-align: start; font-family: inherit; font-size: 14px; line-height: 1.7; }
 .panel[hidden] { display: none; }
+.supplement { min-inline-size: 0; overflow-wrap: anywhere; }
+.supplement :is(button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.floating .supplement { padding: 14px; }
+.inlinePanel > .supplement { padding-block: 4px; }
 
 /* The floating surface: a solid card like the masthead, with one neutral shadow to lift it off the page. */
 .floating {

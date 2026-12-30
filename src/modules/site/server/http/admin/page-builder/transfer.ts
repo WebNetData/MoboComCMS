@@ -46,7 +46,7 @@ async function safeLinks(doc: BuilderDoc, target: string) {
           templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(item => [item.id, item.doc]))
           resolveTab = tabResolver(templates, retiredTemplates(saved))
         }
-        if (widget.type === 'tabs' && !resolveTab?.(id, 0)) return false
+        if ((widget.type === 'tabs' || widget.type === 'nav') && !resolveTab?.(id, 0, widget.type === 'nav')) return false
         // A template already seen as a normal embed may still be unsafe inside a link.
         const child = templates.get(id)
         if (!child || (cards.length && !isLoopTemplate(child, widget.type === 'media'))) return false
