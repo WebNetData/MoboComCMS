@@ -5,7 +5,7 @@ import { PREVIEW_WIDTH } from './preview-width'
 import PreviewCompareStage from './PreviewCompareStage'
 import './preview-comparison.css'
 
-type Mode = 'draft' | 'history'
+type Mode = 'draft' | 'history' | 'three'
 type L = (en: string, fa: string) => string
 type Props = {
   pageId: string
@@ -112,12 +112,14 @@ function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props
   const [historyVersion, setHistoryVersion] = useState<number | null>(null)
   const { history, load, reset } = useComparisonHistory(pageId)
   const canCompare = !!revision
-  const chosenHistory = mode === 'history' && history.status === 'ready'
+  const usesHistory = mode === 'history' || mode === 'three'
+  const chosenHistory = usesHistory && history.status === 'ready'
     && history.versions.some(item => item.version === historyVersion) ? historyVersion : null
   const sourceReady = mode === 'draft' ? !!version : chosenHistory !== null
-  const src = (compare: 'saved' | 'draft') => {
+  const src = (compare: 'saved' | 'draft', source: 'active' | 'draft' = 'active') => {
     const query = new URLSearchParams({ compare, baseRevision: revision || '' })
-    if (chosenHistory !== null) query.set('historyVersion', String(chosenHistory))
+    if (source === 'draft') query.set('draftVersion', version)
+    else if (chosenHistory !== null) query.set('historyVersion', String(chosenHistory))
     else query.set('draftVersion', version)
     if (sample) query.set('sample', sample)
     return '/builder-preview/' + encodeURIComponent(pageId) + '?' + query.toString()
@@ -167,15 +169,16 @@ function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props
         <label className="bld-compare-option">
           <span>{L('Compare with', 'مقایسه با')}</span>
           <select className="select" data-preview-compare-mode="" value={mode} onChange={event => {
-            const next = event.currentTarget.value === 'history' ? 'history' : 'draft'
+            const next = event.currentTarget.value === 'history' ? 'history' : event.currentTarget.value === 'three' ? 'three' : 'draft'
             setMode(next)
-            if (next === 'history' && history.status === 'idle') void load()
+            if ((next === 'history' || next === 'three') && history.status === 'idle') void load()
           }}>
             <option value="draft" disabled={!version}>{L('Private draft', 'پیش‌نویس خصوصی')}</option>
             <option value="history">{L('Earlier saved version', 'نسخهٔ ذخیره‌شدهٔ قبلی')}</option>
+            <option value="three" disabled={!version || chosenHistory === null}>{L('Three-way comparison', 'مقایسهٔ سه‌طرفه')}</option>
           </select>
         </label>
-        {mode === 'history' && <>
+        {(mode === 'history' || mode === 'three') && <>
           <HistoryOption history={history} value={historyVersion} onChange={setHistoryVersion} retry={() => void load()} L={L} />
           <p className="bld-compare-options-note muted">{L(
             'Both previews use current dynamic content and linked styles. Earlier layouts with advanced code cannot be previewed here.',
@@ -184,8 +187,11 @@ function ComparisonDialog({ pageId, sample, revision, version, width, L }: Props
         </>}
       </div>}
       {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, mode, activeVersion, revision].join(':')}
-        savedSrc={src('saved')} draftSrc={src('draft')} width={selected} draftLabel={historyLabel} L={L} />}
-      {selected && mode === 'history' && history.status === 'ready' && history.versions.length > 0 && !chosenHistory &&
+        savedSrc={src('saved')} draftSrc={src('draft', mode === 'three' ? 'draft' : 'active')}
+        historySrc={mode === 'three' ? src('draft') : undefined} width={selected}
+        draftLabel={mode === 'three' ? L('Private draft', 'پیش‌نویس خصوصی') : historyLabel}
+        historyLabel={mode === 'three' ? historyLabel : undefined} L={L} />}
+      {selected && (mode === 'history' || mode === 'three') && history.status === 'ready' && history.versions.length > 0 && !chosenHistory &&
         <p className="bld-compare-empty">{L('Choose an earlier version to compare.', 'برای مقایسه، یک نسخهٔ قبلی انتخاب کنید.')}</p>}
       {selected && mode === 'draft' && !version && <p className="bld-compare-empty" role="status">
         {L('Wait for the draft to sync or choose an earlier saved version.', 'برای همگام‌سازی پیش‌نویس صبر کنید یا یک نسخهٔ ذخیره‌شدهٔ قبلی انتخاب کنید.')}

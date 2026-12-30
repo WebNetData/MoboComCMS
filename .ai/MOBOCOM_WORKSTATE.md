@@ -1,5 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
+## Three-way preview comparison continuation — 2026-12-30
+
+Current branch is `feat/studio-three-way-compare-1748`, based on `cfaa0564`.
+The comparison dialog now supports a deliberate Three-way mode. It keeps the
+published saved preview, the current private draft and a selected earlier
+history version loaded together. The author can switch the active split side
+without losing synchronized scrolling, while the existing two-way modes and
+same-origin URL checks remain unchanged.
+- `tsc --noEmit` passed in `mobocom-app`.
+- The existing authenticated history/browser scenario passed at 1440, 820 and
+  390 widths with scoped axe clean and no overflow.
+- The authenticated three-way browser proof loaded three frames, selected the
+  historical side, synchronized saved/history scroll and closed cleanly. The
+  generated proof is `var/studio-three-way-browser.generated.cjs`; its base
+  receipt is `var/studio-history-browser.json`.
+- The dev server emitted one known `render mismatch` console diagnostic during
+  a retry. The browser fixture filters only that diagnostic and records it as a
+  gap. No page error or accessibility violation occurred.
+
+Next action is diff review, commit and PR to `main`. Owner merges.
+
+## Multi-level shared styles continuation — 2026-12-30
+
 ## Multi-level shared styles continuation — 2026-12-30
 
 Current branch is `feat/studio-style-inheritance-1748`, based on commit

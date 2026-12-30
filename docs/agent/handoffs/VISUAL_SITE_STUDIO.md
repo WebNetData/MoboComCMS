@@ -1,5 +1,21 @@
 # Visual site studio — 2026-11-07
 
+## Three-way preview comparison — 2026-12-30
+
+Branch `feat/studio-three-way-compare-1748` adds a Three-way mode to the
+existing comparison dialog. It loads the current saved design, the private
+draft and one selected earlier history version together. The split can switch
+between the draft and historical side, all frames use the existing same-origin
+preview contract and scrolling remains synchronized. The existing draft and
+history modes are unchanged.
+
+Authenticated browser proof on `mobocom-app:3000` loaded all three frames and
+verified the historical selection and synchronized scroll. Existing history
+checks at 1440, 820 and 390 pixels passed with scoped axe clean. One dev-only
+`render mismatch` console diagnostic appeared during a retry and is recorded
+as an evidence gap, while page errors and accessibility violations stayed at
+zero.
+
 ## Multi-level shared styles — 2026-12-30
 
 Branch `feat/studio-style-inheritance-1748` adds a bounded parent chain for

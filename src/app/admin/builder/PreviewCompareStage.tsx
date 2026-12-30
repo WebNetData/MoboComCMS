@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './preview-compare.css'
 
 type L = (en: string, fa: string) => string
-type Side = 'saved' | 'draft'
+type Side = 'saved' | 'draft' | 'history'
 type FrameState = 'loading' | 'ready' | 'error'
 type Size = { width: number; height: number }
 
@@ -33,7 +33,7 @@ function useStageSize() {
   return { ref, size }
 }
 
-function comparisonWindow(frame: HTMLIFrameElement | null, side: Side): Window | null {
+function comparisonWindow(frame: HTMLIFrameElement | null, side: 'saved' | 'draft'): Window | null {
   if (!frame) return null
   try {
     const win = frame.contentWindow
@@ -66,21 +66,23 @@ function Divider({ reveal, change }: { reveal: number; change: (value: number) =
   </>
 }
 
-function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
-  savedSrc: string; draftSrc: string; draftLabel?: string; width: number; L: L; retry: () => void
+function CompareAttempt({ savedSrc, draftSrc, historySrc, draftLabel, historyLabel, width, L, retry }: {
+  savedSrc: string; draftSrc: string; historySrc?: string; draftLabel?: string; historyLabel?: string; width: number; L: L; retry: () => void
 }) {
   const [reveal, setReveal] = useState(50)
-  const [frameStates, setFrameStates] = useState<Record<Side, FrameState>>({ saved: 'loading', draft: 'loading' })
+  const [side, setSide] = useState<'draft' | 'history'>(historySrc ? 'history' : 'draft')
+  const [frameStates, setFrameStates] = useState<Record<Side, FrameState>>({ saved: 'loading', draft: 'loading', history: historySrc ? 'loading' : 'ready' })
   const [expired, setExpired] = useState(false)
   const [travel, setTravel] = useState(0)
   const scroll = useRef<HTMLDivElement>(null)
   const saved = useRef<HTMLIFrameElement>(null)
   const draft = useRef<HTMLIFrameElement>(null)
+  const history = useRef<HTMLIFrameElement>(null)
   const { ref: viewport, size } = useStageSize()
   const scale = Math.min(1, size.width / width)
   const height = Math.ceil(size.height / scale)
-  const phase = expired || frameStates.saved === 'error' || frameStates.draft === 'error' ? 'error'
-    : frameStates.saved === 'ready' && frameStates.draft === 'ready' ? 'ready' : 'loading'
+  const phase = expired || frameStates.saved === 'error' || frameStates.draft === 'error' || frameStates.history === 'error' ? 'error'
+    : frameStates.saved === 'ready' && frameStates.draft === 'ready' && frameStates.history === 'ready' ? 'ready' : 'loading'
   const percent = (value: number) => value.toLocaleString(L('en-US', 'fa-IR'), { style: 'percent' })
 
   useEffect(() => {
@@ -89,26 +91,27 @@ function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
     return () => window.clearTimeout(timer)
   }, [phase])
 
-  const complete = (side: Side, frame: HTMLIFrameElement) => {
+  const complete = (key: Side, frame: HTMLIFrameElement) => {
     try {
       if (frame.contentWindow?.location.href === 'about:blank') return
     } catch {
       // A redirect to another origin fails the same-origin check below.
     }
-    setFrameStates(current => ({ ...current, [side]: comparisonWindow(frame, side) ? 'ready' : 'error' }))
+    const querySide = key === 'saved' ? 'saved' : 'draft'
+    setFrameStates(current => ({ ...current, [key]: comparisonWindow(frame, querySide) ? 'ready' : 'error' }))
   }
 
   function sync(top: number) {
     if (phase !== 'ready') return
     const position = top / scale
-    for (const win of [comparisonWindow(saved.current, 'saved'), comparisonWindow(draft.current, 'draft')]) {
+    for (const win of [comparisonWindow(saved.current, 'saved'), comparisonWindow(draft.current, 'draft'), comparisonWindow(history.current, 'draft')]) {
       win?.scrollTo({ top: position, left: 0, behavior: 'instant' })
     }
   }
 
   useEffect(() => {
     if (phase !== 'ready') return
-    const frames = [{ frame: saved.current, side: 'saved' }, { frame: draft.current, side: 'draft' }] as const
+    const frames = [{ frame: saved.current, side: 'saved' }, { frame: draft.current, side: 'draft' }, { frame: history.current, side: 'draft' }] as const
     const update = () => {
       // Both previews use the same physical distance. The shorter page stops at its end.
       const max = Math.max(0, ...frames.map(({ frame, side }) => {
@@ -145,9 +148,12 @@ function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
         <button type="button" disabled={phase !== 'ready'} onClick={() => setReveal(50)} aria-pressed={reveal === 50}>
           {L('Split', 'مقایسه')}
         </button>
-        <button type="button" disabled={phase !== 'ready'} onClick={() => setReveal(0)} aria-pressed={reveal === 0}>
+        <button type="button" disabled={phase !== 'ready'} onClick={() => { setSide('draft'); setReveal(0) }} aria-pressed={reveal === 0 && side === 'draft'}>
           {draftLabel ?? L('Draft', 'پیش‌نویس')}
         </button>
+        {historySrc && <button type="button" disabled={phase !== 'ready'} onClick={() => { setSide('history'); setReveal(0) }} aria-pressed={reveal === 0 && side === 'history'}>
+          {historyLabel ?? L('Earlier version', 'نسخهٔ قبلی')}
+        </button>}
       </div>
       <label className="bld-compare-reveal">
         <span className="bld-compare-sr">{L('Amount of saved version shown', 'میزان نمایش نسخهٔ ذخیره‌شده')}</span>
@@ -163,12 +169,17 @@ function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
             title={L('Saved preview', 'پیش‌نمایش نسخهٔ ذخیره‌شده')} data-preview-compare-frame="saved"
             onLoad={event => complete('saved', event.currentTarget)} />
         </div>
-        <div className="bld-compare-frame-layer" aria-hidden="true" inert style={{ clipPath: `inset(0 0 0 ${reveal}%)` }}>
+        <div className="bld-compare-frame-layer" aria-hidden="true" inert style={{ clipPath: `inset(0 0 0 ${reveal}%)`, display: side === 'draft' ? undefined : 'none' }}>
           <iframe ref={draft} src={allowedSource(draftSrc, 'draft')} style={frameStyle} tabIndex={-1}
             title={draftLabel ? L(`Preview of ${draftLabel}`, `پیش‌نمایش ${draftLabel}`) : L('Draft preview', 'پیش‌نمایش پیش‌نویس')}
             data-preview-compare-frame="draft"
             onLoad={event => complete('draft', event.currentTarget)} />
         </div>
+        {historySrc && <div className="bld-compare-frame-layer" aria-hidden="true" inert style={{ clipPath: `inset(0 0 0 ${reveal}%)`, display: side === 'history' ? undefined : 'none' }}>
+          <iframe ref={history} src={allowedSource(historySrc, 'draft')} style={frameStyle} tabIndex={-1}
+            title={historyLabel ? L(`Preview of ${historyLabel}`, `پیش‌نمایش ${historyLabel}`) : L('Earlier preview', 'پیش‌نمایش نسخهٔ قبلی')}
+            data-preview-compare-frame="history" onLoad={event => complete('history', event.currentTarget)} />
+        </div>}
         {phase === 'ready' && <>
           <Divider reveal={reveal} change={setReveal} />
           <div ref={scroll} className="bld-compare-scroll" tabIndex={0} role="region"
@@ -192,7 +203,7 @@ function CompareAttempt({ savedSrc, draftSrc, draftLabel, width, L, retry }: {
   </section>
 }
 
-export default function PreviewCompareStage(props: { savedSrc: string; draftSrc: string; draftLabel?: string; width: number; L: L }) {
+export default function PreviewCompareStage(props: { savedSrc: string; draftSrc: string; historySrc?: string; draftLabel?: string; historyLabel?: string; width: number; L: L }) {
   const [attempt, setAttempt] = useState(0)
   return <CompareAttempt key={attempt} {...props} retry={() => setAttempt(value => value + 1)} />
 }
