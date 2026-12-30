@@ -203,11 +203,9 @@ export const SOCIAL_NETWORKS = ['telegram', 'instagram', 'x', 'youtube', 'aparat
 type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: 'image' | 'link' | 'any' }
 const TEXT = (max: number): PropRule => ({ max })
 
-const FEED_CONTROLS = {
-  entries: TEXT(263), entryMode: { enum: ['include', 'manual', 'exclude'] },
-  presentation: { enum: ['grid', 'slides', 'masonry'] },
-  ...deckFields,
-  paging: { enum: ['local', 'server'] },
+const LOOP_PRESENTATIONS = ['grid', 'slides', 'masonry'] as const
+const LOOP_PAGE_SIZE = { enum: ['0','2','3','4','6'] }
+const LOOP_CARD_FIELDS = {
   paginationStyle: { enum: ['arrows', 'numbers', 'more', 'infinite'] },
   cardId: TEXT(80),
   alternateCardId: TEXT(80),
@@ -217,9 +215,16 @@ const FEED_CONTROLS = {
   columnsT: { enum: ['', '1', '2', '3', '4'] },
   columnsM: { enum: ['', '1', '2'] },
   cardGap: { enum: ['', '0', '8', '12', '16', '24', '32'] },
+}
+const FEED_CONTROLS = {
+  entries: TEXT(263), entryMode: { enum: ['include', 'manual', 'exclude'] },
+  presentation: { enum: LOOP_PRESENTATIONS },
+  ...deckFields,
+  paging: { enum: ['local', 'server'] },
+  ...LOOP_CARD_FIELDS,
   featured: { enum: ['all', 'only'] },
   skip: { enum: ['0','1','2','3','4','6','8','12','24'] },
-  pageSize: { enum: ['0','2','3','4','6'] },
+  pageSize: LOOP_PAGE_SIZE,
   filter: { enum: ['none','category','search','both'] },
 }
 
@@ -285,7 +290,13 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   'site-header': {},
   'site-footer': {},
   hosting: { title: TEXT(300), group: { enum: ['all', 'hosting', 'servers'] } },
-  media: { source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] } },
+  media: {
+    source: { enum: MEDIA_SOURCES }, title: TEXT(300), titleEn: TEXT(300), limit: { enum: ['6', '4', '8', '10', '12', '16'] },
+    presentation: { enum: ['native', ...LOOP_PRESENTATIONS] }, ...deckFields, ...LOOP_CARD_FIELDS,
+    mediaRatio: { enum: ['auto', 'square', 'poster', 'landscape', 'wide'] },
+    mediaFit: { enum: ['cover', 'contain'] },
+    pageSize: LOOP_PAGE_SIZE, filter: { enum: ['none', 'search'] },
+  },
   'vip-cta': { title: TEXT(300), titleEn: TEXT(300), text: TEXT(1200), textEn: TEXT(1200), label: TEXT(100), labelEn: TEXT(100) },
   'icon-box': { icon: { enum: BOX_ICONS }, title: TEXT(200), titleEn: TEXT(200), text: TEXT(1200), textEn: TEXT(1200), href: { url: 'link' }, layout: { enum: ['top', 'side'] } },
   tabs: {

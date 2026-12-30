@@ -20,7 +20,7 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
   navigation?: string
   label?: string
   facetMode?: string
-  kind: 'products' | 'posts'
+  kind: 'products' | 'posts' | 'media-grid'
   fa: boolean
   filter: string
   pageSize: number
@@ -52,7 +52,8 @@ export default function GridControls({ kind, fa, filter, pageSize, entries, chil
   const page = Math.max(0, Math.min(requested, count - 1))
   const append = appendsCards(navigation)
   const current = rows.slice(append ? 0 : page * limit, (page + 1) * limit)
-  const name = kind === 'posts' ? (fa ? 'مطالب' : 'Posts') : (fa ? 'محصولات' : 'Products')
+  const name = kind === 'media-grid' ? label || (fa ? 'رسانه‌ها' : 'Media')
+    : kind === 'posts' ? (fa ? 'مطالب' : 'Posts') : (fa ? 'محصولات' : 'Products')
   return <>
     {(search || categories || available.size > 0) && <div className="bri-choice">
       {mode && available.size > 0 && <CategoryChoices mode={mode} fa={fa} selected={active} groups={[...available.values()]}

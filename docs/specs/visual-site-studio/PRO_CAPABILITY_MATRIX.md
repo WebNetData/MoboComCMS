@@ -67,7 +67,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, and the presence or absence of a public detail field before data collection. Native slots remain available. | Authorized audience conditions with correct cache separation and dependency-aware preview. Display controls are never an access policy. |
 | Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, menu composition and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
-| Query and loop | Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Additional relationship sources, new media adapters and controlled remote sources. Verify saved cards across placements and more locales. |
+| Query and loop | Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | Media item selection and ordering, more relationship sources, and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. | Multiple style inheritance, asset bundles with dependency mapping for linked styles and queries, permission-scoped overrides and cross-site rollback. |
@@ -305,6 +305,37 @@ removes them together. Both actions can be undone. Explicit blanks and a
 disabled toggle remain local choices. An explicit value that matches today's
 default also stays local. Previously saved complete value sets retain their
 appearance until the editor chooses which fields to reset.
+
+## Design a live media list
+
+Select **موزیک / فیلم / بازی / نرم‌افزار (زنده)**. Under **شیوهٔ نمایش فهرست**,
+**کارت‌های اصلی** preserves the original section presentation, including
+the track player. Choose **شبکه‌ای**, **آجری** or **اسلایدی** for linked
+cards. Returning to the original presentation keeps the settings for
+later. A custom card opens the entry. Playback stays on the native music
+list or the entry page.
+
+1. Pick a source and a limit. The widget uses the existing media feed
+   and only searches and pages the loaded items, at most 16. The owner
+   determines which entries the viewer may see.
+2. Under **قالب کارت** select the image or text card, a compatible saved
+   section, or one of the three media designs. **کارت آهنگ و آلبوم** uses
+   the artist, duration and year. **کارت فیلم و سریال** includes format,
+   genre and year. **کارت بازی و نرم‌افزار** includes developer, platforms
+   and version. Missing fields are omitted. Each card uses the canonical
+   entry link. Choose a visible title and a dynamic cover when building
+   your own card.
+3. Use **قالب کارت شاخص** for the first item or a repeating pattern.
+   The regular grid supports full-row and two-column highlights. Set at
+   least two desktop columns for the latter. Masonry packs cards in
+   source order. The carousel uses the same slide controls as other feeds.
+4. **نسبت تصویر کارت** defaults to square for music, portrait for cinema
+   and landscape for games and software. Switch to widescreen or a fixed
+   ratio for a single list. Choose **نمایش کامل تصویر** to avoid cropping.
+5. A missing primary template uses the built-in image card. A missing
+   alternate uses the primary card. Preview reports the missing template.
+   Local copy and paste check active references again. A portable design
+   file still excludes local feeds.
 
 ## One set of entries, three presentations
 

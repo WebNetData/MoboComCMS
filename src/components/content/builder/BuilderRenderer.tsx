@@ -7,7 +7,8 @@ import { artworkClass, artworkMask, cropStyle, hasImageSequence, photoOptions } 
 import { maskStyle } from '@/modules/site/domain/builder-mask'
 import { CardCover } from './LiveGrid'
 import FeedGrid from './FeedGrid'
-import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
+import MediaLoop from './MediaLoop'
+import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
@@ -71,7 +72,7 @@ type Ctx = {
   locale: BuilderLocale
   landing: BuilderLanding | null
   templates: Map<string, BuilderDoc> | null
-  loopCard: (id: string) => BuilderDoc | undefined
+  loopCard: (id: string, media?: boolean) => BuilderDoc | undefined
   resolveTab: TabResolver
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
@@ -164,7 +165,7 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
     maxWidth: style.width ? `${style.width}%` : undefined,
     marginInline: style.width ? 'auto' : undefined,
   }
-  if (widget.type === 'posts' || widget.type === 'products') {
+  if (widget.type === 'posts' || widget.type === 'products' || usesMediaCards(widget)) {
     const { columnsD, columnsT, columnsM, cardGap } = widget.props
     if (columnsD || columnsT || columnsM || cardGap) {
       const tracks = (value: string) => value ? `repeat(${Number(value)},minmax(0,1fr))` : undefined
@@ -182,8 +183,14 @@ function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = ''
 const radiusOf = (widget: BuilderWidget): CSSProperties | undefined =>
   widget.style.radius ? { borderRadius: `${widget.style.radius}px` } : undefined
 
-/** Which feature module a block belongs to. */
 const mediaKey = (widget: BuilderWidget) => `${widget.props.source || 'music-new'}:${Number(widget.props.limit) || 6}`
+
+function cardRenderer(ctx: Ctx, id: string, media = false) {
+  const card = id ? ctx.loopCard(id, media) : undefined
+  if (!card) return undefined
+  return (values: BuilderValues) => renderNestedSections(card.sections,
+    { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true })
+}
 
 function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
   const { locale, landing } = ctx
@@ -534,15 +541,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
           : ctx.products.get(productQueryKey(productQueryOf(widget, ctx.context)))
         if (!rows?.length) return null
       }
-      const renderer = (id: string) => {
-        const card = id ? ctx.loopCard(id) : undefined
-        if (!card) return undefined
-        const section = card.sections[0]
-        return (values: BuilderValues) => renderNestedSections([section],
-          { ...ctx, values, slots: undefined, nested: true, preview: false, inCard: true })
-      }
       return frame(widget, ctx, <FeedGrid widget={widget} kind={widget.type} locale={locale}
-        path={ctx.gridPath} context={ctx.context} preview={ctx.preview} renderCard={renderer(props.cardId)} alternate={renderer(props.alternateCardId)}
+        path={ctx.gridPath} context={ctx.context} preview={ctx.preview} renderCard={cardRenderer(ctx, props.cardId)} alternate={cardRenderer(ctx, props.alternateCardId)}
         posts={ctx.posts} products={ctx.products} />)
     }
     case 'hosting': return frame(widget, ctx, <BuilderHosting group={props.group || 'all'} title={props.title || ''} locale={locale} />)
@@ -553,6 +553,10 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const section = mediaModule(props.source || '')
       if (!feed?.items.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{fa ? 'هنوز محتوایی برای این فهرست منتشر نشده' : 'Nothing published for this feed yet'}</div>) : null
       const more = section === 'software' ? '/software' : section === 'cinema' ? '/cinema' : section === 'games' ? '/games' : '/music'
+      if (usesMediaCards(widget)) {
+        return frame(widget, ctx, <MediaLoop widget={widget} feed={feed} title={title} more={more} fa={fa}
+          preview={ctx.preview} resolve={id => cardRenderer(ctx, id, true)} />)
+      }
       return frame(widget, ctx, <div className={`md-page md-embed md-${section}`}>
         <div className="md-shelf-head">{title ? <h2>{title}</h2> : <span />}<Link href={more} className="md-more">{fa ? 'همه ←' : 'All →'}</Link></div>
         {feed.kind === 'tracks' && <div className="mu-panel"><TrackList tracks={toPlayerTracks(feed.items, fa)} chart={props.source === 'music-top'} /></div>}
@@ -751,15 +755,18 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
 
 async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: BuilderContext, visible: (design: BuilderDoc) => BuilderDoc, modules: Record<string, boolean>) {
   const ownWidgets = doc.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets))
-  const needsTemplates = ownWidgets.some(widget => linkedTemplates(widget).length > 0 || widget.props.cardId || widget.props.alternateCardId)
+  const needsTemplates = ownWidgets.some(widget => linkedTemplates(widget).length || loopCardIds(widget).length)
   const userTemplates = needsTemplates ? await listUserTemplates() : null
   const registry = needsTemplates ? new Map([...BUNDLED_TEMPLATES, ...await withCanonicalContentLinks(userTemplates || [])]
     .map(entry => [entry.id, entry.doc] as const)) : null
   const templates = registry ? new Map([...registry].map(([id, entry]) => [id, visible(entry)] as const)) : null
   // Cards repeat with their own values. Owner rules must never make an invalid card eligible.
-  const loopCard = (id: string) => {
-    const original = registry?.get(id), resolved = templates?.get(id)
-    return original && resolved && isLoopTemplate(original) && isLoopTemplate(resolved) ? resolved : undefined
+  const loopCard = (id: string, media = false) => {
+    // The automatic media card needs no user library lookup.
+    const original = registry?.get(id) ?? BUNDLED_TEMPLATES.find(item => item.id === id)?.doc
+    if (!original || !isLoopTemplate(original, media)) return
+    const resolved = templates?.get(id) ?? visible(original)
+    return isLoopTemplate(resolved, media) ? resolved : undefined
   }
   const eligible = tabResolver(registry, retiredTemplates(userTemplates || []), doc)
   const resolveTab: TabResolver = (id, depth) => {
@@ -779,7 +786,10 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   const needsTheme = widgets.some((widget) => widget.type === 'site-header')
 
   const mediaQueries = new Map<string, { source: string; limit: number }>()
-  for (const widget of widgets) if (widget.type === 'media') mediaQueries.set(mediaKey(widget), { source: widget.props.source || 'music-new', limit: Number(widget.props.limit) || 6 })
+  for (const widget of widgets) {
+    if (widget.type !== 'media' || modules[mediaModule(widget.props.source || '')] === false) continue
+    mediaQueries.set(mediaKey(widget), { source: widget.props.source || 'music-new', limit: Number(widget.props.limit) || 6 })
+  }
   const postQueries = new Map<string, PostQuery>()
   const productQueries = new Map<string, ProductQuery>()
   for (const widget of widgets) {

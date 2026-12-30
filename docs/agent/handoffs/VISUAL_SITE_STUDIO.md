@@ -1,5 +1,40 @@
 # Visual site studio — 2026-11-07
 
+## Reusable media cards — 2026-12-30
+
+In a live media widget, **شیوهٔ نمایش فهرست** offers the native layout
+(default), a responsive grid, masonry and a carousel. Choose a main
+and optional repeating alternate card. Three new templates bind music,
+cinema and release fields. An unavailable design falls back to a safe
+card and displays an editor notice. A linked card opens the entry.
+Choose the native music presentation for inline playback.
+
+- Covers match the source or use a fixed shape and crop or contain.
+  Local title filtering and paging operate on up to 16 authorized results.
+  No media feed now requires a library query just to render the default
+  feature card. Disabled modules skip their feed query. Active card
+  references are revalidated on clipboard copy and paste. Dormant card
+  IDs do not prevent copying a native list.
+- The connected visual-studio PostgreSQL suite passed for allowed and
+  protected transfers, native fallback after a template change and
+  exclusion of private and draft movies. 48 focused interactive, transfer
+  and feed preset cases passed. Container type check and architecture
+  passed. React Doctor reviewed seven files, no skipped checks, zero
+  errors and nine warnings (complexity, labels, effects and list keys).
+- Chromium on mobocom-app:3000 used temporary editorial entries for
+  tracks, albums, movies, series, games and software. Native track links
+  matched custom links. Hidden content stayed out. Missing template
+  fallback, local paging, search, masonry sizing and carousel navigation
+  passed. Eight custom lists had no horizontal overflow at 1440, 830
+  and 390 px. The configured grid showed three, two and one columns.
+  Image ratios and fit were measured. Scoped axe passed on grids.
+  The editor saved a native-to-custom switch, poster shape and contain.
+  After an editor iframe timeout, a focused rerun opened the saved
+  preview and verified the ratio, artist and destination. Keeping the
+  caret visible during Playwright capture eliminated a transient hydration
+  warning from the screenshot itself. Temporary fixtures were removed.
+  No public design was changed. Return to native presentation to revert.
+
 ## Game franchises and public playlist designs — 2026-12-30
 
 There are now 68 destinations including 22 media listings. In the

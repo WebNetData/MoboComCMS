@@ -46,7 +46,7 @@
 .bld-sect-add{display:flex;flex-wrap:wrap;gap:.4rem;margin-block-end:1rem}
 .bld-group{margin-block-end:1.2rem}
 .bld-group h3{font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#9bb2cc);margin:.4rem 0 .5rem}
-.bld-tree{display:grid;gap:.3rem}
+.bld-tree{display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem}
 .bld-tree-section{border:1px solid var(--border,#29445f);border-radius:12px;padding:.35rem;background:var(--bg-soft,#152b43)}
 .bld-tree-col{padding-inline-start:.75rem;border-inline-start:2px solid var(--border,#29445f);margin-inline-start:.35rem}
 .bld-tree-row{display:flex;align-items:center;border-radius:9px;min-width:0}

@@ -265,8 +265,8 @@ export default function LayerNavigator({ doc, sel, L, drag, setDrag, onSelect, o
               const layer = layerIndex.get(key)
               const snippet = layer?.texts[0]
               const protectedLayer = bulkActive && !bulk.canSelect(widget.id)
-              const name = L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)
-              const text = <span>{name}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}
+              const name = widget.type === 'media' ? L('Media', 'رسانه') : L(WIDGET_LABELS[widget.type].en, WIDGET_LABELS[widget.type].fa)
+              const text = <span title={snippet ? name + ' · ' + snippet : name}>{name}{snippet && <i className="bld-tree-snip">{excerpt(snippet, 26)}</i>}
                 {layer?.group && <small className="bld-layer-group">{L('Group', 'گروه')} <bdi>{excerpt(layer.group, 32)}</bdi></small>}
                 {widget.adv && <em className="bld-tree-fx" title={L('Has advanced style', 'استایل پیشرفته دارد')}>✦</em>}</span>
               return <div

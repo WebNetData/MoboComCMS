@@ -122,16 +122,14 @@ const ADVANCED_SLIDE_OPTIONS: SlideOption[] = [
 ]
 
 const GRID_ONLY_FIELDS = new Set(['columnsD', 'columnsT', 'columnsM', 'cardGap', 'alternateWidth'])
-const gridFields: Field[] = [
-  { key: 'entries', en: 'Choose items', fa: 'انتخاب موارد', kind: 'feed-entries' },
-  { key: 'presentation', en: 'List presentation', fa: 'شیوهٔ نمایش فهرست', kind: 'select', options: [
-    { value: 'grid', en: 'Grid', fa: 'شبکه‌ای' },
-    { value: 'slides', en: 'Carousel', fa: 'اسلایدی' },
-    { value: 'masonry', en: 'Masonry', fa: 'آجری' },
-  ] },
-  { key: 'slide-settings', en: 'Slide settings', fa: 'تنظیمات اسلاید', kind: 'slide-settings' },
-  { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
-  { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
+const loopPresentationOptions = [
+  { value: 'grid', en: 'Grid', fa: 'شبکه‌ای' },
+  { value: 'slides', en: 'Carousel', fa: 'اسلایدی' },
+  { value: 'masonry', en: 'Masonry', fa: 'آجری' },
+]
+const loopPresentationField: Field = { key: 'presentation', en: 'List presentation', fa: 'شیوهٔ نمایش فهرست', kind: 'select', options: loopPresentationOptions }
+const slideSettingsField: Field = { key: 'slide-settings', en: 'Slide settings', fa: 'تنظیمات اسلاید', kind: 'slide-settings' }
+const loopCardFields: Field[] = [
   { key: 'cardId', en: 'Card template', fa: 'قالب کارت', kind: 'template', hint: [
     'Use a heading bound to Title or a Title entry value visible on all devices. Save one section with up to three columns and ten blocks. Cards support headings, dividers, spacers and entry values except URL and Author.',
     'یک تیتر یا بلوک دادهٔ پویا را به عنوان محتوا وصل کنید و در همهٔ دستگاه‌ها نمایش دهید. قالب کارت یک بخش با حداکثر سه ستون و ده بلوک دارد. تیتر، جداکننده، فاصله و داده‌های پویا به‌جز نشانی و نویسنده مجازند.',
@@ -149,13 +147,8 @@ const gridFields: Field[] = [
   { key: 'columnsT', en: 'Tablet columns', fa: 'ستون در تبلت', kind: 'select', options: gridSizes(['1','2','3','4']) },
   { key: 'columnsM', en: 'Phone columns', fa: 'ستون در موبایل', kind: 'select', options: gridSizes(['1','2']) },
   { key: 'cardGap', en: 'Gap (px)', fa: 'فاصلهٔ کارت‌ها (پیکسل)', kind: 'select', options: gridSizes(['0','8','12','16','24','32']) },
-  { key: 'paging', en: 'Pagination', fa: 'روش صفحه‌بندی', kind: 'select', options: [
-    { value: 'local', en: 'Local', fa: 'محلی' },
-    { value: 'server', en: 'Server', fa: 'سمت سرور' },
-  ], hint: [
-    'Local paging uses the items loaded by this block. Server paging covers all matching records.',
-    'صفحه‌بندی محلی فقط موارد بارگیری‌شدهٔ همین بلوک را ورق می‌زند. حالت سمت سرور همهٔ موارد مطابق تنظیمات فهرست را در بر می‌گیرد.',
-  ] },
+]
+const loopPaginationFields: Field[] = [
   { key: 'pageSize', en: 'Cards per page', fa: 'تعداد در هر صفحه', kind: 'select', options: [{ value: '0', en: 'No paging', fa: 'بدون صفحه‌بندی' }, ...limitOptions] },
   { key: 'paginationStyle', en: 'Page navigation', fa: 'نمایش صفحه‌بندی', kind: 'select', options: [
     { value: 'arrows', en: 'Previous and next', fa: 'قبلی و بعدی' },
@@ -163,9 +156,45 @@ const gridFields: Field[] = [
     { value: 'more', en: 'Load more', fa: 'بارگیری بیشتر' },
     { value: 'infinite', en: 'Infinite scroll', fa: 'پیمایش بی‌پایان' },
   ] },
-  { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: [
-    { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' }, { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
+]
+const loopFilterOptions = [
+  { value: 'none', en: 'None', fa: 'بدون فیلتر' }, { value: 'category', en: 'Category', fa: 'دسته‌بندی' },
+  { value: 'search', en: 'Search', fa: 'جست‌وجو' }, { value: 'both', en: 'Both', fa: 'هر دو' },
+]
+const loopFilterField: Field = { key: 'filter', en: 'Within this list', fa: 'فیلتر در همین فهرست', kind: 'select', options: loopFilterOptions }
+const gridFields: Field[] = [
+  { key: 'entries', en: 'Choose items', fa: 'انتخاب موارد', kind: 'feed-entries' },
+  loopPresentationField,
+  slideSettingsField,
+  { key: 'featured', en: 'Selection', fa: 'انتخاب محتوا', kind: 'select', options: [{ value: 'all', en: 'All', fa: 'همه' }, { value: 'only', en: 'Featured only', fa: 'فقط ویژه‌ها' }] },
+  { key: 'skip', en: 'Skip first', fa: 'رد کردن از ابتدا', kind: 'select', options: ['0','1','2','3','4','6','8','12','24'].map(value => ({ value, fa: value, en: value })) },
+  ...loopCardFields,
+  { key: 'paging', en: 'Pagination', fa: 'روش صفحه‌بندی', kind: 'select', options: [
+    { value: 'local', en: 'Local', fa: 'محلی' },
+    { value: 'server', en: 'Server', fa: 'سمت سرور' },
+  ], hint: [
+    'Local paging uses the items loaded by this block. Server paging covers all matching records.',
+    'صفحه‌بندی محلی فقط موارد بارگیری‌شدهٔ همین بلوک را ورق می‌زند. حالت سمت سرور همهٔ موارد مطابق تنظیمات فهرست را در بر می‌گیرد.',
   ] },
+  ...loopPaginationFields,
+  loopFilterField,
+]
+const mediaLoopFields: Field[] = [
+  slideSettingsField,
+  ...loopCardFields,
+  { key: 'mediaRatio', en: 'Cover shape', fa: 'نسبت تصویر کارت', kind: 'select', options: [
+    { value: 'auto', en: 'By source', fa: 'متناسب با منبع' },
+    { value: 'square', en: 'Square (1:1)', fa: 'مربع (۱ به ۱)' },
+    { value: 'poster', en: 'Poster (2:3)', fa: 'پوستر (۲ به ۳)' },
+    { value: 'landscape', en: 'Landscape (16:10)', fa: 'افقی (۱۶ به ۱۰)' },
+    { value: 'wide', en: 'Wide (16:9)', fa: 'عریض (۱۶ به ۹)' },
+  ] },
+  { key: 'mediaFit', en: 'Cover framing', fa: 'جای‌گیری تصویر کارت', kind: 'select', options: [
+    { value: 'cover', en: 'Fill and crop', fa: 'پر کردن با برش' },
+    { value: 'contain', en: 'Show full image', fa: 'نمایش کامل تصویر' },
+  ] },
+  ...loopPaginationFields,
+  { ...loopFilterField, options: loopFilterOptions.filter(option => option.value === 'none' || option.value === 'search') },
 ]
 const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   'dynamic-value': [
@@ -486,6 +515,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'limit', en: 'Max items', fa: 'حداکثر مورد', kind: 'select', options: [{ value: '4', en: '4 items', fa: '۴ مورد' }, { value: '6', en: '6 items', fa: '۶ مورد' }, { value: '8', en: '8 items', fa: '۸ مورد' }, { value: '10', en: '10 items', fa: '۱۰ مورد' }, { value: '12', en: '12 items', fa: '۱۲ مورد' }, { value: '16', en: '16 items', fa: '۱۶ مورد' }] },
+    { ...loopPresentationField, options: [{ value: 'native', en: 'Native cards', fa: 'کارت‌های اصلی' }, ...loopPresentationOptions] },
   ],
   'vip-cta': [
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text', hint: ['Empty = default copy. Hidden automatically when the VIP module is off.', 'خالی = متن پیش‌فرض. اگر ماژول VIP خاموش باشد خودکار پنهان می‌شود.'] },
@@ -856,21 +886,24 @@ type TemplateSelectProps = {
   L: L
   onChange: (next: string) => void
   mode?: keyof typeof TEMPLATE_PICKER_LABELS
+  mediaCard?: boolean
   description?: string
 }
 
-function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', description }: TemplateSelectProps) {
+function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCard = false, description }: TemplateSelectProps) {
   const data = listing?.data
   const tab = mode === 'tab'
   const cardsOnly = mode === 'card' || mode === 'alternate'
-  const allowed = (entry: { doc?: BuilderDoc }) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc))
+  const allowed = (entry: { doc?: BuilderDoc }) => !cardsOnly || (!!entry.doc && isLoopTemplate(entry.doc, mediaCard))
   const mine = (data?.mine ?? []).filter(entry => entry.kind !== 'post' && allowed(entry))
     .map(entry => ({ id: entry.id, label: L(entry.nameEn || entry.name, entry.name) }))
   const bundled = (data?.bundled ?? []).filter(allowed)
     .map(entry => ({ id: entry.id, label: L(entry.en, entry.fa) }))
   const known = !value || [...bundled, ...mine].some(entry => entry.id === value)
   const labels = TEMPLATE_PICKER_LABELS[mode]
-  const initialLabel = tab || data ? L(labels.empty[0], labels.empty[1]) : L('Loading…', 'در حال بارگذاری…')
+  const defaultMediaCard = mediaCard && mode === 'card'
+  const initialLabel = defaultMediaCard ? L('Feature card (default)', 'کارت تصویری (پیش‌فرض)')
+    : tab || data ? L(labels.empty[0], labels.empty[1]) : L('Loading…', 'در حال بارگذاری…')
   const status = data ? 'loaded' : listing ? 'error' : 'loading'
   const empty = mine.length + bundled.length === 0
   return <select aria-label={labels.label ? L(labels.label[0], labels.label[1]) : undefined}
@@ -922,14 +955,17 @@ function SlideSettings({ props, L, onProp, feed }: {
 }
 
 function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
-  const fields = FIELDS[widget.type] || []
-  const feed = widget.type === 'posts' || widget.type === 'products'
+  const media = widget.type === 'media'
+  const feed = media || widget.type === 'posts' || widget.type === 'products'
   const slides = widget.props.presentation === 'slides'
   const masonry = widget.props.presentation === 'masonry'
+  const customLayout = slides || masonry || widget.props.presentation === 'grid'
   const presentation = feed
-    ? slides || masonry ? widget.props.presentation : 'grid'
+    ? customLayout ? widget.props.presentation : media ? 'native' : 'grid'
     : tabPresentation(widget.props.presentation)
-  const isServerList = feed && widget.props.paging === 'server'
+  const baseFields = FIELDS[widget.type] || []
+  const fields = media && customLayout ? [...baseFields, ...mediaLoopFields] : baseFields
+  const isServerList = feed && !media && widget.props.paging === 'server'
   if (widget.type === 'component') return null
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
@@ -972,7 +1008,7 @@ function WidgetFields({ widget, pinCover, pageId, L, onProp, onBusy }: { widget:
       {hint}
     </label>
     if (field.kind === 'template') return <label className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
-      <TemplatePicker pageId={pageId} value={value} L={L} onChange={(next) => onProp(field.key, next)}
+      <TemplatePicker pageId={pageId} value={value} L={L} mediaCard={media} onChange={(next) => onProp(field.key, next)}
         mode={field.key === 'alternateCardId' ? 'alternate' : field.key === 'cardId' ? 'card' : 'pattern'} />
       {hint}
     </label>

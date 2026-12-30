@@ -9,6 +9,7 @@ import { exportDesign, inspectDesign } from './design-file'
 import { requirePerm } from '@/modules/identity/server/access'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { linkedTemplates } from '@/modules/site/domain/builder-content'
+import { isLoopTemplate, loopCardIds } from '@/modules/site/domain/builder-loop'
 import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { portableWidget, readReference, readSelection, transferFragment } from '@/modules/site/domain/builder-transfer'
 import {
@@ -37,17 +38,20 @@ async function safeLinks(doc: BuilderDoc, target: string) {
     if (design.mode !== 'builder' || docUsesScripts(design)) return false
     for (const section of design.sections) for (const column of section.columns) for (const widget of column.widgets) {
       if (!portableWidget(widget, target)) return false
-      for (const id of linkedTemplates(widget)) {
+      const cards = loopCardIds(widget)
+      const links = cards.length ? cards : linkedTemplates(widget)
+      for (const id of links) {
         if (!templates) {
           const saved = await listUserTemplates()
           templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(item => [item.id, item.doc]))
           resolveTab = tabResolver(templates, retiredTemplates(saved))
         }
         if (widget.type === 'tabs' && !resolveTab?.(id, 0)) return false
+        // A template already seen as a normal embed may still be unsafe inside a link.
+        const child = templates.get(id)
+        if (!child || (cards.length && !isLoopTemplate(child, widget.type === 'media'))) return false
         if (seen.has(id)) continue
         seen.add(id)
-        const child = templates.get(id)
-        if (!child) return false
         pending.push(child)
       }
     }

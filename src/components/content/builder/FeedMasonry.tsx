@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react'
 const unit = 2
 
 /** Keep the server grid and its link order. Pack only after intrinsic card sizes are available. */
-export default function FeedMasonry({ kind, children }: { kind: 'posts' | 'products'; children: ReactNode }) {
+export default function FeedMasonry({ kind, children }: { kind: 'posts' | 'products' | 'media-grid'; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const grid = root.current

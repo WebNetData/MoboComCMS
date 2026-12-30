@@ -1,13 +1,25 @@
-import type { BuilderDoc } from './builder'
-import { BASE_DYNAMIC_FIELDS } from './builder-surfaces'
+import type { BuilderDoc, BuilderWidget } from './builder'
+import { BASE_DYNAMIC_FIELDS, MEDIA_DYNAMIC_FIELDS } from './builder-surfaces'
+
+export function usesMediaCards(widget: BuilderWidget) {
+  return widget.type === 'media' && ['grid', 'slides', 'masonry'].includes(widget.props.presentation)
+}
+
+/** Native media keeps dormant preferences for the next layout change. */
+export function loopCardIds(widget: BuilderWidget) {
+  if (widget.type !== 'posts' && widget.type !== 'products' && !usesMediaCards(widget)) return []
+  return [widget.props.cardId, widget.props.alternateCardId].filter(Boolean)
+}
 
 const CARD_FIELDS = new Set<string>(BASE_DYNAMIC_FIELDS.filter(field => field !== 'url' && field !== 'author'))
+const MEDIA_CARD_FIELDS = new Set<string>([...CARD_FIELDS, ...MEDIA_DYNAMIC_FIELDS])
 const CARD_BLOCKS = new Set(['heading', 'divider', 'spacer'])
 const fullyVisible = (item: { display?: unknown; adv?: { opacity?: number; hiddenT?: boolean }; style?: { hideOn?: string } }) =>
   !item.display && !item.adv?.hiddenT && item.adv?.opacity !== 0 && (item.style?.hideOn ?? 'none') === 'none'
 
 /** Cards repeat inside a parent link. Admit only bounded, noninteractive content. */
-export function isLoopTemplate(doc: BuilderDoc): boolean {
+export function isLoopTemplate(doc: BuilderDoc, mediaCard = false): boolean {
+  const fields = mediaCard ? MEDIA_CARD_FIELDS : CARD_FIELDS
   if (doc?.mode !== 'builder' || doc.sections.length !== 1 || doc.code?.advanced || doc.code?.js?.trim() || doc.code?.css?.trim()) return false
   const [section] = doc.sections
   if (section.columns.length < 1 || section.columns.length > 3 || section.adv?.customCss || section.display?.entry) return false
@@ -23,7 +35,7 @@ export function isLoopTemplate(doc: BuilderDoc): boolean {
         continue
       }
       const field = block.type === 'heading' ? block.props.textSource : block.props.field || 'title'
-      if (!CARD_FIELDS.has(field)) return false
+      if (!fields.has(field)) return false
       if (field === 'title' && fullyVisible(section) && fullyVisible(column) && fullyVisible(block)) visibleTitle = true
     }
   }

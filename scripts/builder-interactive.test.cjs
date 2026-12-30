@@ -236,6 +236,27 @@ test('public product specification bindings use only configured non-variant valu
   assert.throws(()=>validateBuilderDoc(raw),/Invalid specification key/)
 })
 
+test('media cards stay opt-in, local and non-interactive inside their single owner link', () => {
+  const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
+  const { loopCardClass } = load('src/modules/site/domain/builder-grid')
+  const saved = blocks => doc([sec([col(blocks)])])
+  const settings = props => saved([w('media',props)]).sections[0].columns[0].widgets[0].props
+  assert.equal(settings({source:'music-new'}).presentation,'native')
+  const grid = settings({presentation:'grid',source:'cinema-series',cardId:'loop-feature',alternateCardId:'loop-brief',
+    columnsD:'4',columnsM:'2',alternateEvery:'3',alternateWidth:'wide',filter:'search',pageSize:'4',
+    paging:'server',entries:'2,4',queryId:'foreign'})
+  assert.equal(grid.cardId,'loop-feature')
+  assert.equal(grid.alternateCardId,'loop-brief')
+  assert.equal(grid.filter,'search')
+  assert.equal(grid.pageSize,'4')
+  for (const key of ['paging','entries','queryId']) assert.equal(grid[key],undefined)
+  assert.equal(loopCardClass(grid,true),'br-loop-card br-loop-wide')
+  for (const presentation of ['slides','masonry']) assert.equal(loopCardClass({...grid,presentation},true),'br-loop-card')
+  for (const block of [w('dynamic-value',{field:'url'}),w('media',grid),w('button',{href:'/'}),w('template',{templateId:'loop-brief'})]) {
+    assert.equal(isLoopTemplate(saved([w('dynamic-value',{field:'title'}),block]),true),false)
+  }
+})
+
 test('media bindings accept public text only and preserve the manual fallback outside detail views', () => {
   const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')
@@ -259,6 +280,7 @@ test('media bindings accept public text only and preserve the manual fallback ou
     assert.equal(resolveBindings(heading,{ [field]:' ' },safeSrc),heading.props)
     assert.equal(heading.props.text,'manual')
     assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])])),false)
+    assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])]),true),true)
   }
 })
 
@@ -354,11 +376,15 @@ test('loop templates allow a visible linked title but never execute embedded wid
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
   const { BUNDLED_TEMPLATES } = load('src/modules/site/domain/builder-templates')
   const cards = BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-'))
-  assert.equal(cards.length,2)
+  assert.deepEqual(cards.map(entry=>entry.id).sort(),['loop-brief','loop-feature','loop-release','loop-screen','loop-sound'])
   const fresh = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')
   assert.deepEqual(fresh.BUNDLED_TEMPLATES.filter(item=>item.id.startsWith('loop-')),cards,
     'server render and subsequent navigation must agree on bundled card style selectors')
-  for(const entry of cards) assert.equal(isLoopTemplate(validateBuilderDoc(entry.doc)),true)
+  for(const entry of cards) {
+    const design = validateBuilderDoc(entry.doc)
+    assert.equal(isLoopTemplate(design,true),true)
+    assert.equal(isLoopTemplate(design),['loop-brief','loop-feature'].includes(entry.id))
+  }
   const title = w('dynamic-value',{field:'title'})
   const saved = blocks => doc([sec([col(blocks)])])
   const boundTitle = w('heading',{textSource:'title'})

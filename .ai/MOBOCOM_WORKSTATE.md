@@ -1,17 +1,51 @@
 ## Visual studio continuation — 2026-12-30
 
 Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active b0aaf90a91a830d8f60eda2b098ac480d3419b2b62c79ed5190e5351c26ea30c.
-Pending none. See var/studio-collections-fit.json and var/studio-collections.json.
-Next support reusable and alternating card templates for the existing
-media widget, including tracks, albums, movies and series, games and
-software. Keep module/visibility checks and the native cards by default.
-Run `rg -n "loopCard|mediaQueries|ctx.media.get|cardsOnly" src/components/content/builder/BuilderRenderer.tsx src/app/admin/builder/inspector.tsx`.
-Check PR 718 before pushing. Use
-`node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-and authenticated Chromium on 3000. Expected var/studio-media-loop.json.
-Fallback verify loop recursion guards, dynamic URL and image mappings and
-rendering after a card template is removed.
+Active 0ee7c713233dec9a056ff29118c77f8d64b224432ecd50ad2e306856ff534f78.
+Pending none. See var/studio-media-loop-live.log and var/studio-media-loop-reload.json.
+Next implement inclusion, exclusion and manual ordering in media feeds.
+Reuse the existing FeedEntries picker and media owner. Keep IDs scoped
+to a specific source. Check PR 718 before pushing.
+Start with `rg -n "feed-entries|entrySelection|mediaKey|getBuilderMedia" src/app/admin/builder src/modules/site src/modules/media/server/queries src/components/content/builder`.
+Use `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and authenticated Chromium on 3000. Expected var/studio-media-entries.json.
+Fallback verify module state, deletion, inaccessible choices, stale
+selections and ordering before applying limits.
+
+## Reusable media cards — 2026-12-30
+
+In a live media widget, **شیوهٔ نمایش فهرست** offers the native layout
+(default), a responsive grid, masonry and a carousel. Choose a main
+and optional repeating alternate card. Three new templates bind music,
+cinema and release fields. An unavailable design falls back to a safe
+card and displays an editor notice. A linked card opens the entry.
+Choose the native music presentation for inline playback.
+
+- Covers match the source or use a fixed shape and crop or contain.
+  Local title filtering and paging operate on up to 16 authorized results.
+  No media feed now requires a library query just to render the default
+  feature card. Disabled modules skip their feed query. Active card
+  references are revalidated on clipboard copy and paste. Dormant card
+  IDs do not prevent copying a native list.
+- The connected visual-studio PostgreSQL suite passed for allowed and
+  protected transfers, native fallback after a template change and
+  exclusion of private and draft movies. 48 focused interactive, transfer
+  and feed preset cases passed. Container type check and architecture
+  passed. React Doctor reviewed seven files, no skipped checks, zero
+  errors and nine warnings (complexity, labels, effects and list keys).
+- Chromium on mobocom-app:3000 used temporary editorial entries for
+  tracks, albums, movies, series, games and software. Native track links
+  matched custom links. Hidden content stayed out. Missing template
+  fallback, local paging, search, masonry sizing and carousel navigation
+  passed. Eight custom lists had no horizontal overflow at 1440, 830
+  and 390 px. The configured grid showed three, two and one columns.
+  Image ratios and fit were measured. Scoped axe passed on grids.
+  The editor saved a native-to-custom switch, poster shape and contain.
+  After an editor iframe timeout, a focused rerun opened the saved
+  preview and verified the ratio, artist and destination. Keeping the
+  caret visible during Playwright capture eliminated a transient hydration
+  warning from the screenshot itself. Temporary fixtures were removed.
+  No public design was changed. Return to native presentation to revert.
 
 ## Game franchises and public playlist designs — 2026-12-30
 

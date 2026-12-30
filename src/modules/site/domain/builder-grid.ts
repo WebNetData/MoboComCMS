@@ -82,3 +82,12 @@ export function gridPageNumbers(page: number, pages: number): (number | 'gap')[]
 export function alternateCard(index: number, every: string) {
   return every === 'first' ? index === 0 : index % Number(every) === 0
 }
+
+/** Featured cards can span tracks only in a regular grid. */
+export function loopCardClass(props: Record<string, string>, featured: boolean) {
+  const base = 'br-loop-card'
+  if (!featured || props.presentation === 'slides' || props.presentation === 'masonry') return base
+  if (props.alternateWidth === 'full') return base + ' br-loop-full'
+  if (props.alternateWidth === 'wide' && Number(props.columnsD) >= 2) return base + ' br-loop-wide'
+  return base
+}
