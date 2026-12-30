@@ -44,6 +44,10 @@
 .builder-workspace :is(.bld-preview-wrap,.bld-preview-bar,.bld-zoom-row){background:var(--panel);color:var(--text);border-color:var(--line,var(--border))}
 .builder-workspace .bld-dirty{color:var(--text);font-weight:600}
 
+.builder-workspace .bld-preview-bar { flex-wrap: wrap; }
+.builder-workspace .bld-preview-bar > span { flex: 1 1 22rem; }
+.builder-workspace .bld-preview-tools { gap: .375rem; }
+.builder-workspace .bld-preview-tools > .btn.btn-sm { padding-inline: .5rem; }
 .bld-preview-audience { display: flex; align-items: center; gap: .5rem; min-inline-size: 0; max-inline-size: 100%; }
 .bld-preview-audience > .select { inline-size: auto; min-inline-size: 0; }
 

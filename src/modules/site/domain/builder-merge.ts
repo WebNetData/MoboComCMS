@@ -1,5 +1,6 @@
 import { validateBuilderDoc, type BuilderDoc, type BuilderSection, type BuilderWidget } from './builder'
-import { applyPhoto, changedPhotos, type PhotoDifference } from './builder-merge-photos'
+import { applyItems, changedItems, isItemKey, type ItemDifference } from './builder-merge-items'
+export { isItemKey }
 import { changedSettings, applySetting } from './builder-merge-settings'
 import { menuKeys } from './builder-menu'
 
@@ -15,7 +16,7 @@ export function draftLayoutOptions(local: BuilderDoc, remote: BuilderDoc) {
 }
 
 export type DraftChoice = { sectionId: string; widgetId?: string; key?: string; scope?: 'section' | 'column' | 'container'; columnId?: string; containerId?: string }
-type Field = { widgetId: string; widgetType: BuilderWidget['type']; position: number; key: string; photo?: PhotoDifference['photo'] }
+type Field = ItemDifference & { widgetId: string; widgetType: BuilderWidget['type']; position: number }
 type Difference = {
   state: 'local' | 'remote' | 'changed' | 'moved'
   section: BuilderSection
@@ -25,7 +26,7 @@ type Difference = {
 }
 
 // A selected value includes both languages, its dynamic source and its decorations.
-// Collections stay atomic unless a photo can be matched independently of its position.
+// Collections stay atomic unless a row can be matched independently of its position.
 const content = ['text', 'title', 'eyebrow', 'level', 'src', 'alt', 'label', 'href',
   'secondaryLabel', 'secondaryHref', 'variant', 'items', 'html', 'moreMode', 'menuSource']
 function groupKeys(type: BuilderWidget['type'], key: string) {
@@ -57,7 +58,7 @@ function changedFields(local: BuilderSection, remote: BuilderSection) {
       if (key === 'html' && widget.type !== 'text') continue
       if (!groupKeys(widget.type, key).some(k => widget.props[k] !== other.props[k])) continue
       fields.push({ ...info, key })
-      if (key === 'items') for (const photo of changedPhotos(widget, other)) fields.push({ ...info, ...photo })
+      if (key === 'items') for (const item of changedItems(widget, other)) fields.push({ ...info, ...item })
     }
   })
   return fields
@@ -164,6 +165,7 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     }
     draft.layout = settings
   }
+  const selectedItems = new Map<BuilderWidget, { source: BuilderWidget; keys: string[] }>()
   for (const { sectionId, widgetId, key } of fields) {
     if (whole.has(sectionId) || !key) return null
     const from = saved.get(sectionId)
@@ -171,10 +173,15 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
     const source = from && widgets(from).find(w => w.id === widgetId)
     const target = to && widgets(to).find(w => w.id === widgetId)
     if (!source || !target || source.type !== target.type) return null
-    if (key.startsWith('photo:')) {
+    if (isItemKey(key)) {
       if (fields.some(field => field.sectionId === sectionId && field.widgetId === widgetId && field.key === 'items')) return null
-      if (!applyPhoto(target, source, key)) return null
+      const group = selectedItems.get(target)
+      if (group) group.keys.push(key)
+      else selectedItems.set(target, { source, keys: [key] })
     } else copyField(target, structuredClone(source), key)
+  }
+  for (const [target, { source, keys }] of selectedItems) {
+    if (!applyItems(target, source, keys)) return null
   }
   try {
     // Reject invalid element collisions and limits, without normalizing unrelated unsaved edits.
@@ -188,7 +195,7 @@ export function mergeBuilderDraft(local: BuilderDoc, remote: BuilderDoc, choices
       const target = before && widgets(before).find(widget => widget.id === widgetId)
       const normalized = after && widgets(after).find(widget => widget.id === widgetId)
       if (!target || !normalized) return null
-      if (key.startsWith('photo:') && normalized.props.items !== target.props.items) return null
+      if (isItemKey(key) && normalized.props.items !== target.props.items) return null
       const spec = target.type === 'dynamic-value' ? 'specKey' : key + 'SpecKey'
       if (target.props[spec] !== normalized.props[spec] ||
         (target.type === 'dynamic-value' && target.props[key] !== normalized.props[key])) return null

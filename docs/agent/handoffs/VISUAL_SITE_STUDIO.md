@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Selective list recovery — 2026-12-30
+
+The existing draft comparison now offers individual items in 13 more list
+types, in addition to four photo collections. The shared matcher requires an
+unchanged nonempty key unique in each version and the same widget ID and type.
+The full row is copied at its current position. Renames, ambiguity and coupled
+tables or tabs keep whole-list recovery. Selecting **Items** clears individual
+choices. Invalid combinations and silently normalized results are rejected.
+No change to stored documents, permissions, revision checks or save endpoints.
+
+Nineteen merge cases passed, along with architecture and container type checks.
+React Doctor 0.9.17 completed DraftRecovery without skips or errors and reported
+two existing warnings for complexity and lookups. A two-editor local PostgreSQL
+scenario on mobocom-app restored one FAQ answer after reordering, kept the other
+answer and current order, verified keyboard selection, private staging, undo,
+redo, a second conflict and explicit save. No scoped axe violations or overflow
+at 1440 and 390 px. The first run was interrupted by dev navigation. Warming
+the saved preview and waiting for the editor before selection resolved it.
+The temporary template and actors were removed. Reverting these changes
+restores whole-list recovery for the newly supported types.
+
+The preview guide now wraps separately from its controls. During local review
+the Home API returned a saved builder document and a code-mode draft for the
+test session. Both were left in place. On a visual sample at 1440, 1024,
+820 and 390 px, the toolbar had no horizontal overflow or scoped axe
+violations. Tightening horizontal padding after wrapping the guide reduced
+bar height from 151 to 99 px at 1440 and from 212 to 156 px at 390.
+
 ## Visitor conditions and preview — 2026-12-30
 
 The inspector adds guest, signed-in and active VIP presentation at all three

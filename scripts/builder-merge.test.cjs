@@ -102,6 +102,38 @@ test('recover a selected photo by unique source across reordering without replac
   }
 })
 
+test('restore unique rows in draft order with both languages, rejecting ambiguous and coupled rows', () => {
+  const keys = { faq:'q', accordion:'title', list:'title', steps:'title', timeline:'title', stats:'label',
+    counters:'label', progress:'label', pricing:'title', team:'name', testimonials:'name', social:'network', logos:'src' }
+  for (const [type, field] of Object.entries(keys)) {
+    const row = name => ({ [field]: name, text:'draft', textEn:'original' })
+    const rows = [row('first'), row('second'), row('third')]
+    const local = doc([sec([col([w(type, { items:JSON.stringify(rows) })])])])
+    const saved = structuredClone(local)
+    const remote = rows.map(r => ({ ...r, text:'saved', textEn:'translated' }))
+    const setRows = value => { block(saved).props.items = JSON.stringify(value) }
+    setRows([...remote].reverse())
+    const choices = draftMergeOptions(local, saved)[0].fields.filter(f => f.row).map(f => pick(local, f.key))
+    assert.equal(choices.length, 3, type)
+    const result = mergeBuilderDraft(local, saved, [choices[2], choices[0]])
+    assert.deepEqual(JSON.parse(block(result).props.items), [remote[0], rows[1], remote[2]], type)
+    assert.deepEqual(JSON.parse(block(local).props.items), rows)
+    assert.equal(mergeBuilderDraft(local, saved, [pick(local, 'items'), choices[0]]), null)
+    setRows([remote[0], { ...remote[0], [field]:' first ' }])
+    assert.equal(mergeBuilderDraft(local, saved, [choices[0]]), null)
+    setRows([{ ...remote[0], [field+'En']:'renamed' }])
+    assert.equal(mergeBuilderDraft(local, saved, [choices[0]]), null)
+    setRows([{ ...remote[0], text:'x'.repeat(601) }])
+    assert.equal(mergeBuilderDraft(local, saved, [choices[0]]), null)
+  }
+  for (const type of ['tabs', 'comparison']) {
+    const local = doc([sec([col([w(type, { items:'[{"title":"A","text":"mine"}]' })])])])
+    const saved = structuredClone(local)
+    block(saved).props.items = '[{"title":"A","text":"saved"}]'
+    assert.deepEqual(draftMergeOptions(local, saved)[0].fields.map(f => f.key), ['items'])
+  }
+})
+
 test('recover background layers as one ordered group without changing base image, dividers or content', () => {
   const local = doc([section('mine')]), remote = structuredClone(local)
   const saved = remote.sections[0].style
