@@ -1,7 +1,8 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
+import { contentPath } from '@/platform/routing/aliases'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type SampleScope } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type SampleScope } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
@@ -82,50 +83,55 @@ export async function browseScopeSamples(surface: SampleScope, filter: {
     .slice(0, limit).map(({ id, title, slug }) => ({ id, title, slug }))
 }
 
-export async function availableDetails(meta: ThemeTemplateMeta, { query, choice }: { query?: string; choice?: unknown } = {}) {
+type SampleRules = Pick<ThemeTemplateMeta, 'type' | 'surface' | 'generation' | 'conditions'>
+
+export async function availableDetails(meta: SampleRules, { query, choice }: { query?: string; choice?: unknown } = {}) {
   if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
   const { surface } = meta
-  if (meta.type === 'surface' && isSampleScope(surface)) {
-    // A selected sample can be outside the first page. Check its current rule
-    // and owner visibility again on each preview, independently of the picker.
-    if (choice !== undefined && choice !== '') {
-      if (typeof choice !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(choice)) return []
-      const entryId = Number(choice.slice(6))
-      if (conditionsScore(meta.conditions, { route: 'surface', surface, entryId }) <= 0) return []
-      return browseScopeSamples(surface, { ids: [entryId] })
-    }
-    const { exact, general, excluded } = detailSampleRules(meta.conditions)
-    const [specific, remaining] = await Promise.all([
-      exact.length ? browseScopeSamples(surface, { ids: exact, query }) : [],
-      general ? browseScopeSamples(surface, { query, exclude: [...excluded, ...exact] }) : [],
-    ])
-    const byId = new Map(specific.map(item => [item.id, item]))
-    return [...exact.flatMap(id => byId.get(id) ?? []), ...remaining].slice(0, 40)
+  if (meta.type !== 'surface' || !hasSurfaceSamples(surface)) return []
+  if (!isSampleScope(surface) && surface !== 'content-page') {
+    const plugin = { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+    if (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin)) return []
   }
-  if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
-  const plugin = surface === 'content-page' || isProfileSurface(surface) ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
-  if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
-
-  // Preserve include order for explicit examples, even outside the newest sixteen.
+  const samples = (ids?: number[], exclude?: number[], search?: string) => isSampleScope(surface)
+    ? browseScopeSamples(surface, { ids, exclude, query: search })
+    : surfaceExamples(surface, ids, exclude, search)
+  // A search result may lie outside the first page. Check its rule and
+  // current owner visibility again when loading the actual preview.
+  if (choice !== undefined && choice !== '') {
+    if (typeof choice !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(choice)) return []
+    const entryId = Number(choice.slice(6))
+    if (conditionsScore(meta.conditions, { route: 'surface', surface, entryId }) <= 0) return []
+    return samples([entryId])
+  }
   const { exact, general, excluded } = detailSampleRules(meta.conditions)
   const [specific, recent] = await Promise.all([
-    exact.length ? surfaceExamples(surface, exact) : [],
-    general ? surfaceExamples(surface, undefined, [...excluded, ...exact]) : [],
+    exact.length ? samples(exact, undefined, query) : [],
+    general ? samples(undefined, [...excluded, ...exact], query) : [],
   ])
   const byId = new Map(specific.map(item => [item.id, item]))
-  return [...exact.flatMap(id => byId.get(id) ?? []), ...recent]
+  return [...exact.flatMap(id => byId.get(id) ?? []), ...recent].slice(0, 40)
 }
 
-export async function detailOptions(meta: ThemeTemplateMeta, query?: string) {
-  const scope = meta.surface
-  return (await availableDetails(meta, { query })).map(({ id, title, slug }) => ({
-    key: 'entry:' + id, title,
-    ...(scope === 'celebrity' && { path: '/celebrities/' + encodeURIComponent(slug) }),
-    ...(isStudioSurface(scope) && { path: '/studios/' + id + (scope === 'studio-reviews' ? '/reviews' : '') }),
-    ...(isMediaTerm(scope) && { path: TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[scope]].base + '/' + slug }),
-    ...(isCollectionScope(scope) && { path: COLLECTION_PATHS[scope] + encodeURIComponent(slug) }),
-    ...(isForumScope(scope) && {
-      path: (scope === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + encodeURIComponent(slug),
-    }),
+function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
+  id: number; slug: string; artist?: { slug: string }
+}) {
+  if (isStudioSurface(surface)) return '/studios/' + id + (surface === 'studio-reviews' ? '/reviews' : '')
+  if (!slug || slug.split('/').some(part => !part || part === '.' || part === '..')) return
+  if (isMediaTerm(surface)) return TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' + slug
+  const segment = encodeURIComponent(slug)
+  if (type === 'single-post') return contentPath('post', slug)
+  if (type === 'single-product') return contentPath('product', slug)
+  if (!hasSurfaceSamples(surface)) return
+  if (isCollectionScope(surface)) return COLLECTION_PATHS[surface] + segment
+  if (isForumScope(surface)) return (surface === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + segment
+  if (surface === 'content-page') return contentPath('page', slug)
+  if (surface === 'movie' || surface === 'series') return contentPath('title', slug)
+  return contentPath(surface, slug, { artist: artist?.slug })
+}
+
+export async function detailOptions(meta: SampleRules, query?: string) {
+  return (await availableDetails(meta, { query })).map(item => ({
+    key: 'entry:' + item.id, title: item.title, path: publicPath(meta, item),
   }))
 }

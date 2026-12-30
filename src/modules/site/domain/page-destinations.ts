@@ -1,4 +1,4 @@
-import { BROWSE_PAGES, isBrowseSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
+import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -62,6 +62,10 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
     return { ...parent, id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface] }
   }),
 ]
+
+export function hasDestinationSamples(target: PageDestination) {
+  return target.ownerFrame === 'single-post' || target.ownerFrame === 'single-product' || hasSurfaceSamples(target.surface)
+}
 
 export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
   if (target.archiveTarget) {

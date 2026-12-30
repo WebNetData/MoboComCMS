@@ -2,7 +2,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
-import { atDestination, DESIGN_DESTINATIONS, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
+import { atDestination, DESIGN_DESTINATIONS, hasDestinationSamples, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
+import PublicSamples from './PublicSamples'
 import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
@@ -272,6 +273,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {hasConflict && <Link className="btn btn-ghost" href="/admin/theme-builder">بررسی قواعد نمایش</Link>}
         </div>
       </section>
+      {access.enabled && hasDestinationSamples(target) &&
+        <PublicSamples key={data.revision} target={target} />}
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name

@@ -16,7 +16,7 @@ type Kind = 'VIRTUAL' | 'PHYSICAL'
 const limit = 16
 
 /** Compile rule unions and vetoes before paging. Exact includes still obey every veto. */
-async function sampleScope(meta: ThemeTemplateMeta, route: 'post' | 'product') {
+async function sampleScope(meta: Pick<ThemeTemplateMeta, 'conditions'>, route: 'post' | 'product') {
   const wantsCategories = meta.conditions.some(rule => rule.target.startsWith(route + '-category:'))
   const select = { id: true, name: true, parentId: true }
   const nodes: CategoryNode[] = !wantsCategories ? [] : route === 'post'
@@ -104,7 +104,7 @@ function ordered<T extends { id: number }>(ids: number[], specific: T[], recent:
   return [...ids.flatMap(id => byId.get(id) ?? []), ...recent.filter(allowed).slice(0, limit)]
 }
 
-export async function singleSamples(meta: ThemeTemplateMeta): Promise<Sample[]> {
+export async function singleSamples(meta: Pick<ThemeTemplateMeta, 'type' | 'conditions' | 'generation'>): Promise<Sample[]> {
   const post = meta.type === 'single-post'
   if (post ? meta.generation !== 1 : meta.type !== 'single-product') return []
   const plugin = post ? 'journal' : 'store'

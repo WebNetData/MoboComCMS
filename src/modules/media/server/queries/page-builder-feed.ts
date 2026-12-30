@@ -16,16 +16,19 @@ export type BuilderMediaFeed =
   | { kind: 'software'; items: SoftwareCard[] }
 
 /** Project only public sample identities. Apply exclusions before taking a page. */
-export async function getBuilderMediaExamples(source: string, ids?: number[], exclude: number[] = []) {
+export async function getBuilderMediaExamples(source: string, ids?: number[], exclude: number[] = [], query?: string) {
   const id = { ...(ids && { in: ids }), notIn: exclude }
   const options = {
     select: { id: true, slug: true, title: true } as const,
     orderBy: [{ publishedAt: 'desc' as const }, { id: 'desc' as const }],
-    take: ids ? Math.min(ids.length, 40) : 16,
+    take: ids ? Math.min(ids.length, 40) : 40,
   }
-  const where = { id, ...live() }
-  if (source === 'music-new') return db.musicTrack.findMany({ ...options, where: { id, ...liveTrack() } })
-  if (source === 'music-albums') return db.musicAlbum.findMany({ ...options, where })
+  const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
+  const match = { id, ...(query && { OR: [{ title: search }, { slug: search }] }) }
+  const where = { ...match, ...live() }
+  const music = { ...options, select: { ...options.select, artist: { select: { slug: true } } } } as const
+  if (source === 'music-new') return db.musicTrack.findMany({ ...music, where: { ...match, ...liveTrack() } })
+  if (source === 'music-albums') return db.musicAlbum.findMany({ ...music, where })
   if (source === 'cinema-movies' || source === 'cinema-series') return db.cinemaTitle.findMany({
     ...options, where: { ...where, kind: source === 'cinema-series' ? 'SERIES' : 'MOVIE' },
   })

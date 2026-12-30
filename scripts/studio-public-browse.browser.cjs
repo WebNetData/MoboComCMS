@@ -9,7 +9,25 @@ const { TAXONOMY_INFO } = load('src/modules/taxonomy/domain/taxonomy')
 const origin = 'http://localhost:3000'
 const selected = new Set(process.argv.slice(2))
 const scoped = selected.delete('--scoped')
-const destinations = DESIGN_DESTINATIONS.filter(({ surface }) => isBrowseSurface(surface) && isScopedBrowse(surface) === scoped)
+const details = selected.delete('--details')
+if (details && scoped) throw new Error('Choose either --details or --scoped')
+
+// The cinema catalogue shares a slug route. Select from the filtered public
+// listing and independently verify the record type on the detail page.
+const owners = {
+  movie: { parent: 'browse-movie', link: 'a.cn-poster', title: '.cn-detail-info h1', type: 'Movie' },
+  series: { parent: 'browse-series', link: 'a.cn-poster', title: '.cn-detail-info h1', type: 'TVSeries' },
+  track: { parent: 'browse-music', link: '.mu-tl-meta a:has(b)', title: '.mu-detail-inner:has(.mu-detail-cover:not(.is-album)) h1' },
+  album: { parent: 'browse-music-albums', link: 'a.mu-album', title: '.mu-detail-inner:has(.mu-detail-cover.is-album) h1' },
+  game: { parent: 'browse-games', link: 'a.gx-cover', title: '.gm-detail-info h1' },
+  software: { parent: 'browse-software', link: '.sp-row-text h2 a', title: '.sp-hero-text h1' },
+  celebrity: { link: '.cb-grid a', title: '.cb-profile-copy h1' },
+  studio: { link: 'a.org-tile', title: '.org-profile-head h1' },
+  'studio-reviews': { link: 'a.org-tile', title: '.org-page .org-heading h1' },
+}
+const destinations = DESIGN_DESTINATIONS.filter(({ surface }) => details
+  ? Object.hasOwn(owners, surface)
+  : isBrowseSurface(surface) && isScopedBrowse(surface) === scoped)
 for (const id of selected) {
   if (!destinations.some(d => d.id === id)) throw new Error('Unknown browse destination for this mode: ' + id)
 }
@@ -42,7 +60,36 @@ async function sample(context, item, paths) {
   }
 }
 
-async function visit(context, { id, surface, href }) {
+async function detailSample(context, item, paths) {
+  const { parent, link } = owners[item.surface]
+  const directory = parent ? DESIGN_DESTINATIONS.find(d => d.surface === parent) : item
+  const profile = item.surface === 'studio-reviews' ? /^\/studios\/\d+\/reviews$/
+    : item.surface === 'studio' ? /^\/studios\/\d+$/ : item.surface === 'celebrity' ? /^\/celebrities\/[^/]+$/ : null
+  const found = profile && paths.find(path => profile.test(path))
+  if (found) return found
+
+  const page = await context.newPage()
+  try {
+    const url = new URL(directory.href, origin)
+    if (url.origin !== origin) throw new Error('Expected local listing')
+    const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    if (response?.status() !== 200 || page.url() !== url.href) return
+    const href = await page.locator('main ' + link).evaluateAll(nodes =>
+      nodes.find(a => a.origin === location.origin && !a.search && !a.hash)?.pathname)
+    if (!href || item.surface !== 'studio-reviews') return href
+    // A profile may have no public reviews. Follow only a link it exposes.
+    const studio = new URL(href, origin)
+    if (studio.origin !== origin || !/^\/studios\/\d+$/.test(studio.pathname)) return
+    const result = await page.goto(studio.href, { waitUntil: 'domcontentloaded', timeout: 120000 })
+    if (result?.status() !== 200 || page.url() !== studio.href) return
+    return page.locator('main a[href]').evaluateAll((links, path) =>
+      links.find(a => a.origin === location.origin && a.pathname === path)?.pathname, studio.pathname + '/reviews')
+  } finally {
+    await page.close()
+  }
+}
+
+async function visit(context, { id, surface, href, directory }) {
   const page = await context.newPage()
   const row = { id, href, problems: [] }
   try {
@@ -50,7 +97,7 @@ async function visit(context, { id, surface, href }) {
     if (url.origin !== origin) throw new Error('Expected local route')
     const response = await page.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 120000 })
     row.status = response?.status()
-    if (row.status !== 200 || page.url() !== url.href) {
+    if (row.status !== 200 || page.url() !== url.href || response.request().redirectedFrom()) {
       row.problems.push('unavailable-or-redirected')
       return row
     }
@@ -59,10 +106,25 @@ async function visit(context, { id, surface, href }) {
     const rendered = page.locator(wrapper)
     const count = await rendered.count()
     if (count > 1) row.problems.push('duplicate-layout')
-    if (await page.locator('[data-frame-preview], .br-surface[class*="br-surface-browse-"]:not(' + wrapper + ')').count()) {
+    if (await page.locator('[data-frame-preview], .br-surface:not(' + wrapper + ')').count()) {
       row.problems.push('unexpected-layout')
     }
     const scope = count ? rendered.first() : page
+    if (details) {
+      const owner = owners[surface]
+      const section = directory.slice(1)
+      const shell = section === 'studios' ? 'main.md-page:is(.md-games, .md-software)' : 'main.md-page.md-' + section
+      const heading = scope.locator(owner.title)
+      if (await page.locator(shell).count() !== 1 || await page.locator(shell + ' ' + owner.title).count() !== 1) {
+        row.problems.push('owner-shell')
+      }
+      if (await heading.count() !== 1 || !(await heading.first().textContent())?.trim()) row.problems.push('owner-title')
+      if (owner.type) {
+        const types = await scope.locator('script[type="application/ld+json"]').evaluateAll(scripts =>
+          scripts.map(script => JSON.parse(script.textContent)['@type']).filter(type => type === 'Movie' || type === 'TVSeries'))
+        if (types.length !== 1 || types[0] !== owner.type) row.problems.push('wrong-kind')
+      }
+    }
     if (await scope.locator('h1').count() !== 1 || await page.locator('h1').count() !== 1) row.problems.push('owner-heading')
     if (isForumBrowse(surface) && !await page.locator('.fx-main h1').count()) row.problems.push('forum-shell')
     const kind = url.searchParams.get('kind')
@@ -104,16 +166,16 @@ async function main() {
     })
     fs.mkdirSync('var', { recursive: true })
     const rows = []
-    const paths = scoped ? await publicPaths(context) : []
-    const report = 'var/studio-public-browse' + (scoped ? '-scoped' : '') + (selected.size ? '-subset' : '') + '.json'
+    const paths = scoped || details ? await publicPaths(context) : []
+    const report = 'var/studio-public-browse' + (details ? '-details' : scoped ? '-scoped' : '') + (selected.size ? '-subset' : '') + '.json'
     for (const item of destinations) {
       if (selected.size && !selected.has(item.id)) continue
-      const href = scoped ? await sample(context, item, paths) : item.href
-      const row = href ? await visit(context, { ...item, href }) : { id: item.id, problems: ['missing-public-sample'] }
+      const href = details ? await detailSample(context, item, paths) : scoped ? await sample(context, item, paths) : item.href
+      const row = href ? await visit(context, { ...item, href, directory: item.href }) : { id: item.id, problems: ['missing-public-sample'] }
       console.log(row.id, row.status, row.render, row.problems)
       rows.push(row)
       if (row.problems.length) process.exitCode = 1
-      fs.writeFileSync(report, JSON.stringify({ total: DESIGN_DESTINATIONS.length, scoped, targets: destinations.length, rows }, null, 2))
+      fs.writeFileSync(report, JSON.stringify({ total: DESIGN_DESTINATIONS.length, scoped, details, targets: destinations.length, rows }, null, 2))
     }
   } finally {
     await browser.close()

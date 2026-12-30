@@ -1,5 +1,6 @@
 import { profileSources } from '@/modules/celebrities/server/visibility'
 import { db } from '@/platform/database/prisma'
+import { containsLiteral } from '@/shared/text/search'
 import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
@@ -44,16 +45,18 @@ export async function profileSamples(surface: ProfileSurface, filter: { ids?: nu
 }
 
 const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page' | ProfileSurface | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
-export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[]) {
+export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[], query?: string) {
   if (isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account') return []
-  if (isProfileSurface(surface)) return profileSamples(surface, { ids, exclude, limit: ids ? Math.min(ids.length, 40) : 16 })
+  if (isProfileSurface(surface)) return profileSamples(surface, { ids, exclude, query, limit: ids ? Math.min(ids.length, 40) : 40 })
+  const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
   if (surface === 'content-page') return db.page.findMany({
-    where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] } },
+    where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] },
+      ...(query && { OR: [{ title: search }, { slug: search }] }) },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: { id: true, slug: true, title: true },
-    take: ids ? Math.min(ids.length, 40) : 16,
+    take: ids ? Math.min(ids.length, 40) : 40,
   })
-  return getBuilderMediaExamples(SOURCE[surface], ids, exclude)
+  return getBuilderMediaExamples(SOURCE[surface], ids, exclude, query)
 }
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {

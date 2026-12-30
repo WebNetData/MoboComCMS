@@ -1,15 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — public detail samples for page defaults
+### Next criterion — choosing a specific media or CMS record by name
 
-In .mobocom/perf-platform-1748 on feat/studio-batch-ranges-1748 run
-rg -n "publicPaths|async function sample|async function visit" scripts/studio-public-browse.browser.cjs
-and inspect src/modules/site/domain/page-destinations.ts and the detail owners.
-Reuse the anonymous browser pass for public examples of each of the six
-media details and three profile destinations. Keep public native fallback,
-editor selection and published overrides distinct. No pending candidate.
-Independent fallback is improving the destination picker’s link to an
-actual public sample without changing the site's assignments.
+In .mobocom/perf-platform-1748 on feat/studio-public-samples-1748 run
+rg -n "isSampleScope|browseScopeSamples|ForumScopePicker" src/app/admin/theme-builder src/modules/site/server/http/theme/templates.ts
+Extend search and labels to additional record surfaces in the rule editor and probe,
+retaining IDs, permissions and fallback for unavailable records. Reuse preview
+owner filters and verify stale selections, inclusion and exclusion. Independent
+fallback is a scoped rule check for an unassigned fixture. No pending candidate.
+
+### Public samples — local evidence
+
+Candidate 4a40f51fb7fa7829197950bef23dab2efa0b1485fbcaaa35a3a745ecd91f90cd
+matches /app for 14 files. Backups /tmp/pubsample1748-9AQvqP and
+/tmp/pubsample1748-kzYk9e. Initial bb722f80 passed site-identity-homepages and
+visual-studio on isolated PostgreSQL. After reviews maintenance and status copy
+changes, site-identity-homepages and type checking passed again. Architecture
+passed. React Doctor found no errors and two existing homepage warnings.
+var/studio-pubsample-browser.json records authenticated search, permission,
+new tab, reset, unchanged revision and scoped axe at 390 and 1440. Host script
+aef782c461a8f719582d9f68c6d2777842be9f58f8f6dcfc276d1d7f9b4e3314
+visited nine native details at both widths. var/studio-public-browse-details.json
+has eight passes plus a dev-server restart. var/studio-public-browse-details-subset.json
+records the successful software retry. Published overrides still need browser proof.
 
 ### Batch ranges — local evidence
 

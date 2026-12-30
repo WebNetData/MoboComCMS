@@ -9,7 +9,7 @@ import {
 import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
-import { BROWSE_PAGES, isBrowseSurface, isScopedBrowse, isSampleScope } from '@/modules/site/domain/builder-surfaces'
+import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isScopedBrowse } from '@/modules/site/domain/builder-surfaces'
 import { archiveOptions, detailOptions } from '@/modules/site/server/preview-samples'
 import { getThemeTemplate } from '@/modules/site/server/theme-templates'
 import { RevisionError } from '@/modules/content/server/revisions'
@@ -32,7 +32,7 @@ async function locate(pageId: string): Promise<{ title: string; titleEn: string;
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
       ...(meta.type === 'surface' && { surface: meta.surface }),
-      ...(isSampleScope(meta.surface) && { sampleLookup: true }),
+      ...(hasSurfaceSamples(meta.surface) && { sampleLookup: true }),
       ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
         { detailOptions: await detailOptions(meta) }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
   if (search !== null) {
     if (templateTypeOf(pageId) !== 'surface' || search.length > 80) return err('Invalid sample query', 400)
     const template = await getThemeTemplate(pageId)
-    if (!template || !isSampleScope(template.surface)) return err('Sample list not found', 404)
+    if (!template || !hasSurfaceSamples(template.surface)) return err('Sample list not found', 404)
     return ok({ options: await detailOptions(template, search.trim()) })
   }
   const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, admin.id)])
