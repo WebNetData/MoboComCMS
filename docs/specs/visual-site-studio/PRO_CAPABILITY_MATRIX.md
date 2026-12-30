@@ -148,17 +148,30 @@ For media and CMS pages, the first 40 matches are shown. For articles
 and products, the picker shows up to 16 recent matches. Each of these
 two lists and its labels require that owner's template permission. Article
 choices exclude membership-restricted and directly priced posts. Product
-choices require an open storefront. The probe evaluates the selected ID
-alongside the category and product kind explicitly supplied by the operator.
-It does not infer those fields from the selection.
+choices require an open storefront.
 
 A previous selection stays available separately when it falls outside
 the search. For these nine types a manual
 ID remains valid for preparing designs ahead of publication. If that item
 is unavailable, the editor shows its ID without disclosing a private title.
-Choosing a number grants no access to the referenced item. A probe based
-on an ID only evaluates template rules. It does not verify publication
-or public visibility. The same distinction applies to the general default.
+Choosing a number grants no access to the referenced item.
+
+### Check the current article or product design
+
+Choose an article or product under **آزمون قواعد نمایش**. **طرح فعلی**
+looks up the public record with the section's permission. It uses the
+article's primary and secondary categories or the product's kind and
+category, including ancestors. It shows the resolved body, header and
+footer and identifies direct designs, manual assignments, matching rules,
+site defaults and hidden chrome. For a winning rule it shows the most
+specific matching condition. The other matches use the manager's loaded
+template list. Refresh the manager after edits in another session.
+
+Use **بررسی دوباره** to check availability and the current selection again.
+An unavailable record clears the result. Use **شبیه‌سازی دستی** to evaluate
+hypothetical values with published rules, including a record ID reserved for
+future use. Manual simulation does not check publication or inspect directly
+assigned documents. Changing the record returns to the current design.
 
 ### Open a public example
 

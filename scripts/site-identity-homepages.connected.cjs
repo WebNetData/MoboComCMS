@@ -439,11 +439,14 @@ try{
   const lookup=async(params,status=200)=>{
    const response=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+new URLSearchParams(params)))
    assert.equal(response.status,status)
+   if(params.entryProbe && status===200)assert.equal(response.headers.get('cache-control'),'private, no-store')
    return response.json()
   }
   await lookup({browseScope:type},403)
   perms.add(permission)
-  await lookup({browseScope:entity==='post'?'single-product':'single-post'},403)
+  const otherType=entity==='post'?'single-product':'single-post'
+  await lookup({browseScope:otherType},403)
+  await lookup({entryProbe:otherType,selected:'1'},403)
   await lookup({forumScope:type},400)
   if(entity==='product'){
    await db.setting.upsert({where:{key:'storeEnabled'},create:{key:'storeEnabled',value:'false'},update:{value:'false'}})
@@ -465,10 +468,27 @@ try{
    assert.deepEqual((await lookup({browseScope:type,q:slug})).options,expected)
    const label=async()=> (await lookup({browseLabels:'1'})).ruleLabels?.[target]
    assert.equal(await label(),stamp)
+   const probe={entryProbe:type,selected:String(sample.id)}
+   await require('./studio-entry-probe.cases.cjs')({db,stamp,entity,type,lookup,templates,builder,sample,alternate,main})
+   if(entity==='post'){
+    const header=await templates.createThemeTemplate({
+     type:'header',name:stamp+' probe header',doc:original,conditions:[{mode:'include',target}],
+    },actor)
+    createdKeys.add(builder.builderKey(header.id))
+    try{
+     await templates.updateThemeTemplate(header.id,{status:'published'})
+     const {options}=await lookup(probe)
+     assert.deepEqual(options[0].header,{source:'rule',id:header.id})
+    }finally{
+     await templates.deleteThemeTemplate(header.id)
+    }
+   }
    perms.delete(permission)
+   await lookup(probe,403)
    assert.equal(await label(),undefined)
    perms.add(permission)
    await db[entity].update({where:{id:sample.id},data:{audienceGroups:'["restricted"]'}})
+   assert.deepEqual(await lookup(probe),{options:[]})
    assert.deepEqual((await lookup(params)).options,[])
    assert.equal(await label(),undefined)
   }finally{

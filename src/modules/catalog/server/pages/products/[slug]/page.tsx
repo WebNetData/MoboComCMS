@@ -40,7 +40,8 @@ import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { ThemeFooter, ThemeHeader } from '@/components/content/builder/ThemeChrome'
 import { editableFor, isPreview, previewTemplate, resolveBuilderDoc, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { productContext, resolveEntryLayout } from '@/modules/site/server/theme-templates'
-import { PRODUCT_SLOT_TYPES, docHasSlotWidget, ensureProductSlots } from '@/modules/site/domain/builder'
+import { docHasSlotWidget, ensureProductSlots } from '@/modules/site/domain/builder'
+import { productLayout } from '@/modules/site/domain/product-layout'
 import { getViewer } from '@/modules/membership/server/membership'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { minorToNumber } from '@/shared/money'
@@ -297,9 +298,7 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
 
   // A product's own document with product parts is a full custom layout; otherwise a
   // chosen/matching single-product template; otherwise the default store layout.
-  const ownLayout = !editingTemplate && !!builderDoc && builderDoc.mode === 'builder' && PRODUCT_SLOT_TYPES.some(type => docHasSlotWidget(builderDoc, type))
-  const layoutDoc = ownLayout ? builderDoc : templateDoc && templateDoc.mode === 'builder' ? templateDoc : null
-  const chromeDoc = layoutDoc || builderDoc
+  const { ownLayout, layoutDoc, chromeDoc } = productLayout(builderDoc, templateDoc, !!editingTemplate)
   const specs = chromeDoc || isPreview(preview) ? publicSpecifications(fields, specificationValues, isFa) : []
   const productFields = {
     category: product.category?.name || '', brand: product.brand?.name || '',

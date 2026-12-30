@@ -1,5 +1,41 @@
 # Visual site studio — 2026-11-07
 
+## Inspect the current design for a public item — 2026-12-31
+
+Theme Builder uses an authenticated, private, uncached GET on the existing
+theme-templates endpoint. The caller needs the matching single-template
+permission. The server checks visibility with singleRuleSamples, reuses
+the owner contexts, and returns only category IDs, product kind, item ID
+and the source and ID of each layout decision. No document is returned.
+Manual simulation stays available. An unavailable item clears the live
+result. The manager list supplies display names and other matching rules.
+Separate magazine presentation styles are outside this layout check.
+
+The stored design resolver now records the existing precedence for
+article documents, manual assignments, published rules and defaults.
+The product page and probe share productLayout for full product designs
+and supplementary content. Both honor explicit or hidden header and
+footer choices. Category ancestry now follows a parent map once per
+branch and emits IDs in the original order. Revert this slice to restore
+manual simulation only. It needs no data migration or settings reset.
+
+The category regression, architecture, container TypeScript and isolated
+PostgreSQL site-identity-homepages and visual-studio passed. Connected
+cases include cross-section denials, audience withdrawal, category ancestry,
+exact and excluded rules, manual and direct designs, hidden chrome and a
+matching header rule. React Doctor checked four components without skips,
+zero errors and sixteen warnings in the manager, probe and product page.
+An offline comparison matched the previous implementation on 400 generated
+graphs and covered a 25,000-node chain. On a 1,500-node tree the median of
+nine local calls fell from 38.39 to 0.17 ms, excluding database and network.
+
+After an initial development reload, authenticated Chromium checked
+both selections before opening anonymous pages. At 390 and 1440 the
+probe passed scoped axe and width checks for a two-category article and
+a one-category product. The selected body and chrome matched native guest
+pages. No published override was observed. Manual mode, stale selection,
+retry and route reset passed with zero admin writes. The account was removed.
+
 ## Article and product rule targets — 2026-12-31
 
 The template manager and probe resolve article and product names through
