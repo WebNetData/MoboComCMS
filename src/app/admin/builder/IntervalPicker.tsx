@@ -47,7 +47,7 @@ export default function IntervalPicker({ L, format, onApplied }: Props) {
       'عرض‌ها در این بازه کپی می‌شوند. تغییر بعدی بازهٔ ذخیره‌شده، عرض‌های واردشده را تغییر نمی‌دهد.',
     )}</p>
     <button type="button" className="btn btn-ghost btn-sm" data-kit-interval-apply=""
-      disabled={!selected} onClick={event => apply(event.currentTarget.form)}>
+      disabled={!selected} onClick={event => apply(event.currentTarget.closest("form"))}>
       {L('Use widths', 'استفاده از عرض‌ها')}
     </button>
   </div>
