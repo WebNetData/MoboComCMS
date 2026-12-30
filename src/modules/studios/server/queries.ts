@@ -1,17 +1,48 @@
 import { db } from '@/platform/database/prisma'
+import { latinDigits } from '@/shared/text/digits'
+import { containsLiteral } from '@/shared/text/search'
 
 type Enabled = { games: boolean; software: boolean }
 export const live = (now: Date) => ({ status: 'PUBLISHED', publishedAt: { lte: now }, audienceGroups: '' })
+
+function visibleStudioTitles(now: Date, enabled: Enabled) {
+  return [
+    ...(enabled.games ? [{ gamesDeveloped: { some: live(now) } }, { gamesPublished: { some: live(now) } }] : []),
+    ...(enabled.software ? [{ softwareDeveloped: { some: live(now) } }, { softwarePublished: { some: live(now) } }] : []),
+  ]
+}
+
+/** Public profile choices come only from the sections open to guests. */
+export async function publicStudioSamples({ ids, exclude, query, limit, games, software }: Enabled & {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}): Promise<{ id: number; title: string; slug: string }[]> {
+  const visible = visibleStudioTitles(new Date(), { games, software })
+  if (!visible.length || ids?.length === 0 || limit <= 0) return []
+  const q = query?.trim() ?? ''
+  const digits = latinDigits(q).replace(/^#/, '')
+  const id = Number(digits)
+  const search = /^\d+$/.test(digits) && id > 0 && id <= 2_147_483_647
+    ? { id }
+    : { name: { contains: containsLiteral(q), mode: 'insensitive' as const } }
+  const rows = await db.studio.findMany({
+    where: {
+      id: { ...(ids && { in: ids }), ...(exclude && { notIn: exclude }) },
+      OR: visible,
+      ...(q && { AND: search }),
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: limit,
+    select: { id: true, name: true },
+  })
+  return rows.map(({ id, name }) => ({ id, title: name, slug: String(id) }))
+}
 
 /** Public directory, with counts computed only from currently visible titles. */
 export async function studioDirectory(input: { q?: string; page?: number }, enabled: Enabled) {
   const now = new Date()
   const page = Math.max(1, Math.min(500, Number(input.page) || 1))
   const q = String(input.q || '').trim().slice(0, 80)
-  const visible = [
-    ...(enabled.games ? [{ gamesDeveloped: { some: live(now) } }, { gamesPublished: { some: live(now) } }] : []),
-    ...(enabled.software ? [{ softwareDeveloped: { some: live(now) } }, { softwarePublished: { some: live(now) } }] : []),
-  ]
+  const visible = visibleStudioTitles(now, enabled)
   if (!visible.length) return { items: [], total: 0, page, pages: 1 }
   const where = { AND: [{ OR: visible }, ...(q ? [{ name: { contains: q } }] : [])] }
   const total = await db.studio.count({ where })

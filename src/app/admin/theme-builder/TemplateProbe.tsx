@@ -108,7 +108,7 @@ export default function TemplateProbe({ templates, postCategories, productCatego
         </label>}
         {route==='surface' && <label>{labels('محل نمایش','Surface')}
           <select value={surface} onChange={e=>{setSurface(e.target.value as BuilderSurface);setEntry('')}}>
-            {BUILDER_SURFACES.map(id=><option key={id} value={id}>{id === 'celebrity' ? labels(SURFACE_LABELS[id], 'Celebrity profile') : fa ? SURFACE_LABELS[id] : id}</option>)}
+            {BUILDER_SURFACES.map(id=><option key={id} value={id}>{fa ? SURFACE_LABELS[id] : id === 'celebrity' ? 'Celebrity profile' : id === 'studio' ? 'Studio profile' : id === 'studio-reviews' ? 'Studio product reviews' : id}</option>)}
           </select>
         </label>}
         {route==='archive' && <label>{labels('نوع آرشیو','Archive type')}

@@ -9,7 +9,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, isBrowseSurface, isSampleScope, isMediaTerm, SURFACE_LABELS, surfacePreset, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -20,6 +20,19 @@ type Preset = { id: string; fa: string; en: string; descFa: string; descEn: stri
 type Payload = { ruleLabels?: Record<string, string>; templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
 type L = (en: string, fa: string) => string
 const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
+
+function surfaceName(surface: BuilderSurface, L: L) {
+  if (surface === 'celebrity') return L('Celebrity profile', SURFACE_LABELS[surface])
+  if (surface === 'studio') return L('Studio profile', SURFACE_LABELS[surface])
+  if (surface === 'studio-reviews') return L('Studio product reviews', SURFACE_LABELS[surface])
+  return SURFACE_LABELS[surface]
+}
+
+function generalProfileLabel(surface: ProfileSurface, L: L) {
+  if (surface === 'studio') return L('All studio profiles', 'همهٔ پروفایل‌های سازندگان')
+  if (surface === 'studio-reviews') return L('Product reviews for all studios', 'دیدگاه‌های محصولات همهٔ سازندگان')
+  return L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
+}
 
 const TYPE_GLYPH: Record<ThemeTemplateType, string> = { surface: '▦', header: '▔', footer: '▁', page: '▣', 'single-post': '¶', 'single-product': '◈', archive: '▤', search: '⌕', 'not-found': '⊘' }
 
@@ -119,7 +132,7 @@ export default function ThemeBuilderPage() {
   const words = discoveryTerms(query)
   function targetName(meta: ThemeTemplateMeta, target: string) {
     if (isSampleScope(meta.surface)) {
-      if (target === 'all') return meta.surface === 'celebrity' ? L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها') : SURFACE_LABELS[meta.surface]
+      if (target === 'all') return isProfileSurface(meta.surface) ? generalProfileLabel(meta.surface, L) : SURFACE_LABELS[meta.surface]
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
       if (name) return name
     }
@@ -204,7 +217,7 @@ export default function ThemeBuilderPage() {
                 <span>{live ? L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
               </label>
             </div>
-            <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{meta.surface === 'celebrity' ? L('Celebrity profile', SURFACE_LABELS[meta.surface]) : SURFACE_LABELS[meta.surface]}</p>}
+            <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{surfaceName(meta.surface, L)}</p>}
             <div className="tb-rules">
               {meta.type === 'page'
                 ? <span className={`tb-chip${meta.placement.kind === 'none' ? ' is-muted' : ''}`}>{meta.placement.kind === 'none' ? L('Not placed', 'بدون جایگاه') : meta.placement.kind === 'home' ? L('Home page', 'صفحه اصلی') : meta.placement.kind === 'blog' ? L('Journal landing', 'صفحه اصلی مجله') : meta.placement.kind === 'shop' ? L('Shop landing', 'صفحه فروشگاه') : <span dir="ltr">/{meta.placement.slug}</span>}</span>
@@ -279,7 +292,7 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
           <small>{L(THEME_TYPE_LABELS[entry].descEn, THEME_TYPE_LABELS[entry].descFa)}</small>
         </button>)}
       </div> : <>
-        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{value === 'celebrity' ? L('Celebrity profile', SURFACE_LABELS[value]) : SURFACE_LABELS[value]}</option>)}</select></label>}
+        {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{surfaceName(value, L)}</option>)}</select></label>}
         {type === 'surface' && isBrowseSurface(surface) && <p className="muted text-sm">{L(
           'This layout applies to the selected browse page. Place its results, filters and pagination with the main content block.',
           'این چیدمان برای صفحهٔ مرور انتخاب‌شده است. با بلوک «محتوای اصلی همین بخش»، جای نتایج، فیلترها و صفحه‌بندی را تعیین کنید.',
@@ -335,12 +348,13 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
-  if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
+  if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
+  else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
-  if (scope === 'celebrity') labels.all = L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
+  if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
@@ -443,7 +457,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{scope === 'celebrity'
+        <p className="muted text-sm">{isStudioSurface(scope)
+          ? L('Choose a studio with a public game or software title. Its profile and product reviews have separate templates.',
+            'سازنده‌ای با دست‌کم یک بازی یا نرم‌افزار عمومی انتخاب کنید. پروفایل سازنده و دیدگاه‌های محصولاتش قالب‌های جداگانه دارند.')
+          : scope === 'celebrity'
           ? L('Choose one public profile to override the default for that celebrity. Exclusions take precedence.',
             'برای طرح اختصاصی یک چهره، پروفایل عمومی او را انتخاب کنید. استثناها اولویت دارند.')
           : scope === 'browse-music-language'

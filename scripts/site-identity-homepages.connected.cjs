@@ -327,8 +327,11 @@ try{
    await select('browse-series',id,404)
    assert.equal(await resolveSurfaceTemplate(surface,0),null)
   }
-  if(surface==='celebrity'){
-   for(const permission of ['cinema.manage','music.manage']){
+  const sharedPermissions = surface==='celebrity' ? ['cinema.manage','music.manage']
+    : surface==='studio' ? ['games.manage','software.manage']
+    : surface==='studio-reviews' ? ['games.manage','software.manage','reviews.moderate'] : null
+  if(sharedPermissions){
+   for(const permission of sharedPermissions){
     perms.delete(permission)
     await select(surface,id,403)
     perms.add(permission)
@@ -336,7 +339,7 @@ try{
   }
   await select(surface,id)
   assert.equal((await resolveSurfaceTemplate(surface,0)).meta.id,id)
-  if(surface==='celebrity')assert.deepEqual(await builder.activePagePermissions(id),['cinema.manage','music.manage'])
+  if(sharedPermissions)assert.deepEqual(await builder.activePagePermissions(id),sharedPermissions)
   if(surface==='browse-movie'){
    assert.equal(await resolveSurfaceTemplate('browse-series',0),null)
    assert.equal(await resolveSurfaceTemplate('browse-cinema',0),null)

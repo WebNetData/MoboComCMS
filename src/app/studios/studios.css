@@ -22,6 +22,15 @@
 .org-arrow { flex: none; color: var(--md-accent); }
 .org-empty { padding: 25px; border: 1px dashed var(--md-line); border-radius: 14px; color: var(--md-muted); }
 .org-profile-head { justify-content: flex-start; align-items: flex-start; }
+/* The native block can be placed inside a narrow builder column on any device. */
+:is(.br-surface-studio, .br-surface-studio-reviews) .org-page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.br-surface-studio .org-profile-head { flex-wrap: wrap; }
+.br-surface-studio .org-profile-head > div { flex: 1 1 240px; min-width: 0; }
+.br-surface-studio .org-products { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.br-surface-studio-reviews .org-heading > div { min-width: 0; }
 .org-profile-head a { display: inline-block; margin-top: 8px; color: var(--md-accent); font-weight: 700; }
 .org-section { display: grid; gap: 12px; min-width: 0; }
 .org-section > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }

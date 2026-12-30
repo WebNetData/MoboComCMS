@@ -1,8 +1,8 @@
 /** A design stores a relationship, never a visitor or entry identifier. */
-export const MEDIA_RELATIONS = ['artist', 'album', 'director', 'format', 'studio', 'category'] as const
+export const MEDIA_RELATIONS = ['artist', 'album', 'director', 'format', 'studio', 'publisher', 'category'] as const
 export type MediaRelation = typeof MEDIA_RELATIONS[number]
 export type CurrentMedia = {
-  surface: 'track' | 'album' | 'movie' | 'series' | 'game' | 'software'
+  surface: 'track' | 'album' | 'movie' | 'series' | 'game' | 'software' | 'studio' | 'studio-reviews'
   id: number
 }
 export type RelatedMedia = CurrentMedia & { relation: MediaRelation }
@@ -10,7 +10,7 @@ export type RelatedMedia = CurrentMedia & { relation: MediaRelation }
 export function currentMediaOf(surface: string, id: number): CurrentMedia | undefined {
   if (!Number.isSafeInteger(id) || id <= 0) return
   if (surface === 'track' || surface === 'album' || surface === 'movie' || surface === 'series' ||
-      surface === 'game' || surface === 'software') return { surface, id }
+      surface === 'game' || surface === 'software' || surface === 'studio' || surface === 'studio-reviews') return { surface, id }
 }
 
 export function mediaRelationsFor(source: string): readonly MediaRelation[] {
@@ -24,9 +24,9 @@ export function mediaRelationsFor(source: string): readonly MediaRelation[] {
     case 'cinema-dubbed':
     case 'cinema-vip': return ['director', 'format']
     case 'games-new':
-    case 'games-top': return ['studio']
+    case 'games-top': return ['studio', 'publisher']
     case 'software-new':
-    case 'software-top': return ['studio', 'category']
+    case 'software-top': return ['studio', 'publisher', 'category']
     default: return []
   }
 }
@@ -45,6 +45,9 @@ export function relatedMediaFor(
     case 'movie':
     case 'series':
       return source.startsWith('cinema-') ? { relation: match, surface, id } : null
+    case 'studio':
+    case 'studio-reviews':
+      return match === 'studio' || match === 'publisher' ? { relation: match, surface, id } : null
     case 'game':
       return source.startsWith('games-') ? { relation: match, surface, id } : null
     case 'software':

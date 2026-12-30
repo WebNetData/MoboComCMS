@@ -258,6 +258,16 @@ test('related media follows the detail owner, never a stored ID, a browse page o
     const invalid = saved({source:'music-new',relation})
     assert.equal(mediaQueryOf(invalid.props,track),null)
   }
+  for (const surface of ['studio','studio-reviews']) {
+    const current = currentMediaOf(surface, 17)
+    for (const source of ['games-new','games-top','software-new','software-top']) {
+      for (const relation of ['studio','publisher']) {
+        assert.deepEqual(mediaQueryOf(saved({source,relation}).props,current).related,{surface,id:17,relation})
+      }
+    }
+    assert.equal(mediaQueryOf(saved({source:'software-new',relation:'category'}).props,current),null)
+    assert.equal(mediaQueryOf(saved({source:'music-new',relation:'artist'}).props,current),null)
+  }
   for(const source of MEDIA_SOURCES) {
     assert(mediaRelationsFor(source).length)
     assert.deepEqual(mediaQueryOf(saved({source}).props,track),{source,limit:6})

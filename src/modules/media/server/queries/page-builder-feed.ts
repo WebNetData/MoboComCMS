@@ -123,7 +123,11 @@ export async function getBuilderMedia(source: string, limit: number, selection?:
       case 'software-new':
       case 'software-top': {
         const sort = source === 'software-top' ? 'popular' : ''
-        if (id || condition) return { kind: 'software', items: ordered(await selectedSoftwareCards(sort, selected, take)) }
+        if (id || condition) {
+          // Studio pages show public works even when a manager can see private catalog entries.
+          const studio = related?.surface === 'studio' || related?.surface === 'studio-reviews'
+          return { kind: 'software', items: ordered(await selectedSoftwareCards(sort, selected, take, studio ? 'public' : 'viewer')) }
+        }
         return { kind: 'software', items: (await browseSoftware({ sort, page: 1 })).items.slice(0, take) }
       }
       default:

@@ -15,6 +15,9 @@ function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: 
 
 function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string) {
   switch (surface) {
+    case 'studio':
+    case 'studio-reviews':
+      return [L('Studio', 'سازنده'), L('Search studios by name or ID', 'جست‌وجوی سازنده با نام یا شناسه')]
     case 'celebrity':
       return [L('Celebrity profile', 'پروفایل چهره'), L('Search celebrities by name or slug', 'جست‌وجوی نام یا نامک چهره')]
     case 'browse-music-language':

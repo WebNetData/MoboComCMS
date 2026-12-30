@@ -1,5 +1,49 @@
 # Visual site studio — 2026-11-07
 
+## Studio profile and product review layouts — 2026-12-30
+
+- Added destinations 70 and 71 under **طرح خانه و بخش‌ها**. Choose
+  **پروفایل سازندگان** or **دیدگاه‌های محصولات سازندگان**. A default for
+  either page is independent of the directory and the other layout.
+  **شرط نمایش** → **یک سازنده** looks up a public developer or publisher
+  by name or ID, including Persian digits. The editor keeps profile
+  navigation, follow controls, approved reviews and pagination in one
+  native content block. It retains that content on missing or duplicate
+  placement. Metadata and numeric public routes stay with the owner.
+- Studio layouts require settings management and both public catalog
+  permissions (Games and Software). The review archive additionally
+  requires review moderation and the Reviews module. The default picker
+  also checks page management. Editing a studio record still uses the
+  existing Games and Cinema admin guard. That pre-existing inconsistency
+  is separate from changing presentation. Each catalog is checked
+  independently for maintenance and audience limits. The guest picker
+  requires at least one currently public title.
+- **آثار مرتبط** supports the same publisher on game and software detail
+  pages. Studio pages can show software and games developed or published
+  by the current studio. Separate catalog IDs never exclude each other.
+  A manager's access to private software does not broaden studio lists.
+- Ten focused builder checks, TypeScript, architecture and the connected
+  visual-studio and site-identity-homepages PostgreSQL checks passed.
+  Coverage includes publisher-only records, stale rules, disabled sources,
+  independent defaults, rights to publish or delete, and private or future
+  works. React Doctor reviewed 11 TSX files across three scopes with no
+  skips or errors. 21 warnings remain in the admin controls and inspector.
+- Authenticated Chromium on mobocom-app:3000 saved and reloaded each
+  draft rule, checked exact samples, stale choices and both destinations.
+  The native content appeared once and only the approved review appeared.
+  After correcting a 53 px overflow with a long name, both layouts fit
+  at 390 and 1440 px. In the editor, changing the software list from
+  developer to publisher updated the live preview and survived save and
+  reload alongside a games list. Scoped axe passed on destination, rule
+  and relation controls.
+  A separate manager preview with public and restricted software from
+  one publisher rendered only the public item. Temporary accounts,
+  drafts, test products and comments were removed. No live defaults
+  changed. Resolution after publication was verified in isolated
+  PostgreSQL. Browser evidence covers drafts on the local container.
+- Revert an active layout by clearing the default and unpublishing
+  individual overrides. Existing content is preserved. No migration.
+
 ## Celebrity profile designs — 2026-12-30
 
 - Use **طرح خانه و بخش‌ها** → **پروفایل چهره‌ها** for a general profile

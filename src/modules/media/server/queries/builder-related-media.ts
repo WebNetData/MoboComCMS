@@ -1,6 +1,7 @@
 import { db } from '@/platform/database/prisma'
 import { relatedMediaFor, type RelatedMedia } from '@/modules/media/domain/builder-relations'
 import { live, liveTrack } from './core'
+import { studioSources } from '@/modules/studios/server/visibility'
 
 /** Derive comparisons from the public owner row. A missing comparison must not widen the feed. */
 export async function builderRelatedMediaCondition(source: string, input: RelatedMedia) {
@@ -42,12 +43,21 @@ export async function builderRelatedMediaCondition(source: string, input: Relate
         exclude: id,
       } : null
     }
+    case 'studio':
+    case 'studio-reviews': {
+      const open = await studioSources(surface === 'studio-reviews')
+      if (!(source.startsWith('games-') ? open.games : open.software)) return null
+      // A studio id and a title id may coincide. Never exclude a title by its owner's id.
+      return { where: relation === 'publisher' ? { publisherStudioId: id } : { developerStudioId: id }, exclude: undefined }
+    }
     case 'game': {
-      const game = await db.gameTitle.findFirst({ where: { ...live(), id }, select: { developerStudioId: true } })
+      const game = await db.gameTitle.findFirst({ where: { ...live(), id }, select: { developerStudioId: true, publisherStudioId: true } })
+      if (relation === 'publisher') return game?.publisherStudioId ? { where: { publisherStudioId: game.publisherStudioId }, exclude: id } : null
       return game?.developerStudioId ? { where: { developerStudioId: game.developerStudioId }, exclude: id } : null
     }
     case 'software': {
-      const software = await db.softwareTitle.findFirst({ where: { ...live(), id }, select: { developerStudioId: true, category: true } })
+      const software = await db.softwareTitle.findFirst({ where: { ...live(), id }, select: { developerStudioId: true, publisherStudioId: true, category: true } })
+      if (relation === 'publisher') return software?.publisherStudioId ? { where: { publisherStudioId: software.publisherStudioId }, exclude: id } : null
       if (relation === 'category') return software?.category.trim() ? { where: { category: software.category }, exclude: id } : null
       return software?.developerStudioId ? { where: { developerStudioId: software.developerStudioId }, exclude: id } : null
     }

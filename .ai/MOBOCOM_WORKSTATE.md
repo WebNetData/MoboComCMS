@@ -1,17 +1,61 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-photo-shapes-1748.
-Active 68e745f856bd38c1eefa36e20a015f387c716852181e103f0f92817cfdb23369.
-Pending none. See var/studio-celebrity-profile.json.
-Next support /studios/[id] independently of the /studios directory.
-Reuse profile surfaces with a numeric sample path. Preserve the public
-title filters for developer and publisher, both module switches, maintenance,
-section permissions, review actions and the link to the reviews page.
-Start with `rg -n "studioProfile|studioDirectory|profileSources|publicCelebritySamples|isSampleScope" src/modules/studios src/modules/site src/app/studios`.
-Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio site-identity-homepages`
-and authenticated Chromium on 3000. Expected var/studio-profile.json.
-Fallback verify content preservation and hidden, stale or disabled samples.
+Work in .mobocom/perf-platform-1748, feat/studio-maker-layouts-1748.
+Active 15791b6fc3fbcea6a63794113476c28d725d015b9cc26e5e060ac47c1471c020.
+Pending none. See var/studio-profile.json, var/studio-maker-loop.json
+and var/studio-maker-private.json.
+Next support artist and film credits on celebrity profile media widgets.
+Start with `rg -n "relatedMediaFor|builderRelatedMediaCondition|publicCelebritySamples|currentMediaOf|MEDIA_RELATION_LABELS" src/modules src/app/admin/builder src/components/content/builder`.
+Keep the source IDs with the authorized page owner. Exercise the
+primary artist and linked acting, directing and production credits.
+Run `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
+and authenticated Chromium on 3000. Expected var/studio-person-loop.json.
+Fallback verify disabled catalogs, closed sources, stale credits and manual order.
 Check the branch PR before pushing.
+
+## Studio profile and product review layouts — 2026-12-30
+
+- Added destinations 70 and 71 under **طرح خانه و بخش‌ها**. Choose
+  **پروفایل سازندگان** or **دیدگاه‌های محصولات سازندگان**. A default for
+  either page is independent of the directory and the other layout.
+  **شرط نمایش** → **یک سازنده** looks up a public developer or publisher
+  by name or ID, including Persian digits. The editor keeps profile
+  navigation, follow controls, approved reviews and pagination in one
+  native content block. It retains that content on missing or duplicate
+  placement. Metadata and numeric public routes stay with the owner.
+- Studio layouts require settings management and both public catalog
+  permissions (Games and Software). The review archive additionally
+  requires review moderation and the Reviews module. The default picker
+  also checks page management. Editing a studio record still uses the
+  existing Games and Cinema admin guard. That pre-existing inconsistency
+  is separate from changing presentation. Each catalog is checked
+  independently for maintenance and audience limits. The guest picker
+  requires at least one currently public title.
+- **آثار مرتبط** supports the same publisher on game and software detail
+  pages. Studio pages can show software and games developed or published
+  by the current studio. Separate catalog IDs never exclude each other.
+  A manager's access to private software does not broaden studio lists.
+- Ten focused builder checks, TypeScript, architecture and the connected
+  visual-studio and site-identity-homepages PostgreSQL checks passed.
+  Coverage includes publisher-only records, stale rules, disabled sources,
+  independent defaults, rights to publish or delete, and private or future
+  works. React Doctor reviewed 11 TSX files across three scopes with no
+  skips or errors. 21 warnings remain in the admin controls and inspector.
+- Authenticated Chromium on mobocom-app:3000 saved and reloaded each
+  draft rule, checked exact samples, stale choices and both destinations.
+  The native content appeared once and only the approved review appeared.
+  After correcting a 53 px overflow with a long name, both layouts fit
+  at 390 and 1440 px. In the editor, changing the software list from
+  developer to publisher updated the live preview and survived save and
+  reload alongside a games list. Scoped axe passed on destination, rule
+  and relation controls.
+  A separate manager preview with public and restricted software from
+  one publisher rendered only the public item. Temporary accounts,
+  drafts, test products and comments were removed. No live defaults
+  changed. Resolution after publication was verified in isolated
+  PostgreSQL. Browser evidence covers drafts on the local container.
+- Revert an active layout by clearing the default and unpublishing
+  individual overrides. Existing content is preserved. No migration.
 
 ## Celebrity profile designs — 2026-12-30
 

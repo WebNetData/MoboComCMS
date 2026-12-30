@@ -680,6 +680,7 @@ const MEDIA_RELATION_LABELS: Record<MediaRelation, [string, string]> = {
   director: ['Shared director', 'کارگردان مشترک'],
   format: ['Same format', 'همان قالب سینمایی'],
   studio: ['Same developer studio', 'همان استودیوی سازنده'],
+  publisher: ['Same publisher', 'همان ناشر'],
   category: ['Same category', 'همان دسته‌بندی'],
 }
 
@@ -696,7 +697,10 @@ function MediaRelationField({ field, source, value, L, onChange }: { field: Fiel
       {unavailable && <option value="@missing" disabled>{L('Saved relationship unavailable', 'شرط ارتباط ذخیره‌شده در دسترس نیست')}</option>}
       {relations.map(relation => <option key={relation} value={relation}>{L(...MEDIA_RELATION_LABELS[relation])}</option>)}
     </select>
-    <small className="muted text-sm" id={hintId} dir="auto">{L(
+    <small className="muted text-sm" id={hintId} dir="auto">{relations.includes('publisher') ? L(
+      'On studio profiles and review archives, choose games or software by this developer or publisher. Detail pages exclude the current item.',
+      'در پروفایل و دیدگاه‌های سازنده، بازی‌ها یا نرم‌افزارهای همین سازنده یا ناشر را انتخاب کنید. در صفحهٔ هر اثر، خود آن اثر در فهرست نمی‌آید.',
+    ) : L(
       'On compatible detail pages, the filter finds related items and leaves the current item out.',
       'در صفحهٔ جزئیات سازگار، آثار مرتبط نمایش داده می‌شوند. خودِ اثر فعلی در فهرست نمی‌آید.',
     )}</small>

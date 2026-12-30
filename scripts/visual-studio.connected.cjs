@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),{PrismaClient}=require('@prisma/clien
 assert(/test|check/i.test(new URL(process.env.DATABASE_URL).pathname),'disposable database required')
 const db=new PrismaClient(),stamp='studio-'+Date.now().toString(36),started=new Date(),ids=[],templateIds=[]
 let viewer,disabled=false,fault=false,modelCalls=0,modelText=''
+const disabledModules=new Set()
 const wrap=target=>new Proxy(target,{get(object,key){
   if(key==='$transaction')return(work,options)=>object.$transaction(tx=>work(wrap(tx)),options)
   if(key==='auditLog')return new Proxy(object[key],{get(model,method){if(method==='create')return args=>{if(fault==='expired')throw Object.assign(Error('private transaction detail'),{code:'P2028'});if(fault)throw Error('owned audit outage');return model.create(args)};return typeof model[method]==='function'?model[method].bind(model):model[method]}})
@@ -11,7 +12,7 @@ const wrap=target=>new Proxy(target,{get(object,key){
 class AiError extends Error{}
 const load=require('./connected-source-loader.cjs')({
   '@/platform/database/prisma':{db:wrap(db)},'next-auth/jwt':{getToken:async()=>viewer?{uid:viewer.id,authAt:started.toISOString()}:null},
-  '@/extensions/server/modules':{isModuleEnabled:async()=>!disabled,moduleGuard:async()=>disabled?new Response('{}',{status:404}):null,requireModule:async()=>{},getModuleSettings:async()=>({}),getModuleStates:async()=>({})},
+  '@/extensions/server/modules':{isModuleEnabled:async id=>!disabled&&!disabledModules.has(id),moduleGuard:async()=>disabled?new Response('{}',{status:404}):null,requireModule:async()=>{},getModuleSettings:async()=>({}),getModuleStates:async()=>({})},
   '@/platform/http/rate-limit':{rateLimitStrict:async()=>({ok:true})},
   '@/platform/observability/logger':{logEvent(){},requestIdFrom:()=>stamp},
   '@/modules/ai/server/admin-context':{withPersonalAi:async(_id,work,purpose)=>{assert.equal(purpose,'builder');return work()}},
@@ -960,6 +961,7 @@ async function main(){
   await require('./studio-media-entries.cases.cjs')({db,stamp,call,load})
   await require('./studio-related-media.cases.cjs')({db,stamp,load})
   await require('./studio-celebrity-profile.cases.cjs')({db,stamp,load,call,templateIds,role,owner,editor,setViewer:user=>{viewer=user}})
+  await require('./studio-maker-profile.cases.cjs')({disabledModules,db,stamp,load,call,templateIds,role,owner,editor,setViewer:user=>{viewer=user}})
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})

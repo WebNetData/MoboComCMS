@@ -1,7 +1,7 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isSampleScope, type SampleScope } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, isBrowseSurface, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type SampleScope } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
@@ -41,7 +41,7 @@ export async function browseScopeSamples(surface: SampleScope, filter: {
   ids?: number[]; exclude?: number[]; query?: string
 } = {}) {
   const limit = filter.ids ? Math.min(filter.ids.length, 200) : 40
-  if (surface === 'celebrity') return profileSamples({ ...filter, limit })
+  if (isProfileSurface(surface)) return profileSamples(surface, { ...filter, limit })
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
 
@@ -103,7 +103,7 @@ export async function availableDetails(meta: ThemeTemplateMeta, { query, choice 
     return [...exact.flatMap(id => byId.get(id) ?? []), ...remaining].slice(0, 40)
   }
   if (meta.type !== 'surface' || !surface || isBrowseSurface(surface) || surface === 'account' || surface === 'dashboard') return []
-  const plugin = surface === 'content-page' || surface === 'celebrity' ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
+  const plugin = surface === 'content-page' || isProfileSurface(surface) ? null : { movie: 'cinema', series: 'cinema', track: 'music', album: 'music', game: 'games', software: 'software' }[surface]
   if (plugin && (!await isModuleEnabled(plugin) || (await closedSectionPlugins()).has(plugin))) return []
 
   // Preserve include order for explicit examples, even outside the newest sixteen.
@@ -121,6 +121,7 @@ export async function detailOptions(meta: ThemeTemplateMeta, query?: string) {
   return (await availableDetails(meta, { query })).map(({ id, title, slug }) => ({
     key: 'entry:' + id, title,
     ...(scope === 'celebrity' && { path: '/celebrities/' + encodeURIComponent(slug) }),
+    ...(isStudioSurface(scope) && { path: '/studios/' + id + (scope === 'studio-reviews' ? '/reviews' : '') }),
     ...(isMediaTerm(scope) && { path: TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[scope]].base + '/' + slug }),
     ...(isCollectionScope(scope) && { path: COLLECTION_PATHS[scope] + encodeURIComponent(slug) }),
     ...(isForumScope(scope) && {

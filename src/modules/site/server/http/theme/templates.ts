@@ -14,7 +14,8 @@ import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplate
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { browseScopeSamples } from '@/modules/site/server/preview-samples'
 import { profileSources } from '@/modules/site/server/builder-surfaces'
-import { isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { studioSources } from '@/modules/studios/server/visibility'
+import { isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -161,6 +162,7 @@ export async function PATCH(req: NextRequest) {
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
       if (ids.length && (await browseScopeSamples(existing.surface, { ids })).length !== ids.length) {
         if (existing.surface === 'celebrity') return err('چهرهٔ انتخاب‌شده دیگر پروفایل عمومی در دسترس ندارد.', 400)
+        if (isStudioSurface(existing.surface)) return err('سازندهٔ انتخاب‌شده دیگر محصول عمومی در دسترس ندارد یا بخش غیرفعال است.', 400)
         if (existing.surface === 'browse-games-franchise') return err('مجموعهٔ انتخاب‌شده بازی عمومی ندارد یا در دسترس نیست.', 400)
         if (existing.surface === 'browse-music-playlist') return err('پلی‌لیست انتخاب‌شده عمومی نیست یا در دسترس نیست.', 400)
         if (existing.surface === 'browse-music-language') return err('زبان یا گویش انتخاب‌شده در دسترس نیست.', 400)
@@ -174,6 +176,10 @@ export async function PATCH(req: NextRequest) {
       if (updated.surface === 'celebrity' && updated.status === 'published' && previous.status !== 'published') {
         const { cinema, music } = await profileSources(tx)
         if (!cinema && !music) throw new ThemeIndexError('بخش چهره‌ها در دسترس نیست')
+      }
+      if (isStudioSurface(updated.surface) && updated.status === 'published' && previous.status !== 'published') {
+        const { games, software } = await studioSources(updated.surface === 'studio-reviews', tx)
+        if (!games && !software) throw new ThemeIndexError('بخش سازندگان یا دیدگاه‌ها در دسترس نیست')
       }
       await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: { status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind } }, tx) })
     return ok({ template: meta })

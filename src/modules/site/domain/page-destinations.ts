@@ -1,4 +1,4 @@
-import { BROWSE_PAGES, isBrowseSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -50,6 +50,9 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
     }
     if (surface === 'celebrity') return {
       id: 'surface-celebrity', surface, name: SURFACE_LABELS[surface], href: '/celebrities', modules: ['cinema', 'music'],
+    }
+    if (isStudioSurface(surface)) return {
+      id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface], href: '/studios', modules: ['games', 'software'],
     }
     const parent = surface === 'content-page'
       ? { href: '', modules: [], permission: 'cms.pages' }
@@ -147,6 +150,10 @@ function archivePermissions(targets: string[]) {
 
 export function destinationPermissions(target: PageDestination) {
   if (target.surface === 'celebrity') return ['cinema.manage', 'music.manage']
+  // Layout permissions follow the two displayed catalogs. This grants no right to edit studio records.
+  if (isStudioSurface(target.surface)) return target.surface === 'studio-reviews'
+    ? ['games.manage', 'software.manage', 'reviews.moderate']
+    : ['games.manage', 'software.manage']
   if (target.ownerFrame === 'archive') return archivePermissions([target.archiveTarget ?? 'all'])
   return target.permission ? [target.permission] : []
 }
