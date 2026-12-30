@@ -6,6 +6,9 @@ import { mutationOrigin } from '@/platform/http/origin-policy'
 import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
 import { MAX_DESIGN_BYTES } from '@/modules/site/domain/builder-design-file'
 import { exportDesign, inspectDesign } from './design-file'
+import { designImages } from './design-images'
+import { libraryActor, selectedLibraryImages } from '@/modules/media/server/library'
+import { LibraryError } from '@/modules/media/domain/library'
 import { requirePerm } from '@/modules/identity/server/access'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { linkedTemplates } from '@/modules/site/domain/builder-content'
@@ -88,7 +91,18 @@ export async function POST(req: NextRequest) {
     if (design && 'changedQueries' in design) return err('changed-queries', 409)
     if (design && 'changedStyles' in design) return err('changed-styles', 409)
     if (design && 'incompatible' in design) return err('incompatible-components', 422, { packages: design.incompatible })
-    return design ? respond(design) : err('invalid', 422)
+    if (!design) return err('invalid', 422)
+    try {
+      const result = await designImages(design, body.imageMappings, async ids =>
+        selectedLibraryImages(await libraryActor(req), ids))
+      if (!result) return err('invalid', 422)
+      if ('changedImages' in result) return err('changed-images', 409)
+      if ('incompatibleImages' in result) return err('incompatible-images', 422)
+      return respond(result)
+    } catch (error) {
+      if (error instanceof LibraryError) return err('forbidden', 403)
+      throw error
+    }
   }
   if (!copy && body.action !== 'paste') return err('invalid', 400)
   const sourceId = copy ? pageId : reference?.sourceId

@@ -1,7 +1,7 @@
 /** Public server address of the shared public media catalog. */
 export { libraryActor, currentLibraryUser } from './library/authority'
 export type { LibraryActor } from './library/authority'
-export { registerLocalAsset, assetUrl, publicAssetFile, preservesTransferredMusicTags } from './library/catalog'
+export { registerLocalAsset, assetUrl, publicAssetFile, selectedLibraryImages, preservesTransferredMusicTags } from './library/catalog'
 export { mediaSettings } from './library/settings'
 export { queryLibrary, libraryCommand } from './library/commands'
 export { requestTransfer, runTransfer, transferCommand, listTransfers, sweepMediaTransfers } from './library/transfers'

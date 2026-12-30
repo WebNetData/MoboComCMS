@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
-import { MAX_DESIGN_BYTES, type DesignFragment as Design, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import { MAX_DESIGN_BYTES, type DesignFragment as Design, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import DesignImages, { type ImageChoice } from './DesignImages'
 import type { TransferKind, TransferSelection } from '@/modules/site/domain/builder-transfer'
 import './design-file.css'
 
@@ -14,14 +15,17 @@ type Props = {
   group?: TransferSelection
   L: L
   exportFile: (selection: TransferSelection) => Promise<void>
-  readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[]) => Promise<Design>
+  readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[], imageMappings?: DesignImageMapping[]) => Promise<Design>
   insert: (file: Design, append: boolean, rechecked?: boolean) => boolean
 }
 
 type Upload =
   | { state: 'empty' }
   | { state: 'reading'; filename: string }
-  | { state: 'ready'; filename: string; raw: string; design: Design; styleMappings: DesignStyleMapping[]; queryMappings: DesignStyleMapping[] }
+  | {
+    state: 'ready'; filename: string; raw: string; design: Design
+    styleMappings: DesignStyleMapping[]; queryMappings: DesignStyleMapping[]; images: ImageChoice[]
+  }
   | { state: 'error'; message: string }
 
 const all: TransferSelection = { kind: 'design', id: '' }
@@ -214,7 +218,9 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       const raw = await file.text()
       if (id !== generation.current) return
       const design = await readFile(raw)
-      if (id === generation.current) setUpload({ state: 'ready', filename: file.name, raw, design, styleMappings: [], queryMappings: [] })
+      if (id === generation.current) setUpload({
+        state: 'ready', filename: file.name, raw, design, styleMappings: [], queryMappings: [], images: [],
+      })
     } catch (reason) {
       if (id !== generation.current) return
       const message = reason instanceof Error && reason.message ? reason.message
@@ -264,7 +270,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   async function apply(append: boolean) {
     if (insertingDisabled || missingQueries || mappingPending.current || upload.state !== 'ready') return
     const id = generation.current
-    const mapped = upload.styleMappings.length > 0 || !!upload.design.querySources?.length
+    const mapped = upload.images.length > 0 || upload.styleMappings.length > 0 || !!upload.design.querySources?.length
     setNotice('')
     setError('')
     if (mapped) {
@@ -275,6 +281,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       const design = mapped ? await readFile(upload.raw,
         upload.styleMappings.length ? upload.styleMappings : undefined,
         upload.queryMappings.length ? upload.queryMappings : undefined,
+        upload.images.length ? upload.images.map(({ source, assetId, revision }) => ({ source, assetId, revision })) : undefined,
       ) : upload.design
       if (id !== generation.current) return
       if (design.querySources?.length) throw new Error(L(
@@ -313,8 +320,8 @@ export default function DesignFile({ enabled, canExport, selected, group, export
     <summary>{L('Import or export a design file', 'ورود یا خروجی فایل طرح')}</summary>
     <div className="bld-design-file-body">
       <p className="muted">{L(
-        'A design file may contain private content. It carries link and media addresses. Transfer media files separately.',
-        'فایل طرح ممکن است محتوای خصوصی داشته باشد و نشانی پیوندها و رسانه‌ها را همراه دارد. فایل‌های رسانه را جداگانه منتقل کنید.',
+        'A design file may contain private content. It carries link and media addresses. Transfer media files separately or choose replacement images here.',
+        'فایل طرح ممکن است محتوای خصوصی داشته باشد و نشانی پیوندها و رسانه‌ها را همراه دارد. فایل‌های رسانه را جداگانه منتقل کنید یا تصاویر جایگزین را اینجا انتخاب کنید.',
       )}</p>
       <div className="bld-design-file-actions">
         <button className="btn btn-ghost btn-sm" type="button" data-design-file-export="design" disabled={blocked}
@@ -342,6 +349,8 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       {error && <p role="alert" data-design-file-error="">{error}</p>}
       {upload.state === 'ready' && <>
         <DesignReview design={upload.design} L={L} />
+        {!!upload.design.imageSources?.length && <DesignImages sources={upload.design.imageSources} choices={upload.images}
+          disabled={insertingDisabled} onChange={images => setUpload({ ...upload, images })} L={L} />}
         <QueryMappingFields design={upload.design} mappings={upload.queryMappings} disabled={insertingDisabled}
           onChange={(index, value) => changeMapping('queryMappings', index, value)} L={L} />
         <StyleMappingFields design={upload.design} mappings={upload.styleMappings} disabled={insertingDisabled}

@@ -5,7 +5,7 @@ import { db } from '@/platform/database/prisma'
 import { filesRoot } from '@/modules/downloads/server/files'
 import { contentTypeFor } from '@/modules/downloads/domain/mask'
 import { LibraryError, libraryKind, type LibraryAsset } from '@/modules/media/domain/library'
-import type { LibraryUser } from './authority'
+import { currentLibraryUser, type LibraryActor, type LibraryUser } from './authority'
 import { validOrganizationPath } from '@/modules/downloads/domain/organization'
 
 const coverKey = /^[0-9a-f-]{36}\.(webp|png|jpg)$/i
@@ -45,6 +45,10 @@ export function assetView(row: Awaited<ReturnType<typeof registerLocalAsset>>, u
 export async function publicAssetFile(id: string) {
   const asset = await db.mediaAsset.findUnique({ where: { id } })
   if (!asset || asset.archivedAt) throw new LibraryError('فایل کتابخانه پیدا نشد', 404)
+  return publicFile(asset)
+}
+
+async function publicFile(asset: { storage: string; key: string; name: string }) {
   const desc = localDescriptor(assetUrl(asset))
   const root = desc.storage === 'covers' ? path.join(process.cwd(), 'storage', 'covers') : filesRoot()
   const file = await fs.realpath(path.join(root, desc.key))
@@ -52,6 +56,31 @@ export async function publicAssetFile(id: string) {
   const info = await fs.lstat(file)
   if (!info.isFile()) throw new LibraryError('فایل عمومی معتبر نیست', 403)
   return { file, name: asset.name, size: info.size }
+}
+
+/** Recheck catalog picks in one read. Existing public storage and file checks
+ * apply to every distinct image, even when several blocks use the same pick. */
+export async function selectedLibraryImages(actor: LibraryActor, ids: string[]) {
+  await currentLibraryUser(actor)
+  const unique = [...new Set(ids)]
+  if (!unique.length || unique.length > 256) throw new LibraryError('تعداد تصاویر انتخابی معتبر نیست')
+  const rows = await db.mediaAsset.findMany({
+    where: { id: { in: unique }, kind: 'image', mime: { startsWith: 'image/' }, archivedAt: null,
+      storage: { in: ['covers', 'downloads'] } },
+    select: { id: true, storage: true, key: true, name: true, revision: true },
+  })
+  const active = new Map<string, { url: string; revision: number }>()
+  for (let start = 0; start < rows.length; start += 8) {
+    await Promise.all(rows.slice(start, start + 8).map(async row => {
+      try { await publicFile(row) }
+      catch (error) {
+        if (error instanceof LibraryError || (error as NodeJS.ErrnoException).code === 'ENOENT') return
+        throw error
+      }
+      active.set(row.id, { url: assetUrl(row), revision: row.revision })
+    }))
+  }
+  return active
 }
 /** A completed transfer's physical tags take precedence over older download-time cleanup. */
 export async function preservesTransferredMusicTags(file: string): Promise<boolean> {

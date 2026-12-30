@@ -1,15 +1,26 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — remap images in portable designs
+### Next criterion — rich text images and package image fields
 
-In .mobocom/perf-platform-1748 start from test/studio-public-destinations-1748.
-Run rg -n "LibraryPicker|layerImage|layerVideo|maskAsset" src/app/admin/builder/BackgroundMedia.tsx
-and review the existing design-file boundary. Let editors explicitly
-replace repeated source image references with a local library asset without
-fetching remote files. Preserve links, image metadata and non-image fields.
-Test using node --test scripts/builder-transfer.test.cjs before runtime sync.
-No pending candidate. Independent fallback is a public sample check for
-detail pages from docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+In .mobocom/perf-platform-1748 start from feat/studio-design-images-1748.
+Run rg -n "transformTags|cleanRichText|data-mc-poster" src/shared/content/sanitize.ts
+and inspect componentOverrides in src/modules/site/domain/components.ts.
+Use the sanitizer and installed definition for explicit image slots only.
+Preserve text, hrefs, and all other field types. Include stale definition
+protection. Run node --test scripts/builder-transfer.test.cjs before sync.
+No pending candidate. Independent fallback is public detail sample checks
+from docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+
+### Portable images — local evidence
+
+Candidate 092b2df1bb04f01e1c5640b8affbb6555058a62e1022bc6841f1b66cbbcd5744
+matched /app. Backup /tmp/imagefile1748-GEannD. Eight transfer cases,
+architecture, container tsc and isolated visual-studio PostgreSQL passed.
+React Doctor checked 3 files, 0 errors, 5 warnings, no skips. Authenticated
+Chromium passed after recovering a login reload. Real catalog, three uses,
+stale choice, draft and undo, no requests to the source, 390/1440 scoped
+axe and layout clean. Both temporary accounts removed. Local receipts
+var/studio-imagefile-synced.json and var/studio-imagefile-browser.json.
 
 ### Public scoped listings — local evidence
 

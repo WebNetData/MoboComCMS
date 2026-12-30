@@ -185,6 +185,64 @@ test('named feeds travel as empty slots with strict explicit destination choices
   }
 })
 
+test('explicit image picks replace repeated slots once without rewriting links, text, bindings or masks by accident', async () => {
+  const { designImages }=load('src/modules/site/server/http/admin/page-builder/design-images')
+  const { doc, section, column }=fixture()
+  const a='/images/source.png', b='/images/b.webp', c='https://example.invalid/pic.webp'
+  const layer={device:'all',opacity:100,blend:'normal',x:50,y:50,fit:'cover'}
+  const mask={shape:'custom',src:a,fit:'contain',size:65,x:50,y:50,repeat:'no-repeat'}
+  section.style.bgImage=a
+  section.style.layers=[
+    {...layer,kind:'image',id:'pic',src:b,phone:{src:c,x:30,y:40},mask},
+    {...layer,kind:'video',id:'film',src:'/images/movie.mp4',poster:a,autoplay:true,loop:true},
+    {kind:'slideshow',id:'bg',device:'all',opacity:100,blend:'normal',seconds:3,duration:400,zoom:'out',
+      transition:'fade',loop:true,autoplay:true,shuffle:false,slides:[{id:'a',src:a,x:55,y:20},{id:'b',src:b,x:10,y:40}]},
+  ]
+  function block(type,props){const w=createWidget(type);Object.assign(w.props,props);return w}
+  const photo=block('image',{src:a,srcSource:'cover',alt:a,href:a})
+  photo.style.mask=mask
+  column.widgets=[photo,block('hero',{src:b,href:a}),block('before-after',{before:a,after:b}),
+    block('video-box',{url:a,cover:c}),block('dynamic-value',{field:'cover',fallback:a}),
+    block('dynamic-value',{field:'title',fallback:a}),block('hotspots',{src:a}),
+    block('text',{html:'<img src="'+a+'">'}),block('button',{href:a,label:a})]
+  const sequences=['gallery','filter-gallery','carousel','slides','logos','testimonials','team']
+  const row={src:a,photo:a,avatar:a,href:a,text:a,maskUse:'off',photoFocus:'20% 30%'}
+  section.columns[1].widgets=sequences.map(type=>block(type,{items:JSON.stringify([row,row])}))
+  const design={kind:'design',fragment:validateBuilderDoc(doc,'submission')}
+  const before=structuredClone(design)
+  const review=await designImages(design,undefined,()=>assert.fail('review does not read any assets'))
+  assert.deepEqual(review.imageSources,[{url:a,count:23,mask:true},{url:b,count:4,mask:false},{url:c,count:2,mask:false}])
+  const id=require('node:crypto').randomUUID(),id2=require('node:crypto').randomUUID()
+  const pick={source:0,assetId:id,revision:0}, second={source:1,assetId:id2,revision:4}
+  const lookup=async()=>new Map([[id,{url:b,revision:0}],[id2,{url:'/images/c.jpg',revision:4}]])
+  const mapped=await designImages(design,[second,pick],lookup)
+  const output=mapped.fragment.sections[0], [image,hero,pair,video,cover,title,points,html,button]=output.columns[0].widgets
+  assert.deepEqual([output.style.bgImage,output.style.layers[0].mask.src,output.style.layers[1].poster,
+    output.style.layers[2].slides[0].src,image.props.src,image.style.mask.src,pair.props.before,cover.props.fallback,points.props.src],Array(9).fill(b))
+  assert.deepEqual([hero.props.src,pair.props.after,output.style.layers[0].src,output.style.layers[2].slides[1].src],Array(4).fill('/images/c.jpg'))
+  assert.deepEqual([image.props.alt,image.props.href,hero.props.href,video.props.url,title.props.fallback,button.props.href],Array(6).fill(a))
+  assert.equal(html.props.html,'<img src="'+a+'">')
+  assert.equal(image.props.srcSource,'cover')
+  assert.equal(video.props.cover,c)
+  assert.equal(output.style.layers[0].phone.src,c)
+  assert.equal(output.style.layers[1].src,'/images/movie.mp4')
+  for(const widget of output.columns[1].widgets){
+    const key=widget.type==='team'?'photo':widget.type==='testimonials'?'avatar':'src'
+    const original=JSON.parse(before.fragment.sections[0].columns[1].widgets.find(w=>w.id===widget.id).props.items)
+    assert.deepEqual(JSON.parse(widget.props.items),original.map(entry=>({...entry,[key]:b})))
+  }
+  for(const bad of [[],[pick,pick],[{...pick,assetId:'https://example.invalid'}],[{...pick,source:3}],
+    [{...pick,url:b}],[{...pick,revision:-1}],[{...pick,source:'1'}]]){
+    assert.equal(await designImages(design,bad,()=>assert.fail('invalid picks must fail before lookup')),null)
+  }
+  assert.equal((await designImages(design,[{...pick,revision:1}],lookup)).changedImages,true)
+  assert.equal((await designImages(design,[pick],async()=>new Map())).changedImages,true)
+  for(const url of ['/images/not-a-mask.jpg','https://example.invalid/image.webp','/files/'+'a'.repeat(610)+'.png']){
+    assert.equal((await designImages(design,[pick],async()=>new Map([[id,{url,revision:0}]]))).incompatibleImages,true)
+  }
+  assert.deepEqual(design,before)
+})
+
 test('copying an entire design inserts independent nested sections, preserving the destination chrome and unique anchors', () => {
   const { doc, column } = fixture(), dest = fixture()
   dest.doc.layout.footer = 'default'
