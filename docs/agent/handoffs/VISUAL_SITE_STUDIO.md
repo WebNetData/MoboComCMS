@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Curate media feeds — 2026-12-30
+
+In a live media widget, open **گزینش آثار** and select **انتخاب آثار**.
+Search by title or slug. Keep the feed order, exclude choices or set a
+manual order. Select up to 24 items across result pages. Each list shows
+at most 16, after eligibility, exclusions and ordering. The picker uses
+guest visibility. Software cards retain the native viewer rules.
+Switching sources clears selections in one undoable step. A stale
+selection cannot become an unfiltered feed or pick up matching numeric
+IDs from another source. Choose **همهٔ آثار این فهرست** to clear the
+selection. No migration or public setting change is required.
+
+- Added scoped selection to the widget schema, renderer query identity,
+  media owner and existing feed picker. Source choices are module and
+  maintenance gated. A missing selection gives a preview notice.
+- 44 targeted interactive and preset tests passed. The isolated
+  visual-studio PostgreSQL suite passed on mobocom-app with permission
+  checks, literal search, cursor paging, selected title resolution,
+  restricted, future and draft items, source eligibility, unpublishing,
+  ordering and exclusions before the display limit. TypeScript and
+  architecture passed. React Doctor checked three files with no skips,
+  no errors and nine warnings about complexity, effects, labels and keys.
+- Authenticated Chromium on port 3000 verified five lists sharing a
+  source and limit. The saved preview kept four distinct card sequences
+  and a native track list. The private track stayed hidden. The editor
+  added and removed items, reordered with the keyboard and cleared the
+  filter on source change. Scoped axe found no violations in the picker.
+  The preview fit 390 px. Temporary drafts and fixtures were removed.
+  Browser evidence covers music and the database scenario covers cinema.
+  Other media sources have scoped mock coverage. After opening the
+  Tools menu for the Undo button, the browser verified recovery of
+  both the source and ordered selection. The iframe reflected the
+  reordered list before saving.
+
 ## Reusable media cards — 2026-12-30
 
 In a live media widget, **شیوهٔ نمایش فهرست** offers the native layout

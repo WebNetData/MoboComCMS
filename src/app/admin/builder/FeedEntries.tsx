@@ -7,7 +7,8 @@ import './feed-entries.css'
 
 type Props = {
   pageId: string
-  type: 'posts' | 'products'
+  type: 'posts' | 'products' | 'media'
+  source?: string
   entries: string
   entryMode: string
   onEntries: (value: string) => void
@@ -15,12 +16,18 @@ type Props = {
   L: L
 }
 
-type Endpoint = Pick<Props, 'pageId' | 'type'> & { locale: string }
+type Endpoint = Pick<Props, 'pageId' | 'type' | 'source'> & { locale: string }
 type L = (en: string, fa: string) => string
 type Entry = { id: number; title: string }
 type SearchQuery = { q: string; after: number }
 type SearchResults = { entries: Entry[]; next: number | null; q: string }
 const validId = (id: unknown): id is number => typeof id === 'number' && Number.isInteger(id) && id > 0 && id <= 2147483647
+type EntryLabels = Record<'title' | 'legend' | 'all' | 'choose', Parameters<L>>
+const labels: Record<Props['type'], EntryLabels> = {
+  posts: { title: ['Post title', 'عنوان مطلب'], legend: ['Post selection', 'گزینش مطالب'], all: ['All posts', 'همهٔ مطالب'], choose: ['Choose posts', 'انتخاب مطالب'] },
+  products: { title: ['Product name', 'نام محصول'], legend: ['Product selection', 'گزینش محصولات'], all: ['All products', 'همهٔ محصولات'], choose: ['Choose products', 'انتخاب محصولات'] },
+  media: { title: ['Media title', 'عنوان اثر'], legend: ['Media selection', 'گزینش آثار'], all: ['All items in this feed', 'همهٔ آثار این فهرست'], choose: ['Choose media', 'انتخاب آثار'] },
+}
 
 function readEntries(value: unknown): Entry[] {
   if (!Array.isArray(value)) throw new Error('Invalid entry list')
@@ -33,10 +40,11 @@ function readEntries(value: unknown): Entry[] {
   return [...entries.values()]
 }
 
-async function requestEntries({ pageId, type, locale }: Endpoint, signal: AbortSignal, options: Partial<SearchQuery> & { selected?: string }) {
+async function requestEntries({ pageId, type, locale, source }: Endpoint, signal: AbortSignal, options: Partial<SearchQuery> & { selected?: string }) {
   const params = new URLSearchParams({
     pageId, options: 'feed-entries', type, locale, q: options.q ?? '', selected: options.selected ?? '', after: String(options.after ?? 0),
   })
+  if (type === 'media') params.set('source', source || 'music-new')
   const response = await fetch('/api/admin/builder/templates?' + params, { cache: 'no-store', signal })
   if (!response.ok) throw new Error('Could not load entries')
   const result = await response.json()
@@ -47,7 +55,7 @@ async function requestEntries({ pageId, type, locale }: Endpoint, signal: AbortS
   }
 }
 
-function useSelectedEntries({ pageId, type, locale }: Endpoint, ids: number[]) {
+function useSelectedEntries({ pageId, type, locale, source }: Endpoint, ids: number[]) {
   const [titles, setTitles] = useState<Record<number, string | null>>({})
   const [failed, setFailed] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -57,14 +65,14 @@ function useSelectedEntries({ pageId, type, locale }: Endpoint, ids: number[]) {
     if (!unresolved) return
     const controller = new AbortController()
     const { signal } = controller
-    void requestEntries({ pageId, type, locale }, signal, { selected: unresolved }).then(result => {
+    void requestEntries({ pageId, type, locale, source }, signal, { selected: unresolved }).then(result => {
       if (signal.aborted) return
       const resolved = new Map(result.selected.map(entry => [entry.id, entry.title]))
       const titlesById = Object.fromEntries(feedEntryIds(unresolved).map(id => [id, resolved.get(id) ?? null]))
       setTitles(current => ({ ...current, ...titlesById }))
     }).catch(() => { if (!signal.aborted) setFailed(unresolved) })
     return () => controller.abort()
-  }, [pageId, type, locale, unresolved, attempt])
+  }, [pageId, type, locale, source, unresolved, attempt])
 
   const remember = (entry: Entry) => setTitles(current => ({ ...current, [entry.id]: entry.title }))
   const retry = () => { setFailed(''); setAttempt(value => value + 1) }
@@ -136,15 +144,15 @@ function EntryResults({ results, ids, full, add, L }: {
   </>
 }
 
-function EntryPicker({ pageId, type, locale, ids, manual, onChange, L }: Endpoint & {
+function EntryPicker({ pageId, type, locale, source, ids, manual, onChange, L }: Endpoint & {
   ids: number[]
   manual: boolean
   onChange: (ids: number[]) => void
   L: L
 }) {
-  const source = { pageId, type, locale }
-  const { titles, failed, retry, remember } = useSelectedEntries(source, ids)
-  const { results, pending, failure, search } = useEntrySearch(source)
+  const endpoint = { pageId, type, locale, source }
+  const { titles, failed, retry, remember } = useSelectedEntries(endpoint, ids)
+  const { results, pending, failure, search } = useEntrySearch(endpoint)
   const [term, setTerm] = useState('')
   const field = useRef<HTMLInputElement>(null)
   const number = (value: number) => value.toLocaleString(L('en-US', 'fa-IR'), { useGrouping: false })
@@ -173,7 +181,7 @@ function EntryPicker({ pageId, type, locale, ids, manual, onChange, L }: Endpoin
     )}</p>}
     <div className="bld-feed-entry-search">
       <label className="bld-field">
-        <span>{type === 'posts' ? L('Post title', 'عنوان مطلب') : L('Product name', 'نام محصول')}</span>
+        <span>{L(...labels[type].title)}</span>
         <input ref={field} type="search" dir="auto" className="input" value={term} data-feed-entry-search="" maxLength={80}
           onChange={event => setTerm(event.currentTarget.value)}
           onKeyDown={event => {
@@ -203,18 +211,17 @@ function EntryPicker({ pageId, type, locale, ids, manual, onChange, L }: Endpoin
   </div>
 }
 
-export default function FeedEntries({ pageId, type, entries, entryMode, onEntries, onMode, L }: Props) {
+export default function FeedEntries({ pageId, type, source, entries, entryMode, onEntries, onMode, L }: Props) {
   const [choosingFrom, setChoosingFrom] = useState<string | null>(null)
   const ids = feedEntryIds(entries)
   const missing = !!entries && ids.length === 0
   const choosing = choosingFrom === entries
   const scope = choosing || ids.length ? 'choose' : missing ? 'missing' : 'all'
   const manual = entryMode === 'manual'
-  const all = type === 'posts' ? L('All posts', 'همهٔ مطالب') : L('All products', 'همهٔ محصولات')
-  const choose = type === 'posts' ? L('Choose posts', 'انتخاب مطالب') : L('Choose products', 'انتخاب محصولات')
+  const copy = labels[type]
 
   return <fieldset className="bld-feed-entries">
-    <legend>{type === 'posts' ? L('Post selection', 'گزینش مطالب') : L('Product selection', 'گزینش محصولات')}</legend>
+    <legend>{L(...copy.legend)}</legend>
     <label className="bld-field">
       <span>{L('Items in this list', 'موارد این فهرست')}</span>
       <select className="select" data-feed-entry-scope="" value={scope} onChange={event => {
@@ -222,8 +229,8 @@ export default function FeedEntries({ pageId, type, entries, entryMode, onEntrie
         setChoosingFrom(next === 'choose' ? entries : null)
         if (next === 'all') onEntries('')
       }}>
-        <option value="all">{all}</option>
-        <option value="choose">{choose}</option>
+        <option value="all">{L(...copy.all)}</option>
+        <option value="choose">{L(...copy.choose)}</option>
         {missing && <option value="missing" disabled>{L('Unavailable selection', 'انتخاب نامعتبر')}</option>}
       </select>
     </label>
@@ -246,7 +253,7 @@ export default function FeedEntries({ pageId, type, entries, entryMode, onEntrie
           <option value="manual">{L('Show in the chosen order', 'نمایش به ترتیب انتخاب')}</option>
         </select>
       </label>
-      <EntryPicker key={[pageId, type, L('en', 'fa')].join(':')} pageId={pageId} type={type} locale={L('en', 'fa')} ids={ids} manual={manual} L={L}
+      <EntryPicker key={[pageId, type, source, L('en', 'fa')].join(':')} pageId={pageId} type={type} source={source} locale={L('en', 'fa')} ids={ids} manual={manual} L={L}
         onChange={next => {
           setChoosingFrom(next.length ? null : '')
           onEntries(next.join(','))

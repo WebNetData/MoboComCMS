@@ -1,16 +1,50 @@
 ## Visual studio continuation — 2026-12-30
 
-Work in .mobocom/perf-platform-1748, feat/studio-artwork-1748.
-Active 0ee7c713233dec9a056ff29118c77f8d64b224432ecd50ad2e306856ff534f78.
-Pending none. See var/studio-media-loop-live.log and var/studio-media-loop-reload.json.
-Next implement inclusion, exclusion and manual ordering in media feeds.
-Reuse the existing FeedEntries picker and media owner. Keep IDs scoped
-to a specific source. Check PR 718 before pushing.
-Start with `rg -n "feed-entries|entrySelection|mediaKey|getBuilderMedia" src/app/admin/builder src/modules/site src/modules/media/server/queries src/components/content/builder`.
+Work in .mobocom/perf-platform-1748, feat/studio-media-entries-1748.
+Active e1a4ad6e5da17a720f20c88d02f7df8a2d882c1ef7a6b77cfdb05e6f8290cfac.
+Pending none. See var/studio-media-entries.json and var/studio-media-entries-undo.json.
+Next implement related media on detail templates. Start with the same
+artist or album. Resolve the current item through DesignSurface and
+the media owner. Skip inaccessible sources and the current entry.
+Start with `rg -n "BuilderContext|mediaQueryOf|DesignSurface|getBuilderMedia" src/components/content/builder src/modules/site src/modules/media`.
 Use `node var/studio-destinations-runtime.cjs check node scripts/run-pg-checks.cjs visual-studio`
-and authenticated Chromium on 3000. Expected var/studio-media-entries.json.
-Fallback verify module state, deletion, inaccessible choices, stale
-selections and ordering before applying limits.
+and authenticated Chromium on 3000. Expected var/studio-related-media.json.
+Fallback verify missing context, private albums, mixed IDs and manual
+selections before applying limits. Check the branch PR before pushing.
+
+## Curate media feeds — 2026-12-30
+
+In a live media widget, open **گزینش آثار** and select **انتخاب آثار**.
+Search by title or slug. Keep the feed order, exclude choices or set a
+manual order. Select up to 24 items across result pages. Each list shows
+at most 16, after eligibility, exclusions and ordering. The picker uses
+guest visibility. Software cards retain the native viewer rules.
+Switching sources clears selections in one undoable step. A stale
+selection cannot become an unfiltered feed or pick up matching numeric
+IDs from another source. Choose **همهٔ آثار این فهرست** to clear the
+selection. No migration or public setting change is required.
+
+- Added scoped selection to the widget schema, renderer query identity,
+  media owner and existing feed picker. Source choices are module and
+  maintenance gated. A missing selection gives a preview notice.
+- 44 targeted interactive and preset tests passed. The isolated
+  visual-studio PostgreSQL suite passed on mobocom-app with permission
+  checks, literal search, cursor paging, selected title resolution,
+  restricted, future and draft items, source eligibility, unpublishing,
+  ordering and exclusions before the display limit. TypeScript and
+  architecture passed. React Doctor checked three files with no skips,
+  no errors and nine warnings about complexity, effects, labels and keys.
+- Authenticated Chromium on port 3000 verified five lists sharing a
+  source and limit. The saved preview kept four distinct card sequences
+  and a native track list. The private track stayed hidden. The editor
+  added and removed items, reordered with the keyboard and cleared the
+  filter on source change. Scoped axe found no violations in the picker.
+  The preview fit 390 px. Temporary drafts and fixtures were removed.
+  Browser evidence covers music and the database scenario covers cinema.
+  Other media sources have scoped mock coverage. After opening the
+  Tools menu for the Undo button, the browser verified recovery of
+  both the source and ordered selection. The iframe reflected the
+  reordered list before saving.
 
 ## Reusable media cards — 2026-12-30
 

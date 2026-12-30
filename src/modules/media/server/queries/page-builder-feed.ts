@@ -1,9 +1,10 @@
-import { browseSoftware, type SoftwareCard } from './software'
+import { browseSoftware, selectedSoftwareCards, type SoftwareCard } from './software'
 import { db } from '@/platform/database/prisma'
 import { type AlbumCard, type TrackCard, albumInclude, toAlbum, toTrack, trackInclude } from '@/modules/media/server/queries/music'
 import { type TitleCard, titleInclude, toTitle } from '@/modules/media/server/queries/cinema'
 import { type GameCard, toGame } from '@/modules/media/server/queries/games'
 import { live, liveTrack } from '@/modules/media/server/queries/core'
+import { containsLiteral } from '@/shared/text/search'
 
 export type BuilderMediaFeed =
   | { kind: 'tracks'; items: TrackCard[] }
@@ -36,35 +37,88 @@ export async function getBuilderMediaExample(source: string, id: number) {
   return (await getBuilderMediaExamples(source, [id]))[0] ?? null
 }
 
+function cinemaSourceWhere(source: string) {
+  return {
+    ...live(),
+    ...(source === 'cinema-movies' && { kind: 'MOVIE' }),
+    ...(source === 'cinema-series' && { kind: 'SERIES' }),
+    ...(source === 'cinema-dubbed' && { dubbed: true }),
+    ...(source === 'cinema-vip' && { access: 'MEMBERS' }),
+    ...(source === 'cinema-top' && { imdbRating: { not: null } }),
+  }
+}
+
+function gamesSourceWhere(source: string) {
+  return { ...live(), ...(source === 'games-top' && { score: { not: null } }) }
+}
+
+/** Search choices as a guest, independent of the editor's audience access. */
+export async function getBuilderMediaChoices(source: string, filter: { ids?: number[]; after?: number; query?: string; take: number }) {
+  const { ids, after, query, take } = filter
+  const q = query?.trim()
+  const search = { contains: containsLiteral(q ?? ''), mode: 'insensitive' as const }
+  const where = {
+    id: { ...(ids && { in: ids }), ...(after !== undefined && { lt: after }) },
+    ...(q && { OR: [{ title: search }, { titleEn: search }, { slug: search }] }),
+  }
+  const options = { select: { id: true, title: true, titleEn: true }, orderBy: { id: 'desc' }, take } as const
+  switch (source) {
+    case 'music-new':
+    case 'music-top': return db.musicTrack.findMany({ ...options, where: { ...liveTrack(), ...where } })
+    case 'music-albums': return db.musicAlbum.findMany({ ...options, where: { ...live(), ...where } })
+    case 'cinema-movies':
+    case 'cinema-series':
+    case 'cinema-dubbed':
+    case 'cinema-vip':
+    case 'cinema-top': return db.cinemaTitle.findMany({ ...options, where: { ...cinemaSourceWhere(source), ...where } })
+    case 'games-new':
+    case 'games-top': return db.gameTitle.findMany({ ...options, where: { ...gamesSourceWhere(source), ...where } })
+    case 'software-new':
+    case 'software-top': return db.softwareTitle.findMany({ ...options, where: { ...live(), ...where } })
+    default: return []
+  }
+}
+
+type MediaSelection = { ids: number[]; mode: 'include' | 'exclude' | 'manual' }
+
 /** Data for the page-builder `media` widget. */
-export async function getBuilderMedia(source: string, limit: number): Promise<BuilderMediaFeed> {
-  const take = Math.max(1, Math.min(16, Math.round(limit) || 6))
+export async function getBuilderMedia(source: string, limit: number, selection?: MediaSelection): Promise<BuilderMediaFeed> {
+  const cap = Math.max(1, Math.min(16, Math.round(limit) || 6))
+  const manual = selection?.mode === 'manual' ? selection.ids : undefined
+  const take = manual ? manual.length : cap
+  const id = selection?.mode === 'exclude' ? (selection.ids.length ? { notIn: selection.ids } : undefined)
+    : selection && { in: selection.ids }
+  const selected = id ? { id } : {}
+  function ordered<Row extends { id: number }>(rows: Row[]): Row[] {
+    if (!manual) return rows
+    const byId = new Map(rows.map(row => [row.id, row]))
+    return manual.flatMap(value => {
+      const row = byId.get(value)
+      return row ? [row] : []
+    }).slice(0, cap)
+  }
   try {
     switch (source) {
       case 'music-new':
       case 'music-top':
-        return { kind: 'tracks', items: (await db.musicTrack.findMany({ where: liveTrack(), include: trackInclude, orderBy: source === 'music-top' ? [{ plays: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: 'desc' }, take })).map(toTrack) }
+        return { kind: 'tracks', items: ordered(await db.musicTrack.findMany({ where: { ...liveTrack(), ...selected }, include: trackInclude, orderBy: source === 'music-top' ? [{ plays: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: 'desc' }, take })).map(toTrack) }
       case 'music-albums':
-        return { kind: 'albums', items: (await db.musicAlbum.findMany({ where: live(), include: albumInclude, orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }], take })).map(toAlbum) }
+        return { kind: 'albums', items: ordered(await db.musicAlbum.findMany({ where: { ...live(), ...selected }, include: albumInclude, orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }], take })).map(toAlbum) }
       case 'cinema-movies':
       case 'cinema-series':
       case 'cinema-top':
       case 'cinema-dubbed':
-      case 'cinema-vip': {
-        const where: any = { ...live() }
-        if (source === 'cinema-movies') where.kind = 'MOVIE'
-        if (source === 'cinema-series') where.kind = 'SERIES'
-        if (source === 'cinema-dubbed') where.dubbed = true
-        if (source === 'cinema-vip') where.access = 'MEMBERS'
-        if (source === 'cinema-top') where.imdbRating = { not: null }
-        return { kind: 'titles', items: (await db.cinemaTitle.findMany({ where, include: titleInclude, orderBy: source === 'cinema-top' ? { imdbRating: 'desc' } : { publishedAt: 'desc' }, take })).map(toTitle) }
-      }
+      case 'cinema-vip':
+        return { kind: 'titles', items: ordered(await db.cinemaTitle.findMany({ where: { ...cinemaSourceWhere(source), ...selected }, include: titleInclude, orderBy: source === 'cinema-top' ? { imdbRating: 'desc' } : { publishedAt: 'desc' }, take })).map(toTitle) }
       case 'games-new':
       case 'games-top':
-        return { kind: 'games', items: (await db.gameTitle.findMany({ where: source === 'games-top' ? { ...live(), score: { not: null } } : live(), orderBy: source === 'games-top' ? { score: 'desc' } : { publishedAt: 'desc' }, take })).map(toGame) }
+        return { kind: 'games', items: ordered(await db.gameTitle.findMany({ where: { ...gamesSourceWhere(source), ...selected }, orderBy: source === 'games-top' ? { score: 'desc' } : { publishedAt: 'desc' }, take })).map(toGame) }
       case 'software-new':
-      case 'software-top':
-        return { kind: 'software', items: (await browseSoftware({ sort: source === 'software-top' ? 'popular' : '', page: 1 })).items.slice(0, take) }
+      case 'software-top': {
+        const sort = source === 'software-top' ? 'popular' : ''
+        if (id) return { kind: 'software', items: ordered(await selectedSoftwareCards(sort, id, take)) }
+        return { kind: 'software', items: (await browseSoftware({ sort, page: 1 })).items.slice(0, take) }
+      }
       default:
         return { kind: 'tracks', items: [] }
     }

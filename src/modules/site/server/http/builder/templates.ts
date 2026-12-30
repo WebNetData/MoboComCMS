@@ -9,7 +9,7 @@ import {
   BUILDER_PAGE_ID, SCRIPT_PERMISSION, addUserTemplate, docUsesScripts, listUserTemplates, permFor, removeUserTemplate,
 } from '@/modules/site/server/builder'
 import { BUNDLED_TEMPLATES, PAGE_TEMPLATES, POST_TEMPLATES, type BundledTemplate } from '@/modules/site/domain/builder-templates'
-import { parseBuilderDoc } from '@/modules/site/domain/builder'
+import { isMediaSource, parseBuilderDoc } from '@/modules/site/domain/builder'
 
 const MAX_BODY = 600_000
 
@@ -38,9 +38,10 @@ export async function GET(req: NextRequest) {
     if (off) return off
     const params = req.nextUrl.searchParams
     const type = params.get('type')
-    if (options === 'feed-entries' && type !== 'posts' && type !== 'products') return err('Invalid feed type')
+    if (options === 'feed-entries' && type !== 'posts' && type !== 'products' && type !== 'media') return err('Invalid feed type')
+    if (options === 'feed-entries' && type === 'media' && !isMediaSource(params.get('source'))) return err('Invalid media source')
     const response = ok(options === 'feed-entries'
-      ? await feedEntries(type === 'posts' ? 'posts' : 'products', params)
+      ? await feedEntries(type === 'posts' || type === 'media' ? type : 'products', params)
       : await journalAuthors(params))
     response.headers.set('Cache-Control', 'private, no-store')
     return response
