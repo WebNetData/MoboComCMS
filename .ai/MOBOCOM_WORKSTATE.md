@@ -1,5 +1,22 @@
 ## Visual studio continuation — 2026-12-31
 
+### Next — expand starter selection beyond article and product
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Candidate 782f25e passed TypeScript, architecture, isolated PostgreSQL
+site-identity-homepages and authenticated Chromium on mobocom-app:3000.
+The browser checked article and product starter counts, RTL 390/1440,
+zero overflow and zero scoped axe violations. Fixtures removed.
+React Doctor found zero errors and two existing DefaultDesign warnings.
+
+Review remaining destinations in PRO_CAPABILITY_MATRIX. The next vertical
+slice should cover archive, search, not-found and public surfaces with
+their existing native preset registries. Do not duplicate a preset catalog.
+Run the browser only after a connected check and keep defaults unchanged.
+
+
+## Visual studio continuation — 2026-12-31
+
 ### Next — published article and product layout precedence
 
 Use .mobocom/perf-platform-1748 after feat/studio-editor-example-1748.

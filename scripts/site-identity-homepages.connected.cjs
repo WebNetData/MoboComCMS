@@ -23,10 +23,10 @@ try{
  const faultHome=failLoad('src/modules/site/server/homepage-settings.ts');await assert.rejects(faultHome.selectHomepage(req,{revision:state.revision,templateId:first.id}),/owned audit failure/);assert.equal((await home.homepageSettings(req)).selectedId,second.id)
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:null});assert.equal(state.selectedId,null);assert.equal(await templates.resolvePlacedPage('home'),null);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  const api=load('src/modules/site/server/http/admin/homepage.ts')
- const exactDraft=async(destination,sample,status=200,origin=true,copyRevision)=>{
+ const exactDraft=async(destination,sample,status=200,origin=true,copyRevision,starter)=>{
   const response=await api.POST(new NextRequest(req.url,{method:'POST',headers:{'Content-Type':'application/json',
    ...(origin?{Origin:'https://owned.test'}:{})},body:JSON.stringify({action:'entry-draft',destination,sample,
-   copyRevision,status:'published',conditions:[{mode:'include',target:'all'}]})}))
+   copyRevision,starter,status:'published',conditions:[{mode:'include',target:'all'}]})}))
   assert.equal(response.status,status,await response.clone().text())
   if(status!==200)return
   const state=await response.json(),meta=state.templates.find(t=>t.id===state.createdId)
@@ -553,6 +553,12 @@ try{
    : await db.product.create({data:{slug,name:stamp,active:true,approval:'APPROVED',price:1,priceMinor:100n,currency:'USD'}})
   try{
    const target=entity+'-id:'+sample.id
+   const starterState=await home.homepageSettings(req)
+   const starter=starterState.destinations.find(d=>d.id===destination)?.starters?.[1]
+   assert(starter)
+   const starterDraft=await exactDraft(destination,'entry:'+sample.id,200,true,undefined,starter.id)
+   const starterPreset=(entity==='post'?load('src/modules/site/domain/builder-templates.ts').POST_TEMPLATES:load('src/modules/site/domain/builder-templates.ts').PRODUCT_TEMPLATES).find(p=>p.id===starter.id)
+   assert.deepEqual(await builder.getBuilderDoc(starterDraft.id),starterPreset.doc)
    const forItem=await exactDraft(destination,'entry:'+sample.id)
    assert.equal(forItem.type,type)
    assert.deepEqual(forItem.conditions,[{mode:'include',target}])

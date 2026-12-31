@@ -220,6 +220,14 @@ example remains first. Reset returns to that example. An unavailable
 selection triggers a notice and automatic preview. This choice has no
 effect on publication, saved rules or assignments.
 
+Article and product destinations expose their complete native starter
+catalog before a draft is created. The selector returns compact metadata
+and column proportions. A new exact draft validates the starter against
+the server catalog and stores that document under the selected record rule.
+Existing templates, direct layouts and section defaults stay unchanged.
+Copying a published active template takes precedence over the starter choice
+because it preserves the current effective document.
+
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is
 checked again against the template and owner before preview. The public

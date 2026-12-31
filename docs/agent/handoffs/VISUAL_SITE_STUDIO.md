@@ -1,5 +1,26 @@
 # Visual site studio — 2026-11-07
 
+## Choose a starter for article and product drafts
+
+The homepage settings response now includes compact starter metadata for
+single-post and single-product destinations. The selector shows the
+existing bundled catalog with rows of column proportions and descriptions.
+The createEntryDraft action accepts a starter only for these destinations,
+validates its ID against the server catalog and writes the exact document
+under the selected record. Surfaces continue using their own destination
+preset. A copyRevision always wins and cannot be combined with a starter.
+
+Candidate 782f25e passed TypeScript, architecture and isolated
+site-identity-homepages. The connected check created temporary article and
+product records, chose the second starter, compared the saved document to
+the bundled source and removed all fixtures. Authenticated Chromium on
+mobocom-app:3000 checked 14 article and 3 product starters, desktop and
+390px RTL layouts, zero horizontal overflow and zero scoped axe violations.
+No existing template or default was published. React Doctor reported zero
+errors and two existing DefaultDesign warnings. Screenshots are in
+var/studio-entry-starters-single-post-390.png and
+var/studio-entry-starters-single-product-1440.png.
+
 ## Keep the selected record when opening a shared design
 
 The inspector's active editor link carries a sample entry key. The editor

@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
-import type { EntryDesignChoice, ItemDesigns } from '../domain/entry-probe'
+import type { EntryDesignChoice, EntryStarter, ItemDesigns } from '../domain/entry-probe'
 import { currentAdminHasPermission, requirePerm } from '@/modules/identity/server/access'
 import { isModuleEnabled, moduleGuard, getModuleStates } from '@/extensions/server/modules'
 import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
@@ -105,7 +105,22 @@ function staleCopy() {
   return new ThemeIndexError('قالب فعال تغییر کرده است. «بررسی دوباره» را بزنید و سپس نسخه بسازید.', 409)
 }
 
-async function draftSource(example: Awaited<ReturnType<typeof selectedExample>>, revision: unknown) {
+async function entryPresets(type: 'single-post' | 'single-product') {
+  const { POST_TEMPLATES, PRODUCT_TEMPLATES } = await import('../domain/builder-templates')
+  return type === 'single-post' ? POST_TEMPLATES : PRODUCT_TEMPLATES
+}
+
+async function entryStarters(type: 'single-post' | 'single-product'): Promise<EntryStarter[]> {
+  return (await entryPresets(type)).map(({ id, fa, descFa, doc }) => ({
+    id, title: fa, description: descFa,
+    rows: doc.sections.map(section => section.columns.map(column => column.width)),
+  }))
+}
+
+async function draftSource(example: Awaited<ReturnType<typeof selectedExample>>, revision: unknown, starter: unknown) {
+  if (starter !== undefined && (revision !== undefined || example.target.surface || typeof starter !== 'string')) {
+    throw new ThemeIndexError('طرح اولیه را برای همین بخش انتخاب کنید', 400)
+  }
   if (revision !== undefined) {
     if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) throw staleCopy()
     const resolved = await resolveItemDesigns(example)
@@ -113,10 +128,9 @@ async function draftSource(example: Awaited<ReturnType<typeof selectedExample>>,
     return { doc: resolved.copy.doc, copy: resolved.copy }
   }
   const { type, target } = example
-  const post = type === 'single-post'
-  const presetId = target.surface ? surfacePreset(target.surface) : post ? 'post-classic' : 'product-classic'
-  const presets = target.surface ? (await import('../domain/builder-surface-presets')).SURFACE_PRESETS
-    : post ? (await import('../domain/builder-templates')).POST_TEMPLATES : (await import('../domain/builder-templates')).PRODUCT_TEMPLATES
+  const single = type === 'single-post' || type === 'single-product'
+  const presetId = target.surface ? surfacePreset(target.surface) : starter ?? (type === 'single-post' ? 'post-classic' : 'product-classic')
+  const presets = single ? await entryPresets(type) : (await import('../domain/builder-surface-presets')).SURFACE_PRESETS
   const preset = presets.find(p => p.id === presetId)
   if (!preset) throw new ThemeIndexError('طرح اولیه برای این مقصد موجود نیست', 409)
   return { doc: preset.doc, preset: preset.id }
@@ -127,7 +141,7 @@ async function draftSource(example: Awaited<ReturnType<typeof selectedExample>>,
 export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
   const example = await selectedExample(req, input.destination, input.sample)
   const { actor, target, item, type, rule } = example
-  const { doc, copy, preset } = await draftSource(example, input.copyRevision)
+  const { doc, copy, preset } = await draftSource(example, input.copyRevision, input.starter)
   const template = await createThemeTemplate({
     type, surface: target.surface, name: (copy ? 'نسخهٔ اختصاصی · ' : target.name + ' · ') + item.title, doc,
     conditions: [{ mode: 'include', target: rule }],
@@ -148,12 +162,13 @@ export async function homepageSettings(req: NextRequest) {
   const [{ list, revision }, modules, closed, storefront] = await Promise.all([readThemeIndex(), getModuleStates(), closedSectionPlugins(), storefrontEnabledFrom()])
   const available = (id: string) => modules[id] !== false && !closed.has(id)
   const allowed = DESIGN_DESTINATIONS.filter(d => destinationPermissions(d).every(p => currentAdminHasPermission(actor, p)))
-  const destinations = allowed.map(d => ({
+  const destinations = await Promise.all(allowed.map(async d => ({
     id: d.id, enabled: (d.surface !== 'celebrity' || !closed.has('celebrities'))
       && (d.surface !== 'studio-reviews' || available('reviews'))
       && (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
-  }))
+    ...((d.ownerFrame === 'single-post' || d.ownerFrame === 'single-product') && { starters: await entryStarters(d.ownerFrame) }),
+  })))
   const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d) && (!d.archiveTarget || isDestinationDefault(t, d))))
   return { revision, destinations, templates,
     selectedId: list.find(t => t.type === 'page' && t.status === 'published' && t.placement.kind === 'home')?.id || null,

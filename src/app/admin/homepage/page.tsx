@@ -4,6 +4,8 @@ import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, hasDestinationSamples, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import PublicSamples from './PublicSamples'
+import EntryStarterPicker from './EntryStarterPicker'
+import type { EntryStarter } from '@/modules/site/domain/entry-probe'
 import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
@@ -12,7 +14,7 @@ import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import styles from './homepage.module.css'
 
 type Preset = { id: string; name: string; description: string; module: string; sections: number }
-type DestinationAccess = { id: string; enabled: boolean; selectedId?: string | null; conflict?: boolean; exceptions?: number }
+type DestinationAccess = { id: string; enabled: boolean; selectedId?: string | null; conflict?: boolean; exceptions?: number; starters?: EntryStarter[] }
 type State = { destinations: DestinationAccess[]; revision: string; templates: ThemeTemplateMeta[]; selectedId: string | null; presets: Preset[]; modules: Record<string, boolean>; createdId?: string }
 const endpoint = '/api/admin/homepage'
 const framePresets = { 'single-post': 'post-classic', 'single-product': 'product-classic', archive: 'archive-newsletter', search: 'search-help', 'not-found': 'not-found-latest' } as const
@@ -161,6 +163,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
   const [data, setData] = useState<State | null>(null), [busy, setBusy] = useState('')
   const [notice, setNotice] = useState(''), [failed, setFailed] = useState(false)
   const [name, setName] = useState(''), [filter, setFilter] = useState('')
+  const [starterId, setStarterId] = useState('')
   const running = useRef(false), owned = useRef<HTMLElement>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -195,6 +198,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     } finally { running.current = false; setBusy('') }
   }
   const access = data?.destinations.find(d => d.id === target.id)
+  const starters = access?.starters ?? []
+  const starter = starters.find(item => item.id === starterId) ?? starters[0]
   const isArchive = target.ownerFrame === 'archive'
   const scopedArchive = !!target.archiveTarget
   const resetLabel = scopedArchive ? 'استفاده از طرح مشترک یا اصلی' : 'بازگشت به طرح اصلی'
@@ -275,15 +280,16 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {hasConflict && <Link className="btn btn-ghost" href="/admin/theme-builder">بررسی قواعد نمایش</Link>}
         </div>
       </section>
+      {starter && <EntryStarterPicker starters={starters} selected={starter} onChange={setStarterId} disabled={!!busy} />}
       {access.enabled && hasDestinationSamples(target) &&
         <PublicSamples revision={data.revision} target={target} busy={busy}
           create={(sample, copyRevision) => void action(copyRevision ? 'entry-copy' : 'entry-draft', 'POST',
-            { action: 'entry-draft', destination: target.id, sample, copyRevision })} />}
+            { action: 'entry-draft', destination: target.id, sample, copyRevision, starter: copyRevision ? undefined : starter?.id })} />}
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name
         if (target.ownerFrame) {
-          void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: framePresets[target.ownerFrame],
+          void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: starter?.id ?? framePresets[target.ownerFrame],
             archiveTarget: target.archiveTarget })
         } else if (target.surface) {
           void action('template-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName })
