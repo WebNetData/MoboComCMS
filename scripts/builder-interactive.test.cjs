@@ -1,6 +1,18 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('./connected-source-loader.cjs')()
+test('preview timing only counts disclosed bytes and does not expose resource names or mistake missing entries for fast loads', () => {
+  const { previewNetwork } = load('src/app/admin/builder/preview-review-data.ts')
+  const frame = (navigation, resources) => ({ getEntriesByType: type => type === 'navigation' ? navigation : resources })
+  const timing = { loadEventEnd: 2500.6, responseStart: 140.25, transferSize: 800 }
+  assert.deepEqual(previewNetwork(frame([timing], [
+    { name: '/private-preview?sample=42', transferSize: 225 }, { transferSize: 0 }, {},
+  ])), { loadMs: 2501, firstByteMs: 140, transferKiB: 2, resources: 3, hidden: 2 })
+  assert.deepEqual(previewNetwork(frame([{ transferSize: 0, responseStart: 0, loadEventEnd: 0 }], [])),
+    { loadMs: null, firstByteMs: null, transferKiB: null, resources: 0, hidden: 1 })
+  assert.equal(previewNetwork(frame([], [])), null)
+  assert.equal(previewNetwork({ getEntriesByType() { throw Error('timing disabled') } }), null)
+})
 const { doc, col, sec, w } = load('src/modules/site/domain/builder-template-kit')
 const { visibleDesign } = load('src/modules/site/domain/builder-visibility')
 const { validateBuilderDoc, createWidget } = load('src/modules/site/domain/builder')

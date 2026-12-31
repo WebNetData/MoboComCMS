@@ -71,7 +71,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Search by title or slug, open the selected form or compose fields, conditions and steps in the native Forms editor. Preview uses PublicForm. Each placement can override 13 themes, accent, layout, width, corners, density, progress, input edges, label size, button shape, alignment and step motion. A separate draft is linked by slug. Publication and advanced settings stay with Forms. | Styling individual fields by ID, cart/account content slots and owner checks for financial flows. |
 | Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Managers can transfer one shared style with its ancestor chain, rename each copy and review the destination palette. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. Authorized editors can discuss saved sections, columns and widgets, reply, resolve and reopen threads and jump to matching layers. Stale responses preserve unsent text on refresh. | Real-time coediting, review notifications, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. Authorized editors can discuss saved sections, columns and widgets, reply, resolve and reopen threads and jump to matching layers. Stale responses preserve unsent text on refresh. Frame scans include first byte, load time, recorded resources and reported transfer with local thresholds. | Real-time coediting, review notifications, complete accessibility coverage, published visitor performance, cross-device benchmarking, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Public route evidence by destination
 
@@ -1409,9 +1409,14 @@ before retrying.
    for missing names, jumps in level or multiple h1 elements.
 3. Use the block number to open its settings. The five largest blocks are
    ranked by element count. Set advisory limits in this browser for the
-   current page or restore 1000 elements and 20 images. These are editable
-   starting values. The review does not measure load time, network transfer
-   or complete accessibility compliance and cannot block publication.
+   current page or restore 1000 elements, 20 images, 3000 ms and 2048 KiB.
+   Earlier preferences retain their element and image thresholds.
+4. Check the frame's first byte and full load times, recorded resource count
+   and reported transfer for the document and resources. A rescan can include
+   more resources. Resizing without navigation keeps the original load time.
+   A cache hit or an unavailable size adds to the undisclosed count. Browser
+   buffers may also omit entries. These numbers describe the preview environment.
+   Published visitor performance and complete accessibility remain separate checks.
 
 ## Test a specific width in the editor
 

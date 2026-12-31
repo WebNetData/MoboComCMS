@@ -1,19 +1,28 @@
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import type { DisplayAudience } from '@/modules/site/domain/builder-visibility'
 
-export type ReviewLimits = { elements: number; images: number }
-export const DEFAULT_REVIEW_LIMITS: ReviewLimits = { elements: 1000, images: 20 }
+export const REVIEW_RANGES = {
+  elements: [1, 100_000], images: [0, 10_000], loadMs: [1, 600_000], transferKiB: [1, 1_000_000],
+} as const
+export type ReviewLimits = Record<keyof typeof REVIEW_RANGES, number>
+export const REVIEW_KEYS = Object.keys(REVIEW_RANGES) as (keyof ReviewLimits)[]
+export const DEFAULT_REVIEW_LIMITS: ReviewLimits = { elements: 1000, images: 20, loadMs: 3000, transferKiB: 2048 }
 const preference = (id: string) => 'mobocom.builder.review.v1.' + id
 
 function valid(value: ReviewLimits) {
-  return Number.isInteger(value.elements) && value.elements >= 1 && value.elements <= 100000
-    && Number.isInteger(value.images) && value.images >= 0 && value.images <= 10000
+  return REVIEW_KEYS.every(key => Number.isInteger(value[key])
+    && value[key] >= REVIEW_RANGES[key][0] && value[key] <= REVIEW_RANGES[key][1])
+}
+
+function knownLimits(value: ReviewLimits) {
+  return { elements: value.elements, images: value.images, loadMs: value.loadMs, transferKiB: value.transferKiB }
 }
 
 export function readReviewLimits(pageId: string): ReviewLimits {
   try {
     const value = JSON.parse(localStorage.getItem(preference(pageId)) ?? 'null')
-    if (value && valid(value)) return { elements: value.elements, images: value.images }
+    const limits = { ...DEFAULT_REVIEW_LIMITS, ...value }
+    if (value && valid(limits)) return knownLimits(limits)
   } catch { /* A private window can deny storage. */ }
   return { ...DEFAULT_REVIEW_LIMITS }
 }
@@ -22,7 +31,7 @@ export function saveReviewLimits(pageId: string, limits: ReviewLimits | null) {
   try {
     if (!limits) localStorage.removeItem(preference(pageId))
     else if (valid(limits)) {
-      localStorage.setItem(preference(pageId), JSON.stringify({ elements: limits.elements, images: limits.images }))
+      localStorage.setItem(preference(pageId), JSON.stringify(knownLimits(limits)))
     } else return false
     return true
   } catch { return false }
@@ -31,11 +40,33 @@ export function saveReviewLimits(pageId: string, limits: ReviewLimits | null) {
 type Block = { widgetId: string; position: number }
 type Finding = 'missingAlt' | 'brokenImage' | 'emptyHeading' | 'skippedHeading' | 'multipleTitles'
 type Snapshot = { pageId: string; sample: string; audience: DisplayAudience | ''; displayAt: string; revision: string; version: string }
-export type PreviewReviewReport = ReviewLimits & {
+export type PreviewReviewReport = Pick<ReviewLimits, 'elements' | 'images'> & {
+  network: ReturnType<typeof previewNetwork>
   width: number
   overflow: number
   issues: (Block & { kind: Finding })[]
   largest: (Block & { elements: number })[]
+}
+
+/** Snapshot the iframe's own recorded entries. A zero transfer may indicate
+ * cache or restricted timing data. Never retain entry names or resource URLs. */
+export function previewNetwork(performance: Pick<Performance, 'getEntriesByType'>) {
+  try {
+    const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+    if (!navigation) return null
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+    let bytes = 0, hidden = 0
+    for (const entry of [navigation, ...resources]) {
+      if (Number.isFinite(entry.transferSize) && entry.transferSize > 0) bytes += entry.transferSize
+      else hidden++
+    }
+    return {
+      loadMs: navigation.loadEventEnd > 0 ? Math.round(navigation.loadEventEnd) : null,
+      firstByteMs: navigation.responseStart > 0 ? Math.round(navigation.responseStart) : null,
+      transferKiB: bytes ? Math.ceil(bytes / 1024) : null,
+      resources: resources.length, hidden,
+    }
+  } catch { return null }
 }
 
 // Check the actual server snapshot. A successful draft write can precede the
@@ -97,6 +128,7 @@ export function reviewPreview(frame: HTMLIFrameElement | null, design: BuilderDo
   const widgets = editableBlocks(doc, design)
   if (!widgets) return null
   const report: PreviewReviewReport = {
+    network: previewNetwork(doc.defaultView.performance),
     width: doc.defaultView.innerWidth, elements: 0, images: 0, largest: [], issues: [],
     overflow: Math.max(0, doc.documentElement.scrollWidth - doc.documentElement.clientWidth),
   }
