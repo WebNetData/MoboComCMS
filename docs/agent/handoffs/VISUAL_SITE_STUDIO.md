@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Edit visible button destinations with their labels
+
+CanvasText collects only rendered anchors with an allowed literal label.
+The editor uses the stored destination because routing aliases and language
+editions can change the rendered URL. Builder validation supplies URL limits
+and accepted local paths, fragments and HTTP(S) addresses. Only unique
+section anchors appear in the picker. A label with a bound destination can
+still be edited without changing the binding. The link is shared by both
+languages. Slides and pricing retain raw positions and the 600-unit row limit.
+Other labels use the widget URL rule. The original widget, row source,
+visible fields and file size limits are checked before one undoable patch.
+Unedited legacy destinations remain untouched. No schema, API or public
+defaults changed. Reverting removes the dialog controls and keeps the data.
+
+Local candidate 06475859 passed 57 interactive tests, the unsafe document
+link regression, container TypeScript, architecture and isolated PostgreSQL
+visual-studio checks. React Doctor analyzed CanvasText without warnings,
+errors or skips. Authenticated Chromium on mobocom-app:3000 confirmed
+bound destination exclusion, invalid URL rejection, selecting a named
+section, editing two links and a label, keyboard apply, atomic undo and
+redo, slide secondary URL, pricing cancellation and edit, draft/save
+parity and unchanged kit. The temporary actor and draft were removed.
+Scoped axe reported no violations or horizontal overflow in the RTL
+dialog at 390, 820 and 1440 px. See var/studio-canvaslinks-browser.json.
+Hero, linked image and notice pairing have unit coverage only in this run.
+
 ## Active slide and filtered photo editing
 
 BuilderSlides retains the raw row for the active slide in the editor.

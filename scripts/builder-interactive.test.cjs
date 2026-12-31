@@ -87,6 +87,48 @@ test('slide and filtered gallery edits retain original positions and only change
   }
 })
 
+test('canvas link edits validate both destinations before changing any label and respect bindings and snapshots',()=>{
+  const {canvasTextField,canvasEdit,canvasLink}=load('src/modules/site/domain/builder-canvas-text')
+  for(const type of ['button','cta','hero','image','alert']){
+    const widget=w(type,{label:'متن',href:'/original',...(type==='image'?{src:'/pic.webp'}:{})})
+    const field=canvasTextField(widget,'label')
+    assert.deepEqual(canvasLink(widget,field),{value:'/original',limit:2048})
+    assert.deepEqual(canvasEdit(widget,[field],{label:'تازه'},{label:'#intro'}).props,{...widget.props,label:'تازه',href:'#intro'})
+    for(const change of [{href:'/changed'},{hrefSource:'url'},{labelSource:'title'}]){
+      const current={...widget,props:{...widget.props,...change}}
+      assert.equal(canvasEdit(current,[field],{label:'تازه'},{label:'/ok'}).error,'stale')
+    }
+  }
+  const button=w('button',{label:'اول',href:'/one',secondaryLabel:'دوم',secondaryHref:'/two'})
+  const selected=['labelEn','secondaryLabelEn'].map(k=>canvasTextField(button,k))
+  for(const invalid of ['//host','javascript:bad','/a b','/a\\b','/a\u0000b','data:,bad','/'+'a'.repeat(2048)]){
+    assert.equal(canvasEdit(button,selected,{labelEn:'New'},{labelEn:'/valid',secondaryLabelEn:invalid}).error,'link')
+  }
+  for(const key of ['href','label','constructor','secondaryHref']){
+    assert.equal(canvasEdit(button,selected,{},{[key]:'/unexpected'}).error,'stale')
+  }
+  const change=canvasEdit(button,selected,{labelEn:'New'},{labelEn:' /products ',secondaryLabelEn:'https://example.org/help'})
+  assert.deepEqual(change.props,{...button.props,labelEn:'New',href:'/products',secondaryHref:'https://example.org/help'})
+})
+
+test('canvas row URLs are paired to the correct visible button without rewriting adjacent or legacy destinations',()=>{
+  const {canvasEdit,canvasLink}=load('src/modules/site/domain/builder-canvas-text')
+  const {readCanvasItems}=load('src/modules/site/domain/builder-canvas-items')
+  const rows=[{title:''},{title:'عنوان',label:'اول',href:'mailto:demo@example.org',label2:'دوم',href2:'/more'}]
+  for(const type of ['slides','pricing']){
+    const widget=w(type,{items:JSON.stringify(rows)})
+    const key=type==='slides'?'items.1.label2':'items.1.label'
+    const field=readCanvasItems(widget).byKey.get(key)
+    assert.equal(canvasLink(widget,field).limit,600)
+    assert.equal(canvasEdit(widget,[field],{},{[key]:'/'+'a'.repeat(600)}).error,'link')
+    const {props}=canvasEdit(widget,[field],{[key]:'جدید'},{[key]:'/new'})
+    const patch=type==='slides'?{label2:'جدید',href2:'/new'}:{label:'جدید',href:'/new'}
+    assert.deepEqual(JSON.parse(props.items),[rows[0],{...rows[1],...patch}])
+    const moved=w(type,{items:JSON.stringify([...rows].reverse())})
+    assert.equal(canvasEdit(moved,[field],{},{[key]:'/wrong'}).error,'stale')
+  }
+})
+
 test('canvas copy edits stay within the selected literal fields, active locale and parser limits',()=>{
   const {canvasTextField,canvasTextKey,changedCanvasProps,hasCanvasText}=load('src/modules/site/domain/builder-canvas-text')
   const hero=w('hero',{title:'تازه',titleEn:'',text:'درباره',label:'اکنون',href:'/blog',textSource:'title'})

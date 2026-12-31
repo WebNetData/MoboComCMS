@@ -1,12 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — edit button destinations from the visible canvas
+### Next — improve public default coverage
 
-Work in .mobocom/perf-platform-1748 on feat/studio-canvas-slides-1748.
-Check the PR state and main before branching. Preserve the existing link
-and binding validation. Start with trs raw -- rg -n -e 'safeHref|hrefSource|secondaryHref' src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain.
-The fallback is reviewing unverified public placements in PRO_CAPABILITY_MATRIX.md
-without changing site defaults.
+Work in .mobocom/perf-platform-1748 on feat/studio-canvas-links-1748.
+Check the PR state before branching. Run trs raw -- rg -n -e 'DESIGN_DESTINATIONS|resolvePreviewTarget' src/modules/site src/app/admin/builder
+and inspect var/studio-public-cms.cjs against the route matrix. Exercise a
+shared CMS default alongside an exact rule with disposable content and
+isolated scope, keeping existing public settings intact. Expected evidence
+var/studio-public-cms-precedence.json. Independent fallback is confirming
+native owner fallback and published selection in the isolated connected
+site-identity-homepages suite.
+
+### Canvas links and labels — verified candidate
+
+Active 06475859e8c741f275b347d4b43861ab25f491fc19bd8691829f6fd7626cd2d4.
+No pending digest. See var/studio-widthvis-synced.json and
+var/studio-canvaslinks-browser.json. Run trs raw -- node var/studio-canvaslinks-browser.cjs.
+Passed on localhost:3000 with an authenticated disposable draft. Cleanup
+confirmed. TypeScript, 57 interactive tests, unsafe link regression,
+architecture and isolated visual-studio PostgreSQL passed. React Doctor
+checked the changed TSX without skips or findings. PRs #752 and #753
+merged, with origin/main tree matching 01337429.
+
 
 ### Active slides and filterable gallery editing — verified candidate
 
