@@ -77,6 +77,22 @@ keys. No physical touch test. Rollback keeps ordinary fills and falls
 back to preset heading effects. Older readers discard headingFill on save,
 so keep a revision before editing with an older build.
 
+## Portable query overrides — 2026-12-31
+
+Version 3 design files preserve safe per-use query settings while requiring an
+explicit same-type destination query. Ordering, featured mode, offset, count,
+product kind, filter and paging controls, category matching and supported
+relationships can follow each block. Category, author, tag and manual entry
+selectors remain destination-owned because their values are site-local.
+Export rejects unknown or invalid override fields. Import validates each value,
+restores the override list after linking and keeps the shared query editable.
+Legacy files without overrides remain unchanged.
+
+The builder-transfer suite now covers a safe override round trip, stale target
+revision handling and rejection of site-specific selectors. TypeScript and
+architecture checks remain part of the integrated receipt. Custom card transfer,
+permission-scoped overrides and two-installation browser evidence remain open.
+
 ## Portable image bundles — 2026-12-31
 
 The existing design export can wrap its version 1–3 document with

@@ -1,12 +1,18 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — local feed overrides in portable designs
-In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 run
-`rg -n 'overrid|selector|exportQueries|mapFileQueries' src/modules/site/server/http/admin/page-builder/design-queries.ts src/modules/site/domain/builder-queries.ts`.
-Trace non-ID presentation and navigation choices separately from
-site-specific selectors. Expected var/studio-query-overrides.json.
-Independent fallback is custom card mapping in the transfer owner.
-Active db546a0325f2743eb6d2b4e46cf7e73422fb6f01405990dfa2fb6873b7211e66. No pending source.
+### Next — custom card portability in reviewed designs
+In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748, the safe local
+feed override slice is implemented in design-queries.ts and LayerTransfer.tsx.
+Run `node --test scripts/builder-transfer.test.cjs` first and expect 10 passing
+cases. That suite passed on host and in mobocom-app. TypeScript and architecture
+passed, then the connected visual-studio PostgreSQL scenario passed with the
+existing receipt `var/studio-transfer-media-pg.log`. The authenticated browser
+receipt `var/studio-queryfile-browser.json` records 1440 and 390 axe-clean,
+zero-overflow review, stale revision rejection, destination mapping and draft
+persistence with a local `limit` override. Container parity is 6539 paths with
+only runtime tsconfig differing. Independent fallback is custom card mapping
+in the transfer owner. Candidate changes are ready to commit and digest.
+
 
 ### History — optional media bundles
 

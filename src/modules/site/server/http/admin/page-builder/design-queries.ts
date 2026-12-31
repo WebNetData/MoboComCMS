@@ -10,7 +10,15 @@ import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { validMappings } from './design-styles'
 
 type Feed = NamedQuery['type']
-export type FileQuery = { type: Feed; name: string; widgets: string[] }
+type QueryOverride = Record<string, string>
+export type FileQuery = { type: Feed; name: string; widgets: string[]; overrides?: Record<string, QueryOverride> }
+
+// These settings describe presentation and delivery. Selectors containing local
+// IDs or slugs stay with the destination query and are never copied between sites.
+const PORTABLE_QUERY_FIELDS = new Set([
+  'sort', 'featured', 'skip', 'limit', 'kind', 'filter', 'paging', 'pageSize',
+  'facetMode', 'relationship',
+])
 
 function feeds(doc: BuilderDoc) {
   return doc.sections.flatMap(s => s.columns.flatMap(c => c.widgets.filter(
@@ -35,11 +43,19 @@ export async function exportQueries(doc: BuilderDoc, library: NamedQuery[] = [])
   for (const widget of feeds(doc)) {
     const { queryId, queryOverrides } = widget.props
     const source = library.find(q => q.id === queryId && q.type === widget.type)
-    if (!source || queryOverrides || loopCardIds(widget).length) return null
+    const fields = typeof queryOverrides === 'string' ? [...new Set(queryOverrides.split(',').filter(Boolean))] : []
+    if (!source || loopCardIds(widget).length || fields.some(key =>
+      !PORTABLE_QUERY_FIELDS.has(key) || !Object.hasOwn(source.values, key) || typeof widget.props[key] !== 'string' ||
+      readFeedQuery(source.type, { entries: '@missing', [key]: widget.props[key] }, true)[key] !== widget.props[key])) return null
     const group = used.get(source.id) ?? { type: source.type, name: source.name, widgets: [] as string[] }
     group.widgets.push(widget.id)
+    if (fields.length) {
+      group.overrides ??= {}
+      group.overrides[widget.id] = Object.fromEntries(fields.sort().map(key => [key, widget.props[key]]))
+    }
     used.set(source.id, group)
     delete widget.props.queryId
+    delete widget.props.queryOverrides
     Object.assign(widget.props, placeholder(source.type))
   }
   if (!used.size) return undefined
@@ -55,14 +71,27 @@ export function readFileQueries(raw: unknown, doc: BuilderDoc): FileQuery[] | un
     const name = styleName(item?.name)
     if (!name || (item.type !== 'posts' && item.type !== 'products') ||
       !Array.isArray(item.widgets) || !item.widgets.length || item.widgets.length > remaining.size) return
+    const rawOverrides = item?.overrides
+    if (rawOverrides !== undefined && (!rawOverrides || typeof rawOverrides !== 'object' || Array.isArray(rawOverrides))) return
+    const overrides: Record<string, QueryOverride> = {}
+    if (rawOverrides && Object.keys(rawOverrides).some(id => !item.widgets.includes(id))) return
     const expected = placeholder(item.type)
     for (const id of item.widgets) {
       const widget = remaining.get(id)
       if (!widget || widget.type !== item.type || widget.props.queryId || loopCardIds(widget).length ||
         Object.entries(expected).some(([key, value]) => widget.props[key] !== value)) return
+      const raw = rawOverrides?.[id]
+      if (raw !== undefined) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return
+        const fields = Object.keys(raw)
+        const normalized = readFeedQuery(item.type, { entries: '@missing', ...raw }, true)
+        if (!fields.length || fields.length > 10 || fields.some(key =>
+          !PORTABLE_QUERY_FIELDS.has(key) || typeof raw[key] !== 'string' || normalized[key] !== raw[key])) return
+        overrides[id] = Object.fromEntries(fields.sort().map(key => [key, raw[key]]))
+      }
       remaining.delete(id)
     }
-    result.push({ type: item.type, name, widgets: item.widgets })
+    result.push({ type: item.type, name, widgets: item.widgets, ...(Object.keys(overrides).length ? { overrides } : {}) })
   }
   if (!remaining.size) return result
 }
@@ -86,6 +115,12 @@ export async function mapFileQueries(design: DesignFragment, queries: FileQuery[
       const widget = widgets.get(id)
       if (!widget) return null
       widget.props = linkQuery(widget, targets[index])
+      const overrides = queries[source].overrides?.[id]
+      if (overrides) widget.props = {
+        ...widget.props,
+        ...overrides,
+        queryOverrides: Object.keys(overrides).sort().join(','),
+      }
       if (widget.props.queryId !== target) return null
     }
   }

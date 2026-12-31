@@ -199,7 +199,16 @@ test('named feeds travel as empty slots with strict explicit destination choices
   journal=false
   assert.equal(await exportDesign(doc,'design'),null)
   journal=true
-  for(const props of [{queryOverrides:'limit'},{cardId:'foreign'},{queryId:shop.id},{queryId:''}]) {
+  const safeOverride=structuredClone(doc)
+  safeOverride.sections[0].columns[0].widgets[0].props.queryOverrides='limit'
+  const safeFile=await exportDesign(safeOverride,'design')
+  assert.equal(safeFile.queries[0].overrides[safeOverride.sections[0].columns[0].widgets[0].id].limit,'6')
+  dest.values.entries='36,42'
+  kit={queries:[dest,product]}
+  const mappedSafe=await inspect([{source:0,target:dest.id,revision:a.revision},{source:1,target:product.id,revision:b.revision}],style,safeFile)
+  assert.equal(mappedSafe.fragment.sections[0].columns[0].widgets[0].props.queryOverrides,'limit')
+  assert.equal(mappedSafe.fragment.sections[0].columns[0].widgets[0].props.limit,'6')
+  for(const props of [{queryOverrides:'category'},{queryOverrides:'authors'},{cardId:'foreign'},{queryId:shop.id},{queryId:''}]) {
     const altered=structuredClone(doc)
     Object.assign(altered.sections[0].columns[0].widgets[0].props,props)
     assert.equal(await exportDesign(altered,'design'),null)

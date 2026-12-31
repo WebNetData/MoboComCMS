@@ -123,8 +123,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }
     if (response?.status === 422) throw new Error(payload.action === 'import'
       ? L('Invalid file or unsupported site-specific content.', 'فایل معتبر نیست یا شامل محتوای وابسته به سایت مبدأ است.')
-      : L('Feeds need a saved query with no local changes and standard cards. Check package fields, layout size, local components, forms, templates and code.',
-        'فهرست‌های پویا به تنظیمات ذخیره‌شده بدون تغییر محلی و کارت‌های استاندارد نیاز دارند. فیلدهای بسته‌ها، حجم طرح، کامپوننت‌های محلی، فرم‌ها، قالب‌ها و کد را بررسی کنید.'))
+      : L('Feeds need a saved query with safe local settings and standard cards. Site-specific selectors must be chosen again on the destination.', 'فهرست‌های پویا به تنظیمات ذخیره‌شده و کارت‌های استاندارد نیاز دارند. تنظیمات امن نمایشی منتقل می‌شوند و دسته، نویسنده، برچسب و انتخاب دستی باید در مقصد دوباره انتخاب شوند.'))
     if (!response?.ok) throw new Error(L('Transfer failed. Try again.', 'انتقال انجام نشد. دوباره تلاش کنید.'))
     return response
   }
