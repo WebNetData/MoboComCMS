@@ -1,14 +1,26 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — see the impact of a shared style edit
+### Next criterion — compare shared styles at chosen device widths
 
-Continue in .mobocom/perf-platform-1748 after feat/studio-style-files-1748.
-Run trs raw -- rg -n "permFor|builderKey|activePagePermissions|readBuilderState" src/modules/site/server/builder.ts src/modules/site/server/http/admin/page-builder
-and trace the existing saved-page permission checks. Limit results to the
-manager's authorized saved designs. Exclude private drafts and revisions,
-distinguish parent/child references and do not equate links with public reach.
-Independent fallback is the active editor document and active style chain.
-A passing receipt needs connected authorization checks and the live inspector.
+Continue in .mobocom/perf-platform-1748 after feat/studio-style-usage-1748.
+Run trs raw -- rg -n "StyleComparison|current window|previousStyle|ownValues|revert" src/app/admin/builder/LinkedStyleHistory.tsx src/modules/site/server/http/builder/kit.ts
+and check the current parent during restoration. History snapshots contain
+the direct values only. The preview must resolve them against the same parent
+that a restore keeps. Keep the selection local to the editor. Independent
+fallback is node --test scripts/builder-kit-transfer.test.cjs.
+
+### Saved style usage — verified candidate
+
+Branch feat/studio-style-usage-1748 above #746 at 240b56af.
+Candidate c63a3a54f0f7d912f81cecebeff79bb508b3135cf1321e5779e38ec3dc67ce24
+in var/studio-widthvis-synced.json and var/studio-usage-browser.json.
+PostgreSQL passed 15 vs 13 visible designs with no personal drafts,
+alongside container types and architecture. React Doctor checked both
+components with two warnings. Chromium caught the sibling key collision.
+The key-only correction passed refresh, pagination, retry, stale state,
+unlink and RTL axe on mobocom-app:3000. Synthetic rows isolated kit data.
+See VISUAL_SITE_STUDIO for coverage and rollback. No pending sync.
+
 
 ### Shared style file — verified candidate
 

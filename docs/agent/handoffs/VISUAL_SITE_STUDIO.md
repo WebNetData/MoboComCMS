@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Inspect saved links before editing a shared style
+
+GET kit with styleUsage and an optional after page ID is an on-demand,
+private no-store operation for settings managers. The server reads the
+current style family including archived descendants. It finds candidate
+keys in batches, excludes personal and legacy drafts and library data,
+applies permFor and the published template placement permissions from
+the current theme index, then reads only authorized documents. The
+parser counts links on sections, columns and widgets in visual mode.
+Display rules and overrides can reduce actual visual effects. The report
+does not trace other designs that embed a listed template. It sends no
+document content or counts for inaccessible designs.
+
+Each page contains up to twelve matching designs in key order. The next
+cursor comes from the last returned row. Refresh after concurrent design
+edits. A changed style list invalidates the comparison across pages.
+The inspector fetches only on demand. No extra visitor queries, stored
+index, schema or data changes are required. Revert the inspector and
+the optional GET mode together to withdraw the feature.
+
+Container types, architecture and the isolated visual-studio PostgreSQL
+scenario passed on 7ed09891. The scenario checks 15 authorized saved
+designs for the owner and 13 for a scoped manager, direct and inherited
+counts, text and code false positives, draft exclusion and pagination.
+React Doctor checked both components with two complexity warnings and
+no errors or skipped files. Chromium then exposed a duplicate React key
+when changing or unlinking the style. The key-only correction c63a3a54
+passed that flow, on-demand loading, retry, links, stale and empty results
+at localhost:3000. RTL at 1440, 820 and 390 had no panel overflow or
+scoped axe violations. A real lookup returned 404 for a missing style.
+The browser used fixture responses for the populated kit and usage rows.
+The temporary user and template were removed and the kit was unchanged.
+
 ## Transfer shared style definitions — 2026-12-31
 
 The existing inspector and kit API now support one active custom style

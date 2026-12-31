@@ -441,9 +441,24 @@ the current name, local overrides and existing links. Content history keeps
 up to 50 revisions per custom style. Public appearance follows kit cache
 expiry. No page rewrite or schema migration is required.
 
-Still open are impact counts by destination, comparisons at independent
-device widths, a transfer rehearsal between separate installations and
-measured comparison with third-party workflows.
+### Find designs that use a style
+
+Select a layer with a custom linked style. Under **Shared style**, open
+**Where is this style used?** and choose **Find linked designs**. The
+report is available to settings managers. Each design opens in a new tab.
+Refresh after saving a design or changing the library. Results arrive in
+groups of twelve. Totals are partial until the last group loads.
+
+Direct links are saved sections, columns and widgets that select the style.
+Inherited links select one of its descendants. Archived styles still count.
+Each linked layer counts once, even with local overrides or display rules.
+Only accessible saved visual documents appear. Personal drafts, revisions,
+code mode, library fragments and pages embedding a listed template are
+excluded. The report does not predict visitor counts or visible changes.
+
+Open work includes following links through template consumers, comparisons
+at independent device widths, a transfer rehearsal between installations
+and measured comparison with third-party workflows.
 
 ## Shared component fields
 
