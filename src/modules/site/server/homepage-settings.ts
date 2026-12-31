@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server'
 import type { Prisma } from '@prisma/client'
+import type { EntryDesignChoice, ItemDesigns } from '../domain/entry-probe'
 import { currentAdminHasPermission, requirePerm } from '@/modules/identity/server/access'
 import { isModuleEnabled, moduleGuard, getModuleStates } from '@/extensions/server/modules'
 import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
@@ -54,18 +55,48 @@ export async function homepageSamples(req: NextRequest, id: string, query: strin
   return publicOptions((await sampleAccess(req, id)).target, query)
 }
 
-/** A scoped draft is created with its exact rule in the initial transaction.
- * Never briefly create a general layout or trust a title, URL or rule from the browser. */
-export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
-  const { actor, target } = await sampleAccess(req, input.destination)
-  const key = input.sample
+async function selectedExample(req: NextRequest, destination: unknown, key: unknown) {
+  const { actor, target } = await sampleAccess(req, destination)
   if (typeof key !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(key)) throw new ThemeIndexError('نمونه را انتخاب کنید', 400)
   const { options } = await publicOptions(target, '', key)
   const item = options.find(option => option.key === key)
   if (!item) throw new ThemeIndexError('این مورد دیگر در دسترس نیست. فهرست نمونه‌ها را تازه کنید.', 409)
   const type = target.ownerFrame ?? 'surface'
-  const post = type === 'single-post', product = type === 'single-product'
-  const rule = post ? 'post-id:' + key.slice(6) : product ? 'product-id:' + key.slice(6) : key
+  const rule = type === 'single-post' ? 'post-id:' + key.slice(6) : type === 'single-product' ? 'product-id:' + key.slice(6) : key
+  return { actor, target, item, type, rule, id: Number(key.slice(6)) } as const
+}
+
+/** The actual resolver chooses the live layout. A direct assignment can
+ * override a published condition. Return only authorized edit links. */
+export async function homepageItemDesigns(req: NextRequest, destination: string, key: string): Promise<{ options: ItemDesigns[] }> {
+  const { target, type, id, rule } = await selectedExample(req, destination, key)
+  let choice: EntryDesignChoice
+  if (type === 'single-post' || type === 'single-product') {
+    const { probeEntry } = await import('./entry-probe')
+    const probe = await probeEntry(type, id)
+    if (!probe) return { options: [] }
+    choice = probe.layout
+  } else if (target.surface) {
+    const { resolveSurfaceTemplate } = await import('./builder-surfaces')
+    const frame = await resolveSurfaceTemplate(target.surface, id)
+    choice = frame ? { source: 'rule', id: frame.meta.id } : { source: 'default' }
+  } else return { options: [] }
+
+  const { list } = await readThemeIndex()
+  const eligible = list.filter(t => matchesDestinationType(t, target))
+  const summary = ({ id, name, status }: ThemeTemplateMeta) => ({ id, name, status })
+  const active = eligible.find(t => t.id === choice.id)
+  const specific = eligible.filter(t => t.id !== choice.id && t.conditions.length === 1 &&
+    t.conditions[0].mode === 'include' && t.conditions[0].target === rule)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(summary)
+  return { options: [{ source: choice.source, ...(active && { active: summary(active) }), specific }] }
+}
+
+/** A scoped draft is created with its exact rule in the initial transaction.
+ * Never briefly create a general layout or trust a title, URL or rule from the browser. */
+export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
+  const { actor, target, item, type, rule } = await selectedExample(req, input.destination, input.sample)
+  const post = type === 'single-post'
   const presetId = target.surface ? surfacePreset(target.surface) : post ? 'post-classic' : 'product-classic'
   const presets = target.surface ? (await import('../domain/builder-surface-presets')).SURFACE_PRESETS
     : post ? (await import('../domain/builder-templates')).POST_TEMPLATES : (await import('../domain/builder-templates')).PRODUCT_TEMPLATES

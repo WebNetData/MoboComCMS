@@ -5,6 +5,7 @@ import Link from '@/components/AppLink'
 import type { PageDestination } from '@/modules/site/domain/page-destinations'
 import type { DetailOption } from '@/modules/site/domain/preview-samples'
 import { useBuilderOptions } from '../builder/useBuilderOptions'
+import ItemDesignsPanel from './ItemDesignsPanel'
 import styles from './homepage.module.css'
 
 function sampleStatus(rows: DetailOption[] | null | undefined, query: string) {
@@ -15,7 +16,9 @@ function sampleStatus(rows: DetailOption[] | null | undefined, query: string) {
     'پیش‌نویس اختصاصی فقط برای مورد انتخاب‌شده است. ساخت آن طرح پیش‌فرض را تغییر نمی‌دهد.'
 }
 
-export default function PublicSamples({ target, busy, create }: { target: PageDestination; busy: string; create: (key: string) => void }) {
+export default function PublicSamples({ target, busy, create, revision }: {
+  target: PageDestination; busy: string; create: (key: string) => void; revision: string
+}) {
   const [input, setInput] = useState('')
   const [choice, setChoice] = useState('')
   const params = new URLSearchParams({ samples: target.id })
@@ -48,5 +51,6 @@ export default function PublicSamples({ target, busy, create }: { target: PageDe
       {rows === null && <button type="button" className="btn btn-ghost" onClick={retry}>تلاش دوباره</button>}
     </div>
     <p role="status" id="hp-sample-status">{sampleStatus(rows, input.trim())}</p>
+    {selected?.path && <ItemDesignsPanel key={selected.key} destination={target.id} sample={selected} revision={revision} />}
   </section>
 }

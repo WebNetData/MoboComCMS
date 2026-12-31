@@ -12,3 +12,15 @@ export type EntryProbe = {
   header: EntryDesignChoice
   footer: EntryDesignChoice
 }
+
+export type ItemDesign = {
+  id: string
+  name: string
+  status: 'draft' | 'published'
+}
+
+export type ItemDesigns = {
+  source: EntryDesignChoice['source']
+  active?: ItemDesign
+  specific: ItemDesign[]
+}

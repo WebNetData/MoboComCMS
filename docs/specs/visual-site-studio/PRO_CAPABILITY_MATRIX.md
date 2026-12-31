@@ -196,6 +196,15 @@ Open **ویرایش** on the highlighted design to customize the layout.
 Preview it, then use **مدیریت شرط‌های نمایش** to review its rule before
 publishing. Existing item assignments and rule priorities still apply.
 
+Open **طرح فعال و نسخه‌های اختصاصی** to inspect the selected record.
+The panel asks for the effective layout only when opened. It distinguishes
+direct design, manual assignment, the winning rule and the native view.
+Only a resolved template gets an active edit link. Other designs appear
+when their sole condition includes this record. A shared winner can affect
+many records. Switching records closes the panel and creating an exact
+draft refreshes the open list. Use **بررسی دوباره** after editing elsewhere.
+This is a layout inspector. It does not list header or footer overrides.
+
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is
 checked again against the template and owner before preview. The public
