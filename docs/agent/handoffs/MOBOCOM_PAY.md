@@ -1,3 +1,21 @@
+## Studio field presentation — 2026-12-31
+
+Per-placement width, caption and control classes end at FieldFrame.
+Price rows, totals, receipts, payment actions, quote inputs and saved
+form definitions are unchanged. The existing picker lists only ID and
+label on eligible fields from the selected form. A separate quality
+review checked the permission, form identity, public preview boundaries
+and payment paths. No payment behavior was added.
+
+The isolated PostgreSQL form-picker check and 90 Forms and builder tests
+passed on the parser and picker. In the final a3bf5906 browser run two
+copies of a paid form shared a draft preview. Changing one, moving between
+steps, retaining the answer, switching layout and resetting sent no
+requests to public Forms, checkout or payments. Those routes were guarded
+by interception and the recorded attempts list was empty. See
+var/studio-form-fields.json. No purchase or provider transaction ran.
+For rollback remove the field presentation integration with its inspector.
+
 ## Studio form preview isolation — 2026-12-31
 
 In a standalone draft preview, a paid form made two attempted Forms

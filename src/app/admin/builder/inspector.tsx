@@ -1113,6 +1113,7 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
         onChange={specKey => onProp('specKey', specKey)} />}
     </div>
     if (widget.type === 'form' && field.key === 'slug') return <FormPicker key={widget.id} value={value} L={L}
+      fieldStyles={widget.props.formFields} onFields={next => onProp('formFields', next, true)}
       onChange={next => onProp(field.key, next, true)} />
     if (field.kind === 'select') return <Row key={field.key}
       label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
@@ -1333,6 +1334,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
         onBusy={onBusy}
         onProp={(key, value, history = false) => {
           const props = editFeedField(stored, key, value, widget)
+          if (widget.type === 'form' && ((key === 'slug' && value !== widget.props.slug) || (key === 'formFields' && !value))) delete props.formFields
           if (widget.type === 'nav' && key === 'menuSource') props.menuRoot = ''
           if (widget.type === 'nav' && (key === 'menuSource' || key === 'menuRoot')) delete props.menuPanels
           if (widget.type === 'dynamic-value' && key === 'field' && value !== 'productSpec') delete props.specKey
@@ -1342,8 +1344,9 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
       />
       {widget.type === 'component' && <ComponentFields L={L} componentId={widget.props.componentId || ''} values={widget.props.values || '{}'} onChange={(next, history) => onChange(patchWidget(doc, ref, { props: { ...widget.props, ...next } }), sel, !!history)} />}
       {widget.type === 'form' && <FormAppearance key={'appearance-' + widget.id} value={widget.props.formAppearance} L={L}
-        onChange={value => {
+        hasFields={!!widget.props.formFields} onChange={(value, reset) => {
           const props = { ...widget.props }
+          if (reset) delete props.formFields
           if (value) props.formAppearance = value
           else delete props.formAppearance
           onChange(patchWidget(doc, ref, { props }), sel, true)

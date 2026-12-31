@@ -11,8 +11,8 @@ import { sniffImage } from '@/shared/files/image-type'
 import { sendMail } from '@/modules/mail/server/mailer'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import {
-  CONTENT_TYPES, DEFAULT_SETTINGS, FormsError, STATUSES, TEMPLATES, checkSubmission, formState, looksSpam, normalizeForm, normalizeSettings, parseForm, toCsv, visibleFields, workSteps,
-  type Answer, type FormDefinition, type PriceLine, type StoredAnswer, type SubmissionStatus,
+  CONTENT_TYPES, DEFAULT_SETTINGS, FIELD_TYPES, FormsError, STATUSES, TEMPLATES, checkSubmission, formState, isFormFieldId, looksSpam, normalizeForm, normalizeSettings, parseForm, toCsv, visibleFields, workSteps,
+  type Answer, type FieldType, type FormDefinition, type PriceLine, type StoredAnswer, type SubmissionStatus,
 } from '@/modules/forms/domain/forms'
 import { minorToNumber } from '@/shared/money'
 import { FORM_CURRENCY, billFor, sealSecrets } from '@/modules/forms/server/paid'
@@ -31,20 +31,40 @@ const parse = <T>(text: string, fallback: T): T => { try { return JSON.parse(tex
 
 // ------------------------------------------------------------------ forms
 
+function pickerFields(stored: string): { id: string; label: string }[] {
+  const fields = parse<unknown>(stored, [])
+  if (!Array.isArray(fields)) return []
+  const seen = new Set<string>()
+  return fields.slice(0, 60).flatMap(field => {
+    if (!field || typeof field !== 'object') return []
+    const { id, label, type } = field as { id?: unknown; label?: unknown; type?: FieldType }
+    if (!type || !FIELD_TYPES.includes(type) || type === 'hidden' || CONTENT_TYPES.includes(type)) return []
+    if (!isFormFieldId(id) || seen.has(id) || typeof label !== 'string' || !label.trim()) return []
+    seen.add(id)
+    return [{ id, label: label.slice(0, 200) }]
+  })
+}
+
 export async function listFormOptions(query: string, selected: string) {
   if (!await formsAvailable()) return []
   const select = { id: true, slug: true, title: true, published: true } as const
-  const rows = await db.siteForm.findMany({
-    select, take: 40,
-    where: query ? { OR: [
-      { title: { contains: query, mode: 'insensitive' } },
-      { slug: { contains: query, mode: 'insensitive' } },
-    ] } : undefined,
-    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-  })
-  if (!selected || rows.some(row => row.slug === selected)) return rows
-  const current = await db.siteForm.findUnique({ where: { slug: selected }, select })
-  return current ? [...rows, current] : rows
+  const [rows, current] = await Promise.all([
+    db.siteForm.findMany({
+      select, take: 40,
+      where: query ? { OR: [
+        { title: { contains: query, mode: 'insensitive' } },
+        { slug: { contains: query, mode: 'insensitive' } },
+      ] } : undefined,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    }),
+    selected ? db.siteForm.findUnique({ where: { slug: selected }, select: { ...select, fields: true } }) : null,
+  ])
+  if (!current) return rows
+  const { fields, ...form } = current
+  const option = { ...form, fields: pickerFields(fields) }
+  return rows.some(row => row.slug === selected)
+    ? rows.map(row => row.slug === selected ? option : row)
+    : [...rows, option]
 }
 
 export async function listForms() {

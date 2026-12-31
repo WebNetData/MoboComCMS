@@ -3,14 +3,16 @@
 import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { useBuilderOptions } from './useBuilderOptions'
+import FormFieldAppearance from './FormFieldAppearance'
 import './form-picker.css'
 
 const ComposeForm = dynamic(() => import('../forms/ComposeForm'), {
   loading: () => <span role="status">در حال آماده‌سازی فرم‌ساز…</span>,
 })
 
-type Choice = { id: number; title: string; slug: string; published: boolean }
-type Props = { value: string; L: (en: string, fa: string) => string; onChange: (slug: string) => void }
+type Choice = { id: number; title: string; slug: string; published: boolean; fields?: { id: string; label: string }[] }
+type Props = { value: string; L: (en: string, fa: string) => string; onChange: (slug: string) => void
+  fieldStyles?: string; onFields: (value: string) => void }
 
 function formStatus({ rows, current, empty, value, L }: Pick<Props, 'value' | 'L'> & {
   rows: Choice[] | null | undefined; current?: Choice; empty: boolean
@@ -25,7 +27,7 @@ function formStatus({ rows, current, empty, value, L }: Pick<Props, 'value' | 'L
   return null
 }
 
-export default function FormPicker({ value, L, onChange }: Props) {
+export default function FormPicker({ value, L, onChange, fieldStyles, onFields }: Props) {
   const [query, setQuery] = useState('')
   const params = new URLSearchParams({ picker: '1', q: query.trim(), selected: value })
   const { rows, retry } = useBuilderOptions<Choice>('/api/admin/forms?' + params)
@@ -63,6 +65,8 @@ export default function FormPicker({ value, L, onChange }: Props) {
     </div>
     {rows && <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog"
       onClick={() => setComposing(true)}>{L('Design a new form', 'طراحی فرم تازه')}</button>}
+    {current?.fields && <FormFieldAppearance key={current.slug} slug={current.slug} fields={current.fields}
+      value={fieldStyles} L={L} onChange={onFields} />}
     {composing && <ComposeForm onClose={() => setComposing(false)} onCreated={slug => {
       setComposing(false)
       onChange(slug)

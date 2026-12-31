@@ -54,7 +54,8 @@ export default function PublicForm(props: Parameters<typeof ActivePublicForm>[0]
   return enabled ? <ActivePublicForm key={props.form.slug} {...props} preview={preview} /> : null
 }
 
-type PublicFormProps = { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }
+type FieldPresentation = { width?: FormField['width']; className: string }
+type PublicFormProps = { fieldStyles?: Readonly<Record<string, FieldPresentation>>; surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }
 
 function formAppearance(settings: FormDefinition['settings']) {
   const style = settings?.style || DEFAULT_STYLE
@@ -206,6 +207,7 @@ function OpenForm({ props, session, head }: { props: PublicFormProps; session: R
     <div className="form-honeypot" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     <div className="pf-grid" data-step-parity={pages.length > 1 ? at % 2 : undefined} key={conversational ? at : 'all'}>
       {current.map((field) => <PublicFormField key={field.id} f={field} uid={uid} errors={errors} answers={answers}
+        presentation={props.fieldStyles?.[field.id]}
         slug={form.slug} preview={preview} locale={locale} translatedCopy={translatedCopy} bill={quote?.bill ?? null}
         note={quote?.note || ''} updates={fieldUpdates} conversational={conversational} uploads={uploads} uploading={uploading} />)}
     </div>
@@ -232,8 +234,9 @@ type FieldUpdates = {
 
 function PublicFormField({
   f, uid, errors, answers, slug, preview, locale, translatedCopy, bill, note, updates,
-  conversational, uploads, uploading,
+  conversational, uploads, uploading, presentation,
 }: {
+  presentation?: FieldPresentation
   f: FormField; uid: string; errors: Record<string, string>; answers: Record<string, Answer>;
   slug: string; preview: boolean; locale: string; translatedCopy?: Record<string, string>;
   bill: Parameters<typeof BillBox>[0]['bill']; note: string; updates: FieldUpdates; conversational: boolean;
@@ -251,17 +254,20 @@ function PublicFormField({
   if (f.type === 'price') return <div key={f.id} className="pf-cost pf-full"><span>{f.label}{f.help && <small>{f.help}</small>}</span><b className="num">{toman(f.amount || 0)} <small>تومان</small></b></div>
   if (f.type === 'total') return <BillBox key={f.id} bill={bill} note={preview ? 'در پیش‌نمایش محاسبه نمی‌شود؛ پس از انتشار با نرخ روز حساب می‌شود.' : note} title={f.label} />
   const Control = FIELD_CONTROLS[f.type] ?? TextControl
-  return <FieldFrame f={f} id={id} error={error} conversational={conversational}>
+  return <FieldFrame f={f} id={id} error={error} conversational={conversational} presentation={presentation}>
     <Control f={f} value={value} common={common} set={set} slug={slug} preview={preview} locale={locale}
       translatedCopy={translatedCopy} uploads={uploads} uploading={uploading} updates={updates} />
   </FieldFrame>
 }
 
-function FieldFrame({ f, id, error, conversational, children }: {
+function FieldFrame({ f, id, error, conversational, children, presentation }: {
+  presentation?: FieldPresentation
   f: FormField; id: string; error?: string; conversational: boolean; children: React.ReactNode;
 }) {
   const boxed = f.type === 'checkbox'
-  return <div key={f.id} data-field={f.id} className={`studio-field pf-field ${conversational || !f.width || f.width === 'full' ? 'pf-full' : `pf-col pf-col-${f.width}`} ${error ? 'has-error' : ''}`}>
+  const width = presentation?.width ?? f.width
+  const column = conversational || !width || width === 'full' ? 'pf-full' : `pf-col pf-col-${width}`
+  return <div key={f.id} data-field={f.id} className={`studio-field pf-field ${column} ${error ? 'has-error' : ''} ${presentation?.className || ''}`}>
     {!boxed && <span id={`${id}-l`} className="pf-label">{['radio', 'checkboxes', 'rating', 'fxamount', 'slot', 'repeater', 'signature'].includes(f.type) ? f.label : <label htmlFor={id}>{f.label}</label>}{f.required ? <b aria-hidden="true"> *</b> : null}</span>}
     {children}
     {f.help && <small id={`${id}-h`} className="pf-help">{f.help}</small>}

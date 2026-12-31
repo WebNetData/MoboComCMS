@@ -112,6 +112,9 @@ export const DEFAULT_SETTINGS: FormSettings = {
 }
 
 const RESERVED = ['__proto__', 'constructor', 'prototype', 'website']
+export function isFormFieldId(id: unknown): id is string {
+  return typeof id === 'string' && ID.test(id) && !RESERVED.includes(id)
+}
 const ID = /^[a-z][a-z0-9_]{0,50}$/
 const STEP_ID = /^[a-z][a-z0-9_]{0,30}$/
 export const UPLOAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|pdf)$/
@@ -242,7 +245,7 @@ export function normalizeForm(input: unknown): FormDefinition {
   for (const item of raw.fields) {
     const f = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>
     const id = str(f.id, 51)
-    if (!ID.test(id) || RESERVED.includes(id)) throw new FormsError(`شناسهٔ فیلد «${id || '؟'}» معتبر نیست`)
+    if (!isFormFieldId(id)) throw new FormsError(`شناسهٔ فیلد «${id || '؟'}» معتبر نیست`)
     if (seen.has(id)) throw new FormsError('شناسهٔ فیلدها باید یکتا باشد')
     const type = FIELD_TYPES.includes(f.type as FieldType) ? f.type as FieldType : null
     if (!type) throw new FormsError('نوع فیلد معتبر نیست')

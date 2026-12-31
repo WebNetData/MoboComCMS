@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Per-field appearance in a form widget
+
+Choose a specific form, open ظاهر هر فیلد and select a labeled field.
+Each placement stores only a slug and up to 60 IDs with checked widths,
+label sizes and control edges. The selected picker result supplies labels
+and IDs only. Other results retain their original shape. Hidden fields,
+non-input copy, fixed costs and totals stay outside this list. The editor
+clears field styles when the selected slug changes. Missing fields are
+inert. Use the individual reset, all-field reset or the whole-form reset.
+
+The parser and picker on de416fe9 passed 90 Forms and builder tests and
+the isolated PostgreSQL form-picker scenario. The latter checked access,
+selected rows inside and outside search results, hidden values, choices,
+draft creation and the module switch. Subsequent edits affected the
+inspector and styles only. Review identified checkbox captions and choice
+boxes that needed separate selectors. The final a3bf5906 passed TypeScript
+and architecture. React Doctor completed six files with zero errors and
+eight warnings in the inspector and renderer.
+
+Authenticated Chromium on mobocom-app:3000 used a draft with two copies
+of one published paid form. In one copy the input had a 16 px radius
+and 14 px label. The other copy had no field override. One-question mode
+kept full width, retained an answer across steps and respected reduced
+motion. Classic mode showed six columns of twelve at 1440 and full width
+at 390, with zero field overflow. The scoped panel had no axe violations.
+The first reset left an empty key in the editing document. The corrected
+run verified key removal, inheritance of the block underline and a full
+reset after applying a new width. No public Forms or payment request
+was attempted. See var/studio-form-fields.json and var/studio-form-fields.png.
+The development server reloaded during early runs. One interrupted
+temporary fixture was removed separately after verifying its creator.
+The final run removed its own fixture.
+
+Checkbox styling, specialist controls and the separate all-field button
+were not exercised individually in Chromium. Revert the selected picker
+projection, inspector and render changes together to withdraw support.
+Shared form records and existing responses require no rollback.
+
 ## Category links and item template precedence
 
 The existing picker offers Category path as text and Category link as

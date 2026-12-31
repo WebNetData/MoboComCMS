@@ -42,7 +42,7 @@ import { safeSrc, SOCIAL_NETWORKS, toEmbedUrl, type BuilderCode, type BuilderDoc
 import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { listUserTemplates } from '@/modules/site/server/builder'
 import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
-import { formPlacement } from '@/modules/site/domain/builder-form'
+import { fieldPresentation, formPlacement } from '@/modules/site/domain/builder-form'
 import NetworkGlobe from '@/components/site/NetworkGlobe'
 import AdvancedCode from '@/components/content/builder/AdvancedCode'
 import { getBuilderMedia, type BuilderMediaFeed } from '@/modules/media/server/queries'
@@ -695,7 +695,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       if (!form) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'فرم منتشرشده‌ای با این شناسه پیدا نشد' : 'No published form with this ID'}</div>) : null
       const title = pick(locale, props.title, props.titleEn)
       const placement = formPlacement(form, props.formAppearance)
-      return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}<PublicForm form={placement.form} /></>, placement.frameClass)
+      const fieldStyles = props.slug === form.slug ? fieldPresentation(props.formFields, form.slug) : undefined
+      return frame(widget, ctx, <>{title && <h2 className="br-h br-h-section">{title}</h2>}<PublicForm form={placement.form} fieldStyles={fieldStyles} /></>, placement.frameClass)
     }
     case 'nav': {
       if (props.menuSource === 'section') {
