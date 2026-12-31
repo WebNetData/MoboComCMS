@@ -11,7 +11,11 @@ const TTL_MS = 30_000
 
 export async function getSettings(): Promise<Record<string, string>> {
   const all = await cached('settings:all', TTL_MS, async () => {
-    const rows = await db.setting.findMany({ where: { NOT: { key: { startsWith: 'lease.' } } } })
+    // Private staff discussion is read only by its permission-checked Studio endpoint.
+    const rows = await db.setting.findMany({ where: { NOT: [
+      { key: { startsWith: 'lease.' } },
+      { key: { startsWith: 'studio.review.v1.' } },
+    ] } })
     return Object.fromEntries(rows.map((row) => [row.key, row.value]))
   })
   return { ...all }

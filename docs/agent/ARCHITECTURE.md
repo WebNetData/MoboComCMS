@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio review threads (2026-12-31) belong to the site module. The
+private admin endpoint checks the current owner, editor permission and any
+additional permissions required by a published placement. It stores a separate
+versioned discussion per design under `studio.review.v1.<pageId>`. General
+settings reads exclude these keys. Each thread anchors to a saved layer and
+design revision. Notes stay out of BuilderDoc, personal drafts and transfers.
+The write and metadata-only audit share a serializable transaction.
+See the [Studio handoff](handoffs/VISUAL_SITE_STUDIO.md#team-notes).
+
 Visual Studio form blocks (2026-12-31) store a form slug, optional block
 headings and optional appearance overrides. The document validator strips
 unknown settings. Rendering merges the permitted style keys into a copy

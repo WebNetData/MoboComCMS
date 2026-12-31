@@ -1,15 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — review annotations on individual layers
+### Next — measure preview load time and transferred bytes
 
-Use .mobocom/perf-platform-1748. Current branch feat/studio-form-composition-1748,
-PR #762 to main. Run `git status -sb` and
-`rg -n "PreviewReview|annotation|reviewNote|reviewComment" src/app/admin/builder src/modules/site`.
-Inspect existing revision and permission paths before choosing persistence.
-Keep private notes out of public designs, exports, reusable blocks and visitor caches.
-Expected next proof is var/studio-review-notes.json. Fallback is the outstanding
-owner-specific public route evidence in PRO_CAPABILITY_MATRIX.md.
-No unsynced source candidate. The full comparison is still open.
+Work in .mobocom/perf-platform-1748 on feat/studio-layer-reviews-1748.
+Run `rg -n "reviewPreview|ReviewMetrics|ReviewLimits" src/app/admin/builder`
+and extend the existing exact-frame checks. Keep navigation timing and
+resource transfer totals separate from widget counts. Do not send URLs.
+Reuse `node var/studio-review-browser.cjs` after checking the scenario.
+Expected var/studio-review-browser.json. Independent fallback is the outstanding
+owner-specific route evidence in PRO_CAPABILITY_MATRIX.md. No pending sync.
+
+### History — team notes
+
+c55f4d32e9255f8431c5639877e0a868674faaa4cab51dedb244d737350ab94d
+verified on mobocom-app with backup /tmp/widthvis1748-99069h.
+`node var/studio-review-notes.cjs` passed after filtering dev reloads,
+avoiding an unnecessary body read on the conflict and fixing hover contrast.
+See var/studio-review-notes.json. Temporary fixtures removed.
+125ba464e5272418021e54803665b92e41f696d94ae086da6768d0dd5fe4772f
+passed connected builder-reviews (var/studio-notes-pg.log), TypeScript and
+architecture. React Doctor completed three files with 0 errors and 14 warnings.
+Only CSS changed between that candidate and the final browser run.
+
 
 ### History — independent form controls and motion
 

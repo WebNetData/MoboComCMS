@@ -1,5 +1,42 @@
 # Visual site studio — 2026-11-07
 
+## Team notes
+
+In live preview, open **یادداشت‌های تیم**. The layer picker uses the
+navigator's section, column and widget paths. New threads require a saved
+design. A reply belongs to its root. Any authorized editor can resolve or
+reopen a thread. Authors can remove their own entries, with replies removed
+before their parent. Earlier revisions remain readable but have no automatic
+jump to a potentially reused ID. Refresh is explicit. A stale submission
+keeps the editor's text available for another attempt.
+
+The private GET and POST route at `/api/admin/builder/reviews` checks
+the page-builder module, the native owner, its editor permission and active
+placement permissions. POST checks origin and serializes changes against the
+current version. The discussion is limited to 80 entries of 800 characters.
+The metadata audit excludes message text. Removing a CMS page or template
+clears its own review key. Unavailable owners cannot open discussions.
+Rollback can remove the dialog and route while retaining the settings
+exclusion and stored discussions. No migration or publication is required.
+
+On candidate 125ba464 the isolated non-root PostgreSQL builder-reviews
+scenario passed simultaneous first writes and replies, stale revision
+rejection, author-only deletion, permission and origin denial, private
+draft exclusion, module-off handling, settings isolation and template cleanup.
+TypeScript and architecture passed. React Doctor completed all three
+components with no errors and 14 warnings, including complexity and
+loading-state cleanup in the dialog.
+
+On c55f4d32 the authenticated Chromium run on mobocom-app:3000 used an
+unassigned template. It saved a column note, displayed markup as text,
+produced a real version conflict with a second request, refreshed with the
+response intact and posted it. Resolve, reopen, reply removal and return to
+the inspector passed. The page-builder response and preview omitted the
+reply. After correcting desktop hover contrast the dialog had zero scoped
+axe violations and horizontal overflow at 1440 and 390 px. See
+var/studio-review-notes.json. The harness filtered development rebuild
+messages and cleaned up the temporary account, role, notes and template.
+
 ## Compose a form in a design
 
 In the live Form block, use the title or slug search. The Forms route
