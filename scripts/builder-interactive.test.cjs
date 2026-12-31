@@ -245,6 +245,36 @@ test('weekly display supports consecutive full days, negative offsets and the ex
   assert.equal(nextDisplayChange(design,null,start+day*2), start+day*7)
 })
 
+test('weekly display keeps the legacy interval and evaluates multiple independent intervals', () => {
+  const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
+  const legacy = readWeeklyDisplay({ days:[4], from:1320, until:120, offset:210 })
+  assert.equal(legacy.windows, undefined)
+  const multi = readWeeklyDisplay({ days:[4], from:540, until:600, offset:210,
+    windows:[{from:540,until:600},{from:1320,until:120},{from:720,until:780}] })
+  assert.deepEqual(multi.windows, [{from:540,until:600},{from:720,until:780},{from:1320,until:120}])
+  const first = Date.parse('2026-12-31T05:30:00Z')
+  assert.deepEqual(displayWindow({ weekly:multi }, first), {start:first,end:first+3600000})
+  const second = Date.parse('2026-12-31T18:30:00Z')
+  assert.deepEqual(displayWindow({ weekly:multi }, second), {start:second,end:second+4*3600000})
+  assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:[] }))
+  assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:Array.from({length:5},()=>({from:1,until:2})) }))
+})
+
+test('named weekly zones handle daylight-saving transitions and reject forged zones', () => {
+  const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
+  const rule = readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'America/New_York' })
+  const before = Date.parse('2027-03-14T06:45:00Z')
+  const shown = displayWindow({ weekly:rule }, before)
+  assert.deepEqual(shown, { start:Date.parse('2027-03-14T06:30:00Z'), end:Date.parse('2027-03-14T07:30:00Z') })
+  const fall = readWeeklyDisplay({ days:[0], from:90, until:150, offset:0, timeZone:'America/New_York' })
+  const duringFallBack = Date.parse('2027-11-07T06:45:00Z')
+  assert.deepEqual(displayWindow({ weekly:fall }, duringFallBack), {
+    start:Date.parse('2027-11-07T05:30:00Z'), end:Date.parse('2027-11-07T07:30:00Z'),
+  })
+  assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'../../etc/passwd' }))
+  assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'x'.repeat(65) }))
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()
@@ -1382,6 +1412,44 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('top',{width:390,height:400},pin,card),undefined)
   assert.equal(detailAnchor('right',map,pin,{...card,height:520}),undefined)
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
+})
+
+test('per-panel template text follows its row, keeps shared defaults and cannot target links or dynamic fields', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { applyTabCopy, tabCopyFields, withTabCopy, tabCopyValues } = load('src/modules/site/domain/builder-tab-copy')
+  const targets = registry => registry.BUNDLED_TEMPLATES.map(({ doc }) =>
+    tabCopyFields(validateBuilderDoc(doc)).map(field => field.target))
+  assert.deepEqual(targets(load('src/modules/site/domain/builder-templates')),
+    targets(require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')))
+  const shared = validateBuilderDoc(doc([sec([col([
+    w('heading', { text: 'پیش‌فرض', textEn: 'Default' }), w('button', { label: 'Open', href: '/journal' }),
+    w('hero', { titleSource: 'title', title: 'Original' }),
+  ])])]))
+  const [heading, button, hero] = shared.sections[0].columns[0].widgets
+  const target = 'heading:' + heading.id + ':text'
+  const first = { templateId: 'shared', title: 'A', text: 'Fallback' }
+  const custom = withTabCopy(first, new Map([[target, 'ویژه'], [target + 'En', 'Local: one']]))
+  const forged = { ...custom, tabCopy2: 'button:' + button.id + ':href:/other', tabCopy3: 'hero:' + hero.id + ':title:Injected',
+    tabCopy4: target + ':' + 'x'.repeat(301), tabCopy5: 'heading:' + heading.id + ':constructor:blocked' }
+  assert(!tabCopyFields(shared).some(f => f.type === 'hero' && f.base === 'title'))
+  const templates = new Map([['shared', shared]])
+  for (const presentation of ['tabs', 'accordion', 'slides']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs', { presentation, items: JSON.stringify([{ ...first, title: 'B' }, forged]) })])])]))
+    const items = design.sections[0].columns[0].widgets[0].props.items
+    assert.doesNotMatch(items, /other|blocked|x{301}/)
+    const rows = tabRows(items)
+    const copy = applyTabCopy(shared, rows[1].copy).sections[0].columns[0].widgets
+    assert.equal(copy[0].props.text, 'ویژه')
+    assert.equal(copy[1].props.href, '/journal')
+    assert.equal(copy[2].props.title, 'Original')
+    assert.equal(applyTabCopy(shared, rows[0].copy), shared)
+    assert.match(builderContentText(design, 'en', templates), /B Default .*A Local: one/)
+    assert.match(builderContentText(design, 'fa', templates), /B پیش‌فرض .*A ویژه/)
+    assert.match(builderContentText(design, 'fa', new Map()), /A Fallback/)
+  }
+  assert.equal(heading.props.textEn, 'Default')
+  assert.deepEqual(withTabCopy(custom, new Map()), first)
+  assert.equal(tabCopyValues({ ...custom, templateId: '' }).size, 0)
 })
 
 test('tabs share title-bearing template links, fallback and multilingual extraction with the publication checklist', () => {

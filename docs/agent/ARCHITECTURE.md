@@ -4,6 +4,42 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Tabs, accordion entries and slides reuse the same item schema. Each row
+can store eight short plain-text values keyed by widget type, ID and
+localized property. The domain filters allowed fields and lengths and
+skips dynamically bound targets. The renderer and text extractor project
+values onto resolved direct children without changing the template cache.
+Bundled text widget IDs derive from template ID and structural position
+before visibility filtering. Keep these positions stable when revising a
+bundled design. User templates retain their persisted widget IDs.
+
+Site design files (v3) group loop-card references by source type and card.
+Each reference names a widget and its primary or alternate field. Review
+offers compatible bundled and saved templates from the destination library.
+Insertion resolves every choice against a fresh catalog and the reviewed
+revision of its name and document. The transfer never writes a template.
+Media availability and named query requirements apply independently.
+
+Site exports optional version 1 image bundles around the existing design
+envelope. Media resolves only canonical active local assets for their
+uploader or library manager. The bounded reader and strict image encoder
+never resolve external URLs. The browser reviews the inner design through
+the original endpoint. Explicit public uploads use the existing media
+route with strict decoding. Insertion reuses the destination catalog
+revision and component schema checks. Undo affects the private draft.
+
+Site stores optional per-participant alert choices alongside its private
+review notes. Only the requesting editor's choice is projected. It filters
+new STUDIO_REVIEW events before inbox creation. The notification service
+retains its delivery and retention policy. The last contribution removal
+clears that participant's choice.
+
+The builder comparison dialog sends the reviewed saved revision with
+the selected version to the existing content history route. The Site
+owner checks that revision inside the serializable restore transaction.
+Other history clients may omit it for backward compatibility. Personal
+drafts keep their own base revision for conflict recovery.
+
 Weekly layer display (2026-12-31). The site display rule stores selected
 start weekdays, minutes and a fixed UTC offset. The intersection with
 absolute dates is calculated once per evaluation by builder-weekly.

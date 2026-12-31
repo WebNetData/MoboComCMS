@@ -1,15 +1,69 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — confirm clean weekly preview capture and record this batch
-In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 check
-`Get-Content var/studio-weekly-clean.log -Tail 14`. If interrupted retry
-`node var/studio-weekly.cjs` on the existing mobocom-app:3000 after cleanup.
-Active a995d3381b18bcfdd98d6159dfe7d6cea638af50e5e6173864fb2732a4ddb62c. No pending source.
-The first run passed with var/studio-weekly.json. A screenshot changed
-the menu search caret during hydration. The first retest selected an
-unrelated hidden cart heading. The next hit a Next dev memory restart
-and HMR during weekday selection. Both cleaned up. Recheck with normal
-caret and filtered HMR. Independent fallback is the media transfer review.
+### Next — allow instance-specific imagery inside reusable panels
+In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 start with
+`rg -n "safeSrc|imageMarker|applyTabCopy|CoverField" src/components/content/builder/BuilderRenderer.tsx src/app/admin/builder/inspector.tsx src/modules/site/domain/builder-tab-copy.ts`.
+Reuse Media and the image picker. Check fallback, alternative text, publication
+checks, safe export and dynamic binding protection before enabling image
+choices. Fallback review grouped row recovery. Active 98ea0ed88c99aa22777935dd36587c50128dbef4f6259c6ff44dbfc477dba9dd.
+No pending runtime candidate.
+
+### History — local panel text
+Eight focused cases, architecture, container typecheck and PostgreSQL passed.
+See var/studio-nested-pg.log and var/studio-{panel,fold,deck}-verified.json.
+Authenticated Chromium passed at 390 and 1440 on all three presentations,
+including preview, sibling isolation, persisted restore and undo, scoped axe
+and overflow. Earlier dev reloads lost the selection. The successful harness
+kept the dev socket open. A tab screenshot logged a newsletter caret hydration
+warning, absent on both follow-ups using the initial caret. React Doctor
+analyzed three files, 8 warnings and no errors or skips. Fixtures removed.
+
+### History — loop card mapping
+Candidate 9bde88e39a56. 11 transfer checks, architecture, container typecheck,
+isolated PostgreSQL and authenticated real browser passed. See
+var/studio-cards-type.log, var/studio-cards-pg.log and var/studio-card-real.json
+(390/1440, real catalog and API, stale 409, both cards, persisted undo, scoped
+axe and overflow clean). React Doctor 0 errors, 6 warnings. Temporary fixtures
+removed. Library migration and verification across separate sites remain open.
+
+### History — query overrides
+PR #770 at 54c7a368. Chromium used synthetic query targets for the
+mixed case and persisted a local override in a real private draft.
+
+
+### History — optional media bundles
+
+Authenticated Chromium on e2ebfe4e235b209a22a54a7a401960f563730e4307cd33be37235231e17fb08c verified
+two bundled images, interrupted upload retry, mapping, draft and undo.
+See var/studio-transfer-media.json. The final test-only change exercised
+an unavailable source and separate storage on isolated PostgreSQL. Types,
+architecture and 10 transfer tests passed. Scoped React Doctor returned
+six warnings and no errors. See the Visual Studio handoff.
+
+
+### History — personal design discussion preferences
+
+Two authenticated Chromium sessions with source deeb74c43c03436469d912bd939f605cc1f116e236830e891aff84d25037bcf3
+verified private alerts, muted delivery, resume and unsent text. See
+var/studio-review-preferences.json. Isolated PostgreSQL passed again
+with extra final-contribution cleanup assertions. TypeScript, architecture
+and scoped React Doctor ran. Two warnings, no errors. Fixtures removed.
+
+
+### History — historical layout restore
+
+Authenticated Chromium saved and displayed version 2, verified cancel,
+selection changes and axe/overflow at 1440 and 390. Fixture removed.
+See var/studio-history-restore-smoke.json. PostgreSQL builder-history,
+TypeScript and architecture passed. React Doctor reported 18 warnings
+and no errors. See the Visual Studio handoff.
+
+
+### History — weekly scheduling on PR #770
+
+Through 7c9729f6, TypeScript, architecture, 63 domain tests and scoped
+React Doctor passed. One and two intervals, named zones, mobile and desktop
+were verified. See var/studio-weekly-zone.json and var/studio-weekly-final-browser.log.
 
 
 ### History — heading colour and direct gradient controls

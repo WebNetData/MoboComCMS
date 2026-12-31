@@ -17,7 +17,11 @@ type Props = {
   version: string
   width: number
   L: L
+  canRestore: boolean
+  restoring: boolean
+  onRestore: (version: number) => Promise<RestoreResult>
 }
+export type RestoreResult = 'blocked' | 'stale' | 'error' | 'restored'
 type Revision = { version: number; at: string }
 type History = { status: 'idle' | 'loading' | 'error' } | { status: 'ready'; versions: Revision[] }
 
@@ -106,7 +110,34 @@ export default function PreviewComparison(props: Props) {
   return <ComparisonDialog key={[props.pageId, props.revision].join(':')} {...props} />
 }
 
-function ComparisonDialog({ pageId, sample, audience, displayAt, revision, version, width, L }: Props) {
+function RestoreAction({ version, canRestore, restoring, onRestore, L }: Pick<Props, 'canRestore' | 'restoring' | 'onRestore' | 'L'> & { version: number }) {
+  const [state, setState] = useState<'idle' | 'confirm' | RestoreResult>('idle')
+  const label = versionName(version, L)
+  const confirming = state === 'confirm'
+  const hint = useId()
+  return <div className="bld-compare-restore" role="group" aria-label={L('Restore design', 'بازگردانی طرح')}>
+    <button type="button" className="btn btn-ghost btn-sm" data-preview-restore={confirming ? undefined : ''}
+      data-preview-restore-cancel={confirming ? '' : undefined} aria-describedby={hint}
+      disabled={(!confirming && !canRestore) || state === 'stale' || restoring}
+      onClick={() => setState(confirming ? 'idle' : 'confirm')}>
+      {confirming ? L('Cancel', 'انصراف') : L(`Restore ${label}`, `بازگردانی ${label}`)}
+    </button>
+    {confirming && <button type="button" className="btn btn-primary btn-sm" disabled={!canRestore || restoring}
+      aria-describedby={hint} data-preview-restore-confirm="" onClick={async () => setState(await onRestore(version))}>
+      {restoring ? L('Restoring…', 'در حال بازگردانی…') : L(`Confirm restore of ${label}`, `تأیید بازگردانی ${label}`)}
+    </button>}
+    <span id={hint} role="status">
+      {state === 'stale' ? L('The saved design changed. Reload and compare again.', 'طرح ذخیره‌شده تغییر کرده است. صفحه را تازه کنید و دوباره مقایسه کنید.')
+        : state === 'error' ? L('Check the saved design before retrying. Restore could not be confirmed.', 'بازگردانی تأیید نشد. پیش از تلاش دوباره، طرح ذخیره‌شده را بررسی کنید.')
+        : !canRestore && !restoring ? L('Save or resolve current edits first.', 'ابتدا ویرایش‌های فعلی را ذخیره یا حل کنید.')
+        : confirming && L('This replaces the saved design, including on live pages. Personal drafts are kept.',
+          'طرح ذخیره‌شده حتی در صفحه‌های منتشرشده جایگزین می‌شود. پیش‌نویس‌های شخصی حفظ می‌شوند.')}
+    </span>
+  </div>
+}
+
+function ComparisonDialog(props: Props) {
+  const { pageId, sample, audience, displayAt, revision, version, width, L } = props
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selected, setSelected] = useState<number | null>(null)
@@ -151,13 +182,14 @@ function ComparisonDialog({ pageId, sample, audience, displayAt, revision, versi
         : L('Save the design to make comparison available', 'برای فعال شدن مقایسه، طرح را ذخیره کنید')}
       onClick={open}>{L('Compare', 'مقایسه')}</button>
     <dialog ref={dialog} className="bld-compare-dialog" aria-labelledby={heading} data-preview-compare-dialog=""
+      onCancel={event => { if (props.restoring) event.preventDefault() }}
       onClose={() => { setSelected(null); reset() }}>
       <div className="bld-compare-header">
         <h2 id={heading}>{mode === 'draft'
           ? L('Saved design and private draft', 'طرح ذخیره‌شده و پیش‌نویس خصوصی')
           : L('Saved design and earlier version', 'طرح ذخیره‌شده و نسخهٔ قبلی')}</h2>
         {displayAt && <time dateTime={displayAt} dir="auto">{new Date(displayAt).toLocaleString(L('en', 'fa-IR'))}</time>}
-        <button type="button" className="btn btn-ghost btn-sm" data-preview-compare-close=""
+        <button type="button" className="btn btn-ghost btn-sm" data-preview-compare-close="" disabled={props.restoring}
           onClick={() => dialog.current?.close()}>{L('Close', 'بستن')}</button>
         <div role="group" className="bld-modes" aria-label={L('Comparison width', 'عرض مقایسه')}>
           {(['desktop', 'tablet', 'mobile'] as const).map(key => <button key={key} type="button"
@@ -171,7 +203,7 @@ function ComparisonDialog({ pageId, sample, audience, displayAt, revision, versi
           </button>}
         </div>
       </div>
-      {selected && <div className="bld-compare-options">
+      {selected && <div className="bld-compare-options" inert={props.restoring}>
         <label className="bld-compare-option">
           <span>{L('Compare with', 'مقایسه با')}</span>
           <select className="select" data-preview-compare-mode="" value={mode} onChange={event => {
@@ -196,7 +228,10 @@ function ComparisonDialog({ pageId, sample, audience, displayAt, revision, versi
         savedSrc={src('saved')} draftSrc={src('draft', mode === 'three' ? 'draft' : 'active')}
         historySrc={mode === 'three' ? src('draft') : undefined} width={selected}
         draftLabel={mode === 'three' ? L('Private draft', 'پیش‌نویس خصوصی') : historyLabel}
-        historyLabel={mode === 'three' ? historyLabel : undefined} L={L} />}
+        historyLabel={mode === 'three' ? historyLabel : undefined} L={L}>
+        {chosenHistory !== null && <RestoreAction version={chosenHistory} L={L} onRestore={props.onRestore}
+          canRestore={props.canRestore} restoring={props.restoring} />}
+      </PreviewCompareStage>}
       {selected && (mode === 'history' || mode === 'three') && history.status === 'ready' && history.versions.length > 0 && !chosenHistory &&
         <p className="bld-compare-empty">{L('Choose an earlier version to compare.', 'برای مقایسه، یک نسخهٔ قبلی انتخاب کنید.')}</p>}
       {selected && mode === 'draft' && !version && <p className="bld-compare-empty" role="status">

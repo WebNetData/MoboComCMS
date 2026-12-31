@@ -60,18 +60,18 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Capability | Current native path | Open acceptance |
 | --- | --- | --- |
 | Destinations | The manager supports 71 destinations. Nine landings, twenty-two media browse pages, fifteen Forum lists, six framed sections, custom CMS pages, eleven detail types, dashboard, account, independent Journal and Shop archives with a shared fallback, search and missing pages. Published custom pages, six media types, celebrity profiles, studio profiles and product review archives, individual articles and products offer published samples scoped by template rules. Archive previews list eligible magazine and shop categories. Media categories, music languages and dialects, public playlists, game franchises, Forum categories and tags support their own rules and general defaults, with public sample selection and a rule tester. Searchable lists and site search accept a sample phrase. Missing pages show the recovery view. Theme Builder owns chrome and conditional rules. | Verify each published route in a browser. Extend defaults to other canonical pages. |
-| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Custom layer names, layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore uniquely matched photos and rows in thirteen other list types across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review, anchor checks and package component compatibility checks. Import can replace repeated structured images, rich text images and explicit package image fields with local library picks before insertion. | Media bundles across installations and independent recovery for coupled lists and renamed rows. |
+| Authoring | Recover selected section, column and nested container settings by ID alongside widget and page changes. Custom layer names, layer search, duplication, keyboard controls, session favorites, style transfer and undo extend the current editor. Multi-select supports alignment, grouping, style paste, duplication and cross-column moves. Private drafts support comparing saved sections, header, footer, article style and selected block fields, opening the latest saved preview, and applying changes with undo. Restore uniquely matched photos and rows in thirteen other list types across reordering. Move sibling layers, their parent groups and multi-selections from the keyboard and copy complete visual selections between pages. Library fields can inherit defaults or keep explicit values per instance. Versioned files support portable visual selections with review, anchor checks and package component compatibility checks. Import can replace repeated structured images, rich text images and explicit package image fields with local library picks before insertion. Optional bundles carry eligible local images once per address. Reviewed images can be uploaded into the destination library with explicit approval. Portable files now also carry custom loop-card slots and require an explicit compatible destination card for each source. | Two-installation verification and independent recovery for coupled lists and renamed rows. |
 | Layout | Desktop, tablet, phone and custom 240–2560 px previews and version comparison with spacing, font, max width, order, minimum height, gaps and tablet hiding. Columns and nested groups support responsive grid spans, manual row and column starts, a keyboard cell picker, collision handling and resizable tracks by device. Each grid can measure its own container or the viewport against two editable limits. Sections, columns and blocks support sticky edges and distances by device. Each layer can also set viewport limits for spacing, type, width, order, minimum height, gaps and sticky position. The shared kit supplies site-wide defaults. Preview both sides of each limit directly. Multi-select can apply and reset style limits across blocks in one edit. Each layer can override individual properties in up to four additional viewport ranges. Multi-select can review, copy and edit these ranges across blocks. Sections, columns and blocks can be hidden or limited to four custom viewport ranges with boundary previews. Multi-select can apply or clear visibility across blocks. | Visibility and extra style ranges remain local to each layer. |
 | Backgrounds | Sections, columns and widgets use linear, radial and conic gradients with up to six colours, kit references, transparency, positions, direction and an adjustable centre. Drag the direction or centre in the preview, or use keyboard controls. Linked styles share a whole background fill. Headings can use independent gradient or shimmer colours. Independent section dividers use six preset silhouettes, mirrored orientation, palette colours and desktop and mobile heights and widths. Up to four background layers have independent colours, gradients and images, separate phone pictures, visual position controls, tiled patterns with independent phone width, responsive visibility, eleven blend modes, opacity and hover opacity. One layer can play a silent video with a poster, clip limits, loop, phone fallback, reduced motion, data saving and a visitor pause button. A slideshow supports up to twelve photos with separate positions, shuffle, manual navigation and timed transitions. Each layer, image widget and dynamic cover can use a mask with separate phone geometry or a phone opt-out. Hero images, galleries, carousels and slides also support masks, with positional patterns and alternating reflections for image sequences. Individual photos can choose one of nine built-in shapes, override the pattern and choose a crop anchor. | Embedded video providers and verification on physical devices. |
 | Motion | Batch entrance sequencing with five orders, up to four connected cubic curves per path, segment zoom, six presets, quarter turns, reflections and reversal with proportional fitting, scroll progress from a parent or another named section, element timing, scroll windows, horizontal and vertical parallax, finite repeats, per-layer viewport limits and device choices per effect, live replay and a reduced-motion preview. Layer limits and pointer effects checked at 13 CSS widths in Chromium, Firefox and WebKit with reduced motion also checked in each engine. Linked paths matched the source at five scroll positions in Chromium and WebKit. Firefox retained the static fallback. Timed path, focus and reduced motion checked in all three. | Physical touch hardware and linked animation on browsers without native timeline support. |
-| Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, optional weekly runs with a fixed UTC offset, and the presence or absence of a public detail field before data collection. Guest, signed-in and VIP rules apply to linked designs as well. Authorized previews and comparisons can combine a visitor sample with a local time or jump to a schedule boundary. The guest HTML cache expires at the earliest pending change. Native slots remain available. | Verify deployed cache behavior and additional placements. Named time zones with daylight saving and multiple intervals per day remain open. Display controls are never an access policy. |
-| Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Inline nested editing, richer motion sequencing, physical touch testing, free positioning inside menu panels and more add-on catalogs. |
+| Conditional presentation | Section, column and widget rules evaluate language, module state, start and end, optional weekly runs with a fixed UTC offset and up to four independent intervals, and the presence or absence of a public detail field before data collection. Guest, signed-in and VIP rules apply to linked designs as well. Authorized previews and comparisons can combine a visitor sample with a local time or jump to a schedule boundary. The guest HTML cache expires at the earliest pending change. Native slots remain available. | Verify deployed cache behavior and additional placements. Named IANA zones from the server time-zone catalog apply daylight-saving rules. Physical devices and deployed cache rollover remain open. Display controls are never an access policy. |
+| Media and overlays | Filtered galleries with container-based columns, configurable gaps, zoom, panning, optional thumbnails, keyboard and touch navigation, visually positioned image points with number, icon or label and responsive details, field bindings and optional mouse hover or keyboard focus activation per point, reusable template switch, modal and off-canvas panels. Up to ten entries can use reusable designs or localized text with tabs, an accordion or manual slides. Each entry accepts up to eight local text overrides for direct heading, button, hero and CTA fields in its template. Slides support directional swipe, per-device counts, gaps, one-shot transitions with per-entry overrides, pagination, grouped steps and finite or looping navigation. | Free layout editing within each panel, richer motion sequencing, physical touch testing, free positioning inside menu panels and more add-on catalogs. |
 | Content utilities | Heading navigation, reading progress, sharing and back-to-top complement existing dynamic values and media feeds. Bind heading, image, button, hero and call to action fields to public entry values with text affixes and manual fallback. Choose from 15 public media text fields on detail templates and eight public counts on profiles and studio review archives. Journal category, tags and reading time, plus Shop brand, category and keyed public specifications support text and display rules. The current breadcrumb category supplies a path label and a link for article and product designs. | More field owners and taxonomy relationships, multilingual fallback and real examples across the remaining surfaces. |
 | Query and loop | Native and custom lists support localized catalog links with editable destinations, placement and appearance. Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by primary artist, track credit, album, actor, producer, director, format, developer studio, publisher or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Search by title or slug, open the selected form or compose fields, conditions and steps in the native Forms editor. Preview uses PublicForm. Each placement can override 13 themes, accent, layout, width, corners, density, progress, input edges, label size, button shape, alignment and step motion. Per-field overrides by slug and field ID cover width, label size and text or choice control edges. A separate draft is linked by slug. Publication and advanced settings stay with Forms. | Specialist controls such as signature pads, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Managers can transfer one shared style with its ancestor chain, rename each copy and review the destination palette. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, permission-scoped overrides and cross-site rollback. |
-| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. Authorized editors can discuss saved sections, columns and widgets, reply, resolve and reopen threads and jump to matching layers. Replies and state changes notify an eligible participant through the private inbox. A protected link opens and focuses the discussion. Stale responses preserve unsent text on refresh. Frame scans include first byte, load time, recorded resources and reported transfer with local thresholds. | Real-time coediting, notification preferences, complete accessibility coverage, published visitor performance, cross-device benchmarking, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
+| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Managers can transfer one shared style with its ancestor chain, rename each copy and review the destination palette. Versions 2 and 3 support explicit shared style mapping. Version 3 carries safe per-use query overrides and requires compatible destinations for named Journal or Store queries and custom loop cards. Bundled images use destination asset IDs and revisions. | Card design migration, audio and video bundles, permission-scoped overrides and cross-site rollback. |
+| Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. After reviewing an earlier layout, confirm its version number to restore it against the exact saved revision. The transaction preserves personal drafts and records history and audit together. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. Authorized editors can discuss saved sections, columns and widgets, reply, resolve and reopen threads and jump to matching layers. Replies and state changes notify an eligible participant through the private inbox. Each participant chooses all eligible updates, replies only or no new alerts per design. A protected link opens and focuses the discussion. Stale responses preserve unsent text on refresh. Frame scans include first byte, load time, recorded resources and reported transfer with local thresholds. | Real-time coediting, complete accessibility coverage, published visitor performance, cross-device benchmarking, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ### Schedule a published design
 
@@ -714,6 +714,17 @@ An edit preserves the other rows, localized slide titles, links and
 mask settings. A gallery link continues to open the full-size version
 of the selected image. Each row string, including a file address, must
 fit 600 UTF-16 units. Use settings to add pictures or change their order.
+
+### Local text in tabs, accordions and slides
+
+Select a compatible template, open **Customize template text** on the
+entry and choose a field and locale. The editor marks customized fields
+with a check. Clear an override to inherit the template again. Switching
+templates clears that entry's overrides. Undo recovers the previous choice.
+An unavailable template uses the entry's fallback text. A missing field
+stays dormant until cleared. Bound fields continue to use their live data.
+Overrides cover direct plain text fields only. Rich text, links, media,
+nested layout and deeper template editing remain outside this control.
 
 ### Edit a slide or a filtered gallery photo
 
@@ -1651,19 +1662,28 @@ local while the rest of the heading follows the destination style.
 If a destination style changes or is archived during review, select the
 file again to refresh the choices. No shared styles are created or edited.
 
-Version 3 carries named Journal and Store queries with standard cards and
-no local query overrides. It can also carry the style information above.
-The file preserves presentation and titles. It replaces query settings and
-source record IDs with empty slots grouped by source name and type.
-In **Saved queries**, choose a destination for each source. One selection
-applies to every listed use. Posts require a posts query and products
-require a products query. The destination defines all filters, ordering and
-paging, including future changes. Inspect the results before publishing.
+Version 3 replaces each named Journal or Store query with a slot. It keeps
+the title, presentation and explicit per-use overrides for ordering, count,
+paging, filter mode, product type and relationships. Site-specific category,
+author, tag and manual entry IDs cannot travel as overrides.
+In **Saved queries**, choose a compatible destination for each source. One
+selection covers every listed use. Destination query settings apply wherever
+the widget has no explicit override. Inspect the results before publishing.
 
 If no matching option appears, save a compatible query on the destination
 and select the file again. Archived destinations are excluded. Changes
 during review require a fresh choice. A disabled section or a maintenance
 closure blocks transfer. Import does not create or change shared queries.
+
+### Reconnecting loop cards
+
+Version 3 can also include up to 64 named card slots for posts, products
+and compatible media lists. Under **Card templates**, select a local card
+for each source. Check the use count and whether the card appears as the
+primary card, alternate card or both. Reopen the file if a destination
+changes during review. Only names and placements travel. Card documents
+remain in the source library. Undo restores the prior design, leaving
+destination templates intact.
 
 ### Replacing images when inserting a design
 
@@ -1696,16 +1716,39 @@ revision and the public file. If a choice changed, was archived or is
 missing, pick another image or reset it before retrying. No shared media
 record is edited. Undo removes the insertion from the personal draft.
 
-Palette slots use the destination kit. Media binaries are separate.
+Palette slots use the destination kit. Plain JSON retains media addresses.
+The optional version 1 image bundle wraps a design file in a JSON document
+up to 18 MiB. It includes up to 24 local registered PNG, JPEG or WebP
+images owned by the editor or managed through library access. Source and
+converted content each have a 12 MiB total limit. The exported WebP copies
+can lack public watermarks. Keep the bundle private. Remote, archived,
+missing and unowned files remain addresses. No source URL is fetched over
+the network by export or review.
+
+Review each image and its uses before uploading. A manual replacement
+takes priority. Either explicitly keep remaining addresses or upload the
+remaining included images into the public library. Successful mappings
+survive a later upload failure while the review is open. Check the library
+before retrying an unconfirmed upload. Closing the review or undoing the
+insertion leaves uploaded files in place. Check remaining links before
+saving. The existing destination schema and asset revision checks apply.
 Only compatible declarative package components with valid overrides and
 no script can travel. Forms, other feeds, saved templates, linked tabs,
 site-local components, protected slots, custom classes, custom CSS, embedded rich
 text frames and HTML blocks are excluded. A mixed selection fails as a whole.
 The clipboard remains available for local references. No browser storage is
 required for file transfer. Testing used separate drafts and destinations on
-one installation. A second installation and asset migration remain open.
+one installation. Separate installations and non-image media remain open.
 
 ## Personal drafts and recovery
+
+To restore a saved layout, open Compare on a clean document, select an
+earlier version, and wait for both previews. Confirm the version number.
+Choosing a different version cancels confirmation. If another editor
+saves during comparison, reload and review their change before retrying.
+The normal history permission checks apply. This replaces the saved
+design and can affect live pages. It does not rewind external data or
+linked styles. Preview-ineligible designs have no restore button here.
 
 1. Edit a design as two authorized administrators. The live preview and page
    checklist follow each editor's own draft. Save the first editor's changes.
@@ -1720,7 +1763,8 @@ one installation. A second installation and asset migration remain open.
    Tabs under one account share a draft. A stale write or cleanup cannot
    replace a newer draft. A conflicting window pauses synchronization and
    previews only the saved design. Independent tab previews, offline
-   recovery and collaborative comments remain open.
+   recovery and simultaneous coediting remain open. Team notes attach to
+   saved layers. Participants can change their own inbox alerts per design.
 4. With two visual documents, open the latest saved preview in another tab.
    Compare versions and choose saved sections or fields on matching blocks.
    Select a local-only section to remove it, a saved-only section to insert

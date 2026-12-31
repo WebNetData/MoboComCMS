@@ -9,10 +9,12 @@ import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { componentRegistry } from '@/modules/site/server/components'
 import { fileStyles, mapFileStyles, readFileStyles, type FileStyle } from './design-styles'
 import { exportQueries, mapFileQueries, readFileQueries, type FileQuery } from './design-queries'
+import { exportCards, mapFileCards, readFileCards, type FileCard } from './design-cards'
 
-function envelope({ kind, fragment, components }: DesignFragment, styles?: FileStyle[], queries?: FileQuery[]) {
-  return { format: DESIGN_FORMAT, version: queries ? 3 : styles ? 2 : 1, kind, sections: fragment.sections,
+function envelope({ kind, fragment, components }: DesignFragment, styles?: FileStyle[], queries?: FileQuery[], cards?: FileCard[]) {
+  return { format: DESIGN_FORMAT, version: queries || cards ? 3 : styles ? 2 : 1, kind, sections: fragment.sections,
     ...(queries && { queries }),
+    ...(cards && { cards }),
     ...(styles && { styles }),
     ...(components?.length ? { components: components.map(({ id, package: pkg }) => ({ id, package: pkg })) } : {}) }
 }
@@ -41,23 +43,30 @@ async function packageComponents(fragment: BuilderDoc) {
   return components
 }
 
-export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
+/** Keep the installed image-field metadata beside the export, outside its public envelope. */
+export async function designSnapshot(doc: BuilderDoc, kind: TransferKind) {
   const kit = await getBuilderKit(true)
   const resolved = styleResolver(kit.styles ?? [], kit.styleBreakpoints)(doc)
   const fragment = sanitizeBuilderDoc(validateBuilderDoc(resolved))
   const components = await packageComponents(fragment)
   const design = { fragment, kind, components: components && [...components.values()] }
+  const cards = await exportCards(fragment)
+  if (cards === null) return null
   const queries = await exportQueries(fragment, kit.queries)
-  if (queries === null || !portableDesign(design, new Set(queries?.flatMap(q => q.widgets)))) return null
-  const file = envelope(design, fileStyles(doc, kit.styles ?? []), queries)
-  return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? file : null
+  if (queries === null || !portableDesign(design, new Set(queries?.flatMap(q => q.widgets)), new Set(cards?.flatMap(card => card.refs.map(ref => ref.widget))))) return null
+  const file = envelope(design, fileStyles(doc, kit.styles ?? []), queries, cards)
+  return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? { file, design } : null
+}
+
+export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
+  return (await designSnapshot(doc, kind))?.file ?? null
 }
 
 /** A file must round-trip without fallback widgets, discarded properties or HTML repairs.
  * Compare JSON data independent of property order. Only validated sections leave this boundary. */
-export async function inspectDesign(text: unknown, mappings?: unknown, queryMappings?: unknown): Promise<
+export async function inspectDesign(text: unknown, mappings?: unknown, queryMappings?: unknown, cardMappings?: unknown): Promise<
   DesignFragment | { incompatible: string[] } | { changedStyles: boolean } |
-  { changedQueries: boolean } | { unavailableQueries: boolean } | null
+  { changedQueries: boolean } | { unavailableQueries: boolean } | { changedCards: boolean } | null
 > {
   if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_DESIGN_BYTES) return null
   try {
@@ -66,11 +75,14 @@ export async function inspectDesign(text: unknown, mappings?: unknown, queryMapp
     const fragment = sanitizeBuilderDoc(validateBuilderDoc({ ...emptyDoc(), sections: file.sections }))
     const design: DesignFragment = { fragment, kind: file.kind, components: file.components }
     const queries = file.version === 3 ? readFileQueries(file.queries, fragment) : undefined
-    if (!portableDesign(design, new Set(queries?.flatMap(q => q.widgets)))) return null
+    const cards = file.version === 3 ? readFileCards(file.cards, fragment) : undefined
+    if (!portableDesign(design, new Set(queries?.flatMap(q => q.widgets)), new Set(cards?.flatMap(card => card.refs.map(ref => ref.widget))))) return null
     const styles = file.version >= 2 ? readFileStyles(file.styles, fragment) : undefined
-    if ((!styles && mappings !== undefined) || (!queries && queryMappings !== undefined) ||
-      (queries && mappings !== undefined && queryMappings === undefined) ||
-      !isDeepStrictEqual(file, JSON.parse(JSON.stringify(envelope(design, styles, queries))))) return null
+    const canonical = JSON.parse(JSON.stringify(envelope(design, styles, queries, cards)))
+    const applying = mappings !== undefined || queryMappings !== undefined || cardMappings !== undefined
+    if ((!styles && mappings !== undefined) || (applying && (
+      !!queries !== (queryMappings !== undefined) || !!cards !== (cardMappings !== undefined))) ||
+      !isDeepStrictEqual(file, canonical)) return null
     if (design.components) {
       const installed = await packageComponents(fragment)
       const unmatched = design.components.filter(item => installed?.get(item.id)?.package !== item.package)
@@ -80,11 +92,17 @@ export async function inspectDesign(text: unknown, mappings?: unknown, queryMapp
       design.components = design.components.map(item => installed!.get(item.id)!)
       design.imageSchema = builderRevision(JSON.stringify(design.components))
     }
-    if (!styles && !queries) return design
+    if (!styles && !queries && !cards) return design
     const kit = await getBuilderKit(true)
     const styled = styles ? mapFileStyles(design, styles, mappings, kit) : design
-    if (!styled || 'changedStyles' in styled || !queries) return styled
-    return await mapFileQueries(styled, queries, queryMappings, kit.queries)
+    if (!styled || 'changedStyles' in styled) return styled
+    let current: DesignFragment = styled
+    if (queries) {
+      const queried = await mapFileQueries(current, queries, queryMappings, kit.queries)
+      if (!queried || 'changedQueries' in queried || 'unavailableQueries' in queried) return queried
+      current = queried
+    }
+    return cards ? await mapFileCards(current, cards, cardMappings) : current
   } catch {
     return null
   }

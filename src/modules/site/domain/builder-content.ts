@@ -1,4 +1,5 @@
 import { linkedTemplates, tabResolver, tabRows } from './builder-embeds'
+import { applyTabCopy } from './builder-tab-copy'
 import type { BuilderValues } from './builder-surfaces'
 import { visibleDesign } from './builder-visibility'
 import { displayWindow } from './builder-weekly'
@@ -99,7 +100,7 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
         for (const row of tabRows(props.items)) {
           add(locale === 'fa' ? row.title || row.titleEn : row.titleEn || row.title)
           const child = resolveTab(row.templateId, depth)
-          if (child && hasTabContent(visible(child), modules, lookup, depth + 1)) visit(child, depth + 1)
+          if (child && hasTabContent(visible(child), modules, lookup, depth + 1)) visit(applyTabCopy(child, row.copy), depth + 1)
           else add(locale === 'fa' ? row.text || row.textEn : row.textEn || row.text)
         }
         continue

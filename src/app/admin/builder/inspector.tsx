@@ -39,6 +39,8 @@ import DynamicFields from './DynamicFields'
 import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
 import { templateListing, type PageTemplateListing } from './template-listing'
+import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
+import { TabCopyFields } from './TabCopyFields'
 import './tab-items.css'
 
 type Field = {
@@ -773,8 +775,9 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
   }))
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
-    if (templateId) return { ...item, templateId }
-    const next = { ...item }
+    if (item.templateId === templateId) return item
+    const next = withTabCopy(item, new Map())
+    if (templateId) return { ...next, templateId }
     delete next.templateId
     return next
   }))
@@ -807,6 +810,10 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
             description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
         </label>
         <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
+        {item.templateId && <TabCopyFields key={item.templateId} item={item} L={L}
+          doc={listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
+            ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
+          onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
       </div>}
       {keys.map((key) => key.key === 'src' && widgetType === 'filter-gallery'
         ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={item.title || 'gallery'} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />

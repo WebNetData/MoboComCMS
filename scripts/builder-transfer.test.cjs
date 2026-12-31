@@ -1,6 +1,27 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('./connected-source-loader.cjs')()
+
+test('image bundles keep legacy design limits, require canonical raster data and match by reviewed URL', () => {
+  const { DESIGN_BUNDLE_FORMAT, MAX_BUNDLE_IMAGES, unpackDesign, matchBundleImages } = load('src/modules/site/domain/builder-design-bundle')
+  const design = { format: 'mobocom.builder.design', version: 1, kind: 'design', sections: [] }
+  const raw = JSON.stringify(design)
+  const item = { url: '/files/example.webp', data: Buffer.from('RIFF0000WEBP').toString('base64') }
+  const file = { format: DESIGN_BUNDLE_FORMAT, version: 1, design, images: [item] }
+  const parse = patch => unpackDesign(JSON.stringify({ ...file, ...patch }))
+  assert.deepEqual(unpackDesign(raw), { raw, images: [] })
+  assert.equal(unpackDesign(raw + ' '.repeat(600000)), null)
+  const read = parse({})
+  assert.equal(read.raw, raw)
+  assert.equal(matchBundleImages(read.images, [{ url: 'other' }, { url: item.url }]).get(1).mime, 'image/webp')
+  assert.equal(matchBundleImages(read.images, [{ url: 'other' }]), null)
+  for (const images of [[item, item], [{ ...item, source: 0 }], [{ ...item, data: 'invalid' }],
+    [{ ...item, data: btoa('<svg></svg>') }], [{ ...item, data: item.data + '\n' }],
+    Array.from({ length: MAX_BUNDLE_IMAGES + 1 }, (_, i) => ({ ...item, url: String(i) }))])
+    assert.equal(parse({ images }), null)
+  assert.equal(parse({ version: 2 }), null)
+  assert.equal(parse({ design: { ...design, extra: 'x'.repeat(600000) } }), null)
+})
 const { emptyDoc, createSection, createWidget, validateBuilderDoc, SLOT_WIDGET_TYPES } = load('src/modules/site/domain/builder')
 const { transferFragment, readReference } = load('src/modules/site/domain/builder-transfer')
 const { pasteTransfer } = load('src/app/admin/builder/transfer-edits')
@@ -117,7 +138,7 @@ test('named feeds travel as empty slots with strict explicit destination choices
     '@/modules/catalog/server/storefront':{isStoreEnabled:async()=>store},
     '@/modules/site/server/maintenance':{closedSectionPlugins:async()=>closed},
     '@/modules/site/server/builder-kit':{getBuilderKit:async fresh=>{assert.equal(fresh,true);return kit}},
-    '@/modules/site/server/builder':{sanitizeBuilderDoc:x=>x,builderRevision:v=>require('node:crypto').createHash('sha256').update(v).digest('hex')},
+    '@/modules/site/server/builder':{sanitizeBuilderDoc:x=>x,listUserTemplates:async()=>[],builderRevision:v=>require('node:crypto').createHash('sha256').update(v).digest('hex')},
     '@/modules/site/server/components':{},
   })
   const {exportDesign,inspectDesign}=read('src/modules/site/server/http/admin/page-builder/design-file')
@@ -178,11 +199,88 @@ test('named feeds travel as empty slots with strict explicit destination choices
   journal=false
   assert.equal(await exportDesign(doc,'design'),null)
   journal=true
-  for(const props of [{queryOverrides:'limit'},{cardId:'foreign'},{queryId:shop.id},{queryId:''}]) {
+  const safeOverride=structuredClone(doc)
+  safeOverride.sections[0].columns[0].widgets[0].props.queryOverrides='limit'
+  const safeFile=await exportDesign(safeOverride,'design')
+  assert.equal(safeFile.queries[0].overrides[safeOverride.sections[0].columns[0].widgets[0].id].limit,'6')
+  dest.values.entries='36,42'
+  kit={queries:[dest,product]}
+  const mappedSafe=await inspect([{source:0,target:dest.id,revision:a.revision},{source:1,target:product.id,revision:b.revision}],style,safeFile)
+  assert.equal(mappedSafe.fragment.sections[0].columns[0].widgets[0].props.queryOverrides,'limit')
+  assert.equal(mappedSafe.fragment.sections[0].columns[0].widgets[0].props.limit,'6')
+  for(const props of [{queryOverrides:'category'},{queryOverrides:'authors'},{cardId:'foreign'},{queryId:shop.id},{queryId:''}]) {
     const altered=structuredClone(doc)
     Object.assign(altered.sections[0].columns[0].widgets[0].props,props)
     assert.equal(await exportDesign(altered,'design'),null)
   }
+})
+
+test('custom loop cards travel as empty slots with explicit compatible destination choices', async () => {
+  const { readFeedQuery } = load('src/modules/site/domain/builder')
+  const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const cardDoc = doc([sec([col([w('dynamic-value', { field: 'title' })])])])
+  const query = { type:'posts', id:'fq_'+ 'e'.repeat(24), name:'Stories', version:1,
+    values:readFeedQuery('posts',{entries:'49',limit:'6'},true) }
+  const sourceCard = { id:'card-source', name:'Source card', kind:'post', doc:cardDoc }
+  const destinationCard = { id:'card-destination', name:'Destination card', kind:'post', doc:cardDoc }
+  let kit={queries:[query]}, templates=[sourceCard]
+  const read=require('./connected-source-loader.cjs')({
+    '@/extensions/server/modules':{isModuleEnabled:async()=>true},
+    '@/modules/catalog/server/storefront':{isStoreEnabled:async()=>true},
+    '@/modules/site/server/maintenance':{closedSectionPlugins:async()=>new Set()},
+    '@/modules/site/server/builder-kit':{getBuilderKit:async()=>kit},
+    '@/modules/site/server/builder':{sanitizeBuilderDoc:x=>x,listUserTemplates:async()=>templates,builderRevision:v=>require('node:crypto').createHash('sha256').update(v).digest('hex')},
+    '@/modules/site/server/components':{},
+  })
+  const { exportDesign, inspectDesign }=read('src/modules/site/server/http/admin/page-builder/design-file')
+  const widget=w('posts',{queryId:query.id,...query.values,cardId:sourceCard.id,alternateCardId:sourceCard.id,
+    queryOverrides:'paging,limit,sort',paging:'server',limit:'4',sort:'popular'})
+  const source=doc([sec([col([widget])])])
+  const file=await exportDesign(source,'design')
+  assert.equal(file.version,3)
+  assert.equal(file.cards.length,1)
+  assert.equal(file.cards[0].refs.length,2)
+  assert.equal(file.sections[0].columns[0].widgets[0].props.cardId,'')
+  assert.ok(!JSON.stringify(file).includes(sourceCard.id))
+  for (const corrupt of [
+    f=>f.sections[0].columns[0].widgets[0].props.cardId='foreign-card',
+    f=>delete f.queries, f=>f.cards[0].refs[1].field='cardId',
+    f=>f.cards[0].refs[1].field='queryId', f=>f.cards[0].type='media',
+    f=>f.queries[0].overrides[widget.id].entries='75',
+  ]) {
+    const forged=structuredClone(file)
+    corrupt(forged)
+    assert.equal(await inspectDesign(JSON.stringify(forged)),null)
+  }
+  templates=[destinationCard]
+  const review=await inspectDesign(JSON.stringify(file))
+  assert.equal(review.cardSources[0].count,2)
+  const queryTarget=review.queryTargets[0], cardTarget=review.cardTargets.find(target=>target.id===destinationCard.id)
+  assert.equal(cardTarget.id,destinationCard.id)
+  assert.equal(review.cardSources[0].alternate,1)
+  assert.ok(!review.cardTargets.some(t=>t.id==='loop-screen'))
+  const q=[{source:0,target:queryTarget.id,revision:queryTarget.revision}]
+  const c=[{source:0,target:cardTarget.id,revision:cardTarget.revision}]
+  const apply=(queries,cards)=>inspectDesign(JSON.stringify(file),undefined,queries,cards)
+  assert.equal(await apply(q),null)
+  assert.equal(await apply(undefined,c),null)
+  const mapped=await apply(q,c)
+  const output=mapped.fragment.sections[0].columns[0].widgets[0]
+  assert.deepEqual([output.props.queryId,output.props.cardId,output.props.alternateCardId],
+    [queryTarget.id,destinationCard.id,destinationCard.id])
+  assert.deepEqual([output.props.queryOverrides,output.props.limit,output.props.entries],['sort,limit,paging','4','49'])
+  assert.deepEqual(validateBuilderDoc(mapped.fragment,'submission'),mapped.fragment)
+  templates=[{...destinationCard,name:'Changed'}]
+  assert.equal((await apply(q,c)).changedCards,true)
+  templates=[{...destinationCard,doc:{...cardDoc,sections:[]}}]
+  assert.equal((await apply(q,c)).changedCards,true)
+  const media=w('media',{source:'cinema-movies',presentation:'grid',cardId:'loop-screen',entries:'75',entrySource:'cinema-movies'})
+  assert.equal(await exportDesign(doc([sec([col([media])])]),'widget'),null)
+  media.props.entries=''
+  const clean=await exportDesign(doc([sec([col([media])])]),'widget')
+  const props=clean.sections[0].columns[0].widgets[0].props
+  Object.assign(props,{entries:'75',entrySource:'cinema-movies'})
+  assert.equal(await inspectDesign(JSON.stringify(clean)),null)
 })
 
 test('explicit image picks replace repeated slots once without rewriting links, text, bindings or masks by accident', async () => {

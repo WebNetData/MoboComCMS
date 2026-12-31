@@ -422,6 +422,24 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(stale.body.error,'changed-images')
     const applied=await send([pick])
     assert.equal(applied.status,200)
+    const {exportDesignBundle}=load('src/modules/site/server/http/admin/page-builder/design-bundle')
+    const {unpackDesign,matchBundleImages}=load('src/modules/site/domain/builder-design-bundle')
+    const actor=user=>({id:user.id,authAt:started})
+    const pack=user=>exportDesignBundle(actor(user),applied.body.fragment,applied.body.kind)
+    assert.deepEqual((await pack(editor)).images,[],'a page editor cannot export another uploader’s originals')
+    const bundle=await pack(owner)
+    assert.equal(bundle.images.length,1,'repeated local assets travel once and unmanaged addresses stay references')
+    assert.equal(bundle.images[0].url,target)
+    const unpacked=unpackDesign(JSON.stringify(bundle))
+    const imported=await call(transfer,'POST','/api/admin/page-builder',{action:'import',pageId,file:unpacked.raw})
+    assert.equal(imported.status,200)
+    const included=matchBundleImages(unpacked.images,imported.body.imageSources)
+    assert.equal(included.size,1)
+    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,2)
+    const {portableLibraryImages}=load('src/modules/media/server/library')
+    const only=(urls,maxBytes=12000000)=>portableLibraryImages(actor(owner),urls,{maxImages:1,maxBytes})
+    assert.deepEqual(await only(['https://invalid.test/x.png','/files/../private.png',target+'?foo=1','/api/admin/media']),[])
+    await assert.rejects(only([target],1),error=>error.status===413)
     const slides=applied.body.fragment.sections[0].style.layers[0].slides
     assert.equal(applied.body.fragment.sections[0].columns[0].widgets.at(-1).props.html,
       '<a href="/images/network-earth.webp"><img src="'+target+'" alt="original" /></a>')
@@ -429,10 +447,43 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(slides[1].src,'/images/nova/forum.webp')
     assert.deepEqual(await db.mediaAsset.findUnique({where:{id:asset.id}}),asset)
     await fs.unlink(path.join(root,key))
+    assert.deepEqual((await pack(owner)).images,[])
     assert.equal((await send([pick])).status,409,'physical file is gone')
     assert.equal((await verify()).status,409,'canvas image file is gone')
+    // A fresh destination has no source bytes. Only the exported payload and
+    // the destination's own active catalog identifiers may reconstruct it.
+    const destination=path.join(root,'destination')
+    const localKey='uploads/general/2026-12/'+stamp+'-destination.webp'
+    const url='/files/'+localKey
+    const {encodeCoverImage}=load('src/modules/site/server/cover-store')
+    const {registerLocalAsset}=load('src/modules/media/server/library')
+    const [[index, image]]=included
+    const {output}=await encodeCoverImage(Buffer.from(image.data,'base64'),{strict:true})
+    let replacement
+    try {
+      process.env.DOWNLOADS_ROOT=destination
+      await fs.mkdir(path.dirname(path.join(destination,localKey)),{recursive:true})
+      await fs.writeFile(path.join(destination,localKey),output,{flag:'wx'})
+      replacement=await registerLocalAsset(url,editor.id)
+      assert.notEqual(replacement.id,asset.id)
+      const insert=(assetId,revision)=>call(transfer,'POST','/api/admin/page-builder',{
+        action:'import',pageId,file:unpacked.raw,imageMappings:[{source:index,assetId,revision}],
+      })
+      assert.equal((await insert(asset.id,asset.revision)).status,409)
+      const moved=await insert(replacement.id,replacement.revision)
+      assert.equal(moved.status,200)
+      const section=moved.body.fragment.sections[0]
+      assert.equal(section.style.layers[0].slides[0].src,url)
+      assert.equal(section.columns[0].widgets.at(-1).props.html,
+        '<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
+      console.log('Studio image bundle passed with source removed, separate storage and destination catalog identity')
+    } finally {
+      process.env.DOWNLOADS_ROOT=root
+      if(replacement)await db.mediaAsset.deleteMany({where:{id:replacement.id,key:localKey,createdById:editor.id}})
+    }
     await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:new Date()}})
+    assert.deepEqual((await pack(owner)).images,[])
     assert.equal((await send([pick])).status,409,'archived choice')
     assert.equal((await verify()).status,409,'archived canvas choice')
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:null,kind:'video'}})
@@ -1160,7 +1211,39 @@ async function main(){
     const mediaCopy=await copy(pageId,mediaVersion,all)
     assert.equal(mediaCopy.status,200)
     assert.equal((await paste(pageId,mediaCopy.body.reference)).status,200)
+    const portable=await download(mediaVersion,{kind:'widget',id:media.id})
+    assert.equal(portable.status,200)
+    const cardFile=portable.body
+    const reviewCards=await inspect(cardFile)
+    assert.equal(reviewCards.status,200)
+    assert.deepEqual(reviewCards.body.cardSources.map(c=>c.firstField),['cardId','alternateCardId'])
+    const choices=['loop-screen',stamp].map((target,source)=>{
+      const item=reviewCards.body.cardTargets.find(t=>t.id===target)
+      assert.ok(item && !item.doc && item.type==='media')
+      return {source,target,revision:item.revision}
+    })
+    const bind=(cardMappings,origin=true,target=pageId)=>call(transfer,'POST',path,
+      {action:'import',pageId:target,file:JSON.stringify(cardFile),cardMappings},origin)
+    assert.equal((await bind(choices,false)).status,403)
+    viewer=editor
+    assert.equal((await bind(choices,true,'home')).status,403)
+    viewer=owner
+    assert.equal((await bind(choices.slice(1))).status,422)
+    disabledModules.add('cinema')
+    try {
+      assert.equal((await bind(choices)).body.error,'unavailable-queries')
+      assert.equal((await download(mediaVersion,all)).status,422)
+    } finally { disabledModules.delete('cinema') }
+    const linked=await bind(choices)
+    assert.equal(linked.status,200)
+    const result=linked.body.fragment.sections[0].columns[0].widgets[0].props
+    assert.deepEqual([result.cardId,result.alternateCardId,result.alternateEvery],['loop-screen',stamp,'2'])
+    assert.equal((await builder.getBuilderDraft(pageId,owner.id)).version,mediaVersion)
     await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
+    const staleCard=await bind(choices)
+    assert.equal(staleCard.status,409)
+    assert.equal(staleCard.body.error,'changed-cards')
+    console.log('Studio card mapping passed for two slots, owner scope, Origin, module off, draft isolation and stale card refusal')
     assert.equal((await paste(pageId,mediaCopy.body.reference)).status,422,'paste revalidates the current card')
     media.props.presentation='native'
     const nativeVersion=await builder.saveBuilderDraft(pageId,mediaDoc,owner.id,source.revision)
@@ -1170,9 +1253,16 @@ async function main(){
     await db.setting.update({where:{key:templateKey},data:{value}})
     const tabDoc=structuredClone(d2)
     const tabs=domain.createWidget('tabs')
-    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback'}])
+    const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
+    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle},
+      {title:'Sibling',templateId:stamp,text:'Other fallback'}])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
+    const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
+    assert.equal(panelRows[0].tabCopy0,nestedTitle)
+    assert.equal(panelRows[1].tabCopy0,undefined)
+    assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,value)
+    console.log('Studio local panel text persisted without changing its sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

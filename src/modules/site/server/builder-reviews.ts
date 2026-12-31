@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { parseBuilderDoc } from '@/modules/site/domain/builder'
 import {
-  builderReviewKey, MAX_REVIEW_BODY, MAX_REVIEW_NOTES, type BuilderReviewNote, type BuilderReviews,
+  builderReviewKey, MAX_REVIEW_BODY, MAX_REVIEW_NOTES, type BuilderReviewNote, type BuilderReviews, type ReviewAlerts,
 } from '@/modules/site/domain/builder-reviews'
 import { templatePermissions } from '@/modules/site/domain/page-destinations'
 import { templateTypeOf } from '@/modules/site/domain/theme-templates'
@@ -16,8 +16,17 @@ const REVISION = /^[a-f0-9]{64}$/
 const EMPTY_VERSION = '0'
 const STALE_MESSAGE = 'یادداشت‌ها تغییر کرده‌اند. فهرست را تازه کنید و دوباره تلاش کنید.'
 
-type ReviewState = Pick<BuilderReviews, 'notes' | 'version'>
+type ReviewState = Pick<BuilderReviews, 'notes' | 'version'> & { preferences: Record<number, ReviewAlerts> }
+function project({ notes, version, preferences }: ReviewState, viewerId: number): BuilderReviews {
+  return { notes, version, viewerId, alerts: preferences[viewerId] ?? 'all' }
+}
+
+function isAlerts(value: unknown): value is ReviewAlerts {
+  return value === 'all' || value === 'replies' || value === 'off'
+}
+
 type ReviewEdit =
+  | { action: 'alerts'; version: string; expected: ReviewAlerts; alerts: ReviewAlerts }
   | { action: 'add'; version: string; layerId: string; body: string; parentId: null; revision: string }
   | { action: 'add'; version: string; layerId: string; body: string; parentId: string }
   | { action: 'resolve' | 'reopen' | 'remove'; version: string; id: string }
@@ -30,6 +39,8 @@ export function readReviewEdit(input: Record<string, unknown>): ReviewEdit {
   const { action, version, layerId, body, parentId, revision, id } = input
   const invalid = () => new BuilderReviewError('درخواست یادداشت معتبر نیست.', 422)
   if (typeof version !== 'string' || (version !== EMPTY_VERSION && !NOTE_ID.test(version))) throw invalid()
+  if (action === 'alerts' && isAlerts(input.alerts) && isAlerts(input.expected))
+    return { action, version, alerts: input.alerts, expected: input.expected }
   if (action === 'add') {
     if (typeof layerId !== 'string' || !LAYER_ID.test(layerId) || typeof body !== 'string' || body.length > MAX_REVIEW_BODY ||
       /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body)) throw invalid()
@@ -66,9 +77,9 @@ export async function reviewOwnerPermissions(pageId: string, client: Prisma.Tran
 }
 
 function storedState(raw: string | undefined): ReviewState {
-  if (raw === undefined) return { version: EMPTY_VERSION, notes: [] }
+  if (raw === undefined) return { version: EMPTY_VERSION, notes: [], preferences: {} }
   try {
-    const { notes, version } = JSON.parse(raw)
+    const { notes, version, preferences = {} } = JSON.parse(raw)
     if (!Array.isArray(notes) || notes.length > MAX_REVIEW_NOTES || typeof version !== 'string' || !NOTE_ID.test(version)) throw new Error()
     const clean: BuilderReviewNote[] = notes.map(note => {
       const { id, layerId, revision, body, authorId, authorName, createdAt, resolvedAt, parentId } = note
@@ -86,7 +97,10 @@ function storedState(raw: string | undefined): ReviewState {
       const root = byId.get(note.parentId)
       return !root || root.parentId !== null || root.layerId !== note.layerId || root.revision !== note.revision || note.resolvedAt !== null
     })) throw new Error()
-    return { version, notes: clean }
+    const authors = new Set(clean.map(note => String(note.authorId)))
+    if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)
+      || Object.entries(preferences).some(([id, mode]) => !authors.has(id) || !isAlerts(mode))) throw new Error()
+    return { version, notes: clean, preferences }
   } catch {
     throw new BuilderReviewError('فهرست یادداشت‌ها در دسترس نیست.', 503)
   }
@@ -94,7 +108,7 @@ function storedState(raw: string | undefined): ReviewState {
 
 export async function readBuilderReviews(pageId: string, viewerId: number, client: Prisma.TransactionClient): Promise<BuilderReviews> {
   const row = await client.setting.findUnique({ where: { key: builderReviewKey(pageId) }, select: { value: true } })
-  return { ...storedState(row?.value), viewerId }
+  return project(storedState(row?.value), viewerId)
 }
 
 async function savedLayer(pageId: string, edit: Extract<ReviewEdit, { action: 'add' }>, tx: Prisma.TransactionClient) {
@@ -141,6 +155,19 @@ export async function writeBuilderReview(pageId: string, edit: ReviewEdit, viewe
   if (edit.version !== state.version) throw new BuilderReviewError(STALE_MESSAGE, 409)
 
   const notes = state.notes.slice()
+  const { preferences } = state
+  if (edit.action === 'alerts') {
+    if (!row || !notes.some(item => item.authorId === viewerId)) throw new BuilderReviewError('ابتدا در این طرح یادداشت یا پاسخ ثبت کنید.', 403)
+    const current = project(state, viewerId)
+    if (current.alerts !== edit.expected) throw new BuilderReviewError(STALE_MESSAGE, 409)
+    if (current.alerts === edit.alerts) return { result: current, changed: null, preferences }
+    if (edit.alerts === 'all') delete preferences[viewerId]
+    else preferences[viewerId] = edit.alerts
+    // A private preference must not invalidate another editor's pending reply.
+    const claim = await tx.setting.updateMany({ where: { key, value: row.value }, data: { value: JSON.stringify(state) } })
+    if (!claim.count) throw new BuilderReviewError(STALE_MESSAGE, 409)
+    return { result: project(state, viewerId), changed: { preference: true }, preferences }
+  }
   let note: BuilderReviewNote
   if (edit.action === 'add') {
     note = await addNote(pageId, edit, notes, viewerId, tx)
@@ -153,18 +180,20 @@ export async function writeBuilderReview(pageId: string, edit: ReviewEdit, viewe
       if (note.authorId !== viewerId) throw new BuilderReviewError('فقط نویسنده می‌تواند یادداشت را حذف کند.', 403)
       if (notes.some(item => item.parentId === edit.id)) throw new BuilderReviewError('ابتدا پاسخ‌های این گفت‌وگو باید حذف شوند.', 409)
       notes.splice(index, 1)
+      if (!notes.some(item => item.authorId === viewerId)) delete preferences[viewerId]
     } else {
       if (note.parentId) throw new BuilderReviewError('وضعیت گفت‌وگو را از یادداشت اصلی تغییر دهید.', 422)
-      if (Boolean(note.resolvedAt) === (edit.action === 'resolve')) return { result: { ...state, viewerId }, changed: null }
+      if (Boolean(note.resolvedAt) === (edit.action === 'resolve')) return { result: project(state, viewerId), changed: null, preferences }
       notes[index] = { ...note, resolvedAt: edit.action === 'resolve' ? new Date().toISOString() : null }
     }
   }
 
   const version = randomUUID()
-  const value = JSON.stringify({ version, notes })
+  const next = { version, notes, preferences }
+  const value = JSON.stringify(next)
   const claimed = row
     ? await tx.setting.updateMany({ where: { key, value: row.value }, data: { value } })
     : await tx.setting.createMany({ data: { key, value }, skipDuplicates: true })
   if (claimed.count !== 1) throw new BuilderReviewError(STALE_MESSAGE, 409)
-  return { result: { notes, version, viewerId }, changed: { noteId: note.id, layerId: note.layerId, parentId: note.parentId } }
+  return { result: project(next, viewerId), preferences, changed: { noteId: note.id, layerId: note.layerId, parentId: note.parentId } }
 }

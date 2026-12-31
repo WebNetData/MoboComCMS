@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { tabCopyValues, withTabCopy } from './builder-tab-copy'
 import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
 import type { VisualMask } from './builder-mask'
@@ -387,6 +388,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true
+      return withTabCopy(out, tabCopyValues(out))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)
@@ -399,6 +401,10 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
 
 export const QUERY_ID = /^fq_[a-f0-9]{24}$/
 const queryKeys = ['sort', 'featured', 'skip', 'category', 'limit', 'kind', 'filter', 'paging', 'pageSize', 'facetMode', 'authors', 'authorMode', 'tags', 'tagMode', 'relationship', 'entries', 'entryMode']
+
+export function queryOverrideKeys(type: 'posts' | 'products', keys: string[]) {
+  return queryKeys.filter(key => Object.hasOwn(WIDGET_PROPS[type], key) && keys.includes(key))
+}
 
 function validateProps(type: WidgetType, input: unknown): Record<string, string> {
   const spec = WIDGET_PROPS[type]
@@ -451,7 +457,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   if ((type === 'posts' || type === 'products') && typeof source.queryId === 'string' && QUERY_ID.test(source.queryId)) {
     props.queryId = source.queryId
     const overrides = typeof source.queryOverrides === 'string' ? source.queryOverrides.slice(0, 256).split(',') : []
-    const fields = queryKeys.filter(key => Object.hasOwn(spec, key) && overrides.includes(key))
+    const fields = queryOverrideKeys(type, overrides)
     if (fields.length) props.queryOverrides = fields.join(',')
   }
   return props

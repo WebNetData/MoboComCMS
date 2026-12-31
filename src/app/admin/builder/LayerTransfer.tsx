@@ -6,7 +6,7 @@ import { readReference, type TransferKind, type TransferSelection } from '@/modu
 import { getWidget, type Sel } from './state'
 import { pasteTransfer } from './transfer-edits'
 import DesignFile from './DesignFile'
-import { conflictingAnchor, type DesignFragment, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import { conflictingAnchor, type DesignCardMapping, type DesignFragment, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
 import './layer-transfer.css'
 
 type Props = {
@@ -69,8 +69,8 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   }, [])
 
   async function exchange(payload:
-    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; imageMappings?: DesignImageMapping[]; imageSchema?: string }
-    | { action: 'export'; selection: TransferSelection; version?: string }
+    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; cardMappings?: DesignCardMapping[]; imageMappings?: DesignImageMapping[]; imageSchema?: string }
+    | { action: 'export'; selection: TransferSelection; version?: string; includeImages?: boolean }
   ) {
     fileRequest.current?.abort()
     const controller = new AbortController()
@@ -80,6 +80,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
       body: JSON.stringify({ pageId, ...payload }),
     }).catch(() => null)
     if (response?.status === 403) throw new Error(L('Page access required.', 'دسترسی ویرایش این صفحه لازم است.'))
+    if (response?.status === 413 && payload.action === 'export') throw new Error(L(
+      'This bundle exceeds 24 images or 12 MiB. Download smaller selections or turn off image bundling.',
+      'این بسته از سقف ۲۴ تصویر یا ۱۲ مگابایت عبور کرد. بخش‌های کوچک‌تری دانلود کنید یا همراه کردن تصاویر را غیرفعال کنید.',
+    ))
     if (response?.status === 409) {
       if (payload.action === 'import') {
         const problem = await response.json().catch(() => null)
@@ -95,6 +99,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
           'The saved queries changed. Choose the file again and review the available queries.',
           'تنظیمات ذخیره‌شده تغییر کرده‌اند. فایل را دوباره انتخاب کنید و تنظیمات موجود را بررسی کنید.',
         ))
+        if (problem?.error === 'changed-cards') throw new Error(L(
+          'The destination card templates changed. Choose the design file again and review the available cards.',
+          'قالب‌های کارت مقصد تغییر کرده‌اند. فایل طرح را دوباره انتخاب کنید و کارت‌های موجود را بررسی کنید.',
+        ))
         if (problem?.error === 'changed-styles') throw new Error(L(
           'The destination styles changed. Choose the design file again and review the available styles.',
           'سبک‌های مقصد تغییر کرده‌اند. فایل طرح را دوباره انتخاب کنید و سبک‌های موجود را بررسی کنید.',
@@ -109,8 +117,8 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
         'یکی از تصاویر انتخابی برای این بخش مناسب نیست. تصویر دیگری از کتابخانه انتخاب کنید یا نشانی اصلی را حفظ کنید.',
       ))
       if (problem?.error === 'unavailable-queries') throw new Error(L(
-        'A required section is unavailable. Check whether Journal or Store is disabled or under maintenance.',
-        'یکی از بخش‌های مورد نیاز در دسترس نیست. فعال بودن مجله یا فروشگاه و وضعیت تعمیرات آن را بررسی کنید.',
+        'A required section is disabled or under maintenance.',
+        'یکی از بخش‌های مورد نیاز غیرفعال یا در حال تعمیر است.',
       ))
       if (problem?.error === 'incompatible-components' && Array.isArray(problem.packages)) {
         throw new Error(L('Check the installation, activation and field compatibility of these packages',
@@ -119,21 +127,26 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }
     if (response?.status === 422) throw new Error(payload.action === 'import'
       ? L('Invalid file or unsupported site-specific content.', 'فایل معتبر نیست یا شامل محتوای وابسته به سایت مبدأ است.')
-      : L('Feeds need a saved query with no local changes and standard cards. Check package fields, layout size, local components, forms, templates and code.',
-        'فهرست‌های پویا به تنظیمات ذخیره‌شده بدون تغییر محلی و کارت‌های استاندارد نیاز دارند. فیلدهای بسته‌ها، حجم طرح، کامپوننت‌های محلی، فرم‌ها، قالب‌ها و کد را بررسی کنید.'))
+      : L('Check the design size and site-specific blocks. Lists need compatible cards and no local record selections. Posts and products require a saved query.',
+        'حجم طرح و بلوک‌های وابسته به سایت را بررسی کنید. فهرست‌ها به کارت سازگار و حذف انتخاب‌های محلی نیاز دارند. برای نوشته‌ها و محصولات یک منبع ذخیره‌شده انتخاب کنید.'))
     if (!response?.ok) throw new Error(L('Transfer failed. Try again.', 'انتقال انجام نشد. دوباره تلاش کنید.'))
     return response
   }
 
-  async function exportFile(selection: TransferSelection) {
-    const response = await exchange({ action: 'export', selection, version: dirty ? draftVersion.current : revision })
+  async function exportFile(selection: TransferSelection, includeImages: boolean) {
+    const response = await exchange({ action: 'export', selection, version: dirty ? draftVersion.current : revision, includeImages: includeImages || undefined })
     const file = await response.blob()
-    if (fileRequest.current?.signal.aborted) return
+    if (fileRequest.current?.signal.aborted) return 0
+    const count = Number(response.headers.get('X-Design-Images'))
+    if (includeImages && !response.headers.has('X-Design-Images')) throw new Error(L(
+      'This server does not support image bundles.', 'این سرور از بستهٔ تصویری پشتیبانی نمی‌کند.',
+    ))
     const link = document.createElement('a')
     const url = URL.createObjectURL(file)
     link.href = url
-    link.download = 'mobocom-' + selection.kind + '.json'
+    link.download = 'mobocom-' + selection.kind + (includeImages ? '-bundle.json' : '.json')
     try { link.click() } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+    return count
   }
 
   function insert({ fragment, kind }: DesignFragment, append: boolean, rechecked = false) {
@@ -229,7 +242,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
       selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
       L={L} exportFile={exportFile} insert={insert}
-      readFile={async (file, styleMappings, queryMappings, imageMappings, imageSchema) =>
-        (await exchange({ action: 'import', file, styleMappings, queryMappings, imageMappings, imageSchema })).json()} />
+      readFile={async (file, styleMappings, queryMappings, cardMappings, imageMappings, imageSchema) =>
+        (await exchange({ action: 'import', file, styleMappings, queryMappings, cardMappings, imageMappings, imageSchema })).json()} />
   </details>
 }

@@ -76,6 +76,21 @@ body:has(.bld-compare-dialog[open]) { overflow: hidden; }
   max-inline-size: 100%;
 }
 .bld-compare-options .bld-compare-options-note { flex: 1 0 100%; min-inline-size: 0; }
+.bld-compare-restore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .375rem .625rem;
+  flex: 0 0 auto;
+  min-inline-size: 0;
+  padding: .375rem .75rem;
+  border-block-end: 1px solid var(--line, var(--border));
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.bld-compare-restore span { overflow-wrap: anywhere; }
+.bld-compare-restore button { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
+.bld-compare-restore button:focus-visible { outline: 2px solid var(--accent, var(--primary)); outline-offset: 2px; }
 .bld-compare-options :is(p, .bld-compare-options-note) { margin: 0; }
 .bld-compare-options button { justify-self: start; max-inline-size: 100%; white-space: normal; }
 .bld-compare-options :is(select, button):focus-visible,

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './preview-compare.css'
 
 type L = (en: string, fa: string) => string
@@ -66,9 +66,12 @@ function Divider({ reveal, change }: { reveal: number; change: (value: number) =
   </>
 }
 
-function CompareAttempt({ savedSrc, draftSrc, historySrc, draftLabel, historyLabel, width, L, retry }: {
-  savedSrc: string; draftSrc: string; historySrc?: string; draftLabel?: string; historyLabel?: string; width: number; L: L; retry: () => void
-}) {
+type StageProps = {
+  savedSrc: string; draftSrc: string; historySrc?: string; draftLabel?: string; historyLabel?: string; width: number; L: L
+  children?: ReactNode
+}
+
+function CompareAttempt({ savedSrc, draftSrc, historySrc, draftLabel, historyLabel, width, L, retry, children }: StageProps & { retry: () => void }) {
   const [reveal, setReveal] = useState(50)
   const [side, setSide] = useState<'draft' | 'history'>(historySrc ? 'history' : 'draft')
   const [frameStates, setFrameStates] = useState<Record<Side, FrameState>>({ saved: 'loading', draft: 'loading', history: historySrc ? 'loading' : 'ready' })
@@ -162,6 +165,7 @@ function CompareAttempt({ savedSrc, draftSrc, historySrc, draftLabel, historyLab
           onChange={event => setReveal(event.currentTarget.valueAsNumber)} />
       </label>
     </div>
+    {phase === 'ready' && children}
     <div className="bld-compare-viewport" ref={viewport}>
       <div className="bld-compare-canvas" dir="ltr" style={{ width: width * scale }}>
         <div className="bld-compare-frame-layer" aria-hidden="true" inert>
@@ -203,7 +207,7 @@ function CompareAttempt({ savedSrc, draftSrc, historySrc, draftLabel, historyLab
   </section>
 }
 
-export default function PreviewCompareStage(props: { savedSrc: string; draftSrc: string; historySrc?: string; draftLabel?: string; historyLabel?: string; width: number; L: L }) {
+export default function PreviewCompareStage(props: StageProps) {
   const [attempt, setAttempt] = useState(0)
   return <CompareAttempt key={attempt} {...props} retry={() => setAttempt(value => value + 1)} />
 }

@@ -27,7 +27,7 @@ import LayerTransfer from './LayerTransfer'
 import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
-import PreviewComparison from './PreviewComparison'
+import PreviewComparison, { type RestoreResult } from './PreviewComparison'
 import PreviewTime from './PreviewTime'
 import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
@@ -181,7 +181,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   // A new frame already requests current state. Only replay writes queued during its load.
   useEffect(() => { previewReady.current = false; refreshPending.current = false }, [pageId, view, doc?.mode, frameSrc])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (afterRestore = false) => {
     setLoading(true)
     const params = new URLSearchParams({ pageId })
     const requested = new URLSearchParams(window.location.search).get('sample')
@@ -206,13 +206,14 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const initial = requested && data.meta?.detailOptions?.find((item: DetailOption) => item.key === requested)
       if (requested) setSampleChoice({ key: initial?.key ?? '', item: initial })
       setMessage([
+        afterRestore && L('Historical version restored.', 'نسخهٔ تاریخی بازگردانی شد.'),
         restored && !stale && L('Unsaved draft restored.', 'پیش‌نویس ذخیره‌نشده بازیابی شد.'),
         requested && !initial && L('Selected sample unavailable. Using automatic preview.', 'نمونهٔ انتخابی در دسترس نیست. پیش‌نمایش خودکار فعال شد.'),
       ].filter(Boolean).join(' '))
       refreshPreview()
       // Opened from «＋ صفحه با صفحه‌ساز» with a whole-page template: an empty page starts from it (once; the address is cleaned).
       const asked = new URLSearchParams(window.location.search).get('template')
-      if (asked && !restored && !next.sections.length) {
+      if (asked && !afterRestore && !restored && !next.sections.length) {
         const url = new URL(window.location.href); url.searchParams.delete('template'); window.history.replaceState(null, '', url)
         const listed = await fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
         const template = (listed?.pageBundled || []).find((entry: { id: string }) => entry.id === asked) as { doc: BuilderDoc; fa: string } | undefined
@@ -366,6 +367,27 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       setBusy(false)
     }
   }, [pageId, busy, uploading, L, refreshPreview, revision, conflict, beforeSave])
+
+  async function restoreHistory(version: number): Promise<RestoreResult> {
+    if (!revision || dirty || busy || uploading || conflict || tabConflict) return 'blocked'
+    setBusy(true)
+    try {
+      const response = await fetch('/api/admin/history', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'builder:' + pageId, id: 1, version, expectedRevision: revision }),
+      }).catch(() => null)
+      if (response?.status === 409) return 'stale'
+      if (!response?.ok) return 'error'
+      // A committed restore must never leave the previous document editable, even if the reload fails.
+      docRef.current = null
+      setDoc(null)
+      setSaveInterrupted(false)
+      await load(true)
+      return 'restored'
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function resolveConflict(useSaved: boolean, merged?: BuilderDoc) {
     if (!conflict) return
@@ -980,7 +1002,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                     <LayerReviews key={pageId} pageId={pageId} doc={doc} selection={sel} select={inspectLayer} fa={fa} L={L} revision={revision}
                       pending={dirty || busy || !!conflict || !!tabConflict} />
                     <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} displayAt={displayAt} width={previewWidth} L={L}
-                      revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
+                      revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''}
+                      canRestore={!dirty && !busy && !uploading && !conflict && !tabConflict} restoring={busy} onRestore={restoreHistory} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="replay" disabled={reduceMotion}

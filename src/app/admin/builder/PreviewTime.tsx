@@ -35,6 +35,11 @@ export default function PreviewTime({ doc, value, onChange, L }: Props) {
     const stamp = boundary.current?.value
     if (stamp) apply(new Date(Number(stamp) + delta).toISOString())
   }
+  function submit() {
+    const time = readDisplayTime(input.current?.value ?? '')
+    if (time) apply(time)
+    else { setInvalid(true); input.current?.focus() }
+  }
   return <>
     <button type="button" className="btn btn-ghost btn-sm" data-preview-time-open="" aria-haspopup="dialog"
       aria-label={value ? L('Preview time', 'زمان پیش‌نمایش') + ' ' + label(new Date(value)) : undefined}
@@ -42,12 +47,7 @@ export default function PreviewTime({ doc, value, onChange, L }: Props) {
       {value ? <time dateTime={value} dir="auto">{label(new Date(value))}</time> : L('Preview time', 'زمان پیش‌نمایش')}
     </button>
     <dialog ref={dialog} data-preview-time-dialog="" aria-labelledby={title} onClose={() => setTimes([])}>
-      <form onSubmit={event => {
-        event.preventDefault()
-        const time = readDisplayTime(input.current?.value ?? '')
-        if (time) apply(time)
-        else { setInvalid(true); input.current?.focus() }
-      }}>
+      <div>
         <h2 id={title}>{L('Preview display conditions', 'پیش‌نمایش شرط‌های زمانی')}</h2>
         <p>{L('Use this device’s time zone. Only layer visibility changes in preview and comparison. Content, access and publication times stay live.',
           'زمان بر اساس منطقهٔ زمانی این دستگاه است. فقط نمایش لایه‌ها در پیش‌نمایش و مقایسه تغییر می‌کند. محتوا، دسترسی و زمان انتشار به وضعیت واقعی وابسته‌اند.')}</p>
@@ -58,7 +58,7 @@ export default function PreviewTime({ doc, value, onChange, L }: Props) {
         </label>
         {invalid && <p role="alert">{L('Choose a valid local time.', 'یک زمان محلی معتبر انتخاب کنید.')}</p>}
         <div>
-          <button type="submit" className="btn btn-primary btn-sm" data-preview-time-apply="">{L('Preview at this time', 'نمایش در این زمان')}</button>
+          <button type="button" className="btn btn-primary btn-sm" data-preview-time-apply="" onClick={submit}>{L('Preview at this time', 'نمایش در این زمان')}</button>
           {value && <button type="button" className="btn btn-ghost btn-sm" data-preview-time-reset="" onClick={() => apply('')}>
             {L('Return to live time', 'بازگشت به زمان فعلی')}</button>}
         </div>
@@ -78,7 +78,7 @@ export default function PreviewTime({ doc, value, onChange, L }: Props) {
           </div>
         </fieldset>}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialog.current?.close()}>{L('Cancel', 'انصراف')}</button>
-      </form>
+      </div>
     </dialog>
   </>
 }

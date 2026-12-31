@@ -1,11 +1,13 @@
 import fs from 'node:fs/promises'
+import { constants } from 'node:fs'
 import path from 'node:path'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { filesRoot } from '@/modules/downloads/server/files'
 import { contentTypeFor } from '@/modules/downloads/domain/mask'
 import { LibraryError, libraryKind, type LibraryAsset } from '@/modules/media/domain/library'
-import { currentLibraryUser, type LibraryActor, type LibraryUser } from './authority'
+import { currentLibraryUser, owns, type LibraryActor, type LibraryUser } from './authority'
+import { CoverImageError, encodeCoverImage } from '@/modules/site/server/cover-store'
 import { validOrganizationPath } from '@/modules/downloads/domain/organization'
 
 const coverKey = /^[0-9a-f-]{36}\.(webp|png|jpg)$/i
@@ -48,14 +50,95 @@ export async function publicAssetFile(id: string) {
   return publicFile(asset)
 }
 
-async function publicFile(asset: { storage: string; key: string; name: string }) {
+async function publicFile(asset: { storage: string; key: string; name: string }, direct = false) {
   const desc = localDescriptor(assetUrl(asset))
   const root = desc.storage === 'covers' ? path.join(process.cwd(), 'storage', 'covers') : filesRoot()
   const file = await fs.realpath(path.join(root, desc.key))
-  if (!file.startsWith(await fs.realpath(root) + path.sep)) throw new LibraryError('فایل عمومی معتبر نیست', 403)
+  const base = await fs.realpath(root)
+  const relative = path.relative(base, file)
+  if (!relative || relative === '..' || path.isAbsolute(relative) || relative.startsWith('..' + path.sep) ||
+    (direct && path.relative(file, path.join(base, desc.key)) !== '')) {
+    throw new LibraryError('فایل عمومی معتبر نیست', 403)
+  }
   const info = await fs.lstat(file)
   if (!info.isFile()) throw new LibraryError('فایل عمومی معتبر نیست', 403)
   return { file, name: asset.name, size: info.size }
+}
+
+const portableMimes = ['image/jpeg', 'image/png', 'image/webp']
+const tooLarge = () => new LibraryError('حجم یا تعداد تصاویر بیشتر از حد مجاز است', 413)
+
+/** Only originals the editor owns or manages may be read without the public watermark.
+ * A fixed-size handle read keeps a growing file inside the request's byte budget. */
+async function portableImage(row: { storage: string; key: string; name: string; bytes: bigint }, budget: { bytes: number; reads: number }) {
+  const { file, size } = await publicFile(row, true)
+  if (size > budget.bytes) throw tooLarge()
+  if (!size || BigInt(size) !== row.bytes) return
+  const handle = await fs.open(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0))
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile() || stat.size !== size || stat.nlink !== 1) return
+    const current = await fs.lstat(file)
+    if (current.dev !== stat.dev || current.ino !== stat.ino || path.relative(file, await fs.realpath(file))) return
+    // Invalid signatures and decoder failures consume the same input budget.
+    if (!budget.reads) throw tooLarge()
+    budget.reads--
+    budget.bytes -= size
+    const source = Buffer.alloc(size)
+    let offset = 0
+    while (offset < size) {
+      const { bytesRead } = await handle.read(source, offset, size - offset, offset)
+      if (!bytesRead) return
+      offset += bytesRead
+    }
+    return (await encodeCoverImage(source, { strict: true })).output
+  } finally { await handle.close() }
+}
+
+/** Source addresses must round-trip through the public catalog. Unknown addresses
+ * stay references. A bounded query never fetches settings, captions or upload metadata. */
+export async function portableLibraryImages(actor: LibraryActor, urls: string[], limits: { maxBytes: number; maxImages: number }) {
+  const user = await currentLibraryUser(actor)
+  const candidates: ReturnType<typeof localDescriptor>[] = []
+  for (const url of new Set(urls)) {
+    if (!url.startsWith('/files/') && !url.startsWith('/api/media/covers/')) continue
+    try {
+      const item = localDescriptor(url)
+      if (assetUrl(item) === url && portableMimes.includes(contentTypeFor(item.key, null))) candidates.push(item)
+    } catch (error) {
+      if (!(error instanceof LibraryError || error instanceof URIError)) throw error
+    }
+  }
+  const images: { url: string; data: string }[] = []
+  const budget = { bytes: limits.maxBytes, reads: limits.maxImages }
+  let encodedBytes = 0
+  for (let start = 0; start < candidates.length; start += 128) {
+    const batch = candidates.slice(start, start + 128)
+    const rows = await db.mediaAsset.findMany({
+      where: { OR: batch, archivedAt: null, kind: 'image', mime: { in: portableMimes },
+        ...(!user.manageLibrary && { createdById: user.id }) },
+      select: { storage: true, key: true, name: true, mime: true, bytes: true, createdById: true },
+    })
+    const byUrl = new Map(rows.map(row => [assetUrl(row), row]))
+    for (const descriptor of batch) {
+      const url = assetUrl(descriptor), row = byUrl.get(url)
+      if (!row || row.mime !== contentTypeFor(row.key, null)) continue
+      try {
+        owns(user, row)
+        const output = await portableImage(row, budget)
+        if (!output) continue
+        encodedBytes += output.length
+        if (encodedBytes > limits.maxBytes) throw tooLarge()
+        images.push({ url, data: output.toString('base64') })
+      } catch (error) {
+        if (error instanceof LibraryError && error.status === 413) throw error
+        if (error instanceof LibraryError || error instanceof CoverImageError) continue
+        if (error instanceof Error && ['ENOENT', 'ENOTDIR', 'ELOOP', 'EACCES', 'EPERM', 'ENAMETOOLONG'].includes((error as NodeJS.ErrnoException).code ?? '')) continue
+        throw error
+      }
+    }
+  }
+  return images
 }
 
 /** Recheck catalog picks in one read. Existing public storage and file checks

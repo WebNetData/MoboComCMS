@@ -6,7 +6,7 @@ import { LANDING_PAGE_TEMPLATES, LANDING_SECTION_TEMPLATES } from './builder-lan
 
 export type BundledTemplate = { module?: string; id: string; fa: string; en: string; descFa: string; descEn: string; doc: BuilderDoc }
 
-export const BUNDLED_TEMPLATES: BundledTemplate[] = [
+const sections: BundledTemplate[] = [
   {
     id: 'hero-split',
     fa: 'سرصفحه دو ستونه',
@@ -180,6 +180,19 @@ export const BUNDLED_TEMPLATES: BundledTemplate[] = [
   ...LANDING_SECTION_TEMPLATES,
   ...INTERACTIVE_SECTIONS,
 ]
+
+// The template API and a preview can run in different workers. Give the
+// editable text widgets a stable identity before any visibility filtering.
+export const BUNDLED_TEMPLATES = sections.map(template => ({
+  ...template,
+  doc: { ...template.doc, sections: template.doc.sections.map((section, s) => ({
+    ...section, columns: section.columns.map((column, c) => ({
+      ...column, widgets: column.widgets.map((widget, w) =>
+        ['heading', 'button', 'hero', 'cta'].includes(widget.type)
+          ? { ...widget, id: `w-${template.id}-${s}-${c}-${w}` } : widget),
+    })),
+  })) },
+}))
 
 /** Built-in single-post layouts — chosen per post, each hosts the article body slot. */
 export const POST_TEMPLATES: BundledTemplate[] = [

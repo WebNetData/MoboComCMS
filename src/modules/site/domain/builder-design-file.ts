@@ -8,6 +8,7 @@ export const MAX_DESIGN_BYTES = 600_000
 export const DESIGN_FORMAT = 'mobocom.builder.design'
 export type DesignComponent = { id: string; package: string; imageFields?: string[] }
 export type DesignStyleMapping = { source: number; target: string; revision: string }
+export type DesignCardMapping = DesignStyleMapping
 export const MAX_DESIGN_IMAGE_MAPPINGS = 256
 export type DesignImageMapping = { source: number; assetId: string; revision: number }
 export type DesignImageSource = { url: string; count: number; mask: boolean }
@@ -21,6 +22,8 @@ export type DesignFragment = {
   styleTargets?: { id: string; name: string; revision: string }[]
   querySources?: { firstLayer: string; type: NamedQuery['type']; name: string; count: number }[]
   queryTargets?: { type: NamedQuery['type']; id: string; name: string; revision: string }[]
+  cardSources?: { firstLayer: string; firstField: 'cardId' | 'alternateCardId'; type: 'posts' | 'products' | 'media'; name: string; count: number; alternate: number }[]
+  cardTargets?: { type: 'posts' | 'products' | 'media'; id: string; name: string; revision: string }[]
 }
 
 const PACKAGE_COMPONENT_ID = /^cc-p[a-z0-9]{7}$/
@@ -65,7 +68,7 @@ export function conflictingAnchor(doc: BuilderDoc, fragment: BuilderDoc) {
   }
 }
 
-export function portableDesign({ fragment, kind, components }: DesignFragment, querySlots?: ReadonlySet<string>) {
+export function portableDesign({ fragment, kind, components }: DesignFragment, querySlots?: ReadonlySet<string>, cardSlots?: ReadonlySet<string>) {
   const { sections } = fragment
   if (fragment.mode !== 'builder' || !sections.length || (kind !== 'design' && sections.length !== 1)) return false
   if (!validComponents(components, fragment)) return false
@@ -75,7 +78,10 @@ export function portableDesign({ fragment, kind, components }: DesignFragment, q
       if (local(column.adv)) return false
       for (const widget of column.widgets) {
         const querySlot = (widget.type === 'posts' || widget.type === 'products') && querySlots?.has(widget.id)
-        if ((!portable.has(widget.type) && widget.type !== 'component' && !querySlot) || local(widget.adv) || linkedTemplates(widget).length) return false
+        // A card never grants permission to import the feed's own record selectors.
+        const cardSlot = widget.type === 'media' && cardSlots?.has(widget.id) && !widget.props.entries &&
+          !widget.props.entrySource && widget.props.relation !== '@missing'
+        if ((!portable.has(widget.type) && widget.type !== 'component' && !querySlot && !cardSlot) || local(widget.adv) || linkedTemplates(widget).length) return false
         if (widget.type === 'text' && [widget.props.html, widget.props.htmlEn].some(
           html => /<(?:iframe|object|embed|script|style)\b/i.test(html || ''),
         )) return false

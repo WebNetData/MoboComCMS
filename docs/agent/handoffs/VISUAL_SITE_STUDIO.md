@@ -1,10 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Restore the reviewed design — 2026-12-31
+
+PreviewComparison offers a version-specific confirmation once both
+frames are ready. Changing versions discards that confirmation. Dirty,
+conflicted or uploading editors cannot restore. The existing history
+route passes the saved digest to builderHistoryOwner. The same transaction
+checks it, rechecks permissions, records history and audits the restore.
+A successful restore reopens the saved document through the normal load
+path, including personal draft recovery. Legacy unowned drafts still clear.
+Linked styles and dynamic data retain their current values.
+
+TypeScript, architecture and the isolated builder-history PostgreSQL
+scenario passed, including stale rejection with unchanged audit and history,
+personal draft retention, script permissions and rollback on audit failure.
+React Doctor completed all three components with zero errors and 18 warnings
+on complexity, effects, locale formatting and preview frames.
+Authenticated Chromium on mobocom-app:3000 compared titles, cancelled,
+changed versions, confirmed the reviewed digest and verified the restored
+heading in storage and on the canvas. Both 390 and 1440 px passed scoped
+axe and overflow checks. See var/studio-history-restore-smoke.json.
+Development reloads and a collapsed layer panel interrupted earlier checks.
+The final run filtered development reload messages and checked the rendered
+canvas. Fixtures removed. Restore the preceding version to undo. Revert
+the UI before reverting the optional digest guard. No migration.
+
 ## Weekly display conditions
 
 Repeat weekly in Display conditions applies to a section, column or block.
 Select one or more starting weekdays, one interval in minutes and a fixed
-UTC offset in quarter hours from −12 to +14 hours. An earlier end crosses
+UTC offset in quarter hours from −12 to +14 hours, or a supported named IANA zone with spring-forward and fall-back rules. An earlier end crosses
 midnight. Equal times cover 24 hours. Start is inclusive and end exclusive.
 Absolute dates clip the runs. Preview time lists the current or next run
 relative to the chosen instant. Site visibility, linked and loop-card guest
@@ -14,7 +39,7 @@ update an already opened page. No migration. Before downgrading, remove or
 detach any published design that relies on weekly hiding. An older reader
 ignores this condition.
 
-On a995d338 TypeScript, architecture and 61 interactive tests passed.
+On a995d338 TypeScript, architecture and 63 interactive tests passed.
 Cases include invalid fields, fixed offsets in both directions, the year
 boundary, consecutive full days, a clipped run, linked cache expiry and
 owner-slot retention. React Doctor completed three files with two warnings
@@ -23,7 +48,7 @@ Chromium draft on mobocom-app:3000 checked Thursday 22:00 to Friday 02:00 at
 UTC+03:30. Four headings appeared at the start, disappeared at the end and
 returned next Thursday. Preview jumps left the draft version unchanged.
 Scoped axe and overflow checks passed at 390 and 1440. See var/studio-weekly.json.
-Physical devices and deployed cache rollover remain open.
+Physical devices and deployed cache rollover remain open. A weekly rule may now contain up to four independent intervals. The legacy from/until shape is preserved for one interval. Stored intervals are sorted by start time, including overnight runs. The unit suite covers morning and overnight intervals together. A focused Chromium run on mobocom-app:3000 saved two intervals and America/New_York through the panel, passed axe and overflow at 390 and 1440, and removed its draft fixture. See var/studio-weekly-multi.json and var/studio-weekly-zone.json.
 
 ## Direct gradient controls and heading paint
 
@@ -51,6 +76,132 @@ Doctor reviewed three files with three warnings for complexity and index
 keys. No physical touch test. Rollback keeps ordinary fills and falls
 back to preset heading effects. Older readers discard headingFill on save,
 so keep a revision before editing with an older build.
+
+## Portable query overrides — 2026-12-31
+
+Version 3 design files preserve safe per-use query settings while requiring an
+explicit same-type destination query. Ordering, featured mode, offset, count,
+product kind, filter and paging controls, category matching and supported
+relationships can follow each block. Category, author, tag and manual entry
+selectors remain destination-owned because their values are site-local.
+Export rejects unknown or invalid override fields. Import validates each value,
+restores the override list after linking and keeps the shared query editable.
+Legacy files without overrides remain unchanged.
+
+The builder-transfer suite now covers a safe override round trip, stale target
+revision handling and rejection of site-specific selectors. TypeScript and
+architecture checks remain part of the integrated receipt. Custom card transfer,
+permission-scoped overrides and two-installation browser evidence remain open.
+
+## Local template text in tabs, accordions and slides — 2026-12-31
+
+The existing tab item editor offers a field and locale picker with up to
+eight explicit plain text values per row. They follow the item on reorder.
+Clearing a value restores inheritance. Switching templates clears the row's
+overrides. Static heading, hero, CTA and button copy are eligible. Dynamically
+bound fields, URLs, HTML, code and deeper template widgets remain outside
+the picker. Rendering and description extraction project the same values
+after resolving the template. Keep the existing depth and cost checks.
+
+Five focused cases passed including independent template loads, both
+locales, all three presentations, unavailable template fallback and
+rejection of link and dynamic field overrides. Architecture, container
+typecheck and connected PostgreSQL passed. The database test verified
+that a personal draft keeps the override without changing its sibling or
+library record. React Doctor analyzed three files, no skips or errors and
+eight warnings in the inspector and renderer. No migration. A rollback
+to the earlier renderer shows the shared template defaults.
+
+Authenticated Chromium on mobocom-app:3000 exercised all three presentations
+with two instances of the same template. The first heading changed in the
+preview, its sibling retained the original, and restore and undo persisted.
+Scoped axe and panel overflow passed at 1440 and 390 for each. The harness
+kept its dev socket open across Next restarts. The tab screenshot logged a
+React hydration warning for caret-color on unrelated newsletter controls.
+Keeping the caret unchanged in the accordion and slide captures avoided
+that warning. Three additional checks covered nested display deadlines,
+loop templates and menu reference safety. Two-site browser evidence,
+free nested layout edits and physical touch checks remain open.
+
+## Portable custom loop cards — 2026-12-31
+
+Version 3 design files can carry Journal, Store and media loop-card slots
+without exporting a source template document or trusting a source ID. Each
+slot records its compatible type, use count and source name. The review panel
+requires an explicit destination card choice. Only current compatible bundled
+or user templates are listed. A changed, removed or incompatible destination stops
+insertion. Card IDs are restored only after the destination revision check.
+
+All 11 focused transfer cases, architecture, container typecheck and isolated
+PostgreSQL passed, including Origin, owner scope, module off, incomplete
+choices and changed card refusal. An earlier synthetic catalog covered a
+changed query. On candidate 9bde88e39a56 authenticated Chromium used the
+real catalog on mobocom-app:3000, exported and reviewed a media list,
+confirmed 409 for a stale card, saved both replacement cards and verified
+the restored private draft after undo. Scoped axe and overflow were clean at
+390 and 1440. React Doctor reported six warnings and no errors or skips.
+No migration. Card documents, two-installation verification and rollback
+across libraries remain open.
+
+## Portable image bundles — 2026-12-31
+
+The existing design export can wrap its version 1–3 document with
+deduplicated public library images. Source reads require the uploader or
+a library manager. An eligible original may omit the site's serving
+watermark. Only canonical active local files enter the bounded reader.
+Strict WebP conversion strips metadata. Public serving is unchanged.
+An export allows 24 reads, 12 MiB each in aggregate input and output
+and an 18 MiB JSON envelope. Unsupported addresses remain references.
+
+The browser unwraps the envelope locally, submits only the original
+design for inspection, matches by reviewed URL and displays thumbnails.
+The editor must choose library replacements, opt into retaining addresses
+or explicitly create public library files through the standard media route.
+Confirmed uploads survive a failed batch in the open review. Check the
+library before retrying an uncertain write. Insertion revalidates selected
+IDs, revisions and component fields. Undo and closing retain public uploads.
+
+On mobocom-app:3000 Chromium exported two local images and kept the
+external reference. It rejected a mismatched file, checked read-only review
+and a malformed upload, interrupted the second upload, retried only that
+image, inserted into the draft and undid the insertion. Ordinary links
+were preserved. At 390 and 1440 px scoped axe and overflow passed.
+Next restarted under dev memory pressure during initial navigation.
+The same run recovered and removed its test account, template and files.
+See var/studio-transfer-media.json. TypeScript, architecture and ten
+transfer tests passed. React Doctor covered four components with zero
+errors and six warnings on component complexity, async work and URL lifetime.
+
+The isolated visual-studio PostgreSQL check covered non-owner, archived,
+missing and oversized files. It removed the source, decoded the bundle in
+a separate storage root, registered a new asset, rejected the absent source
+and verified the new slideshow and rich text references. See
+var/studio-transfer-media-pg.log. Both roots shared one test database.
+Two independent installations, audio and video transfer remain open.
+Revert client and bundle wrapping together. Keep the original design
+envelope and library assets. No migration or published change.
+
+## Personal design alerts — 2026-12-31
+
+Once an editor has contributed, Team notes offers replies and state
+changes, replies only or off for this design. Existing discussions default
+to all eligible updates. The versioned review setting retains at most one
+choice per current contributor. A write checks the discussion and previous
+choice, claims the stored value and audits the change without the choice
+or note body. The discussion version stays unchanged. Other editors see
+only their own setting. Removing the last contribution resets that choice.
+Existing inbox entries and external channel preferences are untouched.
+
+Isolated builder-reviews PostgreSQL verified participant scope, invalid
+and stale choices, privacy, audit, removal, page isolation and delivery.
+Two authenticated Chromium sessions on mobocom-app:3000 checked a muted
+reply, a resumed status alert, saved choices after reload, unsent text,
+deep links and keyboard focus. Scoped axe and overflow passed at 390 and
+1440 px. The draft and synthetic staff were removed. See
+var/studio-review-preferences.json. TypeScript and architecture passed.
+React Doctor reported two warnings on complexity and loading reset and
+zero errors. No migration. Reverting the writer restores all eligible
+alerts and the older writer drops stored choices on subsequent edits.
 
 ## Team note alerts
 
