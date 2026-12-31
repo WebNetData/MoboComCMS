@@ -187,6 +187,13 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
 }
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 
+/** Only surfaces whose owner can supply public records for a preview. */
+export type RecordSurface = Exclude<BuilderSurface, BrowseSurface | 'dashboard' | 'account'> | ScopedBrowse
+export function hasSurfaceSamples(value: unknown): value is RecordSurface {
+  return isBuilderSurface(value) && value !== 'dashboard' && value !== 'account'
+    && (!isBrowseSurface(value) || isScopedBrowse(value))
+}
+
 export const DASHBOARD_PARTS = ['profile', 'shortcuts', 'metrics', 'activity', 'community', 'orders', 'inbox', 'games', 'favorites', 'prompts', 'services'] as const
 export type DashboardPart = typeof DASHBOARD_PARTS[number]
 export const DASHBOARD_LABELS: Record<DashboardPart, string> = { profile: 'پروفایل و خوشامد', shortcuts: 'دسترسی سریع', metrics: 'آمار و کیف پول', activity: 'فعالیت‌ها', community: 'جامعه و دنبال‌شده‌ها', orders: 'سفارش‌های اخیر', inbox: 'اعلان‌ها و پشتیبانی', games: 'کتابخانهٔ بازی', favorites: 'علاقه‌مندی‌ها', prompts: 'پرامپت‌ها', services: 'سرویس‌های فعال' }

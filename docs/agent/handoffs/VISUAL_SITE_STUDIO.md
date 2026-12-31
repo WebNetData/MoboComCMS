@@ -1,5 +1,44 @@
 # Visual site studio — 2026-11-07
 
+## Public examples for defaults and detail previews — 2026-12-30
+
+The homepage manager now requests a single destination's public samples
+through its existing private, uncached GET endpoint. The same manager,
+section permissions, owner visibility queries and public route helpers
+apply. The request supplies a registry ID and optional search text, never
+template conditions. The link opens an actual public record and leaves
+drafts, priorities and default assignments alone. A specific rule may win.
+
+The selector supports 21 destinations. Six media detail types and CMS
+pages now join the existing searchable editor samples. Owner queries
+filter by title or slug before taking 40 rows. A selected result is
+looked up again by ID and checked against the template rules on each
+preview. The music projection fetches the artist slug for custom
+permalinks. Article and product links retain their existing bounded
+sample choices. Reverting the slice removes the controls and lookup
+without a migration or stored design change.
+
+The isolated site-identity-homepages fixture checked base and section
+permission denials, invalid requests, private cache headers, a CMS record
+beyond 40 rows, exclusions and withdrawal after unpublishing. Visual-studio
+checked article and product links and the movie/series boundary, including
+an item becoming restricted. The first candidate passed both. After status
+copy and the explicit reviews maintenance check, site-identity-homepages
+and container type checking passed again. Architecture passed. React Doctor
+checked two TSX files with no skipped checks, no errors and two warnings
+in the existing page component.
+
+Authenticated Chromium on mobocom-app:3000 checked twelve destination
+responses, one forbidden Forum lookup, second movie selection, no results,
+slug search, opening the film detail in a new tab and resetting the choice
+on destination change. Scoped axe and width checks passed at 390 and 1440.
+The template revision stayed unchanged. The temporary account was removed.
+
+Anonymous Chromium visited the six media and three profile detail pages
+at both widths. All nine returned HTTP 200 with native layouts. The
+software visit passed on its own after Next development restarted at
+its memory threshold. Published overrides remain unverified here.
+
 ## Multi-select range editing — 2026-12-30
 
 SelectionRanges uses the existing range editor for matching selections.

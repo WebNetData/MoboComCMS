@@ -127,7 +127,35 @@ rendered the native page. No custom public assignment was observed.
 The separate historical preview receipts cover all 37 listing IDs, including
 the nine that require a specific public record.
 
+Run `node scripts/studio-public-browse.browser.cjs --details` for the six
+media and three profile details. On 2026-12-30 each returned HTTP 200 with
+one owner heading and no measured overflow at 390 and 1440. Next development
+restarted at its memory threshold after eight visits. The isolated retry
+with `--details surface-software` passed. Both receipts show native pages.
+Published overrides still need separate browser evidence.
+
 ## Choosing defaults across the site
+
+### Open a public example
+
+Select a destination in **مدیریت طرح‌ها**. **مشاهدهٔ نمونهٔ عمومی** offers
+links for 21 record-based destinations. These cover articles, products,
+CMS pages, six media details, three profiles and nine scoped listings.
+Only the selected destination requests samples. An unavailable destination
+keeps its draft controls without asking for public examples.
+
+For surfaces, search by title or slug. The server returns up to 40 rows
+and checks visibility before paging. Articles and products use the existing
+bounded lists of up to 16 eligible examples. The selection opens in a new
+tab without changing the default. The public record may have an exact rule
+that takes priority over the default. A public link alone does not verify
+which template was displayed. Use private preview for unpublished edits.
+
+For long surface lists in the editor, the same search supports media details
+and CMS pages as well as profiles and scoped directories. The selected ID is
+checked again against the template and owner before preview. The public
+link for a published template follows the selected record. Track and album
+links include the artist slug when required by the site's permalink pattern.
 
 For **پروفایل سازندگان**, search for `/studios/`. For **دیدگاه‌های محصولات سازندگان**
 use `/studios/reviews`. These select two independent layouts, separate from

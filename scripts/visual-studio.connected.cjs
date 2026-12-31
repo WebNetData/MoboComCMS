@@ -86,6 +86,9 @@ async function singlePreviewChecks(cat, group, grid) {
     await db.postCategoryAssignment.create({data:{postId:post.id,categoryId:child.id}})
     await curatedFeeds(grid,cat,group)
     const parent='post-category:'+root.id
+    const {detailOptions}=load('src/modules/site/server/preview-samples.ts')
+    assert.equal((await detailOptions({type:'single-post',generation:1,conditions:[include(article)]}))[0].path,'/blog/'+post.slug)
+    assert.equal((await detailOptions({type:'single-product',conditions:[include(item)]}))[0].path,'/products/'+product.slug)
     assert.deepEqual((await posts(include(parent))).map(row=>row.id),[post.id])
     assert.deepEqual(await posts(include(article),exclude(parent)),[])
     assert.deepEqual(await singleSamples({type:'single-post',conditions:[include(article)]}),[])
@@ -1114,6 +1117,11 @@ async function main(){
   const sample=await db.cinemaTitle.create({data:{slug:stamp,title:'Owned public sample',status:'PUBLISHED',publishedAt:new Date()}})
   try {
     assert.deepEqual(await surface.exactSurfaceExample('movie',sample.id),{id:sample.id,slug:stamp,title:sample.title})
+    const {detailOptions,availableDetails}=load('src/modules/site/server/preview-samples.ts')
+    const meta={type:'surface',surface:'movie',conditions:[{mode:'include',target:'all'}]}
+    const choice='entry:'+sample.id
+    assert.deepEqual(await detailOptions(meta,stamp),[{key:choice,title:sample.title,path:'/cinema/'+stamp}])
+    assert.deepEqual(await detailOptions({...meta,surface:'series'},stamp),[])
     const {getBuilderMedia}=load('src/modules/media/server/queries/page-builder-feed.ts')
     const {mediaLoopValues}=load('src/components/content/builder/media-loop-values.ts')
     const cardRow=async()=>mediaLoopValues(await getBuilderMedia('cinema-movies',16),true).find(row=>row.id===sample.id)
@@ -1125,6 +1133,8 @@ async function main(){
     assert.deepEqual(await surface.surfaceExamples('account',[sample.id]),[])
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'["private-group"]'}})
     assert.deepEqual(await surface.surfaceExamples('movie',[sample.id]),[])
+    assert.deepEqual(await detailOptions(meta,stamp),[])
+    assert.deepEqual(await availableDetails(meta,{choice}),[])
     assert.equal(await surface.exactSurfaceExample('movie',sample.id),null,'private audience cannot become a public sample')
     assert.equal(await cardRow(),undefined,'a private movie cannot enter a loop card')
     await db.cinemaTitle.update({where:{id:sample.id},data:{audienceGroups:'',status:'DRAFT'}})

@@ -19,3 +19,13 @@
 .card[data-design-conditional]>a:last-child{align-self:start;margin-block-start:auto}
 .archivePriority{border-inline-start:2px solid var(--border);padding-inline-start:.75rem;line-height:1.75;font-size:.875rem}
 .archivePriority strong{display:block;color:var(--text);margin-block-end:.125rem}
+.samples { border-block-end: 1px solid var(--border); padding-block-end: 1.25rem; }
+.samples h3 { margin-block: 0 .75rem; font-size: 1rem; }
+.sampleFields { display: flex; align-items: end; flex-wrap: wrap; gap: .875rem; }
+.sampleFields .field { flex: 1 1 15rem; }
+.sampleFields :is(input, select) { min-inline-size: 0; }
+.sampleFields :is(a, button) { white-space: normal; min-block-size: 44px; }
+.samples p { margin: .625rem 0 0; font-size: .875rem; line-height: 1.75; color: var(--hp-muted); }
+@media (max-width: 700px) {
+  .sampleFields { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

@@ -23,6 +23,19 @@ try{
  const faultHome=failLoad('src/modules/site/server/homepage-settings.ts');await assert.rejects(faultHome.selectHomepage(req,{revision:state.revision,templateId:first.id}),/owned audit failure/);assert.equal((await home.homepageSettings(req)).selectedId,second.id)
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:null});assert.equal(state.selectedId,null);assert.equal(await templates.resolvePlacedPage('home'),null);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  const api=load('src/modules/site/server/http/admin/homepage.ts')
+ const publicSamples=async(samples,q='',status=200)=>{
+  const response=await api.GET(new NextRequest(req.url+'?'+new URLSearchParams({samples,q})))
+  assert.equal(response.status,status,await response.clone().text())
+  if(status!==200)return
+  assert.equal(response.headers.get('cache-control'),'private, no-store')
+  return (await response.json()).options
+ }
+ await publicSamples('home','',400)
+ await publicSamples('surface-movie','',403)
+ await publicSamples('surface-content-page','x'.repeat(81),400)
+ perms.delete('settings.manage')
+ await publicSamples('surface-content-page','',403)
+ perms.add('settings.manage')
  const choose=(destination,id,revision,origin=true)=>api.PUT(new NextRequest(req.url,{method:'PUT',headers:{'Content-Type':'application/json',...(origin?{Origin:'https://owned.test'}:{})},body:JSON.stringify({destination,templateId:id,revision})}))
  assert.equal((await choose('music',second.id,state.revision,false)).status,403)
  assert.equal((await choose('music',second.id,state.revision)).status,403)
@@ -125,17 +138,32 @@ try{
   const preview=await resolvePreviewTarget(pageFrame,key)
   assert.equal(preview.sample,pageSlug)
   assert.equal(preview.contentPageId,page.id)
-  assert.deepEqual(await detailOptions(exact),[{key,title:stamp}])
+  const publicOption={key,title:stamp,path:'/p/'+encodeURIComponent(pageSlug)}
+  assert.deepEqual(await detailOptions(exact),[publicOption])
+  await db.page.createMany({data:Array.from({length:40},(_,i)=>({
+   title:stamp+' recent',slug:stamp+'-recent-'+i,status:'PUBLISHED',updatedAt:new Date(Date.now()+10000),
+  }))})
+  assert(!(await publicSamples('surface-content-page')).some(item=>item.key===key))
+  assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[publicOption])
+  assert.deepEqual(await publicSamples('surface-content-page',draftSlug),[])
+  assert.equal((await resolvePreviewTarget(pageFrame,key)).sample,pageSlug)
+  const excluded={...exact,conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]}
+  const {availableDetails}=load('src/modules/site/server/preview-samples.ts')
+  assert.deepEqual(await availableDetails(excluded,{choice:key}),[])
+  assert.deepEqual(await availableDetails(excluded,{query:pageSlug}),[])
   assert.deepEqual(await detailOptions({...exact,conditions:[{mode:'include',target:'all'},{mode:'exclude',target:key}]}).then(opts=>opts.filter(o=>o.key===key)),[])
   assert.equal((await resolvePreviewTarget(pageFrame,'entry:'+hidden.id)).sample,null)
   assert.equal((await resolvePreviewTarget(String(hidden.id))).slug,draftSlug)
   await db.page.update({where:{id:page.id},data:{status:'DRAFT'}})
+  assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[])
+  assert.equal((await resolvePreviewTarget(pageFrame,key)).sample,null)
   assert.equal((await resolvePreviewTarget(specificFrame,key)).sample,null)
   assert.deepEqual(await detailOptions(exact),[])
   await select('content-page',null)
   assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
   assert.equal((await db.page.findUniqueOrThrow({where:{id:page.id}})).content,'original page')
  }finally{
+  await db.page.deleteMany({where:{slug:{startsWith:stamp+'-recent-'},title:stamp+' recent'}})
   await db.page.deleteMany({where:{slug:{in:[pageSlug,draftSlug]},title:stamp}})
  }
  const {resolvePreviewTarget}=load('src/modules/site/server/builder-preview-admin.ts')

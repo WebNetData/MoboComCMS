@@ -4,7 +4,7 @@ import { currentAdminHasPermission, requirePerm } from '@/modules/identity/serve
 import { isModuleEnabled, moduleGuard, getModuleStates } from '@/extensions/server/modules'
 import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
 import { auditAdminStrict } from '@/platform/audit/server'
-import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
+import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
 import { hasDashboardContent } from '../domain/builder-surfaces'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
@@ -25,6 +25,24 @@ function defaultState(list: ThemeTemplateMeta[], target: PageDestination) {
   const general = published.filter(t => hasGeneralInclude(t, target))
   const conflict = general.length > 1 || general.some(t => !isDestinationDefault(t, target))
   return { selectedId: conflict ? null : general[0]?.id ?? null, conflict, exceptions: published.filter(t => !isDestinationDefault(t, target)).length }
+}
+
+/** Look up only the requested destination. No private draft or template
+ * conditions are accepted from the client, even for a full manager. */
+export async function homepageSamples(req: NextRequest, id: string, query: string) {
+  const actor = await manager(req)
+  const target = DESIGN_DESTINATIONS.find(item => item.id === id)
+  if (!target || !hasDestinationSamples(target) || query.length > 80) throw new ThemeIndexError('درخواست نمونه معتبر نیست', 400)
+  if (!destinationPermissions(target).every(key => currentAdminHasPermission(actor, key))) {
+    throw new ThemeIndexError('دسترسی به این بخش ندارید', 403)
+  }
+  if (target.surface === 'studio-reviews' && (await closedSectionPlugins()).has('reviews')) return { options: [] }
+  const { detailOptions } = await import('./preview-samples')
+  const options = await detailOptions({
+    type: target.ownerFrame ?? 'surface', surface: target.surface, generation: 1,
+    conditions: [{ mode: 'include', target: 'all' }],
+  }, query.trim())
+  return { options: options.filter(item => item.path) }
 }
 
 export async function homepageSettings(req: NextRequest) {
