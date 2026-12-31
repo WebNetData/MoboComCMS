@@ -1,5 +1,13 @@
 import type { RenderContext } from './theme-templates'
 
+/** Compact desktop column proportions for the starter selector, without any document content. */
+export type EntryStarter = {
+  id: string
+  title: string
+  description: string
+  rows: number[][]
+}
+
 export type EntryDesignChoice = {
   source: 'direct' | 'manual' | 'rule' | 'default' | 'hidden'
   id?: string

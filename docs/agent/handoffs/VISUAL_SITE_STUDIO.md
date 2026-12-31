@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Extend starter selection to every frame registry
+
+Destination settings now expose compact starter metadata for archive,
+search, not-found and every public surface as well as article and product
+frames. The server reads OWNER_FRAME_PRESETS or SURFACE_PRESETS directly.
+General template creation passes the selected preset to the existing route.
+Exact surface item drafts do not accept a starter field, so their existing
+destination preset and copy path remain unchanged. No new preset catalog or
+schema was introduced.
+
+Candidate 9f856ef passed TypeScript, architecture and isolated
+site-identity-homepages. The connected check verified one starter for
+archive, search, not-found and content-page after the correct permissions
+were present. Chromium on mobocom-app:3000 checked article, product,
+archive, search, not-found and content-page pickers at 1440 and 390px with
+zero overflow and zero scoped axe violations. Fixtures were removed.
+
+## Choose a starter for article and product drafts
+
+The homepage settings response now includes compact starter metadata for
+single-post and single-product destinations. The selector shows the
+existing bundled catalog with rows of column proportions and descriptions.
+The createEntryDraft action accepts a starter only for these destinations,
+validates its ID against the server catalog and writes the exact document
+under the selected record. Surfaces continue using their own destination
+preset. A copyRevision always wins and cannot be combined with a starter.
+
+Candidate 782f25e passed TypeScript, architecture and isolated
+site-identity-homepages. The connected check created temporary article and
+product records, chose the second starter, compared the saved document to
+the bundled source and removed all fixtures. Authenticated Chromium on
+mobocom-app:3000 checked 14 article and 3 product starters, desktop and
+390px RTL layouts, zero horizontal overflow and zero scoped axe violations.
+No existing template or default was published. React Doctor reported zero
+errors and two existing DefaultDesign warnings. Screenshots are in
+var/studio-entry-starters-single-post-390.png and
+var/studio-entry-starters-single-product-1440.png.
+
 ## Keep the selected record when opening a shared design
 
 The inspector's active editor link carries a sample entry key. The editor

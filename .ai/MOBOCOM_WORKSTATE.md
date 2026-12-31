@@ -1,5 +1,76 @@
 ## Visual studio continuation — 2026-12-31
 
+### Next — audit the remaining Elementor-like open capabilities
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Public destination parity is now verified by var/studio-destinations-browser.cjs.
+The corrected harness accepts either a real rendered archive slot or the
+fallback preview note. It passed archive, search, not-found, account,
+dashboard, media destinations, isolation and no public writes. Fixtures
+were removed. The previous archive failure was an outdated assertion.
+
+The next bounded slice should be selected from the open matrix items after
+checking existing owners. Keep the modular builder, forms, payment and
+identity boundaries. Candidate areas are visual form composition, saved
+query relationship sources, or review annotations. Do not claim the whole
+Elementor comparison complete from a single slice.
+
+
+## Visual studio continuation — 2026-12-31
+
+### Next — verify public route parity after frame starter expansion
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+The native registries now power starter selectors for article, product,
+archive, search, not-found and public content frames. TypeScript,
+architecture, connected PostgreSQL and focused node tests passed. Chromium
+on mobocom-app:3000 passed those selectors at 1440 and 390px with zero
+overflow and zero scoped axe violations. Fixtures were removed.
+
+The existing broad studio-destinations browser reached the archive preview
+but failed its pre-existing assertion that one .br-slot .bp-note exists.
+Public rendering files were unchanged by this slice. Reproduce that single
+archive assertion before crediting route parity. Independent fallback is
+the connected surface and frame checks. Do not rerun the whole release
+stack.
+
+
+## Visual studio continuation — 2026-12-31
+
+### Next — give surfaces their full starter choices
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Candidate 9f856ef passed TypeScript, architecture and connected
+site-identity-homepages. Chromium on mobocom-app:3000 checked article,
+product, archive, search, not-found and content-page starter pickers at
+1440 and 390px with zero overflow and zero scoped axe violations.
+Fixtures removed. Surface item drafts still use their existing preset path.
+
+Next inspect SURFACE_PRESETS and surfacePreset to decide which public
+surfaces genuinely need multiple native choices. Add only choices already
+owned by the registry, preserve module-off behavior and run a browser
+check for one detail surface and one browse surface.
+
+
+## Visual studio continuation — 2026-12-31
+
+### Next — expand starter selection beyond article and product
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Candidate 782f25e passed TypeScript, architecture, isolated PostgreSQL
+site-identity-homepages and authenticated Chromium on mobocom-app:3000.
+The browser checked article and product starter counts, RTL 390/1440,
+zero overflow and zero scoped axe violations. Fixtures removed.
+React Doctor found zero errors and two existing DefaultDesign warnings.
+
+Review remaining destinations in PRO_CAPABILITY_MATRIX. The next vertical
+slice should cover archive, search, not-found and public surfaces with
+their existing native preset registries. Do not duplicate a preset catalog.
+Run the browser only after a connected check and keep defaults unchanged.
+
+
+## Visual studio continuation — 2026-12-31
+
 ### Next — published article and product layout precedence
 
 Use .mobocom/perf-platform-1748 after feat/studio-editor-example-1748.
