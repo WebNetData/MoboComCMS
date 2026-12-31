@@ -136,6 +136,16 @@ try{
   assert.deepEqual(await builder.activePagePermissions(pageFrame),['cms.pages'])
   assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
   assert.equal((await resolveSurfaceTemplate('content-page',hidden.id)).meta.id,pageFrame)
+  // Removing the exact rule must reveal the shared page design without
+  // rewriting either design or the native page. Removing both restores native.
+  await templates.updateThemeTemplate(specificFrame,{status:'draft'})
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,pageFrame)
+  await select('content-page',null)
+  assert.equal(await resolveSurfaceTemplate('content-page',page.id),null)
+  assert.equal((await db.page.findUniqueOrThrow({where:{id:page.id}})).content,'original page')
+  await select('content-page',pageFrame)
+  await templates.updateThemeTemplate(specificFrame,{status:'published'})
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
   const preview=await resolvePreviewTarget(pageFrame,key)
   assert.equal(preview.sample,pageSlug)
   assert.equal(preview.contentPageId,page.id)

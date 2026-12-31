@@ -1,5 +1,23 @@
 # Visual site studio — 2026-11-07
 
+## CMS public template precedence
+
+On application revision 795c0b45 the local authenticated template API
+published two temporary content-page frames. The shared include-all rule
+excluded all seven pre-existing pages. The exact rule matched one of two
+temporary public pages. Guest Chromium at 390 and 1440 px rendered only
+the expected design for each. Removing the exact design exposed the shared
+one. With both designs withdrawn, both pages regained the native view.
+All eight observations returned HTTP 200 with native copy once, no editor
+markers checked by the scenario and no horizontal overflow. The local
+receipt is var/studio-public-cms-precedence.json (06475859). Temporary
+pages, templates and the actor were removed. No production data was used.
+
+Test-only candidate e8336d0f added the removal and republication sequence
+to site-identity-homepages.connected.cjs. The isolated PostgreSQL check
+passed with a general default without exclusions and verified the native
+page content was intact. No runtime change or data rollback is required.
+
 ## Edit visible button destinations with their labels
 
 CanvasText collects only rendered anchors with an allowed literal label.
