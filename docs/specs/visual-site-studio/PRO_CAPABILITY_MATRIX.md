@@ -173,9 +173,9 @@ hypothetical values with published rules, including a record ID reserved for
 future use. Manual simulation does not check publication or inspect directly
 assigned documents. Changing the record returns to the current design.
 
-### Open a public example
+### Open a public example and start a design for that item
 
-Select a destination in **مدیریت طرح‌ها**. **مشاهدهٔ نمونهٔ عمومی** offers
+Select a destination in **مدیریت طرح‌ها**. **طراحی برای یک مورد مشخص** offers
 links for 21 record-based destinations. These cover articles, products,
 CMS pages, six media details, three profiles and nine scoped listings.
 Only the selected destination requests samples. An unavailable destination
@@ -187,6 +187,14 @@ selecting up to 16 eligible examples. The selection opens in a new
 tab without changing the default. The public record may have an exact rule
 that takes priority over the default. A public link alone does not verify
 which template was displayed. Use private preview for unpublished edits.
+
+Choose **ساخت پیش‌نویس اختصاصی** to start from the destination's preset
+with a single include rule for the selected item. The server checks the
+public record again and sets the display condition when saving the new
+draft. A draft has no effect on the public page or the section default.
+Open **ویرایش** on the highlighted design to customize the layout.
+Preview it, then use **مدیریت شرط‌های نمایش** to review its rule before
+publishing. Existing item assignments and rule priorities still apply.
 
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is

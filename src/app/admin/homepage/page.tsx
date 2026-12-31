@@ -183,7 +183,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
       if (method === 'POST') {
         setFilter('')
         setName('')
-        setNotice('پیش‌نویس ساخته شد. آن را ویرایش و ذخیره کنید و پیش از انتشار، پیش‌نمایش را ببینید.')
+        setNotice(key === 'entry-draft'
+          ? 'پیش‌نویس اختصاصی ساخته شد. پس از ویرایش و پیش‌نمایش، از «مدیریت شرط‌های نمایش» آن را برای همین مورد منتشر کنید. طرح پیش‌فرض تغییر نکرد.'
+          : 'پیش‌نویس ساخته شد. آن را ویرایش و ذخیره کنید و پیش از انتشار، پیش‌نمایش را ببینید.')
       } else setNotice(method === 'PUT' ? `طرح پیش‌فرض «${target.name}» تغییر کرد. نسخهٔ قبلی محفوظ است.` : 'فهرست تازه شد')
       if (method !== 'GET') requestAnimationFrame(() => owned.current?.focus())
     } catch (e) {
@@ -274,7 +276,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         </div>
       </section>
       {access.enabled && hasDestinationSamples(target) &&
-        <PublicSamples key={data.revision} target={target} />}
+        <PublicSamples key={data.revision} target={target} busy={busy}
+          create={sample => void action('entry-draft', 'POST', { action: 'entry-draft', destination: target.id, sample })} />}
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name

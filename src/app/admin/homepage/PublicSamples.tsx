@@ -12,10 +12,10 @@ function sampleStatus(rows: DetailOption[] | null | undefined, query: string) {
   if (!rows) return 'دریافت نمونه‌ها ممکن نشد.'
   if (!rows.length) return query ? 'نتیجه‌ای پیدا نشد.' : 'نمونهٔ عمومی در دسترس نیست.'
   return (rows.length === 40 ? '۴۰ نمونهٔ اول نمایش داده شده است. ' : '') +
-    'پیوند، صفحهٔ منتشرشده را باز می‌کند. ممکن است قالب اختصاصی آن با پیش‌فرض متفاوت باشد.'
+    'پیش‌نویس اختصاصی فقط برای مورد انتخاب‌شده است. ساخت آن طرح پیش‌فرض را تغییر نمی‌دهد.'
 }
 
-export default function PublicSamples({ target }: { target: PageDestination }) {
+export default function PublicSamples({ target, busy, create }: { target: PageDestination; busy: string; create: (key: string) => void }) {
   const [input, setInput] = useState('')
   const [choice, setChoice] = useState('')
   const params = new URLSearchParams({ samples: target.id })
@@ -24,7 +24,7 @@ export default function PublicSamples({ target }: { target: PageDestination }) {
   const selected = rows?.find(row => row.key === choice) ?? rows?.[0]
 
   return <section className={styles.samples} aria-labelledby="hp-samples" data-public-samples="">
-    <h3 id="hp-samples">مشاهدهٔ نمونهٔ عمومی</h3>
+    <h3 id="hp-samples">طراحی برای یک مورد مشخص</h3>
     <div className={styles.sampleFields}>
       <label className={styles.field}>جست‌وجو با عنوان یا نامک
         <input className="input" type="search" dir="auto" maxLength={80} value={input}
@@ -37,10 +37,16 @@ export default function PublicSamples({ target }: { target: PageDestination }) {
           {rows?.map(row => <option key={row.key} value={row.key}>{row.title}</option>)}
         </select>
       </label>
-      {selected?.path && <Link className="btn btn-ghost" href={selected.path} prefetch={false}
-        target="_blank" rel="noreferrer" data-public-example="">باز کردن نمونه در زبانهٔ جدید</Link>}
+      {selected?.path && <div className={styles.sampleActions}>
+        <Link className="btn btn-ghost" href={selected.path} prefetch={false}
+          target="_blank" rel="noreferrer" data-public-example="">مشاهده در زبانهٔ جدید</Link>
+        <button type="button" className="btn btn-primary" data-entry-draft="" disabled={!!busy}
+          aria-describedby="hp-sample-status" onClick={() => create(selected.key)}>
+          {busy === 'entry-draft' ? 'در حال ساخت…' : 'ساخت پیش‌نویس اختصاصی'}
+        </button>
+      </div>}
       {rows === null && <button type="button" className="btn btn-ghost" onClick={retry}>تلاش دوباره</button>}
     </div>
-    <p role="status">{sampleStatus(rows, input.trim())}</p>
+    <p role="status" id="hp-sample-status">{sampleStatus(rows, input.trim())}</p>
   </section>
 }
