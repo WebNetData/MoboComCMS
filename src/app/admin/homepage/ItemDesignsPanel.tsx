@@ -25,7 +25,14 @@ function DesignRow({ design, active = false }: { design: ItemDesign; active?: bo
   </li>
 }
 
-function Results({ destination, sample }: { destination: string; sample: DetailOption }) {
+type PanelProps = {
+  destination: string
+  sample: DetailOption
+  busy: string
+  create: (key: string, copyRevision?: string) => void
+}
+
+function Results({ destination, sample, busy, create }: PanelProps) {
   const params = new URLSearchParams({ samples: destination, designsFor: sample.key })
   const { rows, retry } = useBuilderOptions<ItemDesigns>('/api/admin/homepage?' + params)
   const result = rows?.[0]
@@ -43,14 +50,18 @@ function Results({ destination, sample }: { destination: string; sample: DetailO
         {result.specific.map(design => <DesignRow key={design.id} design={design} />)}
       </ul>}
       {!result.active && !result.specific.length && <p>قالب جداگانه‌ای برای ویرایش در این فهرست وجود ندارد.</p>}
-      {result.active && <p>ویرایش قالب فعال ممکن است روی صفحه‌های دیگر هم اثر بگذارد.</p>}
+      {result.active && <div className={styles.actions}>
+        <p>ویرایش قالب فعال ممکن است روی صفحه‌های دیگر هم اثر بگذارد.</p>
+        {result.copyRevision && <button type="button" className="btn btn-ghost" data-copy-active="" disabled={!!busy}
+          onClick={() => create(sample.key, result.copyRevision)}>
+          {busy === 'entry-copy' ? 'در حال ساخت نسخه…' : 'ساخت نسخهٔ اختصاصی از قالب فعال'}
+        </button>}
+      </div>}
     </>}
   </div>
 }
 
-export default function ItemDesignsPanel({ destination, sample, revision }: {
-  destination: string; sample: DetailOption; revision: string
-}) {
+export default function ItemDesignsPanel({ revision, ...props }: PanelProps & { revision: string }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   return <div className={styles.itemPanel}>
@@ -59,7 +70,7 @@ export default function ItemDesignsPanel({ destination, sample, revision }: {
       {open ? 'بستن فهرست طرح‌ها' : 'طرح فعال و نسخه‌های اختصاصی'}
     </button>
     <div id={id} hidden={!open}>
-      {open && <Results key={revision} destination={destination} sample={sample} />}
+      {open && <Results key={revision} {...props} />}
     </div>
   </div>
 }

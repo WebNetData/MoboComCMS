@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Use the active template as an item draft
+
+When the winning template is published and has a stored document,
+the inspector includes a revision for this record and design. POST
+entry-draft can now send copyRevision. The server resolves the winner
+again, compares the record and version, then reads the stored source
+revision and index in the serializable write. The new draft receives
+only its exact rule. Editor autosaves, placement and publication are
+excluded. The audit event records the source ID. Without copyRevision
+the destination preset remains the starting point. Reverting the change
+leaves created drafts editable as ordinary templates.
+
+Candidate 78699096 passed TypeScript, architecture and isolated PostgreSQL
+site-identity-homepages, including changed source, changed winner, draft
+and default isolation. React Doctor scanned three components with zero
+errors and two existing DefaultDesign warnings. On mobocom-app:3000,
+authenticated Chromium copied a temporary published exact CMS template,
+confirmed the original stayed active and opened the draft with its owner's
+content. Withdrawal, guest restoration, fixture cleanup, panel axe and
+RTL at 390, 820 and 1440 passed. Shared-source copying was checked in
+PostgreSQL. The new browser scenario covers CMS only.
+
 ## Inspect the active layout and exact alternatives
 
 On demand, GET /api/admin/homepage with samples and designsFor reuses the

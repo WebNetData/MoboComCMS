@@ -17,7 +17,7 @@ function sampleStatus(rows: DetailOption[] | null | undefined, query: string) {
 }
 
 export default function PublicSamples({ target, busy, create, revision }: {
-  target: PageDestination; busy: string; create: (key: string) => void; revision: string
+  target: PageDestination; busy: string; create: (key: string, copyRevision?: string) => void; revision: string
 }) {
   const [input, setInput] = useState('')
   const [choice, setChoice] = useState('')
@@ -51,6 +51,7 @@ export default function PublicSamples({ target, busy, create, revision }: {
       {rows === null && <button type="button" className="btn btn-ghost" onClick={retry}>تلاش دوباره</button>}
     </div>
     <p role="status" id="hp-sample-status">{sampleStatus(rows, input.trim())}</p>
-    {selected?.path && <ItemDesignsPanel key={selected.key} destination={target.id} sample={selected} revision={revision} />}
+    {selected?.path && <ItemDesignsPanel key={selected.key} destination={target.id} sample={selected}
+      revision={revision} busy={busy} create={create} />}
   </section>
 }

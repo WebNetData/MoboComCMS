@@ -205,6 +205,14 @@ many records. Switching records closes the panel and creating an exact
 draft refreshes the open list. Use **بررسی دوباره** after editing elsewhere.
 This is a layout inspector. It does not list header or footer overrides.
 
+**ساخت نسخهٔ اختصاصی از قالب فعال** uses the saved document from a
+published winning template. The retained layout receives one exact include
+in a new private draft. The source keeps its rules and publication state.
+The server checks the selected record, winning template and saved revision
+again. A changed source requires refreshing the inspector. A native view,
+direct design or manually assigned draft has no published source to copy.
+Manual and direct overrides keep their priority after later publication.
+
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is
 checked again against the template and owner before preview. The public
