@@ -14,7 +14,7 @@ update an already opened page. No migration. Before downgrading, remove or
 detach any published design that relies on weekly hiding. An older reader
 ignores this condition.
 
-On a995d338 TypeScript, architecture and 61 interactive tests passed.
+On a995d338 TypeScript, architecture and 63 interactive tests passed.
 Cases include invalid fields, fixed offsets in both directions, the year
 boundary, consecutive full days, a clipped run, linked cache expiry and
 owner-slot retention. React Doctor completed three files with two warnings
@@ -23,7 +23,7 @@ Chromium draft on mobocom-app:3000 checked Thursday 22:00 to Friday 02:00 at
 UTC+03:30. Four headings appeared at the start, disappeared at the end and
 returned next Thursday. Preview jumps left the draft version unchanged.
 Scoped axe and overflow checks passed at 390 and 1440. See var/studio-weekly.json.
-Physical devices and deployed cache rollover remain open. A weekly rule may now contain up to four independent intervals. The legacy from/until shape is preserved for one interval. Stored intervals are sorted by start time, including overnight runs. The unit suite covers morning and overnight intervals together. A focused Chromium run on mobocom-app:3000 saved two intervals through the panel, passed axe and overflow at 390 and 1440, and removed its draft fixture. See var/studio-weekly-multi.json.
+Physical devices and deployed cache rollover remain open. A weekly rule may now contain up to four independent intervals. The legacy from/until shape is preserved for one interval. Stored intervals are sorted by start time, including overnight runs. The unit suite covers morning and overnight intervals together. A focused Chromium run on mobocom-app:3000 saved two intervals and America/New_York through the panel, passed axe and overflow at 390 and 1440, and removed its draft fixture. See var/studio-weekly-multi.json and var/studio-weekly-zone.json.
 
 ## Direct gradient controls and heading paint
 

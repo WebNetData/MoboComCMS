@@ -9,7 +9,7 @@ The first run passed with var/studio-weekly.json. A screenshot changed
 the menu search caret during hydration. The first retest selected an
 unrelated hidden cart heading. The next hit a Next dev memory restart
 and HMR during weekday selection. Both cleaned up. Recheck with normal
-caret and filtered HMR. Independent fallback is the media transfer review. The clean one-interval browser run passed. The focused multi-interval browser run saved two intervals, passed axe and overflow at 390 and 1440, and removed fixtures. The final domain suite has 62 passes and React Doctor has zero warnings after stable-key cleanup.
+caret and filtered HMR. Independent fallback is the media transfer review. The clean one-interval browser run passed. The focused multi-interval browser run saved two intervals, passed axe and overflow at 390 and 1440, and removed fixtures. The final domain suite has 63 passes and React Doctor has zero warnings after stable-key cleanup. A DST named-zone browser check saved America/New_York with two intervals and removed fixtures.
 
 
 ### History — heading colour and direct gradient controls

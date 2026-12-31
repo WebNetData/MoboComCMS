@@ -12,6 +12,7 @@ const days = [
   ['Thursday', 'پنج‌شنبه'], ['Friday', 'جمعه'], ['Saturday', 'شنبه'],
 ] as const
 const offsets = Array.from({ length: 105 }, (_, index) => index * 15 - 720)
+const timeZones = ['', 'UTC', 'Asia/Tehran', 'Asia/Tokyo', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles']
 const digits = (number: number) => String(number).padStart(2, '0')
 const clock = (minutes: number) => digits(Math.floor(minutes / 60)) + ':' + digits(minutes % 60)
 const windowsOf = (value: WeeklyDisplay): WeeklyWindow[] => value.windows ?? [{ from: value.from, until: value.until }]
@@ -82,6 +83,16 @@ export default function WeeklyDisplayFields({ value, onChange, L }: Props) {
           {offsets.map(offset => <option key={offset} value={offset}>UTC{offset < 0 ? '−' : '+'}{clock(Math.abs(offset))}</option>)}
         </select>
       </label>
+      <label className="bld-field">
+        <span>{L('Time zone with daylight saving', 'منطقهٔ زمانی با تغییر فصل')}</span>
+        <select className="select" dir="ltr" data-weekly-time-zone="" value={value.timeZone ?? ''}
+          onChange={event => onChange({ ...value, timeZone: event.currentTarget.value || undefined })}>
+          <option value="">{L('Use fixed UTC offset', 'استفاده از اختلاف ثابت')}</option>
+          {timeZones.filter(Boolean).map(zone => <option key={zone} value={zone}>{zone}</option>)}
+        </select>
+      </label>
+      <p>{L('Named zones apply daylight-saving rules. Fixed offset stays unchanged year round.',
+        'منطقهٔ نام‌دار تغییر ساعت فصل را اعمال می‌کند. اختلاف ثابت در تمام سال تغییر نمی‌کند.')}</p>
       <p>{L('Only within the dates above. Does not adjust for daylight saving.',
         'تکرار در محدودهٔ تاریخ‌های بالا است. ساعت به‌طور خودکار با تغییر فصل عوض نمی‌شود.')}</p>
     </>}

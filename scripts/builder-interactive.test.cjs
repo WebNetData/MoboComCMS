@@ -260,6 +260,16 @@ test('weekly display keeps the legacy interval and evaluates multiple independen
   assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:Array.from({length:5},()=>({from:1,until:2})) }))
 })
 
+test('named weekly zones handle daylight-saving transitions and reject forged zones', () => {
+  const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
+  const rule = readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'America/New_York' })
+  const before = Date.parse('2027-03-14T06:45:00Z')
+  const shown = displayWindow({ weekly:rule }, before)
+  assert.deepEqual(shown, { start:Date.parse('2027-03-14T06:30:00Z'), end:Date.parse('2027-03-14T07:30:00Z') })
+  assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'../../etc/passwd' }))
+  assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'x'.repeat(65) }))
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()
