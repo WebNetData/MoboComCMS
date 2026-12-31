@@ -1,5 +1,23 @@
 ## Visual studio continuation — 2026-12-31
 
+### Next — audit the remaining Elementor-like open capabilities
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Public destination parity is now verified by var/studio-destinations-browser.cjs.
+The corrected harness accepts either a real rendered archive slot or the
+fallback preview note. It passed archive, search, not-found, account,
+dashboard, media destinations, isolation and no public writes. Fixtures
+were removed. The previous archive failure was an outdated assertion.
+
+The next bounded slice should be selected from the open matrix items after
+checking existing owners. Keep the modular builder, forms, payment and
+identity boundaries. Candidate areas are visual form composition, saved
+query relationship sources, or review annotations. Do not claim the whole
+Elementor comparison complete from a single slice.
+
+
+## Visual studio continuation — 2026-12-31
+
 ### Next — verify public route parity after frame starter expansion
 
 Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
