@@ -1,15 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — improve public default coverage
+### Next — surface defaults and item rules on media detail pages
 
-Work in .mobocom/perf-platform-1748 on feat/studio-canvas-links-1748.
-Check the PR state before branching. Run trs raw -- rg -n -e 'DESIGN_DESTINATIONS|resolvePreviewTarget' src/modules/site src/app/admin/builder
-and inspect var/studio-public-cms.cjs against the route matrix. Exercise a
-shared CMS default alongside an exact rule with disposable content and
-isolated scope, keeping existing public settings intact. Expected evidence
-var/studio-public-cms-precedence.json. Independent fallback is confirming
-native owner fallback and published selection in the isolated connected
-site-identity-homepages suite.
+Work in .mobocom/perf-platform-1748 on test/studio-cms-precedence-1748.
+Check PR state and origin/main, then run trs raw -- rg -n -e 'surfaceDraft|resolveSurfaceTemplate|movie' scripts/site-identity-homepages.connected.cjs src/modules/site/server/builder-surfaces.ts.
+Exercise an exact rule on two disposable public media entries and confirm
+the owner content, nonmatch and restoration. Expected local evidence
+var/studio-public-media-precedence.json. Keep pre-existing entries and
+settings unchanged. Fallback is checking preview samples and additional
+media frames in the existing isolated PostgreSQL fixture.
+
+### CMS precedence — verified candidate
+
+Active e8336d0fb577396cfb32c826279de946d0e5126cc0311517f30062e8204d20e0. No pending digest.
+Run trs raw -- node var/studio-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages.
+Passed after adding the removal and republication sequence.
+Browser receipt var/studio-public-cms-precedence.json matches application
+795c0b45 before the test-only edit. Guest Chromium passed 8 observations
+on localhost:3000. Temporary entries removed and previous pages excluded.
+
 
 ### Canvas links and labels — verified candidate
 
