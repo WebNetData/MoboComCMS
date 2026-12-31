@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Temporary landing overrides (2026-12-31). A built-in full-page destination
+has one base placement and may have finite non-overlapping campaigns.
+The picker explicitly publishes an unassigned design as a campaign in the
+same claimed theme index. Placement permissions apply to both records.
+Time edits recheck overlaps. Campaigns take precedence in their window.
+An unavailable campaign falls through to the current base without writing
+to it. Withdrawal detaches the campaign and retains its draft, dates and
+document. No shadow copy of the previous default or scheduled job is needed.
+
 Template display windows (2026-12-31). Site stores optional UTC start
 and end timestamps in the existing theme index. A window restricts an
 already published template. It never publishes a draft or frees an

@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Temporary landing designs
+
+Publish an unassigned page with both dates from the destination picker
+using «نمایش موقت با حفظ پیش‌فرض». The ordinary selection button still
+replaces the base. Nine full-page targets accept campaigns. Each uses
+the same section checks, revision claim and strict audit. Conflicting
+intervals fail at publication and edit. Adjacent intervals are valid.
+The base can be changed independently. Cancellation returns the temporary
+design to drafts. Cancel all campaigns before downgrading to a reader
+that only understands one placement.
+
+On 00febd9d, site-identity-homepages checked destination permissions,
+overlap rejection, touching intervals, cancellation, an attempted move,
+draft recovery and the unmodified base. Two focused tests verified
+boundary precedence and order independence. In Chromium on mobocom-app:3000
+the Admin published and cancelled a temporary Home design. Guests saw the
+saved base before and after the window and after cancellation. They saw
+only the temporary heading in the active interval at both widths. Removing
+the base restored native Home. The two panel sizes passed scoped axe and
+overflow checks. The test changed windows around the current time. It did
+not wait for a multi-day transition. Fixture removed. See
+var/studio-campaign-override.json. TypeScript and architecture passed.
+React Doctor completed five files with zero errors and 14 warnings in
+the existing picker, theme list and rule tester. Source parity differed
+only in generated tsconfig.json.
+
 ## Template display windows
 
 In Theme Builder open Placement or Display rules, enter a local start or end

@@ -6,7 +6,7 @@ import { isModuleEnabled, moduleGuard, getModuleStates } from '@/extensions/serv
 import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
-import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
+import { emptyPlacement, placementConflict, type ThemeTemplateMeta } from '../domain/theme-templates'
 import type { BundledTemplate } from '../domain/builder-templates'
 import { hasDashboardContent, isBrowseSurface, surfacePreset } from '../domain/builder-surfaces'
 import { transferFragment } from '../domain/builder-transfer'
@@ -245,7 +245,7 @@ export async function homepageSettings(req: NextRequest) {
   })))
   const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d) && (!d.archiveTarget || isDestinationDefault(t, d))))
   return { revision, destinations, templates,
-    selectedId: list.find(t => t.type === 'page' && t.status === 'published' && t.placement.kind === 'home')?.id || null,
+    selectedId: list.find(t => t.type === 'page' && !t.campaign && t.status === 'published' && t.placement.kind === 'home')?.id || null,
     presets: SPECIALIST_HOMES.map(({ id, fa, descFa, module, doc }) => ({ id, name: fa, description: descFa, module, sections: doc.sections.length })),
     modules: Object.fromEntries(SPECIALIST_HOMES.map(p => [p.module, available(p.module)])) }
 }
@@ -262,6 +262,12 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
   if (typeof input.revision !== 'string' || (input.templateId !== null && typeof input.templateId !== 'string')) throw new ThemeIndexError('درخواست انتخاب طرح معتبر نیست', 400)
   const destination = DESIGN_DESTINATIONS.find(d => d.id === (input.destination === undefined ? 'home' : input.destination))
   if (!destination) throw new ThemeIndexError('مقصد طرح معتبر نیست', 400)
+  const temporary = input.action === 'campaign'
+  const cancel = input.action === 'cancel-campaign'
+  if (input.action !== undefined && !temporary && !cancel) throw new ThemeIndexError('درخواست تغییر طرح معتبر نیست', 400)
+  if ((temporary || cancel) && (!input.templateId || destination.surface || destination.ownerFrame || destination.frame)) {
+    throw new ThemeIndexError('نمایش موقت فقط برای صفحه‌های اصلی است', 400)
+  }
   await manager(req)
   await mutateThemeIndex(async (list, tx, revision) => {
     const actor = await manager(req, tx)
@@ -273,7 +279,20 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
     }
     const chosen = input.templateId === null ? null : list.find(t => t.id === input.templateId && matchesDestinationType(t, destination))
     if (input.templateId !== null && !chosen) throw new ThemeIndexError('صفحه پیدا نشد', 404)
+    if (chosen && cancel) {
+      if (!chosen.campaign || !atDestination(chosen, destination)) throw new ThemeIndexError('نمایش موقت پیدا نشد', 404)
+      delete chosen.campaign
+      chosen.placement = emptyPlacement()
+      chosen.status = 'draft'
+      chosen.updatedAt = new Date().toISOString()
+      await auditAdminStrict({ req, actor, action: 'site.homepage.campaign.cancel', targetType: 'theme-template',
+        targetId: chosen.id, metadata: { destination: destination.id, window: chosen.window } }, tx)
+      return
+    }
     if (chosen) {
+      if (chosen.campaign) throw new ThemeIndexError('ابتدا نمایش موقت این طرح را لغو کنید')
+      if (temporary && (chosen.placement.kind !== 'none' || !chosen.window?.startsAt || !chosen.window.endsAt
+        || Date.parse(chosen.window.endsAt) <= Date.now())) throw new ThemeIndexError('طرح بدون جایگاه با شروع و پایان معتبر انتخاب کنید', 400)
       if (conditional && !isDestinationDefault(chosen, destination)) throw new ThemeIndexError('شرط‌های اختصاصی این طرح را در مدیریت قالب‌ها ویرایش کنید.')
       if (chosen.placement.kind !== 'none' && !atDestination(chosen, destination)) throw new ThemeIndexError('برای حفظ جایگاه قبلی، ابتدا از این قالب نسخهٔ کپی بسازید')
       if ((destination.ownerFrame === 'single-product' || destination.archiveTarget === 'shop') && !await storefrontEnabledFrom(tx)) throw new ThemeIndexError('فروشگاه غیرفعال است')
@@ -285,14 +304,14 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
       if (chosen.solution && !await available(chosen.solution)) throw new ThemeIndexError('بخش این طرح غیرفعال یا در حال نگهداری است')
       const row = await tx.setting.findUnique({ where: { key: builderKey(chosen.id) } })
       const doc = row && parseBuilderDoc(JSON.parse(row.value))
-      if (!doc?.sections.length || (conditional && doc.mode !== 'builder')) throw new ThemeIndexError('طرح خالی یا نامعتبر را نمی‌توان منتشر کرد')
+      if (!doc?.sections.length || ((conditional || temporary) && doc.mode !== 'builder')) throw new ThemeIndexError('طرح خالی یا نامعتبر را نمی‌توان منتشر کرد')
       if (destination.surface === 'dashboard' && !hasDashboardContent(doc)) {
         throw new ThemeIndexError('برای پیشخوان حداقل یک بخش زنده یا بلوک محتوای اصلی لازم است.')
       }
     }
-    const previous = list.find(t => t.status === 'published' && atDestination(t, destination))
+    const previous = list.find(t => !t.campaign && t.status === 'published' && atDestination(t, destination))
     const now = new Date().toISOString()
-    if (previous && previous !== chosen) {
+    if (!temporary && previous && previous !== chosen) {
       if (conditional) previous.status = 'draft'
       else previous.placement = emptyPlacement()
       previous.updatedAt = now
@@ -302,6 +321,13 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
       if (!conditional) chosen.placement = { ...destinationPlacement(destination),
         postCategoryId: chosen.placement.postCategoryId, productCategoryId: chosen.placement.productCategoryId }
       chosen.updatedAt = now
+      if (temporary) {
+        chosen.campaign = true
+        if (placementConflict(list, chosen)) throw new ThemeIndexError('زمان نمایش با یک طرح موقت دیگر تداخل دارد')
+        await auditAdminStrict({ req, actor, action: 'site.homepage.campaign', targetType: 'theme-template',
+          targetId: chosen.id, metadata: { destination: destination.id, base: previous?.id ?? null, window: chosen.window } }, tx)
+        return
+      }
     }
     await auditAdminStrict({ req, actor, action: 'site.homepage.select', targetType: 'theme-template', targetId: chosen?.id || 'default', metadata: { destination: destination.id, before: previous?.id || null, after: chosen?.id || null } }, tx)
   })

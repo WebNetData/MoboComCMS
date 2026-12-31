@@ -84,8 +84,15 @@ scheduled design. A draft still requires explicit publication.
 Chromium on b46d3598 verified future, active, expired, cleared and detached
 Home states and the two exact simulation boundaries. The guest HTML
 included future deadlines. See studio-template-window.json. Production
-cache transitions, unattended draft promotion, rotating multiple defaults
-in one placement, recurrence and cross-device timezone changes remain open.
+cache transitions, unattended draft promotion, recurrence and cross-device
+timezone changes remain open.
+
+For nine full-page destinations the explicit temporary option lets multiple
+designs rotate in disjoint windows above a saved default. The base remains
+independently editable. Chromium on 00febd9d verified Home with two designs
+before, during and after a campaign and after cancellation. See
+studio-campaign-override.json. Other section assignments, exact-rule slots,
+multi-day unattended transitions and recurrence need separate evidence.
 
 ### Reuse a layout across listings
 

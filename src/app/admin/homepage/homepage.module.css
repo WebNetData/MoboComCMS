@@ -61,3 +61,5 @@
   .sampleFields { display: grid; grid-template-columns: minmax(0, 1fr); }
   .sampleActions { flex-direction: column; }
 }
+.campaigns { margin-block-start: 1rem; overflow-wrap: anywhere }
+.campaigns > div { display: flex; gap: 0.5rem 1rem; align-items: center; flex-wrap: wrap; padding-block: 0.5rem; border-block-start: 1px solid var(--border) }

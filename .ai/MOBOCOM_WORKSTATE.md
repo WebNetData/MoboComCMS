@@ -1,14 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — preserve the current default under a temporary campaign
+### Next — review notifications on saved designs
 
-In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 inspect
-`rg -n "selectHomepage|defaultState|placementConflict|resolvePlacedPage" src/modules/site`.
-Keep explicit publication and the existing permissions. Verify a scheduled
-campaign over a saved default before, during and after activation with two
-synthetic layouts. Expected receipt var/studio-campaign-override.json.
-Independent fallback is Club links and translated pricing.
-Active b46d3598e1250fade3c83cdb3a2df3af77792fe2921f0a4ddcedfe5185fd2080. Pending source none.
+In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
+`rg -n "builderReviewKey|addBuilderReview|reviewThread|createNotification" src/modules/site/server src/modules/notifications`.
+Use the existing identity and inbox. Require current template permission
+before a notification can reveal content. Verify reply and resolution
+events and prevent self-notifications. Expected receipt var/studio-review-alerts.json.
+Independent fallback is browser coverage for the remaining campaign
+destinations. Active 00febd9d4a6a635f61ac7b8a865ed47e5e6b591a742aa5863fd15a22c70611cb. No pending source.
+
+### History — temporary campaigns
+
+On 00febd9d all nine browser observations passed. The current default
+survived future, active, expired and cancelled campaigns. See
+var/studio-campaign-override.json. The isolated site-identity-homepages
+suite verified overlaps, permissions, boundary adjacency and cancellation.
+TypeScript and architecture passed. React Doctor completed five files with
+14 warnings. PR #769 through 70bcad72 includes display windows.
+
 
 ### History — template display windows
 

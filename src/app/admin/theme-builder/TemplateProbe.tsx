@@ -10,6 +10,7 @@ import {
   conditionsScore,
   SEARCH_STATES, SEARCH_STATE_LABELS, type SearchState,
   pickTemplate,
+  placedDesigns,
   THEME_TYPE_LABELS,
   type RenderContext,
   type ThemeTemplateMeta,
@@ -202,8 +203,7 @@ export default function TemplateProbe({ templates, editableTypes, productPresets
       : <div className={s.grid} data-probe-simulation="" aria-live="polite">
         {types.map((type) => {
           const candidates=type==='surface'?eligible.filter(item=>item.surface===surface):eligible
-          const chosen=type==='page'?candidates.find(item=>item.type==='page' && item.status==='published' &&
-            item.placement?.kind===route && (route!=='section'||item.placement.slug===sectionSlug)):pickTemplate(candidates,type,ctx,at)
+          const chosen=type==='page'?placedDesigns(candidates,route,sectionSlug,at)[0]:pickTemplate(candidates,type,ctx,at)
           const others = type==='page'?[]:candidates.filter(
             (item) =>
               item.status === 'published' &&

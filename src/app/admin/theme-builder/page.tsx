@@ -142,7 +142,7 @@ export default function ThemeBuilderPage() {
   const shown = filter === 'all' ? found : found.filter((entry) => entry.type === filter)
   const count = (value: number) => value.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const published = (type: ThemeTemplateType) => templates.filter((entry) => entry.type === type && entry.status === 'published')
-  const placed = (kind: Placement['kind']) => templates.find((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === kind)
+  const placed = (kind: Placement['kind']) => templates.find((entry) => entry.type === 'page' && !entry.campaign && entry.status === 'published' && entry.placement.kind === kind)
 
   const overview: { label: string; value: string; href?: string; empty: boolean }[] = [
     { label: L('Header', 'هدر'), value: published('header').map((e) => L(e.nameEn || e.name, e.name)).join('، ') || L('Theme default', 'پیش‌فرض قالب'), empty: !published('header').length },
@@ -223,6 +223,7 @@ export default function ThemeBuilderPage() {
                   ? meta.conditions.map((rule) => <span className={`tb-chip${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={rule.mode + rule.target}>{rule.mode === 'exclude' ? '− ' : ''}{targetName(meta, rule.target)}</span>)
                   : <span className="tb-chip is-muted">{L('No display rules — never shown automatically', 'بدون شرط — خودکار نمایش داده نمی‌شود')}</span>}
               {meta.sticky && <span className="tb-chip">{L('Sticky', 'چسبان')}</span>}
+              {meta.campaign && <span className="tb-chip">{L('Temporary override', 'نمایش موقت')}</span>}
               <WindowSummary fa={fa} value={meta.window} />
             </div>
             <footer>
@@ -347,6 +348,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const [placement, setPlacement] = useState<Placement>(meta.placement)
   const [schedule, setSchedule] = useState(meta.window)
   const invalidSchedule = !!(schedule?.startsAt && schedule.endsAt && schedule.endsAt <= schedule.startsAt)
+  const missingBounds = !!meta.campaign && (!schedule?.startsAt || !schedule.endsAt)
   const [saving, setSaving] = useState(false)
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
@@ -430,7 +432,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={L('Close', 'بستن')}>✕</button>
       </header>
 
-      {meta.type === 'page' ? <div className="tb-placement">
+      {meta.campaign ? <p>{L('This temporary design keeps the base layout. To move it, cancel the campaign in Page defaults.',
+        'این طرح موقت، پیش‌فرض را حفظ می‌کند. برای تغییر جایگاه، نمایش موقت را در صفحه‌های پیش‌فرض لغو کنید.')}</p>
+      : meta.type === 'page' ? <div className="tb-placement">
         {([
           ['none', L('Not placed (draft area)', 'بدون جایگاه'), L('Only reachable from the builder.', 'فقط از صفحه‌ساز قابل دسترسی است.')],
           ['home', L('Home page', 'صفحه اصلی سایت'), L('Replaces the home page at /', 'جایگزین صفحه اصلی در آدرس /')],
@@ -520,9 +524,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
       </>}
 
       <TemplateWindowFields fa={fa} value={schedule} invalid={invalidSchedule} onChange={setSchedule} />
+      {missingBounds && <p role="alert">{L('A campaign needs both start and end times.', 'زمان شروع و پایان طرح موقت لازم است.')}</p>}
       <footer className="tb-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose}>{L('Cancel', 'انصراف')}</button>
-        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || missingBounds || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
       </footer>
     </div>
   </div>

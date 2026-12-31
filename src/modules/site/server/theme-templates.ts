@@ -6,7 +6,7 @@ import { db } from '@/platform/database/prisma'
 import { categoryAncestors } from '@/modules/site/domain/categories'
 import { builderReviewKey } from '@/modules/site/domain/builder-reviews'
 import {
-  newTemplateId, parseTemplateIndex, pickTemplate, placementConflict, validateTemplateMeta,
+  newTemplateId, parseTemplateIndex, pickTemplate, placedDesigns, placementConflict, validateTemplateMeta, emptyPlacement,
   type RenderContext, type ThemeTemplateMeta, type ThemeTemplateType,
 } from '@/modules/site/domain/theme-templates'
 import type { BuilderSurface } from '../domain/builder-surfaces'
@@ -56,7 +56,13 @@ export async function updateThemeTemplate(id: string, patch: Record<string, unkn
     const index = list.findIndex(entry => entry.id === id), existing = list[index]
     if (!existing) throw new Error('Template not found')
     if (patch.expectedUpdatedAt !== undefined && patch.expectedUpdatedAt !== existing.updatedAt) throw new ThemeIndexError('قالب هم‌زمان تغییر کرده است؛ فهرست را تازه کنید')
-    const meta = validateTemplateMeta({ ...patch, id: existing.id }, existing), conflict = placementConflict(list, meta)
+    const meta = validateTemplateMeta({ ...patch, id: existing.id }, existing)
+    if (meta.campaign && meta.status === 'draft') {
+      delete meta.campaign
+      meta.placement = emptyPlacement()
+    }
+    const conflict = placementConflict(list, meta)
+    if (conflict && meta.campaign) throw new ThemeIndexError('زمان نمایش با یک طرح موقت دیگر تداخل دارد')
     if (conflict) throw new Error(`این جایگاه در اختیار قالب «${conflict.name}» است؛ ابتدا جایگاه آن را تغییر دهید`)
     list[index] = meta; await commit?.(tx, meta, existing); return meta
   })
@@ -152,17 +158,24 @@ export async function resolveThemeTemplate(type: ThemeTemplateType, ctx: RenderC
 export async function resolvePlacedPage(kind: 'home' | 'blog' | 'shop' | 'section', slug = ''): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
   const list = await listThemeTemplates()
-  const meta = list.find((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === kind
-    && (kind !== 'section' || entry.placement.slug === slug) && inTemplateWindow(entry, templateRenderTime())) || null
-  if (meta?.solution && (!await isModuleEnabled(meta.solution) || (await closedSectionPlugins()).has(meta.solution))) return null
-  return withDoc(meta)
+  for (const meta of placedDesigns(list, kind, slug, templateRenderTime())) {
+    if (meta.solution && (!await isModuleEnabled(meta.solution) || (await closedSectionPlugins()).has(meta.solution))) continue
+    const resolved = await withDoc(meta)
+    if (resolved) return resolved
+  }
+  return null
 }
 
 /** Published sections for sitemap / menus. */
 export async function listPublishedSections(): Promise<ThemeTemplateMeta[]> {
   if (!await isModuleEnabled('page-builder')) return []
-  return (await listThemeTemplates()).filter((entry) => entry.type === 'page' && entry.status === 'published'
+  const sections = (await listThemeTemplates()).filter((entry) => entry.type === 'page' && entry.status === 'published'
     && entry.placement.kind === 'section' && inTemplateWindow(entry, templateRenderTime()))
+  const bySlug = new Map<string, ThemeTemplateMeta>()
+  for (const entry of sections) {
+    if (entry.campaign || !bySlug.has(entry.placement.slug)) bySlug.set(entry.placement.slug, entry)
+  }
+  return [...bySlug.values()]
 }
 
 export async function getPostCategoryOptions() {

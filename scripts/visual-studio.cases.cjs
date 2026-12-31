@@ -172,6 +172,19 @@ test('template windows keep a published fallback before start and from the first
   assert.equal(pick(start),general)
   assert.equal(nextTemplateChange(list,start-1),undefined)
 })
+test('temporary campaigns win only inside their window and never replace the base assignment', () => {
+  const base=themes.validateTemplateMeta({id:themes.newTemplateId('page'),name:'base',status:'published',placement:{kind:'home'}})
+  const startsAt='2027-03-01T06:00:00.000Z',endsAt='2027-03-01T07:00:00.000Z'
+  const promo=themes.validateTemplateMeta({...base,id:themes.newTemplateId('page'),campaign:true,window:{startsAt,endsAt}})
+  for(const list of [[base,promo],[promo,base]]){
+    const winner=time=>themes.placedDesigns(list,'home','',time).map(t=>t.id)
+    assert.deepEqual(winner(Date.parse(startsAt)-1),[base.id])
+    assert.deepEqual(winner(Date.parse(startsAt)),[promo.id,base.id])
+    assert.deepEqual(winner(Date.parse(endsAt)),[base.id])
+    assert.equal(themes.placementConflict(list,promo),null)
+    assert.equal(themes.placementConflict(list,base),null)
+  }
+})
 test('dashboard composition only collects owner-marked nodes, never interprets model props as data', () => {
   const {collectDashboardParts}=load('src/app/dashboard/collect-dashboard-parts.ts')
   const mine=React.createElement('div',{'data-dashboard-part':'profile'},'current member')
