@@ -4,7 +4,7 @@ import { DESIGN_FORMAT, MAX_DESIGN_BYTES, designComponentWidgets, portableDesign
 import { componentOverrides } from '@/modules/site/domain/components'
 import { styleResolver } from '@/modules/site/domain/builder-linked-styles'
 import { TRANSFER_KINDS, type TransferKind } from '@/modules/site/domain/builder-transfer'
-import { sanitizeBuilderDoc } from '@/modules/site/server/builder'
+import { builderRevision, sanitizeBuilderDoc } from '@/modules/site/server/builder'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { componentRegistry } from '@/modules/site/server/components'
 import { fileStyles, mapFileStyles, readFileStyles, type FileStyle } from './design-styles'
@@ -35,7 +35,8 @@ async function packageComponents(fragment: BuilderDoc) {
       components.delete(id)
       continue
     }
-    components.set(id, { id, package: component.package })
+    components.set(id, { id, package: component.package,
+      imageFields: component.fields.filter(field => field.type === 'image').map(field => field.key).sort() })
   }
   return components
 }
@@ -74,6 +75,10 @@ export async function inspectDesign(text: unknown, mappings?: unknown, queryMapp
       const installed = await packageComponents(fragment)
       const unmatched = design.components.filter(item => installed?.get(item.id)?.package !== item.package)
       if (unmatched.length) return { incompatible: [...new Set(unmatched.map(item => item.package))] }
+      // Only the installed registry describes field types. Never deserialize
+      // the image field list from a file or infer it from the field name.
+      design.components = design.components.map(item => installed!.get(item.id)!)
+      design.imageSchema = builderRevision(JSON.stringify(design.components))
     }
     if (!styles && !queries) return design
     const kit = await getBuilderKit(true)

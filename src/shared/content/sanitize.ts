@@ -88,6 +88,32 @@ export function cleanRichText(input: string | null | undefined): string {
   return sanitizeHtml(renderBBCode(mediaShortcodes(String(input))), OPTIONS)
 }
 
+/** Walk already sanitized editorial HTML with the same allowlist and tag
+ * transforms. Text, link targets and playable media sources stay separate. */
+export function mapEditorialImages(html: string, image: (src: string) => string) {
+  if (!html || !/<(?:img|video|figure)\b/i.test(html)) return html
+  let changed = false
+  const output = sanitizeHtml(html, {
+    ...OPTIONS,
+    transformTags: {
+      ...OPTIONS.transformTags,
+      '*': (tagName, attribs) => {
+        const key = tagName === 'img' ? 'src' : tagName === 'video' ? 'poster'
+          : tagName === 'figure' && attribs['data-mc-media'] ? 'data-mc-poster' : undefined
+        if (key && attribs[key] && !/^data:/i.test(attribs[key])) {
+          const next = image(attribs[key])
+          if (next !== attribs[key]) {
+            changed = true
+            return { tagName, attribs: { ...attribs, [key]: next } }
+          }
+        }
+        return { tagName, attribs }
+      },
+    },
+  })
+  return changed ? output : html
+}
+
 /** Editorial HTML and historical plain text share one safe display boundary. */
 export function renderEditorialText(input: string | null | undefined): string {
   const raw = String(input || '')

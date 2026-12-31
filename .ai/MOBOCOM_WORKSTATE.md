@@ -1,15 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — rich text images and package image fields
+### Next criterion — additional responsive style ranges
 
-In .mobocom/perf-platform-1748 start from feat/studio-design-images-1748.
-Run rg -n "transformTags|cleanRichText|data-mc-poster" src/shared/content/sanitize.ts
-and inspect componentOverrides in src/modules/site/domain/components.ts.
-Use the sanitizer and installed definition for explicit image slots only.
-Preserve text, hrefs, and all other field types. Include stale definition
-protection. Run node --test scripts/builder-transfer.test.cjs before sync.
-No pending candidate. Independent fallback is public detail sample checks
-from docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md.
+In .mobocom/perf-platform-1748 start from feat/studio-embedded-images-1748.
+Run rg -n "viewportLimits|tabletMedia|phoneMedia" src/modules/site/domain/builder-style.ts
+and inspect src/app/admin/builder/StyleBreakpoints.tsx, grid-breakpoints.ts
+and existing per-layer preview controls. Add bounded style overrides
+while preserving the kit, tablet, desktop and phone defaults. Include both
+edges in preview, reduced motion and browser verification. No pending candidate.
+Independent fallback is public detail sample checks listed in the Studio matrix.
+
+### Embedded images — local evidence
+
+Candidate 3dc9b42b30c1a6b6bad4b57f01dc0e1f9b12f1130067d4f2a962689fbaf1ec31
+matches /app for ten source and test files. Backups /tmp/embeddedimg1748-zupJHc
+and /tmp/embeddedimg1748-rGkQDz. Nine transfer cases, architecture, container
+type checking and both isolated PostgreSQL scenarios passed. Visual-studio
+ran before a package-command fixture-only correction. The latter checked
+installed fields with a synthetic lookup. React Doctor covered two TSX files
+with zero errors, five warnings and no skipped checks.
+Authenticated var/studio-embeddedimg-filtered.cjs on mobocom-app:3000
+wrote var/studio-embeddedimg-browser.json. Dev reload messages were filtered
+after interrupted navigation. Scoped axe and overflow clean at 390 and 1440.
+Five uses, preserved links, stale 409, draft, undo and cleanup passed.
 
 ### Portable images — local evidence
 

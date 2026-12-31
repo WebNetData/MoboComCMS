@@ -370,10 +370,14 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
     asset=await load('src/modules/media/server/library').registerLocalAsset(target,owner.id)
     viewer=editor
+    const embedded=domain.createWidget('text')
+    embedded.props.html='<a href="/images/network-earth.webp"><img src="/images/network-earth.webp" alt="original" /></a>'
+    file.sections[0].columns[0].widgets.push(embedded)
     const review=await send()
     assert.equal(review.status,200)
     const source=review.body.imageSources.findIndex(item=>item.url==='/images/network-earth.webp')
     assert(source>=0)
+    assert.equal(review.body.imageSources[source].count,2)
     const pick={source,assetId:asset.id,revision:asset.revision}
     assert.equal((await send([pick],false)).status,403)
     assert.equal((await send([pick],true,'home')).status,403)
@@ -384,6 +388,8 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     const applied=await send([pick])
     assert.equal(applied.status,200)
     const slides=applied.body.fragment.sections[0].style.layers[0].slides
+    assert.equal(applied.body.fragment.sections[0].columns[0].widgets.at(-1).props.html,
+      '<a href="/images/network-earth.webp"><img src="'+target+'" alt="original" /></a>')
     assert.equal(slides[0].src,target)
     assert.equal(slides[1].src,'/images/nova/forum.webp')
     assert.deepEqual(await db.mediaAsset.findUnique({where:{id:asset.id}}),asset)

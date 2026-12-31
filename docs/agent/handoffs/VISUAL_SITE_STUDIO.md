@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Embedded images during import — 2026-12-30
+
+The design import now includes inline images and media posters using
+the shared editorial sanitizer with its existing transforms and allowlist.
+The new helper only walks sanitized HTML during design transfer. Ordinary
+rendering is unchanged. Data URIs, links, captions and video sources stay
+intact. For compatible declarative packages the installed registry owns
+image fields. The file cannot declare field types. Only explicit overrides
+are mapped. A stale set of image fields requires a new review before any
+replacement. Package defaults and scripts stay outside this operation.
+
+Nine transfer cases, architecture and container type checking passed.
+The disposable PostgreSQL visual-studio scenario exercised an inline image
+and slideshow using the same library pick. The package-command scenario
+checked the actual installed component definition and stale field rejection
+with a synthetic library lookup. Its fixture now exports the permission IDs
+of its existing plugin, matching the generated catalog contract. React
+Doctor checked two TSX files with no skipped checks, zero errors and five
+warnings. Revert this slice to retain ordinary structured image mapping
+without embedded images. No migration or shared setting change.
+
+Authenticated Chromium on mobocom-app:3000 mapped five uses of a single
+image including a video poster and inline picture, kept the href, alt and
+playable source, saved a personal draft with a linked style and undid the
+insert. The review passed scoped axe and overflow checks at 390 and 1440.
+No remote source request or library write occurred. A stale revision
+returned 409. The test browser filtered dev-server reload messages after
+an interrupted navigation. The temporary page and account were removed.
+Installed package mapping was covered outside the browser.
+
 ## Replacing images during design import — 2026-12-30
 
 Design files v1–v3 use the existing review and personal draft workflow.
