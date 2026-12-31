@@ -11,6 +11,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { updateJsonSetting } from '@/modules/settings/server'
 import { KIT_KEY, validateKit } from '@/modules/site/domain/builder-kit'
 import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
+import { exportStyleFile, parseStyleFile, styleFileProblem, styleListVersion, STYLE_FILE_MAX_BYTES, type StyleFile } from '@/modules/site/domain/builder-style-file'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { patchQuery, queryHistory } from './kit-queries'
 
@@ -44,8 +45,17 @@ export async function GET(req: NextRequest) {
   const canManage = currentAdminHasPermission(admin, 'settings.manage')
   const id = req.nextUrl.searchParams.get('styleHistory')
   const queryId = req.nextUrl.searchParams.get('queryHistory')
-  if ((id !== null || queryId !== null) && !canManage) return err('forbidden', 403)
+  const fileId = req.nextUrl.searchParams.get('styleFile')
+  if ((id !== null || queryId !== null || fileId !== null) && !canManage) return err('forbidden', 403)
   const kit = await getBuilderKit(true)
+  if (fileId !== null) {
+    if (id !== null || queryId !== null || req.nextUrl.searchParams.getAll('styleFile').length !== 1) return err('Choose one style')
+    const file = exportStyleFile(kit.styles ?? [], fileId)
+    if (!file) return err('Unavailable style chain', 404)
+    const response = ok({ file })
+    response.headers.set('cache-control', 'private, no-store')
+    return response
+  }
   if (queryId !== null) {
     if (id !== null) return err('Choose one history')
     const query = kit.queries?.find(item => item.id === queryId)
@@ -108,6 +118,39 @@ export async function PUT(req: NextRequest) {
 
 class StyleConflict extends Error {}
 
+async function importStyle(req: NextRequest, admin: NonNullable<Awaited<ReturnType<typeof requirePerm>>>, file: StyleFile, expected: unknown) {
+  try {
+    const result = await updateJsonSetting(KIT_KEY, async (value, tx) => {
+      if (!await requirePerm(req, 'settings.manage', tx)) throw new AppearanceDenied()
+      const styles = readLinkedStyles(value.styles)
+      if ((value.styles !== undefined && (!Array.isArray(value.styles) || value.styles.length !== styles.length))
+        || expected !== styleListVersion(styles) || styleFileProblem(file, styles)) throw new StyleConflict()
+      const additions: LinkedStyle[] = []
+      for (const { name, values } of file.chain) {
+        const parentId = additions.at(-1)?.id
+        additions.push({ id: 'ls_' + randomBytes(12).toString('hex'), name, version: 1,
+          ownValues: values, values, ...(parentId && { parentId }) })
+      }
+      const imported = readLinkedStyles(additions)
+      if (imported.length !== additions.length || imported.some(item => styles.some(existing => existing.id === item.id))) throw new StyleConflict()
+      // Preserve the original rows exactly. No existing link is rebound.
+      value.styles = [...(Array.isArray(value.styles) ? value.styles : []), ...imported]
+      for (const style of imported) {
+        await recordRevision({ entityType: historyType(style.id), entityId: 1, before: null, after: snapshot(style),
+          actor: admin, source: 'edit', client: tx, strict: true })
+      }
+      await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.style.import', targetType: 'Setting', targetId: KIT_KEY,
+        metadata: { ids: imported.map(style => style.id) } }, tx)
+      return { kit: validateKit(value), style: imported[imported.length - 1] }
+    })
+    return ok({ kit: publicKit(result.kit), style: publicStyle(result.style) })
+  } catch (error) {
+    if (error instanceof AppearanceDenied) return err('forbidden', 403)
+    if (error instanceof StyleConflict) return err('Review the updated style library', 409)
+    throw error
+  }
+}
+
 /** A single style is edited at a time. Archived IDs stay resolvable by previously linked documents. */
 export async function PATCH(req: NextRequest) {
   const denied = await writeGuard(req)
@@ -115,9 +158,17 @@ export async function PATCH(req: NextRequest) {
   const admin = await requirePerm(req, 'settings.manage')
   if (!admin) return err('forbidden', 403)
   const raw = await req.text()
-  if (raw.length > 4096) return err('Invalid style', 413)
+  if (raw.length > STYLE_FILE_MAX_BYTES + 4096) return err('Invalid style', 413)
   let body
   try { body = JSON.parse(raw) } catch { return err('Invalid style') }
+  if (body?.action === 'import-style') {
+    if (Buffer.byteLength(raw) > STYLE_FILE_MAX_BYTES + 4096) return err('Invalid style file', 413)
+    if (Object.keys(body).length !== 3 || typeof body.expectedStyles !== 'string' || !body.file) return err('Invalid style file')
+    let file
+    try { file = parseStyleFile(JSON.stringify(body.file)) } catch { return err('Invalid style file') }
+    return file ? importStyle(req, admin, file, body.expectedStyles) : err('Invalid style file')
+  }
+  if (raw.length > 4096) return err('Invalid style', 413)
   if (body?.kind === 'query') return patchQuery(req, admin, body)
   if (!body || !['create', 'update', 'rename', 'archive', 'restore', 'revert'].includes(body.action)) return err('Invalid style')
   const creating = body.action === 'create'

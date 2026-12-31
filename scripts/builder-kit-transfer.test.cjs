@@ -9,6 +9,32 @@ const sample={...DEFAULT_KIT,headingFont:'vazir',headingWeight:800,radius:'round
   colors:[{id:'c8',name:'پایانی',hex:'#aabbcc'},{id:'c1',name:'رنگ اصلی',hex:'#012345'}]}
 const local={...DEFAULT_KIT,styles:[{id:'local-style'}],queries:[{id:'local-query'}],canManage:true}
 
+test('shared style files preserve direct overrides and cannot bind to another site’s registry',()=>{
+  const {exportStyleFile,parseStyleFile,styleFileProblem}=load('src/modules/site/domain/builder-style-file')
+  const {readLinkedStyles,STYLE_LIMIT}=load('src/modules/site/domain/builder-linked-styles')
+  const root={id:'ls_aaaaaaaaaaaaaaaaaaaaaaaa',name:'Base',version:4,values:{bg:'#112233'}}
+  const leaf={id:'ls_bbbbbbbbbbbbbbbbbbbbbbbb',name:'Title',version:1,parentId:root.id,values:{fontSize:34}}
+  const styles=readLinkedStyles([leaf,root])
+  const file=exportStyleFile(styles,leaf.id)
+  assert.deepEqual(file.chain,[{name:root.name,values:root.values},{name:leaf.name,values:leaf.values}])
+  assert.deepEqual(parseStyleFile(JSON.stringify(file)),file)
+  assert.equal(exportStyleFile(styles.slice(0,1),leaf.id),null)
+  assert.equal(exportStyleFile([styles[0],{...styles[1],archived:true}],leaf.id),null)
+  assert.equal(exportStyleFile([styles[0],{...styles[1],parentId:leaf.id}],leaf.id),null)
+  assert.equal(styleFileProblem(file,[{...root,name:'ＢＡＳＥ',archived:true}]),'duplicate')
+  assert.equal(styleFileProblem(file,Array(STYLE_LIMIT-1).fill(root)),'capacity')
+  assert.equal(styleFileProblem({...file,chain:[file.chain[0],file.chain[0]]},[]),'duplicate')
+  const parse=(patch)=>parseStyleFile(JSON.stringify({...file,...patch}))
+  const row=file.chain[1]
+  assert.ok(parse({chain:[file.chain[0],{...row,values:{}}]}))
+  for(const patch of [{id:leaf.id},{parentId:root.id},{name:'<html>'},{values:{customCss:'color:red'}},
+    {values:{fontSize:99999}},{values:{widthVisibility:{mode:'hide'}}},{values:{padding:{t:3,unsafe:1}}}]){
+    assert.equal(parse({chain:[file.chain[0],{...row,...patch}]}),null)
+  }
+  for(const patch of [{version:2},{chain:[]},{chain:[{...row,values:{}}]},{chain:Array(49).fill(row)},{script:'x'}])assert.equal(parse(patch),null)
+  assert.equal(parseStyleFile(JSON.stringify(file)+' '.repeat(65536)),null)
+})
+
 test('portable appearance excludes site data and preserves the receiver’s linked definitions',()=>{
   const file=exportAppearance({...sample,styles:local.styles,queries:local.queries,canManage:true,extra:'private'})
   const clean=parseAppearance(file)

@@ -443,6 +443,7 @@ async function verifyLinkedStyles(owner,editor) {
   const patch=(data,origin=true)=>call(kit.PATCH,'PATCH',path,data,origin)
   let historyType
   let queryHistory
+  const extraHistories=[]
   const sample={action:'create',name:stamp,values:{bg:'#112233',customCss:'display:none',hiddenT:true,
     widthVisibility:{mode:'only',ranges:[{min:500,max:620}]}}}
   try {
@@ -630,8 +631,46 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual((await history('&revision=5')).body.style.values,winner.values)
     assert.deepEqual((await patch({...revert,version:6,revision:5})).body.style.values,winner.values)
     assert.equal((await call(kit.GET,'GET',path)).body.kit.styles.find(s=>s.id===id).archived,undefined)
+    const child=await patch({action:'create',name:stamp+'-child',parentId:id,values:{...winner.values,fontSize:34}})
+    assert.equal(child.status,200)
+    extraHistories.push('builder-style:'+child.body.style.id)
+    const filePath=path+'?styleFile='+child.body.style.id
+    const {styleListVersion}=load('src/modules/site/domain/builder-style-file')
+    const expectedStyles=styleListVersion(child.body.kit.styles)
+    const {file}=(await call(kit.GET,'GET',filePath)).body
+    assert.deepEqual(file.chain.map(row=>row.values),[winner.values,{fontSize:34}])
+    const createFile={action:'import-style',expectedStyles,file}
+    viewer=editor
+    assert.equal((await call(kit.GET,'GET',filePath)).status,403)
+    assert.equal((await patch(createFile)).status,403)
+    viewer=owner
+    assert.equal((await patch(createFile,false)).status,403)
+    assert.equal((await patch(createFile)).status,409,'duplicate names')
+    assert.equal((await patch({...createFile,file:{...file,chain:[{...file.chain[0],parentId:id}]}})).status,400)
+    file.chain.forEach((row,i)=>{row.name=stamp+'-copy-'+i})
+    const count=()=>db.contentRevision.count({where:{entityType:{startsWith:'builder-style:'}}})
+    const beforeImport=await count()
+    fault=true
+    try { await assert.rejects(patch(createFile),/owned audit outage/) } finally { fault=false }
+    assert.equal(await count(),beforeImport)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit,child.body.kit)
+    const copies=await Promise.all([patch(createFile),patch(createFile)])
+    assert.deepEqual(copies.map(r=>r.status).sort(),[200,409])
+    const copy=copies.find(r=>r.status===200).body
+    const [baseCopy,leafCopy]=copy.kit.styles.slice(-2)
+    extraHistories.push('builder-style:'+baseCopy.id,'builder-style:'+leafCopy.id)
+    assert.deepEqual(copy.kit.styles.slice(0,-2),child.body.kit.styles)
+    assert.deepEqual(copy.kit.queries,child.body.kit.queries)
+    assert.deepEqual(copy.style,leafCopy)
+    assert.equal(leafCopy.parentId,baseCopy.id)
+    assert.equal(new Set([baseCopy.id,leafCopy.id,id,child.body.style.id]).size,4)
+    assert.equal(await count(),beforeImport+2)
+    const parentEdit=await patch({action:'update',id:baseCopy.id,name:baseCopy.name,version:1,values:{bg:'#778899'}})
+    assert.deepEqual(parentEdit.body.kit.styles.at(-1).values,{fontSize:34,bg:'#778899'})
+    assert.deepEqual(parentEdit.body.kit.styles.find(s=>s.id===child.body.style.id),child.body.style)
   } finally {
     fault=false;disabled=false;viewer=owner
+    if(extraHistories.length) await db.contentRevision.deleteMany({where:{entityType:{in:extraHistories},entityId:1}})
     if(historyType) await db.contentRevision.deleteMany({where:{entityType:historyType,entityId:1}})
     if(queryHistory) await db.contentRevision.deleteMany({where:{entityType:queryHistory,entityId:1}})
     if(original) await db.setting.update({where:{key},data:{value:original.value}})

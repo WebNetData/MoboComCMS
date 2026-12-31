@@ -1,13 +1,28 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — create missing shared styles from an appearance file
+### Next criterion — see the impact of a shared style edit
 
-Continue in .mobocom/perf-platform-1748 on feat/studio-schedule-preview-1748.
-Run trs raw -- rg -n "sharedValues|STYLE_LIMIT|parent|revision" src/modules/site/domain/builder-linked-styles.ts src/modules/site/server/http/builder/kit.ts
-and compare with the appearance file format. Existing design-file remapping
-targets existing styles only. Extend the kit owner with explicit review and
-permissions. Do not silently replace a linked style. Independent fallback
-is node --test scripts/builder-transfer.test.cjs scripts/builder-kit-transfer.test.cjs.
+Continue in .mobocom/perf-platform-1748 after feat/studio-style-files-1748.
+Run trs raw -- rg -n "permFor|builderKey|activePagePermissions|readBuilderState" src/modules/site/server/builder.ts src/modules/site/server/http/admin/page-builder
+and trace the existing saved-page permission checks. Limit results to the
+manager's authorized saved designs. Exclude private drafts and revisions,
+distinguish parent/child references and do not equate links with public reach.
+Independent fallback is the active editor document and active style chain.
+A passing receipt needs connected authorization checks and the live inspector.
+
+### Shared style file — verified candidate
+
+Branch feat/studio-style-files-1748 above #745, base 931c5fd1.
+Candidate 3cd525d6956c8b375341af11a280a02c544c801dd9d2da79306ff46c45943747
+matches var/studio-widthvis-synced.json and var/studio-stylefile-browser.json.
+The corrected connected fixture passed visual-studio on isolated PostgreSQL.
+The authenticated browser opened the responsive inspector for RTL 1440,
+820 and 390, verified import/export, retry, zero scoped axe findings or
+overflow, cleanup and unchanged settings with a test-only kit overlay.
+Types, architecture and 5 kit transfer tests passed. React Doctor checked
+both components with no errors, 5 warnings, no skips. See the handoff for
+coverage and rollback. No pending sync or new migration.
+
 
 ### Schedule preview — verified candidate
 

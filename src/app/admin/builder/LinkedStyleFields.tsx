@@ -5,6 +5,7 @@ import { detachStyle, linkStyle, sharedValues, STARTER_STYLES, STYLE_LIMIT, type
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import { acceptKit, loadKit, useKit } from './kit-panel'
 import LinkedStyleHistory from './LinkedStyleHistory'
+import StyleFile from './StyleFile'
 import './linked-styles.css'
 
 type Props = {
@@ -55,6 +56,7 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
       </>}
       {kit?.canManage && <StyleManager key={linked ?? 'new'} source={source} styles={kit.styles ?? []}
         values={sharedValues(detachStyle(value ?? {}, source))} L={L} />}
+      {kit?.canManage && !kit.unavailable && <StyleFile kit={kit} source={source} L={L} />}
     </div>
   </details>
 }
