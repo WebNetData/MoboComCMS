@@ -18,6 +18,7 @@ export function readWeeklyDisplay(raw: unknown): WeeklyDisplay {
     throw new Error('Invalid weekly display')
   }
   const sorted = list.map(item => ({ from: item.from, until: item.until })).sort((a, b) => a.from - b.from || a.until - b.until)
+  if (new Set(sorted.map(item => item.from + ':' + item.until)).size !== sorted.length) throw new Error('Invalid weekly display')
   const first = sorted[0]
   return { days: [...days].sort((a, b) => a - b), from: first.from, until: first.until, offset,
     ...(sorted.length > 1 ? { windows: sorted } : {}) }
