@@ -934,8 +934,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                   type={templateKind} options={meta?.archiveOptions ?? []} value={sample} onChange={setSample} L={L} />}
                 {meta?.browse && <PreviewSampleFields
                   type="browse" options={[]} value={sample} onChange={setSample} L={L} />}
-                {meta?.sampleLookup && meta.detailOptions && meta.detailOptions.length >= 40
-                  ? <ScopedSampleFields key={pageId} pageId={pageId} options={meta.detailOptions} L={L}
+                {meta?.sampleLookup && meta.detailOptions && isDetailTemplate(templateKind) && (templateKind !== 'surface' || meta.detailOptions.length >= 40)
+                  ? <ScopedSampleFields key={pageId} pageId={pageId} type={templateKind} options={meta.detailOptions} L={L}
                     selected={sample ? selectedExample : undefined}
                     onChange={item => setSampleChoice({ key: item?.key ?? '', item })} />
                   : meta?.detailOptions && isDetailTemplate(templateKind) && <PreviewSampleFields

@@ -1,22 +1,24 @@
 'use client'
 
 import { useId, useState } from 'react'
-import type { DetailOption } from '@/modules/site/domain/preview-samples'
+import { DETAIL_SAMPLE_LABELS, type DetailOption } from '@/modules/site/domain/preview-samples'
 import { useBuilderOptions } from './useBuilderOptions'
 import './preview-sample.css'
 
 type L = (en: string, fa: string) => string
 
-function matchStatus(rows: DetailOption[] | null | undefined, L: L) {
+function matchStatus(rows: DetailOption[] | null | undefined, surface: boolean, L: L) {
   if (rows === undefined) return L('Searching…', 'در حال جست‌وجو…')
   if (!rows) return L('Could not load samples.', 'دریافت نمونه‌ها ممکن نشد.')
   if (!rows.length) return L('No matching samples.', 'نمونه‌ای پیدا نشد.')
-  if (rows.length >= 40) return L('First 40 matches. Refine your search.', '۴۰ نتیجهٔ اول. جست‌وجو را دقیق‌تر کنید.')
+  if (surface && rows.length >= 40) return L('First 40 matches. Refine your search.', '۴۰ نتیجهٔ اول. جست‌وجو را دقیق‌تر کنید.')
+  if (!surface && rows.length >= 16) return L('Refine your search for more samples.', 'برای نمونه‌های دیگر، جست‌وجو را دقیق‌تر کنید.')
   return L(`${rows.length} matches`, `${rows.length.toLocaleString('fa-IR')} نتیجه`)
 }
 
-export default function ScopedSampleFields({ pageId, options, selected, onChange, L }: {
+export default function ScopedSampleFields({ pageId, type, options, selected, onChange, L }: {
   pageId: string
+  type: keyof typeof DETAIL_SAMPLE_LABELS
   options: DetailOption[]
   selected?: DetailOption
   onChange: (selection?: DetailOption) => void
@@ -31,8 +33,9 @@ export default function ScopedSampleFields({ pageId, options, selected, onChange
   const keep = selected && !matches.some(item => item.key === selected.key)
   const search = L('Search samples by name or slug', 'جست‌وجوی نمونه با نام یا نامک')
 
-  return <div className="bld-preview-sample" data-preview-sample="surface">
-    <label className="bld-sample-label" htmlFor={id}>{L('Sample entry', 'محتوای نمونه')}</label>
+  const [en, fa] = DETAIL_SAMPLE_LABELS[type]
+  return <div className="bld-preview-sample" data-preview-sample={type}>
+    <label className="bld-sample-label" htmlFor={id}>{L(en, fa)}</label>
     <input className="input bld-sample-field" type="search" dir="auto" maxLength={80}
       aria-label={search} placeholder={search} value={input} onChange={event => setInput(event.currentTarget.value)} />
     <select id={id} className="select bld-sample-field" value={selected?.key ?? ''}
@@ -43,7 +46,7 @@ export default function ScopedSampleFields({ pageId, options, selected, onChange
     </select>
     <button className="btn btn-ghost btn-sm" type="button" data-sample-reset
       disabled={!input && !selected} onClick={() => { setInput(''); onChange() }}>{L('Reset sample', 'بازنشانی نمونه')}</button>
-    <small role="status">{query ? matchStatus(rows, L) : ''}</small>
+    <small role="status">{query ? matchStatus(rows, type === 'surface', L) : ''}</small>
     {query && rows === null && <button className="btn btn-ghost btn-sm" type="button" onClick={retry}>{L('Retry', 'تلاش دوباره')}</button>}
   </div>
 }

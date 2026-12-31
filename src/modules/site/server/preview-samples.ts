@@ -93,18 +93,21 @@ export async function recordSamples(surface: RecordSurface, filter: {
 type SampleRules = Pick<ThemeTemplateMeta, 'type' | 'surface' | 'generation' | 'conditions'>
 
 export async function availableDetails(meta: SampleRules, { query, choice }: { query?: string; choice?: unknown } = {}) {
-  if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta)
+  let id: number | undefined
+  if (choice !== undefined && choice !== '') {
+    if (typeof choice !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(choice)) return []
+    id = Number(choice.slice(6))
+  }
+  if (meta.type === 'single-post' || meta.type === 'single-product') return singleSamples(meta, { query, id })
   const { surface } = meta
   if (meta.type !== 'surface' || !hasSurfaceSamples(surface)) return []
   const samples = (ids?: number[], exclude?: number[], search?: string) =>
     recordSamples(surface, { ids, exclude, query: search })
   // A search result may lie outside the first page. Check its rule and
   // current owner visibility again when loading the actual preview.
-  if (choice !== undefined && choice !== '') {
-    if (typeof choice !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(choice)) return []
-    const entryId = Number(choice.slice(6))
-    if (conditionsScore(meta.conditions, { route: 'surface', surface, entryId }) <= 0) return []
-    return samples([entryId])
+  if (id !== undefined) {
+    if (conditionsScore(meta.conditions, { route: 'surface', surface, entryId: id }) <= 0) return []
+    return samples([id])
   }
   const { exact, general, excluded } = detailSampleRules(meta.conditions)
   const [specific, recent] = await Promise.all([

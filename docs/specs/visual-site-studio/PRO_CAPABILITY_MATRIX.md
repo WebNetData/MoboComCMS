@@ -160,9 +160,9 @@ CMS pages, six media details, three profiles and nine scoped listings.
 Only the selected destination requests samples. An unavailable destination
 keeps its draft controls without asking for public examples.
 
-For surfaces, search by title or slug. The server returns up to 40 rows
-and checks visibility before paging. Articles and products use the existing
-bounded lists of up to 16 eligible examples. The selection opens in a new
+Search by title or slug on all 21 destinations. The server returns up to
+40 rows for surface lookups. Article and product searches filter before
+selecting up to 16 eligible examples. The selection opens in a new
 tab without changing the default. The public record may have an exact rule
 that takes priority over the default. A public link alone does not verify
 which template was displayed. Use private preview for unpublished edits.
@@ -323,7 +323,7 @@ private playlist manager.
    retired post designs. Individual layouts and exact conditions retain
    precedence. A mixed or competing catch-all must be resolved in Theme Builder.
    In **محتوای نمونه** choose an eligible public entry. Exact includes come
-   first in rule order, followed by up to 16 recent choices when the template
+   first in rule order, followed by recent choices when the template
    includes all entries. Exclusions win. A closed section or stale choice
    keeps an editable frame. **بازنشانی نمونه** returns to the first match.
    The choice is transient. Account and dashboard designs have no sample picker.
@@ -331,19 +331,23 @@ private playlist manager.
    `/p/[slug]`. Its full-width main-content block places the actual page once,
    including its title, individual layout, builder document, written body and
    attached form. The page keeps its own header and footer. Use the template
-   rules in Theme Builder to select a specific page by numeric ID. These
+   rules in Theme Builder to select a specific page by title, slug or ID. These
    rules override the shared frame. An empty or missing exact design falls
    back to the general frame. Templates only preview published examples.
    To preview a draft page itself, open that page in its own editor.
    Clearing the shared frame keeps the individual designs and documents.
    In Theme Builder open a current article or product template. Use **مقالهٔ نمونه**
    or **محصول نمونه** to try a real entry without assigning the design. Exact
-   includes come first. The list also offers up to 16 recent matches. Articles
+   includes come first. The list also offers up to 16 recent matches. Search
+   by title or slug for older entries. Changing the search keeps the selected
+   example until you pick another or reset. Preview checks the selected ID
+   against the current eligibility rules on every request. Articles
    use the primary and secondary categories. Products use the main category
    and product kind. Exclusions override every include. The article lookup
    examines up to 64 recent matches for membership and pricing restrictions
-   in addition to the explicit choices. An older article outside that window
-   may therefore be absent. The preview keeps slot placeholders when no
+   in addition to the explicit choices. A broad search can miss older articles
+   outside that window. Use a more specific title or the full slug. The
+   preview keeps slot placeholders when no
    eligible example is available.
 2. Create a draft. The manager starts with the shared content block on the
    account frame, the eleven member blocks on the dashboard or dynamic title,
