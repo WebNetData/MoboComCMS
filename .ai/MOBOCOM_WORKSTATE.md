@@ -1,13 +1,26 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — edit plain text directly on the canvas
+### Next criterion — prove published rules for a custom CMS page
 
-Continue in .mobocom/perf-platform-1748 after feat/studio-style-history-viewports-1748.
-Run trs raw -- rg -n "onClick|onKey|onMessage|data-bid|postMessage" src/components/content/builder/BuilderPreviewClient.tsx src/app/admin/builder/editor.tsx
-and inspect the renderer, binding and inspector field contracts. Reuse
-the current preview bridge and undoable editor changes. Keep rich HTML,
-dynamic sources, linked template content and unrelated locale fields safe.
-Independent fallback is a focused validation test for field eligibility.
+Continue in .mobocom/perf-platform-1748 after feat/studio-canvas-text-1748.
+Run trs raw -- rg -n "content-page|DesignSurface|builderDoc|preview" "src/modules/site/server/pages/p/[slug]/page.tsx" src/modules/site/server/builder-surfaces.ts
+and compare with scripts/visual-studio.connected.cjs plus var/studio-time-browser.cjs.
+Check published entry selection on a disposable page and a nonmatch, owner
+content, restoration and public absence of canvas markers. Preserve existing
+assignments, avoid changing the site-wide default. Independent fallback is
+the isolated PostgreSQL selection and precedence scenario.
+
+### Canvas text editing — verified candidate
+
+Branch feat/studio-canvas-text-1748 above #748 at a7f99bb2.
+Candidate eba318560f9f642be483a0d882e15cca6bd9b3025219f7b13781060f3d292c83
+matches var/studio-widthvis-synced.json and var/studio-canvas-browser.json.
+The authenticated editor passed actual draft + save, stale guard, escaped
+text, language fallback, grouped undo/redo, three RTL widths and scoped axe.
+Types passed. The preceding candidate passed isolated visual-studio PostgreSQL,
+architecture and 50 focused tests before a UI state cleanup. React Doctor
+checked four components with 12 warnings. No pending sync. See the handoff.
+
 
 ### Shared style history comparison — verified candidate
 

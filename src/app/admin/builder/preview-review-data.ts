@@ -75,6 +75,13 @@ function editableBlocks(doc: Document, design: BuilderDoc) {
   return nodes.size ? nodes : null
 }
 
+/** Reuse review's exact-frame and ownership checks without walking headings,
+ * images or the rest of the audit on every canvas edit. */
+export function editablePreviewRoot(frame: HTMLIFrameElement | null, design: BuilderDoc, expected: Snapshot, id: string) {
+  const doc = matchingDocument(frame, expected)
+  return doc ? editableBlocks(doc, design)?.get(id)?.root : undefined
+}
+
 function hasHeadingName(heading: HTMLElement) {
   if (heading.textContent?.trim() || heading.getAttribute('aria-label')?.trim()) return true
   const ids = heading.getAttribute('aria-labelledby')?.split(/\s+/) ?? []

@@ -133,6 +133,16 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         widgetId: widget?.getAttribute('data-bid') || null,
       })
     }
+    // Send identifiers only. The parent checks the live snapshot and reads
+    // literal values from the current editor document, never from the message.
+    const editText = (event: MouseEvent) => {
+      const target = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-bld-copy]') : null
+      const widget = target?.closest<HTMLElement>('[data-bid]')
+      if (!target || !widget || widget.parentElement?.closest('[data-bid]')) return
+      event.preventDefault()
+      event.stopPropagation()
+      post({ type: 'edit-text', widgetId: widget.dataset.bid, field: target.dataset.bldCopy })
+    }
     // Forms inside the preview must never submit.
     const onSubmit = (event: Event) => event.preventDefault()
 
@@ -334,6 +344,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
 
     doc.addEventListener('pointerdown', prepareDrag, true)
     doc.addEventListener('click', onClick, true)
+    doc.addEventListener('dblclick', editText, true)
     doc.addEventListener('submit', onSubmit, true)
     doc.addEventListener('dragstart', onDragStart, true)
     doc.addEventListener('dragover', onDragOver, true)
@@ -364,6 +375,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       window.removeEventListener('scroll', onScroll)
       doc.removeEventListener('pointerdown', prepareDrag, true)
       doc.removeEventListener('click', onClick, true)
+      doc.removeEventListener('dblclick', editText, true)
       doc.removeEventListener('submit', onSubmit, true)
       doc.removeEventListener('dragstart', onDragStart, true)
       doc.removeEventListener('dragover', onDragOver, true)

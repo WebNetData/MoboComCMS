@@ -1,0 +1,91 @@
+.bld-canvas-text {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  inline-size: min(360px, calc(100% - 24px));
+  max-inline-size: min(360px, calc(100% - 24px));
+  max-block-size: calc(100dvh - 24px);
+  margin: auto;
+  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--sds-size-radius-300, 12px);
+  background: var(--panel, var(--card));
+  color: var(--text);
+  box-shadow: 0 14px 44px color-mix(in srgb, black 28%, transparent);
+}
+
+.bld-canvas-text[style*="top"][style*="left"] {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+}
+
+.bld-canvas-text[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .625rem;
+}
+
+.bld-canvas-text::backdrop {
+  background: color-mix(in srgb, black 24%, transparent);
+}
+
+.bld-canvas-text h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.bld-canvas-text label {
+  display: grid;
+  min-inline-size: 0;
+  gap: .375rem;
+  margin: 0;
+}
+
+.bld-canvas-text textarea.input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 5.5rem;
+  max-block-size: max(5.5rem, 37dvh);
+  resize: vertical;
+  line-height: 1.65;
+}
+
+.bld-canvas-text :is(.bld-canvas-meta, [role="alert"]) {
+  margin: 0;
+  font-size: .8125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.bld-canvas-text .bld-canvas-meta { color: var(--muted); }
+.bld-canvas-text [role="alert"] { color: var(--admin-danger-text, var(--text)); }
+
+.bld-canvas-text .bld-canvas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.bld-canvas-text .bld-canvas-actions .btn {
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.builder-workspace .bld-canvas-text .btn.btn-ghost:is(:hover, :active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, var(--panel, var(--card)));
+}
+
+.bld-canvas-text :is(textarea, button):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

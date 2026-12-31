@@ -541,6 +541,24 @@ embed another menu, a protected slot, custom component or advanced code.
 The public page description excludes navigation. Same-site paste checks
 the current referenced templates again.
 
+## Edit text from the live canvas
+
+Double-click a heading, hero text, call to action, button label, linked
+image caption, icon box or notice. On a touch screen or with the keyboard,
+select the block and choose **Edit text** on the preview toolbar. The editor
+opens a text dialog near the selected copy. Switch between the visible
+fields of a block to edit several before choosing **Apply** or pressing
+Ctrl+Enter. Escape cancels. One undo restores the whole group. Save the
+design as usual after reviewing the preview.
+
+The selected preview language determines the field. When the visible
+copy comes from the other language, the dialog shows that fallback as a
+placeholder. Type a local value to override it. Notices have one shared
+copy field per label. Rich text, live data bindings, linked templates and
+URLs remain in their own editors. Use the inspector to add missing copy,
+or when the layer is hidden. If the preview changes during an edit,
+reopen the dialog after synchronization.
+
 ## Name and find a layer
 
 Select a section, column or widget and type a **نام لایه** in its
