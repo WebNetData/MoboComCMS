@@ -71,13 +71,17 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
   }
 }
 
+export function validImageReference(id: unknown, revision: unknown) {
+  return typeof id === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
+    && typeof revision === 'number' && Number.isSafeInteger(revision) && revision >= 0
+}
+
 function validChoices(input: unknown, count: number): input is DesignImageMapping[] {
   if (!Array.isArray(input) || !input.length || input.length > Math.min(count, MAX_DESIGN_IMAGE_MAPPINGS)) return false
   const seen = new Set<number>()
   for (const row of input) {
     if (!Number.isInteger(row?.source) || row.source < 0 || row.source >= count || seen.has(row.source) ||
-      typeof row.assetId !== 'string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.assetId) ||
-      !Number.isSafeInteger(row.revision) || row.revision < 0 || Object.keys(row).length !== 3) return false
+      !validImageReference(row.assetId, row.revision) || Object.keys(row).length !== 3) return false
     seen.add(row.source)
   }
   return true

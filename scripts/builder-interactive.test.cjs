@@ -7,6 +7,32 @@ const { validateBuilderDoc, createWidget } = load('src/modules/site/domain/build
 const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style')
 const { builderContentText, nextDisplayChange } = load('src/modules/site/domain/builder-content')
 
+test('canvas image replacements preserve links, fallback copy and dynamic alt, and reject stale or unsafe picks',()=>{
+  const {canvasImage,replaceCanvasImage}=load('src/modules/site/domain/builder-canvas-image')
+  const url='/files/library/new%20photo.webp'
+  const photo=w('image',{src:'/files/old.webp',alt:'نمای اول',label:'اصل',href:'/blog',labelEn:'Original'})
+  const hero=w('hero',{...photo.props,title:'عنوان',altSource:'title',altBefore:'قبل',altAfter:'بعد'})
+  for(const block of [photo,hero]){
+    const props=replaceCanvasImage(block,block,url)
+    assert.deepEqual(props,{...block.props,src:url})
+    assert.equal(replaceCanvasImage({...block},block,url),undefined)
+    assert.equal(replaceCanvasImage(null,block,url),undefined)
+    assert.equal(replaceCanvasImage(block,block,block.props.src),undefined)
+    for(const invalid of ['//other.invalid/x','/images/x\\bad','https://example.invalid/image.jpg','/'+'a'.repeat(2048),'javascript:void(0)']){
+      assert.equal(replaceCanvasImage(block,block,invalid),undefined)
+    }
+    const bound={...block,props:{...block.props,srcSource:'cover'}}
+    assert.equal(canvasImage(bound),undefined)
+    assert.equal(replaceCanvasImage(bound,bound,url),undefined)
+  }
+  assert.equal(canvasImage(w('hotspots',{src:url})),undefined)
+  assert.equal(replaceCanvasImage(hero,hero,url,'تغییر'),undefined)
+  assert.equal(replaceCanvasImage(photo,photo,url,'x'.repeat(161)),undefined)
+  assert.deepEqual(replaceCanvasImage(photo,photo,photo.props.src,'  دوم  '),{...photo.props,alt:'دوم'})
+  assert.equal(replaceCanvasImage(photo,photo,url,'').alt,'')
+  assert.equal(photo.props.alt,'نمای اول')
+})
+
 test('canvas copy edits stay within the selected literal fields, active locale and parser limits',()=>{
   const {canvasTextField,canvasTextKey,changedCanvasProps,hasCanvasText}=load('src/modules/site/domain/builder-canvas-text')
   const hero=w('hero',{title:'تازه',titleEn:'',text:'درباره',label:'اکنون',href:'/blog',textSource:'title'})

@@ -1,16 +1,29 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — replace an image from the canvas
+### Next criterion — replace individual gallery and carousel pictures
 
-Work in .mobocom/perf-platform-1748 after feat/studio-canvas-rows-1748.
-Run trs raw -- rg -n "LibraryDialog|srcSource|editablePreviewRoot|CanvasText" src/app/admin/builder src/modules/site/domain/builder-bindings.ts
-and reuse the existing media dialog and preview snapshot. Keep bound
-sources and nested templates intact. Preserve masks, links and alt text
-unless explicitly edited. Check undo and save with a local image using
-the picking scenario from var/studio-imagefile-browser.cjs.
-Independent fallback is a domain test for stale selections, alt bindings
-and URL limits. Published-default evidence for remaining routes and
-the comparative benchmark are still open.
+Work in .mobocom/perf-platform-1748 after feat/studio-canvas-images-1748.
+Run trs raw -- rg -n "case 'gallery'|case 'carousel'|indexedItemsOf|data-bld-image" src/components/content/builder/BuilderRenderer.tsx
+and extend CanvasImage, the existing page-builder asset validation and
+the preview bridge. Preserve original array indices through filtering,
+duplicate photos, captions, links, masks, crop anchors, language and
+all other rows. Account for SiteImage resizing with an original source
+marker. Check direct and keyboard choice of a specific picture.
+Independent fallback is a domain test for duplicate and reordered
+photos, list size and source limits. Broader public defaults and measured
+comparison remain open.
+
+### Canvas image selection — verified candidate
+
+Active 532cd9e33629b3e72b51ba862a37242b5fff38884703f08a77bfc12692cfab2a
+in var/studio-widthvis-synced.json. No pending source digest.
+Run trs raw -- node var/studio-canvasimages-browser.cjs for
+var/studio-canvasimages-browser.json. The first run found low contrast.
+After the scoped CSS change, authenticated preview, undo/redo, alt and
+source guards, file lookup, save and scoped axe passed. Fixtures removed.
+Interactive tests, TypeScript, React Doctor, architecture and PostgreSQL
+visual-studio ran on the same logic before the CSS-only adjustment.
+
 
 ### Structured canvas rows — verified candidate
 

@@ -1,5 +1,43 @@
 # Visual site studio — 2026-11-07
 
+## Replace an image in the live preview
+
+CanvasImage and CanvasText use the same currentSnapshot and
+editablePreviewRoot checks. A double-click sends only the widget ID.
+BuilderRenderer marks the picture or placeholder for an editable image
+or hero. A hero without artwork is selectable from the toolbar. Nested
+templates and bound sources do not receive markers. Selection uses
+LibraryDialog and its renderSelection slot for local library images.
+The media dialog owns keyboard input while open.
+
+The existing POST /api/admin/page-builder now accepts the read-only
+canvas-image action with pageId, assetId and revision. It checks request
+origin, the page and its active placements, then the library actor and
+the physical file through selectedLibraryImages. A stale or archived
+asset cannot supply a replacement. The editor compares the returned URL,
+rendered source, frame, element and original widget before applying one
+patch. Closing or changing a selection cancels a pending check. A bound
+alt field and its fallback are preserved. Neither the library record nor
+the document format changes. Reverting this slice leaves ordinary image
+and hero fields available in settings.
+
+On 2026-12-31 the 53 interactive tests, TypeScript in mobocom-app,
+architecture and the isolated PostgreSQL visual-studio check passed.
+The latter covers stale revisions, invalid origin, wrong page permission,
+unexpected URLs, missing files, archived images and changed kinds.
+React Doctor analyzed four TSX files without errors or skipped checks.
+Twelve warnings remain in the existing large editor and renderer.
+The first Chromium run found a contrast failure on the primary action
+outside the admin shell. The final CSS uses the admin action colors.
+The same application logic plus that CSS passed authenticated Chromium
+on localhost:3000, candidate 532cd9e3. The receipt is
+var/studio-canvasimages-browser.json. It covers stale-frame rejection,
+keyboard selection, linked masked artwork, image and alt undo/redo,
+bound source and alt, image and hero placeholders, draft and save.
+The selection panel had no scoped axe findings or measured horizontal
+overflow at 390, 820 and 1440 CSS pixels. The template was private and
+cleaned up. Touch hardware and screen readers remain unverified.
+
 ## Structured text on the canvas
 
 BuilderRenderer retains the raw array position before filtering invalid or
