@@ -1,5 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
+### Next — verify public route parity after frame starter expansion
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+The native registries now power starter selectors for article, product,
+archive, search, not-found and public content frames. TypeScript,
+architecture, connected PostgreSQL and focused node tests passed. Chromium
+on mobocom-app:3000 passed those selectors at 1440 and 390px with zero
+overflow and zero scoped axe violations. Fixtures were removed.
+
+The existing broad studio-destinations browser reached the archive preview
+but failed its pre-existing assertion that one .br-slot .bp-note exists.
+Public rendering files were unchanged by this slice. Reproduce that single
+archive assertion before crediting route parity. Independent fallback is
+the connected surface and frame checks. Do not rerun the whole release
+stack.
+
+
+## Visual studio continuation — 2026-12-31
+
 ### Next — give surfaces their full starter choices
 
 Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
