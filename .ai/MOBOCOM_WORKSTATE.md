@@ -1,9 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — audit the remaining Elementor-like open capabilities
+### Next — support form appearance per block
 
-Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
-Public destination parity is now verified by var/studio-destinations-browser.cjs.
+Work in .mobocom/perf-platform-1748 on feat/studio-form-composition-1748.
+Run `rg -n "THEMES|normalizeStyle|FormStyle" src/modules/forms/domain/forms.ts`.
+Reuse Forms appearance rules for local overrides on the form block, keep the
+same slug, and verify two placements without editing the shared record.
+Expected receipt var/studio-form-appearance.json. Independent fallback is to
+check the existing form theme CSS and mobile rules. No new candidate yet.
+
+### History — draft creation and nested form preview
+
+e29ef78e8f728069a738043b37d0d9f756bc87583801b3c2c924cb15798426d1
+passed container sync, TypeScript, architecture, 35 Forms tests, scoped
+React Doctor (0 errors, 22 warnings) and authenticated Chromium after
+filtering development reloads. Isolated form-picker passed for the same
+backend. See var/studio-form-picker.json and the Studio handoff. All
+fixtures removed. No public layout or form was published.
+
+
+### History — starter samples and archive fallback
+
+
 The corrected harness accepts either a real rendered archive slot or the
 fallback preview note. It passed archive, search, not-found, account,
 dashboard, media destinations, isolation and no public writes. Fixtures

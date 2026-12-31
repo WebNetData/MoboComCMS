@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Compose a form in a design
+
+In the live Form block, use the title or slug search. The Forms route
+accepts `?picker=1` for a private projection of at most 40 matches plus the
+selected record. Only cms.pages can use it. Other editors can still supply
+a known slug. POST in picker mode creates an unpublished form, rejects
+operation, ID and publication requests, and forwards field definitions,
+steps and basic copy to the existing Forms save and audit path. No answers,
+handlers, webhooks or billing settings are sent to the picker.
+
+The deferred composer uses the same palette, field inspector, conditional
+rules and steps as the main Forms screen. The first multi-step action now
+creates distinct IDs. Designers preview their draft before linking it.
+Form creation and document history are separate. Undoing the link leaves
+the Forms record available. The existing renderer still resolves only
+published forms. The preview layout wraps shared and nested forms in
+FormPreviewScope. See the [Pay handoff](MOBOCOM_PAY.md#studio-form-preview-isolation--2026-12-31).
+
+Local candidate e29ef78e passed TypeScript and architecture, all 35 tests
+in scripts/forms.test.cjs and isolated PostgreSQL form-picker for the API.
+React Doctor completed eight files with no errors and 22 warnings in
+editor, inspector and Forms Builder. Authenticated Chromium on mobocom-app:3000
+verified search, selection, reset, simulated 503 and retry, a conditional
+second step, preview without sending, draft-only creation, the selected
+manager link, slug-only binding and a 404 on the unpublished endpoint.
+The dialog at 1440 and 390 px and the inspector after resizing had zero
+horizontal overflow and zero scoped axe issues. See var/studio-form-picker.json.
+The harness filtered development reload events after an earlier dev server
+memory restart and removed its synthetic user, template and form.
+
+Rollback can restore the prior inspector and API together without a data
+migration. Retain the preview guard and step fix. Existing slugs remain
+readable. Review draft forms in Forms before deciding whether to keep them.
+
 ## Extend starter selection to every frame registry
 
 Destination settings now expose compact starter metadata for archive,

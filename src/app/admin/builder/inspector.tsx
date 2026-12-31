@@ -11,6 +11,7 @@ import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
 import LayoutInspector, { ColumnTracks } from './LayoutInspector'
+import FormPicker from './FormPicker'
 import { DEFAULT_LAYOUT, hasOwner, protectedWidget } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
@@ -501,7 +502,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
   form: [
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
-    { key: 'slug', en: 'Form ID (slug)', fa: 'شناسه فرم', kind: 'text', ltr: true, hint: ['Slug of a published form (Forms & submissions). Empty = the first published form.', 'شناسهٔ یک فرم منتشرشده از بخش «فرم‌ها». خالی = اولین فرم منتشرشده.'] },
+    { key: 'slug', en: 'Form', fa: 'فرم', kind: 'text' },
   ],
   media: [
     { key: 'source', en: 'Feed', fa: 'فهرست', kind: 'select', options: [
@@ -1110,6 +1111,8 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
       {value === 'productSpec' && <ProductSpecField target="field" value={widget.props.specKey ?? ''} L={L}
         onChange={specKey => onProp('specKey', specKey)} />}
     </div>
+    if (widget.type === 'form' && field.key === 'slug') return <FormPicker key={widget.id} value={value} L={L}
+      onChange={next => onProp(field.key, next, true)} />
     if (field.kind === 'select') return <Row key={field.key}
       label={isServerList && field.key === 'limit' ? L('Cards per page', 'تعداد کارت در هر صفحه') : L(field.en, field.fa)} ltr={field.key !== 'presentation'}>
       <select className="select" value={value}

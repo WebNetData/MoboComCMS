@@ -31,6 +31,22 @@ const parse = <T>(text: string, fallback: T): T => { try { return JSON.parse(tex
 
 // ------------------------------------------------------------------ forms
 
+export async function listFormOptions(query: string, selected: string) {
+  if (!await formsAvailable()) return []
+  const select = { id: true, slug: true, title: true, published: true } as const
+  const rows = await db.siteForm.findMany({
+    select, take: 40,
+    where: query ? { OR: [
+      { title: { contains: query, mode: 'insensitive' } },
+      { slug: { contains: query, mode: 'insensitive' } },
+    ] } : undefined,
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+  })
+  if (!selected || rows.some(row => row.slug === selected)) return rows
+  const current = await db.siteForm.findUnique({ where: { slug: selected }, select })
+  return current ? [...rows, current] : rows
+}
+
 export async function listForms() {
   if (!await formsAvailable()) return []
   const [rows, groups] = await Promise.all([

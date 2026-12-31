@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from 'react'
 import { CHOICE_TYPES, FIELD_LABEL, OPS, OP_LABEL, WIDTH_LABEL, type Condition, type FormDefinition, type FormField, type FormStep } from '@/modules/forms/domain/forms'
-import { isContent, newField, settingsOf } from './shared'
+import { appendFormStep, isContent, newField, settingsOf } from './shared'
 import { ProFieldProps } from './ProPanels'
 import { AdvancedFieldProps, WidthSelect } from './AdvancedPanels'
 
@@ -65,7 +65,8 @@ export default function Builder({ form, onChange }: { form: FormDefinition; onCh
     <section className="fb-canvas" aria-label="فیلدهای فرم">
       <div className="fb-steps">
         <div className="fb-steps-head"><b>مراحل</b><small>{steps.length ? 'هر فیلد در یکی از مرحله‌ها قرار می‌گیرد.' : 'فرم تک‌مرحله‌ای است.'}</small>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => { const id = `step${steps.length + 1}`; setSteps([...(steps.length ? steps : [{ id: 'step1', title: 'مرحلهٔ ۱', description: '' }]), { id: steps.some((s) => s.id === id) ? `${id}b` : id, title: `مرحلهٔ ${(steps.length ? steps.length + 1 : 2).toLocaleString('fa-IR')}`, description: '' }]) }}>+ مرحله</button></div>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={steps.length >= 8}
+            onClick={() => setSteps(appendFormStep(steps))}>{steps.length >= 8 ? 'حداکثر ۸ مرحله' : '+ مرحله'}</button></div>
         {steps.map((s, i) => <div key={s.id} className="fb-step"><span className="num">{(i + 1).toLocaleString('fa-IR')}</span>
           <input className="input" aria-label={`عنوان مرحلهٔ ${i + 1}`} value={s.title} maxLength={80} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSteps(steps.filter((_, j) => j !== i))} aria-label={`حذف مرحلهٔ ${i + 1}`}>حذف</button></div>)}

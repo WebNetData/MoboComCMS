@@ -113,7 +113,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [panels, setPanels] = useState({ left: true, right: true })
   useEffect(() => {
     const query = window.matchMedia('(max-width: 900px)')
-    const collapse = () => { if (query.matches) setPanels({ left: false, right: false }) }
+    const collapse = () => {
+      if (query.matches) setPanels({ left: false, right: !!document.querySelector('dialog[open][data-inspector-dialog]') })
+    }
     collapse(); query.addEventListener('change', collapse)
     return () => query.removeEventListener('change', collapse)
   }, [])

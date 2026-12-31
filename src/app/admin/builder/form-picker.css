@@ -1,0 +1,5 @@
+.bld-form-picker :is(input, select, label) { min-inline-size: 0; inline-size: 100%; }
+.bld-form-picker label { display: grid; gap: .375rem; }
+.bld-form-picker [role=status]:empty { display: none; }
+.bld-form-picker .text-link { color: var(--text); text-decoration: underline; text-underline-offset: .25em; }
+.bld-form-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }

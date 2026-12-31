@@ -3,6 +3,7 @@ import '@/app/formbuilder.css'
 import '@/app/forms-pro.css'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import DeviceLockInput from '@/components/forms/DeviceLockInput'
+import { useFormPreview } from '@/components/forms/PreviewScope'
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
 
 import { useHumanCheck } from '@/components/HumanCheck'
@@ -49,7 +50,8 @@ const NO_STEPS: NonNullable<FormDefinition['settings']>['steps'] = []
  */
 export default function PublicForm(props: Parameters<typeof ActivePublicForm>[0]) {
   const enabled = useModuleEnabled('forms')
-  return enabled ? <ActivePublicForm key={props.form.slug} {...props} /> : null
+  const preview = useFormPreview() || !!props.preview
+  return enabled ? <ActivePublicForm key={props.form.slug} {...props} preview={preview} /> : null
 }
 
 type PublicFormProps = { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }

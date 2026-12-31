@@ -83,6 +83,7 @@ const CHECKS = [
   'store-omnichannel',
   'store-counter',
   'forms-counter',
+  'form-picker',
   'forms-webhook-delivery',
   'repair-invoice',
   'ai-page-assistant',

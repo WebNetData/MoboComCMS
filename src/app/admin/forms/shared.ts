@@ -15,6 +15,15 @@ export const blankForm = (): FormDefinition => ({
 
 export const settingsOf = (form: FormDefinition): FormSettings => ({ ...DEFAULT_SETTINGS, ...(form.settings || {}) })
 
+/** Starting a multi-step form creates two distinct steps. Keep existing IDs after removals. */
+export function appendFormStep(steps: FormSettings['steps']) {
+  if (steps.length >= 8) return steps
+  const base = steps.length ? steps : [{ id: 'step1', title: 'مرحلهٔ ۱', description: '' }]
+  let index = base.length + 1
+  while (base.some(step => step.id === 'step' + index)) index++
+  return [...base, { id: 'step' + index, title: 'مرحلهٔ ' + (base.length + 1).toLocaleString('fa-IR'), description: '' }]
+}
+
 /** A field id that is free in this form (ids are used by conditions and exports, so they never change silently). */
 export function freshId(fields: FormField[], type: FieldType) {
   const taken = new Set(fields.map((f) => f.id))
