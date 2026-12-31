@@ -95,6 +95,19 @@ test('archive preview obeys section and ancestor rules and never broadens an inv
   assert.equal(selectArchive(shop,'shop:3').fa,'راهنما / خبر / سری')
   assert.equal(selectArchive(shop,'shop:2').en,'Guides / خبر')
   assert.equal(selectArchive(shop,'').section,'shop')
+  for (const [section, owner] of [['blog','post'], ['shop','product']]) {
+    const only = owner+'-category-only:2'
+    const keys = rules => archiveSamples(section,categories,rules).map(row=>row.key)
+    assert.deepEqual(keys([include(only)]), [section+':2'])
+    assert.deepEqual(keys([include(owner+'-category:1'),exclude(only)]), [section+':1',section+':3'])
+    assert.deepEqual(keys([include(only),exclude(owner+'-category:1')]), [])
+    assert.deepEqual(keys([include(only.replace(':2',':999'))]), [])
+    assert.deepEqual(themes.validateConditions('page',[include(only)]),[])
+    for (const type of ['header','footer','single-'+owner,'surface','search','not-found']) {
+      assert.throws(()=>themes.validateConditions(type,[include(only)]), /Invalid display rule/)
+    }
+    for (const id of ['0','03','-1','1:2','1234567890']) assert.equal(themes.targetAllowed('archive',owner+'-category-only:'+id),false)
+  }
 })
 
 test('search previews use a bounded single term and preserve the automatic example', () => {

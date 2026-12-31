@@ -7,7 +7,7 @@ import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
 import { dict } from '@/i18n/config'
 import { categoryFilter } from '@/modules/site/server/categories'
-import { categoryDescendants, postCategories } from '@/modules/site/domain/categories'
+import { categoryDescendants, categoryLineage, postCategories } from '@/modules/site/domain/categories'
 import { richTextToPlain } from '@/shared/content/sanitize'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import ThemeFrame from '@/components/content/builder/ThemeFrame'
@@ -209,10 +209,14 @@ export default async function BlogPage({ searchParams: searchParamsPromise, prev
       {listed.length ? <LionaGrid stories={listed.map(story)} /> : <div className="journal-empty"><p>{t.noPosts}</p>{(query || category) && <Link href="/blog">{isFa ? 'بازگشت به همه نوشته‌ها' : 'View all stories'} ↗</Link>}</div>}
       {total > 0 && <JournalPagination {...pagination} total={total} category={category} query={query} isFa={isFa} />}
     </div>
-    const ancestry: number[] = []
-    for (let node = currentCategory; node && !ancestry.includes(node.id); node = cats.find((c) => c.id === node!.parentId)) ancestry.push(node.id)
+    const lineage = categoryLineage(currentCategory, byId)
+    const ancestry = lineage.map(item => item.id)
+    const categoryPath = lineage.map(item => isFa ? item.name : item.nameEn || englishLabel(item.name)).reverse().join(' / ')
     const heading = currentCategory ? (isFa ? currentCategory.name : currentCategory.nameEn || englishLabel(currentCategory.name)) : query ? (isFa ? `نتایج جست‌وجوی «${query}»` : `Results for “${query}”`) : section
-    body = <ThemeFrame preview={preview} type="archive" locale={isFa ? 'fa' : 'en'} context={{ route: 'archive', archiveOf: 'posts', archiveCategoryIds: ancestry }} values={{ title: heading, excerpt: `${total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} ${isFa ? 'مطلب' : 'stories'}`, url: browseUrl(category, 1) }}>{body}</ThemeFrame>
+    body = <ThemeFrame preview={preview} type="archive" locale={isFa ? 'fa' : 'en'} context={{ route: 'archive', archiveOf: 'posts', archiveCategoryIds: ancestry }} values={{
+      title: heading, excerpt: `${total.toLocaleString(isFa ? 'fa-IR' : 'en-US')} ${isFa ? 'مطلب' : 'stories'}`, url: browseUrl(category, 1),
+      category: currentCategory ? heading : '', categoryPath, categoryUrl: currentCategory ? `/blog?category=${encodeURIComponent(currentCategory.slug)}` : '',
+    }}>{body}</ThemeFrame>
   }
 
   return (

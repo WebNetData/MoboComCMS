@@ -1,5 +1,17 @@
 export type CategoryNode = { id: number; parentId?: number | null; name: string; nameEn?: string; slug?: string }
 
+/** Archive rules distinguish the selected category at index zero from ancestors. */
+export function categoryLineage<T extends Pick<CategoryNode, 'id' | 'parentId'>>(current: T | undefined, byId: ReadonlyMap<number, T>) {
+  const path: T[] = []
+  const visited = new Set<number>()
+  while (current && !visited.has(current.id)) {
+    visited.add(current.id)
+    path.push(current)
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  }
+  return path
+}
+
 /** Walk each selected branch once and preserve the owner's category order. */
 export function categoryAncestors(nodes: Pick<CategoryNode, 'id' | 'parentId'>[], ids: number[]): number[] {
   const parents = new Map(nodes.map(node => [node.id, node.parentId]))
@@ -30,14 +42,7 @@ export function categoryOptions(nodes: CategoryNode[], locale = 'en', excluded?:
   const byId = new Map(nodes.map(node => [node.id, node]))
   const blocked = new Set(excluded ? categoryDescendants(nodes, excluded) : [])
   return nodes.filter(node => !blocked.has(node.id)).map(node => {
-    const path: string[] = []
-    const visited = new Set<number>()
-    let current: CategoryNode | undefined = node
-    while (current && !visited.has(current.id)) {
-      visited.add(current.id)
-      path.unshift(locale === 'fa' ? current.name : current.nameEn || current.name)
-      current = current.parentId ? byId.get(current.parentId) : undefined
-    }
+    const path = categoryLineage(node, byId).reverse().map(item => locale === 'fa' ? item.name : item.nameEn || item.name)
     return { value: String(node.id), label: path.join(' / ') }
   }).sort((a, b) => a.label.localeCompare(b.label, locale))
 }

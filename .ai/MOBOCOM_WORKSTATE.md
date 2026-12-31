@@ -1,14 +1,23 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — verify archive design precedence
+### Next — search and missing page design
 
-In .mobocom/perf-platform-1748 on feat/studio-form-fields-1748 run
-`rg -n "archive|pickTemplate|conditions" src/modules/site/server/theme-templates.ts src/modules/site/domain/theme-templates.ts scripts/visual-studio.connected.cjs`.
-Use existing archive fixtures. Exercise specific over shared rules for
-Journal and Shop in isolated PostgreSQL and safe scoped guest examples
-on port 3000. Keep the owner's active defaults unchanged. Expected
-var/studio-archive-precedence.json. Independent fallback is scheduled
-template activation and expiry. No pending source.
+In .mobocom/perf-platform-1748 on feat/studio-exact-archives-1748 run
+`rg -n "ThemeFrame|totalAll|not-found|previewQuery" src/app/search/SearchView.tsx src/app/NotFoundView.tsx src/modules/site/domain/preview-samples.ts`.
+Check query, results and empty states, a custom 404, recovery links,
+native content and HTTP status in var/studio-search-recovery.json.
+Keep assignments scoped or use a dedicated fixture. Independent fallback
+is design scheduling. No pending source.
+
+### History — exact category archives
+
+cec0e1072664999cd445ced582f4cfad7be11e19c72642466ff012c52cb28028
+on mobocom-app, backup /tmp/widthvis1748-K4dFj3. TypeScript, architecture,
+two archive tests and site-identity-homepages passed. Four React files,
+19 warnings and zero errors. `node var/studio-archive-precedence.cjs post product`
+verified both selectors, scoped axe and 36 guest observations. See
+var/studio-archive-precedence.json. Fixtures removed.
+
 
 ### History — field appearance
 

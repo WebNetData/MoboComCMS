@@ -37,7 +37,7 @@ const RULE_KINDS: Record<Exclude<ThemeTemplateType, 'page'>, string[]> = {
   footer: ['all', 'home', 'blog', 'shop', 'pages', 'sections', 'section', 'posts', 'post-category', 'products', 'product-kind', 'product-category'],
   'single-post': ['posts', 'post-category', 'post-id'],
   'single-product': ['products', 'product-kind', 'product-category', 'product-id'],
-  archive: ['all', 'blog', 'shop', 'post-category', 'product-category'],
+  archive: ['all', 'blog', 'shop', 'post-category', 'post-category-only', 'product-category', 'product-category-only'],
   search: ['all'],
   'not-found': ['all'],
 }
@@ -328,7 +328,7 @@ function toDraft(rule: ConditionRule): RuleDraft {
   return { mode: rule.mode, kind, value }
 }
 function fromDraft(rule: RuleDraft): ConditionRule | null {
-  const needsValue = ['section', 'post-category', 'product-category', 'product-kind', 'entry', 'post-id', 'product-id'].includes(rule.kind)
+  const needsValue = ['section', 'post-category', 'product-category', 'post-category-only', 'product-category-only', 'product-kind', 'entry', 'post-id', 'product-id'].includes(rule.kind)
   if (needsValue && !rule.value) return null
   return { mode: rule.mode, target: needsValue ? `${rule.kind}:${rule.value}` : rule.kind }
 }
@@ -337,7 +337,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const scope = hasSurfaceSamples(meta.surface) ? meta.surface : undefined
   const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
-  const needsTarget = rules.some(rule => ((scope && rule.kind === 'entry') || rule.kind === 'post-id' || rule.kind === 'product-id')
+  const needsTarget = rules.some(rule => ((scope && rule.kind === 'entry') || rule.kind === 'post-id' || rule.kind === 'product-id'
+    || (meta.type === 'archive' && rule.kind.includes('-category')))
     && !surfaceCondition('entry:' + rule.value))
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
@@ -346,6 +347,15 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
+  if (meta.type === 'archive') {
+    labels.all = L('Both archives', 'هر دو بایگانی')
+    labels.blog = L('Journal archive', 'بایگانی مجله')
+    labels.shop = L('Shop archive', 'بایگانی فروشگاه')
+    labels['post-category'] = L('Journal category and children', 'دستهٔ مجله و زیردسته‌ها')
+    labels['product-category'] = L('Shop category and children', 'دستهٔ فروشگاه و زیردسته‌ها')
+    labels['post-category-only'] = L('Journal category only', 'فقط همین دستهٔ مجله')
+    labels['product-category-only'] = L('Shop category only', 'فقط همین دستهٔ فروشگاه')
+  }
   if (scope && !isSampleScope(scope)) {
     labels.entry = L('One ' + recordLabel(scope, false).toLowerCase(), 'یک ' + recordLabel(scope, true))
     labels.all = L('All entries', 'همهٔ موارد این بخش')
@@ -378,11 +388,11 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
       if (data.editableTypes.includes(type)) return <ForumScopePicker surface={type} value={rule.value} fa={fa} onChange={set} />
       return <input className="input" aria-label={L('Item ID', 'شناسهٔ مورد')} type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
     }
-    if (rule.kind === 'post-category') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
+    if (rule.kind === 'post-category' || rule.kind === 'post-category-only') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
       <option value="">{L('Choose a category', 'انتخاب دسته')}</option>
       {data.postCategories.map((c) => <option key={c.id} value={c.id}>{catLabel(fa, c)}</option>)}
     </select>
-    if (rule.kind === 'product-category') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
+    if (rule.kind === 'product-category' || rule.kind === 'product-category-only') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
       <option value="">{L('Choose a category', 'انتخاب دسته')}</option>
       {data.productCategories.map((c) => <option key={c.id} value={c.id}>{catLabel(fa, c)}</option>)}
     </select>
@@ -462,7 +472,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{(scope && !isSampleScope(scope)) || meta.type === 'single-post' || meta.type === 'single-product'
+        <p className="muted text-sm">{meta.type === 'archive'
+          ? L('A category-only rule wins over a rule that includes children. Exclusions always win within this template.',
+            '«فقط همین دسته» بر شرط دسته و زیردسته‌ها اولویت دارد. شرط «به‌جز» همیشه این قالب را از موارد انتخاب‌شده کنار می‌گذارد.')
+          : (scope && !isSampleScope(scope)) || meta.type === 'single-post' || meta.type === 'single-product'
           ? L('Search by title or enter an ID. Exclusions take precedence.',
             'عنوان را جست‌وجو کنید یا شناسه را وارد کنید. استثناها اولویت دارند.')
           : isStudioSurface(scope)
