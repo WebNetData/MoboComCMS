@@ -470,6 +470,12 @@ try{
  await select('browse-forum-users',forumDraft,403)
  perms.add('forum.moderate')
  await select('browse-forum-search',forumDraft,404)
+ await require('./studio-browse-copy.cases.cjs')({
+  db,req,api,faultHome,actor,perms,templates,builder,load,surfaceDraft,select,createdKeys,resolveSurfaceTemplate,
+  closedDuringCopy: id => loadSource({ ...mocks, './maintenance': {
+   closedSectionPlugins: async tx => new Set(tx ? [id] : []),
+  } })('src/modules/site/server/homepage-settings.ts'),
+ })
  for(const surface of BUILDER_SURFACES){
   const id=surface==='browse-forum-users'?forumDraft:scopedDrafts.get(surface)??await surfaceDraft(surface)
   if(surface==='browse-movie'){

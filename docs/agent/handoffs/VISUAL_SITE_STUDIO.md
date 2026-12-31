@@ -1,5 +1,52 @@
 # Visual site studio — 2026-11-07
 
+## Copy a saved layout to a different listing
+
+In the destination picker open «کپی چیدمان از یک فهرست دیگر». Choose a
+general design on another enabled listing. The summary counts saved sections
+and widgets. Preview opens the saved version. The server creates a separate
+draft with the new owner's content slot and a fresh general rule. Review
+static text and links before making the draft the default. Reusable resources
+remain linked. A later change to shared styles can still affect both layouts.
+
+The homepage endpoint verifies settings, CMS and both sections' permissions.
+Summary and copy share the saved source lookup. A copy uses the current
+index and document revisions, repeats permission and availability checks
+inside the transaction and writes a strict audit event. Personal autosaves,
+page code, chrome, publication and conditional targeting stay behind.
+The shared transfer validator resolves nested embeds and cards. Only this
+whole-listing transfer may carry its own native slot.
+
+On mobocom-app:3000 the guest browser checked 15 fixed media listings
+(84 observations on 56d0bace) and 13 fixed Forum listings (67 observations
+on 9b6d18d5). A distinct marker appeared with one native heading at 390
+and 1440 px. An unrelated route and the restored view lacked the marker.
+Searchable listings also received a query. No horizontal overflow.
+The first media run lost a connection on Next development server restart.
+The complete rerun verified the observed assignments before retrying.
+Receipts are var/studio-public-{media,forum}-directories.json.
+
+The nine scoped listings passed 63 guest observations on 62b58479. A pair
+of synthetic records per listing distinguished an exact rule, a nonmatch,
+an excluded record and a still-matching record. The original page returned
+on withdrawal. No horizontal overflow was detected and fixture cleanup
+completed. See var/studio-public-scopes.json.
+
+On 62b58479 authenticated Chromium copied a saved movie listing to series.
+Source and copy previews kept their own MOVIE and SERIES filters and
+the same layout. Both guest pages stayed unchanged. No scoped axe findings
+or overflow at 390 and 1440 px. Temporary actors and designs were removed.
+See var/studio-browse-copy.json. Isolated site-identity-homepages verified
+origin, both permissions, maintenance during commit, source and index
+changes, private draft isolation, unsafe references, clipboard restrictions
+and audit failure rollback. The maintenance fixture initially mocked the
+wrong import path. The corrected check passed. TypeScript and architecture
+passed. React Doctor completed two files with no errors and two warnings
+in DefaultDesign for complexity and the existing fetch effect.
+
+Rollback by withdrawing a published copy in the destination picker.
+Generated drafts use existing documents and have no schema dependency.
+
 ## Keep directory and theme tools visible
 
 Guest Chromium on mobocom-app:3000 at 390 and 1440 px checked the feed,

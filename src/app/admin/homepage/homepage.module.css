@@ -34,6 +34,11 @@
 .sampleActions > * { flex: 1 1 auto; }
 .sampleFields :is(input, select) { min-inline-size: 0; }
 .sampleFields :is(a, button) { white-space: normal; min-block-size: 44px; }
+.browseCopy { margin-block: -1rem 1.5rem; min-inline-size: 0; }
+.browseCopy summary { cursor: pointer; padding-block: .625rem; font-weight: 600; }
+.browseCopy summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.browseCopy p { flex-basis: 100%; color: var(--hp-muted); line-height: 1.8; font-size: .875rem; margin: 0; }
+.browseCopy select { text-overflow: ellipsis; }
 .samples p { margin: .625rem 0 0; font-size: .875rem; line-height: 1.75; color: var(--hp-muted); }
 .itemPanel { margin-block-start: .75rem; }
 .itemPanel :is(button, a) { min-block-size: 44px; white-space: normal; height: auto; }

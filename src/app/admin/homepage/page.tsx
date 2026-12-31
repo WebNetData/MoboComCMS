@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, hasDestinationSamples, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import PublicSamples from './PublicSamples'
+import BrowseCopy from './BrowseCopy'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
 import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
@@ -301,6 +302,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         <button className="btn btn-primary" type="submit" data-design-create disabled={!!busy}>{isThemeDefault ? 'ساخت پیش‌نویس' : 'ساخت صفحهٔ خالی'}</button>
         {!isThemeDefault && <a className="btn btn-ghost" href="#hp-library">شروع با طرح آماده</a>}
       </form>
+      {access.enabled && isBrowseSurface(target.surface) &&
+        <BrowseCopy target={target} templates={data.templates} destinations={data.destinations} busy={busy} revision={data.revision}
+          copy={(sourceId, copyRevision) => void action('browse-copy', 'POST', { action: 'browse-copy', destination: target.id, sourceId, revision: data.revision, copyRevision })} />}
       <section ref={owned} tabIndex={-1} aria-labelledby="hp-owned" className={styles.owned}>
         <h2 id="hp-owned">نسخه‌های شما</h2>
         {notice && <p className={`xm-notice${failed ? ' is-error' : ''}`} role={failed ? 'alert' : 'status'}>{notice}</p>}

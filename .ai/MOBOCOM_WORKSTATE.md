@@ -1,14 +1,30 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — fixed media browse and directory designs
+### Next — primary landing assignments
 
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`rg -n "BROWSE_PAGES|isScopedBrowse|isBrowseSurface" src/modules/site/domain/builder-surfaces.ts src/modules/site/domain/page-destinations.ts`.
-Use the existing directory fixture and homepage selector to verify each
-unassigned media listing with its real controls, including a nonmatch and
-withdrawal. Preserve all pre-existing assignments. Expected receipt
-var/studio-public-media-directories.json. Independent fallback is scheduled
-template publication. No pending runtime changes.
+`node var/studio-public-landings.cjs`. Check overrides on unassigned
+landings, related filtered pages or unrelated routes, then restoration.
+Receipt var/studio-public-landings.json. Independent fallback is review of
+scheduled publication. Active 62b5847937291856efdbce6a3ff26b19c598e6cfcdedd590d1635b0748fbc12b.
+No pending source.
+
+### History — scoped listing rules
+
+All nine scoped listings passed 63 observations in var/studio-public-scopes.json
+on 62b58479 with exact matching, exclusions, nonmatches and restoration.
+The fixture removed its records after verification.
+
+
+### History — copy between listings
+
+All 15 fixed media listings passed 84 checks on 56d0bace and all 13 fixed Forum
+listings passed 67 checks on 9b6d18d5. The copy editor on 62b58479 passed the
+MOVIE to SERIES checks, including unchanged public views. Corrected the
+maintenance test double and passed isolated site-identity-homepages.
+React Doctor had two warnings in the existing page. Architecture and
+TypeScript passed. See var/studio-browse-copy.json and var/studio-browse-copy-pg.log.
+
 
 ### History — protected directory and theme frames
 

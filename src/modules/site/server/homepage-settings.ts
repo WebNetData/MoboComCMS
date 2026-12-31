@@ -8,10 +8,12 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
 import type { BundledTemplate } from '../domain/builder-templates'
-import { hasDashboardContent, surfacePreset } from '../domain/builder-surfaces'
+import { hasDashboardContent, isBrowseSurface, surfacePreset } from '../domain/builder-surfaces'
+import { transferFragment } from '../domain/builder-transfer'
+import { safeTransferLinks } from './builder-transfer'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
 import { createThemeTemplate, mutateThemeIndex, readThemeIndex, ThemeIndexError } from './theme-templates'
-import { builderKey, builderRevision, readBuilderState } from './builder'
+import { builderKey, builderRevision, readBuilderState, sanitizeBuilderDoc } from './builder'
 import { parseBuilderDoc } from '../domain/builder'
 import { closedSectionPlugins } from './maintenance'
 
@@ -163,6 +165,68 @@ export async function createEntryDraft(req: NextRequest, input: Record<string, u
     }
     await auditAdminStrict({ req, actor, action: 'site.homepage.draft', targetType: 'theme-template', targetId: created.id,
       metadata: { destination: target.id, rule, ...(copy ? { sourceTemplate: copy.id } : { preset }) } }, tx)
+  })
+  return { ...await homepageSettings(req), createdId: template.id }
+}
+
+async function listingAccess(actor: Awaited<ReturnType<typeof manager>>, from: PageDestination, to: PageDestination, tx?: Prisma.TransactionClient) {
+  const owners = [from, to]
+  if (!owners.flatMap(destinationPermissions).every(permission => currentAdminHasPermission(actor, permission))) {
+    throw new ThemeIndexError('برای کپی طرح به دسترسی مدیریت هر دو بخش نیاز دارید.', 403)
+  }
+  const closed = await closedSectionPlugins(tx)
+  for (const id of new Set(owners.flatMap(owner => owner.modules))) {
+    if (closed.has(id) || !await isModuleEnabled(id, tx)) throw new ThemeIndexError('یکی از بخش‌ها غیرفعال یا در حال نگهداری است.')
+  }
+}
+
+async function browseSource(req: NextRequest, input: Record<string, unknown>) {
+  const actor = await manager(req)
+  const target = DESIGN_DESTINATIONS.find(d => d.id === input.destination)
+  if (!target || !isBrowseSurface(target.surface) || typeof input.sourceId !== 'string' || typeof input.revision !== 'string') {
+    throw new ThemeIndexError('درخواست کپی طرح فهرست معتبر نیست.', 400)
+  }
+  const { list, revision } = await readThemeIndex()
+  const stale = () => new ThemeIndexError('طرح مبدأ تغییر کرده است. فهرست طرح‌ها را تازه و دوباره بررسی کنید.')
+  if (input.revision !== revision) throw stale()
+  const source = list.find(t => t.id === input.sourceId && t.type === 'surface')
+  const from = DESIGN_DESTINATIONS.find(d => d.surface && d.surface === source?.surface)
+  if (!source || !from || !isBrowseSurface(from.surface)) throw new ThemeIndexError('طرح فهرست پیدا نشد.', 404)
+  await listingAccess(actor, from, target)
+  if (source.solution || from.id === target.id || !isDestinationDefault(source, from)) {
+    throw new ThemeIndexError('یک طرح عمومی از فهرست دیگری انتخاب کنید.', 400)
+  }
+  const saved = await readBuilderState(source.id)
+  const fragment = saved.doc && transferFragment(saved.doc, { kind: 'design', id: '' })
+  if (!fragment) throw new ThemeIndexError('برای کپی، ابتدا یک طرح دیداری غیرخالی ذخیره کنید.', 422)
+  const doc = sanitizeBuilderDoc(fragment)
+  const copyRevision = builderRevision(JSON.stringify([target.id, source.id, revision, saved.revision]))
+  return { actor, target, from, source, doc, revision, sourceRevision: saved.revision, copyRevision }
+}
+
+export async function browseCopySummary(req: NextRequest, input: Record<string, unknown>) {
+  const { doc, copyRevision } = await browseSource(req, input)
+  const widgets = doc.sections.flatMap(section => section.columns.flatMap(column => column.widgets))
+  return { options: [{ sections: doc.sections.length, widgets: widgets.length, copyRevision }] }
+}
+
+/** Only saved visual sections travel. The target keeps its own listing, rules and publication state. */
+export async function copyBrowseDraft(req: NextRequest, input: Record<string, unknown>) {
+  const { actor, target, from, source, doc, revision, sourceRevision, copyRevision } = await browseSource(req, input)
+  const changed = () => new ThemeIndexError('طرح مبدأ تغییر کرده است. «بررسی دوباره» را بزنید.')
+  if (input.copyRevision !== copyRevision) throw changed()
+  const template = await createThemeTemplate({
+    type: 'surface', surface: target.surface, name: target.name + ' · ' + source.name, doc,
+  }, actor, async (tx, created) => {
+    const current = await manager(req, tx)
+    await listingAccess(current, from, target, tx)
+    const row = await tx.setting.findUnique({ where: { key: builderKey(source.id) }, select: { value: true } })
+    if (!row || builderRevision(row.value) !== sourceRevision || (await readThemeIndex(tx)).revision !== revision) throw changed()
+    if (!await safeTransferLinks(doc, created.id, { tx })) {
+      throw new ThemeIndexError('طرح دارای کد پیشرفته، بلوک ویژهٔ بخش دیگر یا ارجاع نامعتبر است.', 422)
+    }
+    await auditAdminStrict({ req, actor: current, action: 'site.homepage.draft', targetType: 'theme-template', targetId: created.id,
+      metadata: { destination: target.id, sourceDestination: from.id, sourceTemplate: source.id, sourceRevision } }, tx)
   })
   return { ...await homepageSettings(req), createdId: template.id }
 }

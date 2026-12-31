@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Cross-listing drafts (2026-12-31) use the existing homepage settings
+owner. The private summary binds the source design revision, template
+index, source ID and destination. A same-origin POST creates a new
+unassigned visual draft. A serializable transaction rechecks both section
+permissions and availability, source revisions and nested design references
+and records the initial version and audit event. The shared transfer check
+permits the native content placeholder only at the root of a listing copy.
+Clipboard and embedded layouts retain their original restrictions.
+
 Section and theme frames (2026-12-31) use the renderer's existing
 `preserveListing` path when embedding a native tool in a visual layout.
 The renderer resolves linked styles before evaluating the slot. If the
