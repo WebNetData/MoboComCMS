@@ -73,6 +73,60 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Styles can inherit through a single parent chain. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, style library creation from a file, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
+## Public route evidence by destination
+
+The denominator is the 71 entries of `DESIGN_DESTINATIONS` at 3a447a7b.
+An editor preview can render native content inside a draft. A public route
+without an assigned template proves the owner fallback. Neither shows
+that a published override won the selection rules. For that last claim
+check a distinctive block in the expected template, the original owner
+content where required, and a nonmatching visitor or route. After clearing
+the assignment, confirm that the previous view returns. Keep all four
+observations associated with the same destination and candidate.
+
+| Destinations | Count | Evidence available | Still to verify in a browser |
+| --- | ---: | --- | --- |
+| Home, Journal, Shop, Music, Cinema, Games, Software, Forum, VIP | 9 | Direct landing entries in the registry. The section routes and filtered views belong to different owners. | A selected public landing for each and unchanged filtered views. |
+| Feed, People, Businesses, Prompts, Celebrities, Studios | 6 | Separate framed entries. Directory selection cannot stand in for a detail page. | Each published frame around the correct owner, including filters. |
+| Single post and single product | 2 | Editor samples for both owners, recorded in studio-single-samples-browser.json. | Published item rule versus the general default. |
+| Shared archive, Journal archive, Shop archive, search, missing page | 5 | Draft frame previews and default picker links. studio-public-frames.json records native archive, search and 404 responses. | Shared and specific archive precedence on both owners, custom search and 404 with recovery links and status preserved. |
+| Dashboard and account | 2 | Authenticated previews in studio-destinations-browser.json. | Signed-in published layouts, guest access and account isolation. |
+| CMS content page | 1 | Two real-content previews, draft isolation and the separate audience check on a disposable public page with its own document. | A published shared surface default and a per-page override. |
+| Celebrity, studio, studio reviews | 3 | Draft rule and sample checks in studio-celebrity-profile.json and studio-profile.json. | Published profile-specific rules and native empty states. |
+| Movie, series, track, album, game, software | 6 | Preview data bindings in studio-values-browser.json. | Public detail overrides with the same item and a nonmatch. |
+| Fixed media directories and calendars | 15 | Six browse views, eight directories and calendars, one language directory in the media-browse, directories and languages receipts. | Assigned layouts on the corresponding public URLs. |
+| Fixed Forum directories and lists | 13 | Thirteen draft previews across the two Forum directory runs. | Published layouts inside the Forum shell with native controls. |
+| Four media categories, music language, franchise, playlist, Forum category and tag | 9 | Scoped sample checks in studio-media-categories.json, studio-languages.json, studio-collections.json and studio-forum-scoped-browser.json. | Exact public item URLs and exclusion behavior. The registry link alone can point to the directory. |
+
+Local receipt names refer to the ignored `var/` directory and earlier
+candidate runs. See the [Studio handoff](../../agent/handoffs/VISUAL_SITE_STUDIO.md)
+for their limits. The groups above partition the registry. They are not
+a count of successful published overrides.
+
+Run `node scripts/studio-public-browse.browser.cjs` against the existing
+localhost:3000 review app. The anonymous pass derives fixed URLs from the
+registry and checks the owner heading, Forum shell, movie and series
+selectors, wrong or duplicate layout wrappers, and horizontal bounds at
+1440 and 390 px. The report in `var/studio-public-browse.json` distinguishes
+native output from a matching surface wrapper. Passing a destination ID,
+for example `surface-browse-movie`, writes a separate subset receipt.
+This check omits image and media loading, API requests and external assets.
+It does not assign or reset a template.
+
+Use `node scripts/studio-public-browse.browser.cjs --scoped` for the nine
+record-specific listings. It takes a public path from the local sitemap
+or a link on the parent page, ignores the sitemap host and visits only
+localhost. An unavailable example is reported as `missing-public-sample`
+in `var/studio-public-browse-scoped.json`. Supply destination IDs after
+`--scoped` to retry a subset without replacing the full receipt.
+
+On 2026-12-30 all 28 fixed listings and one public sample for each of
+the nine scoped listings at 3a447a7b returned HTTP 200 with one owner
+heading and no measured horizontal overflow at either width. All 37
+rendered the native page. No custom public assignment was observed.
+The separate historical preview receipts cover all 37 listing IDs, including
+the nine that require a specific public record.
+
 ## Choosing defaults across the site
 
 For **پروفایل سازندگان**, search for `/studios/`. For **دیدگاه‌های محصولات سازندگان**
