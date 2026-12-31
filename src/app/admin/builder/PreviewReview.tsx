@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { DEFAULT_REVIEW_LIMITS, readReviewLimits, saveReviewLimits, type PreviewReviewReport, type ReviewLimits } from './preview-review-data'
+import { DEFAULT_REVIEW_LIMITS, REVIEW_KEYS, REVIEW_RANGES, readReviewLimits, saveReviewLimits, type PreviewReviewReport, type ReviewLimits } from './preview-review-data'
 import './preview-review.css'
 
 type L = (en: string, fa: string) => string
@@ -22,8 +22,14 @@ const issueLabels: Record<Issue['kind'], [string, string]> = {
   multipleTitles: ['More than one main heading', 'بیش از یک تیتر اصلی وجود دارد'],
   brokenImage: ['Image could not load', 'تصویر بارگیری نشد'],
 }
-const editable = (limits: ReviewLimits) => ({ elements: String(limits.elements), images: String(limits.images) })
-const ranges = { elements: [1, 100_000], images: [0, 10_000] } as const
+const editable = (limits: ReviewLimits) => ({
+  elements: String(limits.elements), images: String(limits.images),
+  loadMs: String(limits.loadMs), transferKiB: String(limits.transferKiB),
+})
+const labels: Record<Limit, [string, string]> = {
+  elements: ['DOM elements in blocks', 'عناصر داخل بلوک‌ها'], images: ['Images', 'تصویرها'],
+  loadMs: ['Frame load (ms)', 'بارگیری قاب (میلی‌ثانیه)'], transferKiB: ['Transfer (KiB)', 'حجم انتقال (KiB)'],
+}
 const format = (value: number, L: L) => value.toLocaleString(L('en-US', 'fa-IR'), { maximumFractionDigits: 1 })
 
 function parseLimit(raw: string, key: Limit) {
@@ -31,7 +37,7 @@ function parseLimit(raw: string, key: Limit) {
   const normalized = raw.trim().replace(/[۰-۹٠-٩]/g, digit => String(digits.indexOf(digit) % 10))
   if (!/^\d+$/.test(normalized)) return null
   const value = Number(normalized)
-  const [min, max] = ranges[key]
+  const [min, max] = REVIEW_RANGES[key]
   return value >= min && value <= max ? value : null
 }
 
@@ -42,11 +48,9 @@ function LimitSettings({ pageId, limits, update, L }: {
   const [attempted, setAttempted] = useState(false)
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null)
   const id = useId()
-  const elements = parseLimit(values.elements, 'elements')
-  const images = parseLimit(values.images, 'images')
-  const invalid = attempted && (elements === null || images === null)
-  const edited = values.elements !== String(limits.elements) || values.images !== String(limits.images)
-  const defaults = limits.elements === DEFAULT_REVIEW_LIMITS.elements && limits.images === DEFAULT_REVIEW_LIMITS.images
+  const invalid = attempted && REVIEW_KEYS.some(key => parseLimit(values[key], key) === null)
+  const edited = REVIEW_KEYS.some(key => values[key] !== String(limits[key]))
+  const defaults = REVIEW_KEYS.every(key => limits[key] === DEFAULT_REVIEW_LIMITS[key])
 
   function store(next: ReviewLimits | null) {
     if (!saveReviewLimits(pageId, next)) {
@@ -64,11 +68,13 @@ function LimitSettings({ pageId, limits, update, L }: {
 
   function save() {
     setMessage(null)
-    if (elements === null || images === null) {
-      setAttempted(true)
-      return
+    const next = { ...limits }
+    for (const key of REVIEW_KEYS) {
+      const parsed = parseLimit(values[key], key)
+      if (parsed === null) { setAttempted(true); return }
+      next[key] = parsed
     }
-    store({ elements, images })
+    store(next)
   }
 
   return <fieldset className="bld-review-limits">
@@ -76,11 +82,11 @@ function LimitSettings({ pageId, limits, update, L }: {
     <p className="muted" id={id}>{L('Set advisory limits for this page. Preferences are saved in this browser.',
       'برای این صفحه حد پیشنهادی تعیین کنید. تنظیمات در همین مرورگر ذخیره می‌شوند.')}</p>
     <div className="bld-review-limit-fields">
-      {(['elements', 'images'] as const).map(key => {
-        const [min, max] = ranges[key]
-        const failed = attempted && (key === 'elements' ? elements : images) === null
+      {REVIEW_KEYS.map(key => {
+        const [min, max] = REVIEW_RANGES[key]
+        const failed = attempted && parseLimit(values[key], key) === null
         return <label key={key} className="bld-field">
-          <span>{key === 'elements' ? L('DOM elements in blocks', 'عناصر داخل بلوک‌ها') : L('Images', 'تصویرها')}</span>
+          <span>{L(...labels[key])}</span>
           <input type="text" inputMode="numeric" dir="ltr" autoComplete="off" maxLength={8} className="input num"
             data-preview-review-limit={key} value={values[key]} aria-invalid={failed || undefined}
             aria-describedby={failed ? id + ' ' + id + '-error' : id}
@@ -131,6 +137,36 @@ function ReviewMetrics({ report, limits, L }: { report: PreviewReviewReport; lim
       </div>
     })}
   </dl>
+}
+
+function FramePerformance({ network, limits, L }: { network: PreviewReviewReport['network']; limits: ReviewLimits; L: L }) {
+  if (!network) return <p className="muted">{L('Frame timing is unavailable in this browser.', 'زمان‌بندی قاب در این مرورگر در دسترس نیست.')}</p>
+  const metrics = [
+    ['firstByteMs', L('First byte (ms)', 'اولین بایت (میلی‌ثانیه)')],
+    ['loadMs', L(...labels.loadMs)],
+    ['transferKiB', L(...labels.transferKiB)],
+    ['resources', L('Recorded resources', 'منابع ثبت‌شده')],
+  ] as const
+  return <>
+    <h3>{L('Preview frame', 'قاب پیش‌نمایش')}</h3>
+    <dl className="bld-review-metrics">
+      {metrics.map(([key, label]) => {
+        const value = network[key]
+        const limit = key === 'loadMs' || key === 'transferKiB' ? limits[key] : null
+        const flagged = limit !== null && value !== null && value > limit
+        return <div key={key} data-review-flag={flagged || undefined}>
+          <dt>{label}</dt>
+          <dd data-preview-review-metric={key}><bdi>{value === null ? L('Unavailable', 'نامشخص') : format(value, L)}</bdi></dd>
+          {limit !== null && <dd className="muted">{L('Budget', 'حد پیشنهادی')} · <bdi>{format(limit, L)}</bdi></dd>}
+          {flagged && <dd data-preview-review-flag={key}>{L('Above budget', 'بیشتر از حد پیشنهادی')}</dd>}
+        </div>
+      })}
+    </dl>
+    <p className="muted">{L('Timing is for the last full frame load. Transfer counts recorded bytes up to this scan, including the document. A resize does not reload the frame.',
+      'زمان‌ها مربوط به آخرین بارگیری کامل قاب است. حجم انتقال شامل سند و داده‌های ثبت‌شده تا این بررسی است. تغییر عرض، قاب را دوباره بارگیری نمی‌کند.')}
+      {network.hidden > 0 && <> {L('Cached or unreported entries', 'موارد کش‌شده یا بدون گزارش حجم')} · <bdi>{format(network.hidden, L)}</bdi></>}
+    </p>
+  </>
 }
 
 function JumpButton({ widgetId, position, jump, L }: { widgetId: string; position: number; jump: Jump; L: L }) {
@@ -204,6 +240,7 @@ export default function PreviewReview({ pageId, read, select, L }: Props) {
         {message && <p role="status" data-preview-review-status="">{message}</p>}
         {state?.report && <>
           <ReviewMetrics report={state.report} limits={state.limits} L={L} />
+          <FramePerformance network={state.report.network} limits={state.limits} L={L} />
           <ReviewLists report={state.report} jump={jump} L={L} />
         </>}
         {state && !state.report && <p role="status" data-preview-review-unavailable="">

@@ -1,14 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — measure preview load time and transferred bytes
+### Next — expand saved layout verification by destination
 
-Work in .mobocom/perf-platform-1748 on feat/studio-layer-reviews-1748.
-Run `rg -n "reviewPreview|ReviewMetrics|ReviewLimits" src/app/admin/builder`
-and extend the existing exact-frame checks. Keep navigation timing and
-resource transfer totals separate from widget counts. Do not send URLs.
-Reuse `node var/studio-review-browser.cjs` after checking the scenario.
-Expected var/studio-review-browser.json. Independent fallback is the outstanding
-owner-specific route evidence in PRO_CAPABILITY_MATRIX.md. No pending sync.
+In .mobocom/perf-platform-1748 on feat/studio-preview-performance-1748,
+run `rg -n "public route|--details|--scoped|published" scripts/studio-public-browse.browser.cjs docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md`.
+Review isolated per-record fixture ownership before checking matching and
+nonmatching profile templates and restoration on localhost:3000. Expected
+var/studio-public-profile-precedence.json. Fallback is scoped native samples
+for a missing profile. Do not change defaults for existing public records.
+No pending sync. Full add-on parity and comparative acceptance remain open.
+
+### History — performance budgets
+
+a5b197fd3d1e9e7aecc3667c849d9cb659b9f251bfcbc4b7c2e2832f5771f6c3
+verified on mobocom-app backup /tmp/widthvis1748-uYMTKR. TypeScript, architecture,
+58 interactive tests, connected visual-studio and React Doctor (0 findings)
+passed. `node var/studio-frame-browser.cjs` produced var/studio-frame-browser.json
+for the development preview with filtered requests. The observed measurements
+are not a public performance benchmark. See Studio handoff for limitations.
+
 
 ### History — team notes
 

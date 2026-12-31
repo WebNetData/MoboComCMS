@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Preview loading and transfer
+
+The existing frame review reads navigation and resource timings only on
+request from a matching preview. No URLs or response content enter the
+report. The resource count excludes the document while transfer includes
+it. Entries with zero or missing transfer size are counted separately.
+An unavailable measurement cannot trigger a budget warning. Resizing keeps
+the original navigation timing. Development code, caching, privacy restrictions
+and the browser's resource buffer affect the figures.
+
+On a5b197fd container TypeScript, architecture, 58 interactive tests and
+isolated PostgreSQL visual-studio passed. The review component's React Doctor
+scan completed with zero findings. Authenticated Chromium at localhost:3000
+read 681 ms to first byte, 1660 ms load, 6945 KiB and 25 resources on one
+development fixture. The dialog matched the browser entries. Images, media,
+external traffic and selected background requests were blocked in the harness.
+These values are evidence for the measurement UI only. The fixture checked
+legacy limits, Persian and Arabic digits, above-budget flags, persistence,
+reset, stale frame rejection, inspector navigation and zero design writes
+during review. At 1440 and 390 px there were no scoped axe findings or
+horizontal overflow. See var/studio-frame-browser.json. The temporary records
+were removed. Rollback restores the previous scanner and limits UI. Previous
+versions ignore the extra browser preference fields.
+
 ## Team notes
 
 In live preview, open **یادداشت‌های تیم**. The layer picker uses the
@@ -2104,8 +2128,9 @@ viewport overflow, image failures and missing alternatives, empty headings,
 multiple main headings and skipped levels. Jump to the inspector from a
 finding or one of the five largest blocks. The browser stores optional
 per-page advisory thresholds only when requested. Defaults of 1000 elements
-and 20 images are starting values. No page writes or publication gates.
-This does not measure loading time or give a complete accessibility audit.
+and 20 images are starting values. The later frame performance extension
+adds 3000 ms and 2048 KiB. No page writes or publication gates.
+The checks do not give a complete accessibility audit.
 
 The scanner checks the same-origin frame, page, sample, stored revision,
 private version and editable IDs. It rejects mismatched snapshots while the
