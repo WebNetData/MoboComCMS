@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio display schedules (2026-12-31) use the request-local preview
+sample after page authorization. Only the layer projection reads the sample
+clock. Public design roots advertise the next display change as an absolute
+deadline for the Performance guest HTML cache. The earliest deadline bounds
+every cached copy, including stale responses. See the
+[Studio handoff](handoffs/VISUAL_SITE_STUDIO.md#scheduled-layer-preview-and-guest-html).
+
 Store professional2026-12-03: Checkout's read-only Store review uses the same
 policy/pricing path as placement and compares current review fingerprints before
 financial writes. Store projects customer actions from existing Support, secure

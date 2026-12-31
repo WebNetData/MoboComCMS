@@ -1,56 +1,36 @@
 ## Visual studio continuation — 2026-12-31
 
-### Completed criterion — reusable viewport intervals and style-file audit
+### Next criterion — create missing shared styles from an appearance file
 
-PR #744 remains open against main on feat/studio-kit-intervals-1748.
-The final source candidate 609a3764 matches mobocom-app on 25 source/test
-files before documentation-only updates. The interval API and kit browser
-checks passed, connected visual-studio PostgreSQL passed, container
-TypeScript passed and the focused builder-transfer suite confirms that the
-existing design-file linked-style mapping already covers the style-library
-path. No duplicate style-file system was introduced.
+Continue in .mobocom/perf-platform-1748 on feat/studio-schedule-preview-1748.
+Run trs raw -- rg -n "sharedValues|STYLE_LIMIT|parent|revision" src/modules/site/domain/builder-linked-styles.ts src/modules/site/server/http/builder/kit.ts
+and compare with the appearance file format. Existing design-file remapping
+targets existing styles only. Extend the kit owner with explicit review and
+permissions. Do not silently replace a linked style. Independent fallback
+is node --test scripts/builder-transfer.test.cjs scripts/builder-kit-transfer.test.cjs.
 
-A later browser attempt exposed the picker form lookup, which was fixed in
-9d9ea35. The follow-up harness was unable to open the hidden style section
-after a development navigation, so picker-specific browser evidence remains
-open. The temporary global interval setting was removed and verified absent
-from page.builder.kit.v1. Treat the picker evidence gap as open.
+### Schedule preview — verified candidate
 
-### Next criterion — deployed conditional presentation
+From PR #744 head 182eb376, active candidate
+fd8861cc4ad0bec3d9336bdcbe95f26f1e42931d864bdaa89a68abdb1e2d4f5f
+matches 36 files in mobocom-app. Backup /tmp/widthvis1748-lC37lz.
+No pending source overlay. var/studio-time-browser.json covers live
+schedule edges and comparison plus both pickers with intercepted kit
+reads. var/studio-clock-components.json covers time input and range
+submission. First integrated run interrupted by HMR, second passed.
+57 scoped tests, isolated visual-studio PostgreSQL, container TypeScript,
+architecture, React Doctor (five components, 15 warnings, zero errors)
+passed. See the Studio handoff for evidence and cache limitations.
+Production cache validation is still open.
 
-Read the existing cache and public rendering paths for display rules.
-Verify whether a stale cache or additional placement can violate the
-presentation contract. Extend only the owning cache or renderer if a
-reproducible gap exists. Preserve authorization separation and native slots.
-Independent fallback is scripts/builder-interactive.test.cjs and the
-existing visual-studio public audience receipt.
+### Named viewport intervals and style-file audit
 
-### Verification — named viewport intervals
-
-In .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748,
-candidate 0f932b5daa500b3f16725d2454e897cec5fa61f307229a908360bed0d0ea30f
-matches /app on 25 changed files. The focused kit transfer and style
-range tests passed. The authenticated kit browser on port 3000 passed
-named interval creation, export, selective transfer, scoped axe and
-390/1440 overflow checks, conflict interception, reload and fixture
-cleanup. Next run the connected visual-studio PostgreSQL check, container
-TypeScript once more after all edits, architecture and React Doctor.
-Independent fallback is the completed kit browser plus focused tests.
-
-
-### First criterion — reusable viewport intervals
-
-Run in .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748
-base db4a29f8 (PR #743). Pending source includes named kit intervals and
-IntervalPicker changes. Run
-node var/studio-widthvis-sync.cjs sync (var/studio-widthvis-synced.json)
-which currently checks from b43486bd and will safely synchronize all
-changed src and scripts. Then run in mobocom-app:
-node var/studio-runtime.cjs check node --max-old-space-size=5700 node_modules/typescript/bin/tsc --noEmit --pretty false --tsBuildInfoFile /tmp/studio-kit-intervals.tsbuildinfo
-and the focused kit transfer and style range tests.
-Independent fallback node var/studio-widthvis-doctor.cjs and
-node scripts/check-architecture.mjs. The local source has no node_modules,
-so local TypeScript cannot be credited.
+PR #744 on feat/studio-kit-intervals-1748 has source candidate 609a376c.
+Connected visual-studio PostgreSQL, TypeScript, kit export, selective review,
+conflict handling and focused transfer tests passed. The later scheduled
+preview run completed the outstanding picker verification. The picker needs
+the Use widths button after selection. The earlier style-file audit proved
+remapping to existing definitions only.
 
 ### Layer visibility — local evidence
 

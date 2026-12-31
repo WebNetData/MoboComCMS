@@ -1,6 +1,8 @@
 import { linkedTemplates, tabResolver, tabRows } from './builder-embeds'
 import type { BuilderValues } from './builder-surfaces'
 import { visibleDesign } from './builder-visibility'
+import type { DisplayRule } from './builder-visibility'
+import { loopCardIds } from './builder-loop'
 import type { BuilderDoc, BuilderWidget } from './builder'
 import { plainText } from '@/shared/text/plain'
 
@@ -9,6 +11,41 @@ export const builderMediaModule = (source: string) => source.startsWith('softwar
 export const builderWidgetModule = (widget: BuilderWidget) => widget.type === 'media' ? builderMediaModule(widget.props.source || '') : WIDGET_MODULE[widget.type]
 
 export { linkedTemplates }
+
+/** Read unfiltered layers so that a future start survives even when the entire
+ * section is absent. Walk references breadth-first to visit each design once
+ * at its shallowest depth. Cards may also appear in the deepest embed. */
+export function nextDisplayChange(doc: BuilderDoc, registry: ReadonlyMap<string, BuilderDoc> | null, now: number) {
+  let deadline: number | undefined
+  function consider(rule?: DisplayRule) {
+    if (!rule?.startsAt && !rule?.endsAt) return
+    const start = rule.startsAt ? Date.parse(rule.startsAt) : 0
+    const edge = start > now ? start : rule.endsAt ? Date.parse(rule.endsAt) : 0
+    if (edge > now && (deadline === undefined || edge < deadline)) deadline = edge
+  }
+  const seen = new Set([doc])
+  const queue = [{ design: doc, depth: 0 }]
+  for (const { design, depth } of queue) {
+    for (const section of design.sections) {
+      consider(section.display)
+      for (const column of section.columns) {
+        consider(column.display)
+        for (const widget of column.widgets) {
+          consider(widget.display)
+          if (!registry || depth > 3) continue
+          const refs = depth < 3 ? linkedTemplates(widget) : []
+          for (const id of [...refs, ...loopCardIds(widget)]) {
+            const child = registry.get(id)
+            if (!child || seen.has(child)) continue
+            seen.add(child)
+            queue.push({ design: child, depth: depth + 1 })
+          }
+        }
+      }
+    }
+  }
+  return deadline
+}
 
 export function hasTabContent(doc: BuilderDoc | undefined, modules: Record<string, boolean>,
   lookup: (id: string) => BuilderDoc | undefined, depth: number): doc is BuilderDoc {

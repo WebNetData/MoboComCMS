@@ -15,7 +15,7 @@ import SectionBarSlot from '@/components/site/SectionBarSlot'
 import { menuNeedsPages, menuSection } from '@/modules/site/domain/builder-menu'
 import { isLoopTemplate, loopCardIds, usesMediaCards } from '@/modules/site/domain/builder-loop'
 import { visibleDesign } from '@/modules/site/domain/builder-visibility'
-import { builderAudience } from '@/modules/site/server/builder-audience'
+import { builderAudience, builderDisplayTime } from '@/modules/site/server/builder-audience'
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
@@ -50,7 +50,7 @@ import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
 import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
-import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates } from '@/modules/site/domain/builder-content'
+import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates, nextDisplayChange } from '@/modules/site/domain/builder-content'
 import { sectionClocks } from '@/modules/site/domain/builder-scroll-source'
 import { widthVisibilityRule } from '@/modules/site/domain/builder-style-ranges'
 import { advancedCss, pointerClass, styleClass, type AdvancedStyle } from '@/modules/site/domain/builder-style'
@@ -771,7 +771,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const [canonical, modules, settings] = await Promise.all([withCanonicalContentLinks(storedDoc), getModuleStates(), getBuilderKit(!!preview)])
   const resolveStyles = styleResolver(settings.styles ?? [], settings.styleBreakpoints)
   const resolveQueries = queryResolver(settings.queries)
-  const now = Date.now()
+  const now = builderDisplayTime()
   // Shared caches contain raw designs only. Filter before collecting widget data,
   // including linked templates and cards whose parent has no condition of its own.
   const needsAudience = canonical.sections.some(section => section.display?.audience ||
@@ -786,7 +786,8 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
-  const { templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
+  const { registry, templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries } = await widgetInputs(doc, locale, context, visible, modules)
+  const deadline = preview ? undefined : nextDisplayChange(canonical, registry, now)
 
   const [landing, navPages, theme, postResults, productResults, mediaResults] = await Promise.all([
     data ?? (landingWidgets.size ? getBuilderLandingData(landingWidgets) : null),
@@ -804,7 +805,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   // The pointer script loads only for a page (or a template it uses) that asks for a pointer effect.
   const pointer = [doc, ...(templates ? [...templates.values()] : [])].some((entry) => JSON.stringify(entry.sections).includes('"pointer":'))
   const clocks = sectionClocks(doc.sections)
-  const rendered = <div className={clocks ? 'br-doc br-clock-scope' : 'br-doc'} style={clocks?.style}>
+  const rendered = <div className={clocks ? 'br-doc br-clock-scope' : 'br-doc'} style={clocks?.style} data-mc-page-until={deadline}>
     {kit && <style>{kit}</style>}
     {doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index), false, clocks?.sources.get(section.id)))}
     {pointer && <PointerEffects />}
@@ -860,5 +861,5 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
     if (widget.type === 'products') { const q = productQueryOf(widget, context); productQueries.set(productQueryKey(q), q) }
   }
 
-  return { templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
+  return { registry, templates, loopCard, resolveTab, branchPanels, components, brand, landingWidgets, needsNav, needsTheme, postQueries, productQueries, mediaQueries }
 }

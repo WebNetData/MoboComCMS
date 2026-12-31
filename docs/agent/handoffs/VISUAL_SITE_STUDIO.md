@@ -1,5 +1,50 @@
 # Visual site studio — 2026-11-07
 
+## Scheduled layer preview and guest HTML
+
+The editor supplies an optional canonical UTC displayAt after a local
+date entry or a jump to a start or end in the current design. The guarded
+preview route sets the sample in the existing request-local audience
+context. BuilderRenderer reads that time only for layer projection,
+including linked templates and chrome. Comparisons retain the sample and
+review checks both the URL and frame marker. Display conditions confer
+no authority. The clock cannot move a content release or membership.
+
+The guest cache can reuse HTML independently of Next's dynamic pages.
+A controlled request reproduced a cached answer after a boundary.
+Public builder roots now include data-mc-page-until with the next UTC
+millisecond threshold, including future hidden layers and referenced
+designs. The Performance cache takes the earliest such value in the HTML,
+checks it before reuse and after a pending render, and bounds warm-up and
+stale/error behavior. Pages with a pending threshold send private, no-store
+from this cache so a downstream cache cannot extend the display window.
+Unscheduled pages keep their previous policy. The marker exposes a time,
+without hidden copy, criteria or record IDs. Open pages need a new render
+to reflect elapsed time.
+
+Candidate fd8861cc on mobocom-app:3000 passed container TypeScript,
+architecture, the isolated visual-studio PostgreSQL scenario and 57
+focused display and page-cache tests. React Doctor covered five components
+without skips or errors and reported 15 warnings, including the local
+form submission and comparison date formatting. The cache test uses a
+controlled clock and synthetic origin. Live reverse proxy behavior and a
+deployed cache remain unverified. No cache settings were changed.
+
+Chromium var/studio-time-browser.json verified 15 public and authenticated
+responses, ignored public overrides, anonymous preview denial, simultaneous
+different time samples, linked and direct blocks immediately before and
+at start, end, comparison and reset. At 390, 820 and 1440 the dialog passed
+scoped axe and width checks. The successful run held development reloads
+in the test browser after an earlier run was interrupted. The private draft
+version and kit remained unchanged by clock changes. Fixtures were removed.
+Both interval pickers copied 241 and 480 after selecting the interval and
+pressing Use widths, using a browser-only kit read fixture. A separate
+component fixture also submitted both ranges and checked local time entry
+and Escape at 390 RTL and 1440 LTR (var/studio-clock-components.json).
+
+Rollback needs no migration. Revert the preview and cache changes together,
+clear guest HTML, and bypass caching for scheduled routes on an older reader.
+
 ## Layer visibility by viewport width — 2026-12-31
 
 The existing builder document stores an optional widthVisibility in
@@ -68,11 +113,12 @@ The connected visual-studio PostgreSQL scenario checked valid and invalid
 interval writes, permission denial, expected-appearance conflicts, readback
 and explicit clearing through a palette write.
 
-The existing design-file transfer already supplies the linked-style library
-path. Its versioned file records only shared-style names and layer
+The existing design-file transfer maps links to styles already in the
+destination library. Its versioned file records only shared-style names and layer
 inheritance, reviews destination revisions before mapping, rejects changed
 parents and preserves local overrides. The focused builder-transfer suite
-passed this audit. No parallel style-file system was added.
+passed this audit. Creating missing library definitions from a file is a
+separate open capability. No parallel style-file system was added.
 
 ## Inspect the current design for a public item — 2026-12-31
 

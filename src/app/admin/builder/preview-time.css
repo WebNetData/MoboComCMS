@@ -1,0 +1,29 @@
+.builder-workspace [data-preview-time-dialog] {
+  inline-size: min(26rem, 100% - 2rem);
+  max-block-size: calc(100dvh - 2rem);
+  padding: 1rem;
+  margin: auto;
+  border-radius: var(--sds-size-radius-300, 12px);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  text-align: start;
+  white-space: normal;
+  overscroll-behavior: contain;
+}
+.builder-workspace [data-preview-time-dialog]::backdrop { background: rgb(8 15 29 / .62); }
+.builder-workspace [data-preview-time-dialog] :is(form, fieldset, label) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: .75rem;
+}
+.builder-workspace [data-preview-time-dialog] fieldset { margin: 0; padding: .75rem 0 0; border: 0; border-block-start: 1px solid var(--border); }
+.builder-workspace [data-preview-time-dialog] :is(h2, p) { margin: 0; line-height: 1.8; }
+.builder-workspace [data-preview-time-dialog] h2 { font-size: 1rem; }
+.builder-workspace [data-preview-time-dialog] p { font-size: .875rem; }
+.builder-workspace [data-preview-time-dialog] :is(input, select) { inline-size: 100%; min-inline-size: 0; }
+.builder-workspace [data-preview-time-dialog] :is(form, fieldset) > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.builder-workspace [data-preview-time-dialog] :is(button, select, input) { min-block-size: 2.75rem; }
+.builder-workspace [data-preview-time-open] { white-space: normal; max-inline-size: 100%; }
+.builder-workspace [data-preview-time-open]:has(time) { outline: 1px solid var(--primary); }

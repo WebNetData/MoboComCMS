@@ -30,7 +30,7 @@ export function saveReviewLimits(pageId: string, limits: ReviewLimits | null) {
 
 type Block = { widgetId: string; position: number }
 type Finding = 'missingAlt' | 'brokenImage' | 'emptyHeading' | 'skippedHeading' | 'multipleTitles'
-type Snapshot = { pageId: string; sample: string; audience: DisplayAudience | ''; revision: string; version: string }
+type Snapshot = { pageId: string; sample: string; audience: DisplayAudience | ''; displayAt: string; revision: string; version: string }
 export type PreviewReviewReport = ReviewLimits & {
   width: number
   overflow: number
@@ -48,6 +48,7 @@ function matchingDocument(frame: HTMLIFrameElement | null, expected: Snapshot) {
   if (url.origin !== window.location.origin || url.pathname !== '/builder-preview/' + encodeURIComponent(expected.pageId)
     || (url.searchParams.get('sample') ?? '') !== expected.sample || url.searchParams.has('savedOnly')
     || (url.searchParams.get('audience') ?? '') !== expected.audience
+    || (url.searchParams.get('displayAt') ?? '') !== expected.displayAt || marker?.previewTime !== expected.displayAt
     || marker?.previewPage !== expected.pageId || marker.previewRevision !== expected.revision
     || marker.previewVersion !== expected.version || marker.previewAudience !== expected.audience) return null
   return doc

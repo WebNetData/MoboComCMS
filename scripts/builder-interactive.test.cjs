@@ -5,7 +5,61 @@ const { doc, col, sec, w } = load('src/modules/site/domain/builder-template-kit'
 const { visibleDesign } = load('src/modules/site/domain/builder-visibility')
 const { validateBuilderDoc, createWidget } = load('src/modules/site/domain/builder')
 const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style')
-const { builderContentText } = load('src/modules/site/domain/builder-content')
+const { builderContentText, nextDisplayChange } = load('src/modules/site/domain/builder-content')
+
+test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
+  const now = Date.UTC(2026, 11, 31)
+  const at = ms => new Date(now + ms).toISOString()
+  const design = (...blocks) => doc([sec([col(blocks)])])
+  const root = design(w('template', { templateId: 'inner' }))
+  root.sections[0].display = { startsAt: at(10), endsAt: at(50) }
+  const inner = design(w('template', { templateId: 'inner' }), w('posts', { cardId: 'card' }))
+  inner.sections[0].columns[0].display = { startsAt: at(20), endsAt: at(40) }
+  const card = design(w('heading', { text: 'Timed label' }))
+  card.sections[0].columns[0].widgets[0].display = { endsAt: at(30) }
+  const other = design(w('heading', { text: 'Unrelated' }))
+  other.sections[0].display = { startsAt: at(1) }
+  const registry = new Map([['card', card], ['other', other], ['inner', inner]])
+  assert.equal(visibleDesign(root, 'fa', {}, now).sections.length, 0)
+  assert.equal(nextDisplayChange(root, null, now), now + 10)
+  for (const offset of [0, 10, 20, 30, 40]) {
+    assert.equal(nextDisplayChange(root, registry, now + offset), now + offset + 10)
+  }
+  assert.equal(nextDisplayChange(root, registry, now + 50), undefined)
+})
+
+test('time previews round trip local dates and keep simultaneous requests and viewer state separate', async () => {
+  const { AsyncLocalStorage } = require('node:async_hooks')
+  const requests = new AsyncLocalStorage()
+  const { setPreviewTime, builderDisplayTime, builderAudience, setPreviewAudience } = require('./connected-source-loader.cjs')({
+    react: { cache: factory => () => requests.getStore().sample ??= factory() },
+    '@/modules/membership/server/membership': { getViewer: async () => ({ userId: 21, member: false }) },
+  })('src/modules/site/server/builder-audience')
+  const { displayBoundaries, localDisplayTime, readDisplayTime } = load('src/app/admin/builder/preview-time')
+  const start = '2030-03-21T06:00:00.000Z', end = '2030-03-21T06:05:00.000Z'
+  const source = doc([sec([col([w('heading',{text:'Offer'})])])])
+  source.sections[0].display = { startsAt: start }
+  source.sections[0].columns[0].display = { endsAt: end }
+  source.sections[0].columns[0].widgets[0].display = { startsAt: start, endsAt: end }
+  assert.deepEqual(displayBoundaries(source), [[Date.parse(start), { starts: 2, ends: 0 }], [Date.parse(end), { starts: 0, ends: 2 }]])
+  assert.equal(readDisplayTime(localDisplayTime(new Date(start)).slice(0, 16)), start)
+  assert.equal(readDisplayTime('2030-02-30T06:00'), '')
+  await Promise.all([start, end].map((time, index) => requests.run({}, async () => {
+    assert.equal(setPreviewTime(time), time)
+    if (!index) setPreviewAudience('guest')
+    await Promise.resolve()
+    assert.equal(await builderAudience(), index ? 'logged-in' : 'guest')
+    assert.equal(builderDisplayTime(), Date.parse(time))
+    assert.equal(visibleDesign(source, 'fa', {}, builderDisplayTime()).sections.length, index ? 0 : 1)
+  })))
+  requests.run({}, () => {
+    for (const invalid of [[start, end], undefined, 1, '2030-02-30T06:00:00.000Z', '2030-03-21T06:00:00+00:00']) {
+      const before = Date.now()
+      assert.equal(setPreviewTime(invalid), '')
+      assert.ok(builderDisplayTime() >= before && builderDisplayTime() <= Date.now())
+    }
+  })
+})
 
 test('widget, column and section rules are evaluated before feeds and descriptions, without removing owner content', () => {
   const start = '2026-01-01T00:00:00.000Z', end = '2026-01-02T00:00:00.000Z'

@@ -12,6 +12,7 @@ type Props = {
   pageId: string
   sample: string
   audience: DisplayAudience | ''
+  displayAt: string
   revision?: string
   version: string
   width: number
@@ -105,7 +106,7 @@ export default function PreviewComparison(props: Props) {
   return <ComparisonDialog key={[props.pageId, props.revision].join(':')} {...props} />
 }
 
-function ComparisonDialog({ pageId, sample, audience, revision, version, width, L }: Props) {
+function ComparisonDialog({ pageId, sample, audience, displayAt, revision, version, width, L }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selected, setSelected] = useState<number | null>(null)
@@ -125,6 +126,7 @@ function ComparisonDialog({ pageId, sample, audience, revision, version, width, 
     else query.set('draftVersion', version)
     if (sample) query.set('sample', sample)
     if (audience) query.set('audience', audience)
+    if (displayAt) query.set('displayAt', displayAt)
     return '/builder-preview/' + encodeURIComponent(pageId) + '?' + query.toString()
   }
   const labels = {
@@ -154,6 +156,7 @@ function ComparisonDialog({ pageId, sample, audience, revision, version, width, 
         <h2 id={heading}>{mode === 'draft'
           ? L('Saved design and private draft', 'طرح ذخیره‌شده و پیش‌نویس خصوصی')
           : L('Saved design and earlier version', 'طرح ذخیره‌شده و نسخهٔ قبلی')}</h2>
+        {displayAt && <time dateTime={displayAt} dir="auto">{new Date(displayAt).toLocaleString(L('en', 'fa-IR'))}</time>}
         <button type="button" className="btn btn-ghost btn-sm" data-preview-compare-close=""
           onClick={() => dialog.current?.close()}>{L('Close', 'بستن')}</button>
         <div role="group" className="bld-modes" aria-label={L('Comparison width', 'عرض مقایسه')}>
@@ -189,7 +192,7 @@ function ComparisonDialog({ pageId, sample, audience, revision, version, width, 
           )}</p>
         </>}
       </div>}
-      {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, audience, mode, activeVersion, revision].join(':')}
+      {selected && canCompare && sourceReady && <PreviewCompareStage key={[pageId, sample, audience, displayAt, mode, activeVersion, revision].join(':')}
         savedSrc={src('saved')} draftSrc={src('draft', mode === 'three' ? 'draft' : 'active')}
         historySrc={mode === 'three' ? src('draft') : undefined} width={selected}
         draftLabel={mode === 'three' ? L('Private draft', 'پیش‌نویس خصوصی') : historyLabel}

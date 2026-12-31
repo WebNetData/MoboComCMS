@@ -27,6 +27,7 @@ import DraftRecovery from './DraftRecovery'
 import TemplatesPanel from './templates-panel'
 import KitPanel from './kit-panel'
 import PreviewComparison from './PreviewComparison'
+import PreviewTime from './PreviewTime'
 import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
 import AiDesignPanel from './AiDesignPanel'
@@ -116,6 +117,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   }, [])
   const [previewSrc, setPreviewSrc] = useState(() => previewUrl(pageId, 0))
   const [previewAudience, setPreviewAudience] = useState<DisplayAudience | ''>('')
+  const [displayAt, setDisplayAt] = useState('')
   const [tabConflict, setTabConflict] = useState(false)
   const [sampleChoice, setSampleChoice] = useState<{ key: string; item?: DetailOption }>({ key: '' })
   const sample = sampleChoice.key
@@ -127,7 +129,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const templateKind = templateTypeOf(pageId)
   const baseFrame = tabConflict ? `${previewSrc}&savedOnly=1&revision=${revision ?? ''}` : previewSrc
   const sampleFrame = sample ? baseFrame + '&' + new URLSearchParams({ sample }) : baseFrame
-  const frameSrc = previewAudience ? sampleFrame + '&' + new URLSearchParams({ audience: previewAudience }) : sampleFrame
+  const audienceFrame = previewAudience ? sampleFrame + '&' + new URLSearchParams({ audience: previewAudience }) : sampleFrame
+  const frameSrc = displayAt ? audienceFrame + '&' + new URLSearchParams({ displayAt }) : audienceFrame
   const [reduceMotion, setReduceMotion] = useState(false)
   useEffect(() => {
     try { setReduceMotion(sessionStorage.getItem('mobocom.builder.reduceMotion') === '1') } catch {}
@@ -578,7 +581,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     if (!current || refreshPending.current || !revision || live.state !== 'ready'
       || busy || uploading || conflict || tabConflict || (dirty && !live.comparisonVersion)) return null
     return reviewPreview(iframeRef.current, current, {
-      pageId, sample, audience: previewAudience, revision, version: dirty ? live.comparisonVersion : '',
+      pageId, sample, audience: previewAudience, displayAt, revision, version: dirty ? live.comparisonVersion : '',
     })
   }
 
@@ -607,7 +610,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
-      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog]')) return
+      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog]')) return
       if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
         && event.target instanceof Node && toolMenu.current.contains(event.target)) {
         event.preventDefault()
@@ -920,8 +923,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         <option value="member">{L('VIP member', 'عضو ویژه')}</option>
                       </select>
                     </label>
-                    <PreviewReview key={previewAudience} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
-                    <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} width={previewWidth} L={L}
+                    <PreviewTime doc={doc} value={displayAt} onChange={setDisplayAt} L={L} />
+                    <PreviewReview key={previewAudience + displayAt} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
+                    <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} displayAt={displayAt} width={previewWidth} L={L}
                       revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
                       onClick={toggleMotion}>{L('Reduce motion', 'کاهش حرکت')}</button>
