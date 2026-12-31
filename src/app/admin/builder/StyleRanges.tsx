@@ -6,6 +6,7 @@ import {
   STYLE_RANGE_NUMBER_LIMITS, styleRangesOverlap, validateStyleRange, type StyleRange,
 } from '@/modules/site/domain/builder-style-ranges'
 import { GridPreviewContext } from './grid-preview'
+import IntervalPicker from './IntervalPicker'
 import { readWidth } from './preview-width'
 import './style-ranges.css'
 
@@ -114,6 +115,7 @@ function RangeEditor({ original, otherRanges, container, L, format, onSave, onCa
       <NumberField name="max" label={maxLabel} value={original?.max} limits={viewportLimits} mandatory
         problem={problem} errorId={errorId} L={L} format={format} />
     </div>
+    <IntervalPicker L={L} format={format} onApplied={() => setProblem(undefined)} />
     <p className="muted">{L('The range includes both widths. Empty style fields inherit.', 'هر دو عرض در بازه هستند. فیلدهای خالی استایل، مقدار قبلی را به ارث می‌برند.')}</p>
     <div className="bld-style-range-fields">
       {fields.map(key => <NumberField key={key} name={key} label={numbers[key]} value={original?.[key]}

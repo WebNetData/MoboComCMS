@@ -40,6 +40,27 @@ test('shared breakpoints transfer selectively, reject invalid limits and survive
   }
 })
 
+test('named viewport intervals transfer as bounded literal presets',()=>{
+  const intervals=[{name:'Small phone',min:241,max:480},{name:'موبایل بزرگ',min:481,max:700}]
+  const incoming=parseAppearance(exportAppearance({...DEFAULT_KIT,intervals}))
+  assert.deepEqual(incoming.intervals,intervals)
+  assert.deepEqual(appearanceChanges(local,incoming),['intervals'])
+  assert.deepEqual(applyAppearance(local,incoming,['intervals']).intervals,intervals)
+  const older=parseAppearance(exportAppearance(DEFAULT_KIT))
+  assert.equal(appearanceChanges({...local,intervals},older).includes('intervals'),false)
+  for (const value of [
+    [], [{name:'x',min:240,max:300}], [{name:'x',min:241,max:300,extra:1}],
+    [{name:'x',min:241,max:300},{name:'X',min:400,max:500}],
+    [{name:'<x>',min:241,max:300}], [{name:'x',min:301.5,max:400}],
+  ]) {
+    const data=JSON.parse(exportAppearance({...DEFAULT_KIT,intervals:value}))
+    assert.equal(data.appearance.intervals,undefined)
+  }
+  const malformed=JSON.parse(exportAppearance({...DEFAULT_KIT,intervals}))
+  malformed.appearance.intervals[0].max=2560
+  assert.equal(parseAppearance(JSON.stringify(malformed)),null)
+})
+
 test('reject partial or unsupported packages, malformed slots, extra keys and oversized input',()=>{
   const file=exportAppearance(sample)
   for(const edit of [

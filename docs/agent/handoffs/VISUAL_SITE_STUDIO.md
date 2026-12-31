@@ -44,6 +44,36 @@ Focused range, bulk, interactive, architecture and container TypeScript
 checks passed. React Doctor analyzed six files with no skips or errors
 and ten warnings in the existing inspector and renderer components.
 
+## Named viewport intervals in the design kit — 2026-12-31
+
+BuilderKit.intervals stores up to eight named ranges. Names are trimmed,
+unique without case differences, bounded to 32 characters and free of
+markup/control characters. Widths are whole inclusive values from 241 to
+2559. Overlapping presets are allowed because they are labels for reusable
+numbers. validateKitIntervals rejects the whole list when a row is malformed.
+
+Style and visibility range forms use IntervalPicker. It copies numeric
+endpoints into the current draft and does not keep a reference to the kit
+name. Removing or renaming a preset therefore cannot alter saved pages.
+The kit panel edits intervals beside its other global settings. Appearance
+import/export includes the optional interval list with exact canonical
+validation. An older file without the optional key preserves the receiver's
+intervals. A kit write with an explicit invalid interval list is rejected
+before the transactional settings update.
+
+The kit browser receipt is var/studio-kit-browser.json. It created Compact
+phone, checked JSON export, selective import, conflict handling, Persian
+labels, 390/1440 overflow and scoped axe, then restored the original setting.
+The connected visual-studio PostgreSQL scenario checked valid and invalid
+interval writes, permission denial, expected-appearance conflicts, readback
+and explicit clearing through a palette write.
+
+The existing design-file transfer already supplies the linked-style library
+path. Its versioned file records only shared-style names and layer
+inheritance, reviews destination revisions before mapping, rejects changed
+parents and preserves local overrides. The focused builder-transfer suite
+passed this audit. No parallel style-file system was added.
+
 ## Inspect the current design for a public item — 2026-12-31
 
 Theme Builder uses an authenticated, private, uncached GET on the existing

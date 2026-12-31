@@ -1,7 +1,7 @@
 import { KIT_COLOR_IDS, validateKit, type BuilderKit, type KitColorId } from './builder-kit'
 
 const properties = ['headingFont', 'bodyFont', 'headingWeight', 'scale', 'radius', 'buttons'] as const
-export type AppearanceKey = typeof properties[number] | KitColorId | 'styleBreakpoints'
+export type AppearanceKey = typeof properties[number] | KitColorId | 'styleBreakpoints' | 'intervals'
 export const MAX_APPEARANCE_BYTES = 16 * 1024
 const format = 'mobocom.builder.appearance'
 
@@ -32,9 +32,13 @@ export function parseAppearance(text: string): BuilderKit | null {
     if (!exactKeys(input, ['format', 'version', 'appearance']) || input.format !== format || input.version !== 1) return null
     const data = input.appearance
     const hasLimits = !!data && typeof data === 'object' && Object.hasOwn(data, 'styleBreakpoints')
-    const keys = hasLimits ? ['colors', ...properties, 'styleBreakpoints'] : ['colors', ...properties]
+    const hasIntervals = !!data && typeof data === 'object' && Object.hasOwn(data, 'intervals')
+    const keys: string[] = ['colors', ...properties]
+    if (hasLimits) keys.push('styleBreakpoints')
+    if (hasIntervals) keys.push('intervals')
     if (!exactKeys(data, keys) || !Array.isArray(data.colors) || data.colors.length > KIT_COLOR_IDS.length) return null
     const result = kitAppearance(data)
+    if (hasIntervals && (!result.intervals || JSON.stringify(data.intervals) !== JSON.stringify(result.intervals))) return null
     if (hasLimits && (!exactKeys(data.styleBreakpoints, ['mobile', 'tablet']) || !result.styleBreakpoints ||
       data.styleBreakpoints.mobile !== result.styleBreakpoints.mobile || data.styleBreakpoints.tablet !== result.styleBreakpoints.tablet)) return null
     if (properties.some(key => data[key] !== result[key]) || data.colors.length !== result.colors.length) return null
@@ -57,6 +61,7 @@ export function appearanceChanges(current: BuilderKit, incoming: BuilderKit): Ap
     return a?.name !== b?.name || a?.hex !== b?.hex
   })
   const changes: AppearanceKey[] = [...colors, ...properties.filter(key => current[key] !== incoming[key])]
+  if (incoming.intervals && JSON.stringify(current.intervals) !== JSON.stringify(incoming.intervals)) changes.push('intervals')
   // Older exports lack this setting. They cannot reset a receiver's existing breakpoints.
   const limits = incoming.styleBreakpoints
   if (limits && (current.styleBreakpoints?.mobile !== limits.mobile || current.styleBreakpoints?.tablet !== limits.tablet)) {
@@ -72,6 +77,7 @@ export function applyAppearance(current: BuilderKit, incoming: BuilderKit, keys:
     return color ? [{ ...color }] : []
   })
   const patch = Object.fromEntries(properties.filter(key => selected.has(key)).map(key => [key, incoming[key]])) as Record<string, unknown>
+  if (selected.has('intervals') && incoming.intervals) patch.intervals = incoming.intervals
   if (selected.has('styleBreakpoints') && incoming.styleBreakpoints) {
     patch.styleBreakpoints = incoming.styleBreakpoints
   }

@@ -1,13 +1,56 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — reusable viewport intervals
+### Completed criterion — reusable viewport intervals and style-file audit
 
-Run in .mobocom/perf-platform-1748 on feat/studio-visibility-ranges-1748
-rg -n "styleBreakpoints|kitAppearance|validateKit" src/modules/site/domain/builder-kit.ts src/modules/site/domain/builder-kit-transfer.ts src/modules/site/server/http/builder/kit.ts src/app/admin/builder/kit-panel.tsx
-Add owner-managed named ranges to the existing kit with validation, safe
-file transfer and a choice of preset when entering layer limits. Preserve
-saved local limits and visibility. Independent fallback is the existing
-style range validator and the kit transfer tests. No pending sync.
+PR #744 remains open against main on feat/studio-kit-intervals-1748.
+The final source candidate 609a3764 matches mobocom-app on 25 source/test
+files before documentation-only updates. The interval API and kit browser
+checks passed, connected visual-studio PostgreSQL passed, container
+TypeScript passed and the focused builder-transfer suite confirms that the
+existing design-file linked-style mapping already covers the style-library
+path. No duplicate style-file system was introduced.
+
+A later browser attempt exposed the picker form lookup, which was fixed in
+9d9ea35. The follow-up harness was unable to open the hidden style section
+after a development navigation, so picker-specific browser evidence remains
+open. The temporary global interval setting was removed and verified absent
+from page.builder.kit.v1. Treat the picker evidence gap as open.
+
+### Next criterion — deployed conditional presentation
+
+Read the existing cache and public rendering paths for display rules.
+Verify whether a stale cache or additional placement can violate the
+presentation contract. Extend only the owning cache or renderer if a
+reproducible gap exists. Preserve authorization separation and native slots.
+Independent fallback is scripts/builder-interactive.test.cjs and the
+existing visual-studio public audience receipt.
+
+### Verification — named viewport intervals
+
+In .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748,
+candidate 0f932b5daa500b3f16725d2454e897cec5fa61f307229a908360bed0d0ea30f
+matches /app on 25 changed files. The focused kit transfer and style
+range tests passed. The authenticated kit browser on port 3000 passed
+named interval creation, export, selective transfer, scoped axe and
+390/1440 overflow checks, conflict interception, reload and fixture
+cleanup. Next run the connected visual-studio PostgreSQL check, container
+TypeScript once more after all edits, architecture and React Doctor.
+Independent fallback is the completed kit browser plus focused tests.
+
+
+### First criterion — reusable viewport intervals
+
+Run in .mobocom/perf-platform-1748 on feat/studio-kit-intervals-1748
+base db4a29f8 (PR #743). Pending source includes named kit intervals and
+IntervalPicker changes. Run
+node var/studio-widthvis-sync.cjs sync (var/studio-widthvis-synced.json)
+which currently checks from b43486bd and will safely synchronize all
+changed src and scripts. Then run in mobocom-app:
+node var/studio-runtime.cjs check node --max-old-space-size=5700 node_modules/typescript/bin/tsc --noEmit --pretty false --tsBuildInfoFile /tmp/studio-kit-intervals.tsbuildinfo
+and the focused kit transfer and style range tests.
+Independent fallback node var/studio-widthvis-doctor.cjs and
+node scripts/check-architecture.mjs. The local source has no node_modules,
+so local TypeScript cannot be credited.
 
 ### Layer visibility — local evidence
 

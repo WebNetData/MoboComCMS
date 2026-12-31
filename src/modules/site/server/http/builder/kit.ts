@@ -82,6 +82,7 @@ export async function PUT(req: NextRequest) {
   const expected = body.expectedAppearance
   if (typeof expected !== 'string' || !expected) return err('Reload the kit before saving', 409)
   const kit = kitAppearance(body.kit)
+  if (Object.hasOwn(body.kit, 'intervals') && !kit.intervals) return err('Invalid viewport intervals')
   if (Object.hasOwn(body.kit, 'styleBreakpoints') && !kit.styleBreakpoints) return err('Invalid style breakpoints')
   try {
     const stored = await updateJsonSetting(KIT_KEY, async (value, tx) => {
@@ -91,9 +92,10 @@ export async function PUT(req: NextRequest) {
       if (expected !== JSON.stringify(kitAppearance(value))) throw new AppearanceConflict()
       Object.assign(value, kit)
       if (!kit.styleBreakpoints) delete value.styleBreakpoints
+      if (!kit.intervals) delete value.intervals
       await auditAdminStrict({ req, actor: admin, action: 'page.builder.kit.update', targetType: 'Setting', targetId: KIT_KEY,
         metadata: { colors: kit.colors.filter(color => color.hex).length, buttons: kit.buttons, radius: kit.radius,
-          styleBreakpoints: kit.styleBreakpoints ?? null } }, tx)
+          styleBreakpoints: kit.styleBreakpoints ?? null, intervalCount: kit.intervals?.length ?? 0 } }, tx)
       return validateKit(value)
     })
     return ok({ kit: publicKit(stored) })

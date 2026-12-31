@@ -5,6 +5,7 @@ import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
 import { GRID_BREAKPOINT_DEFAULTS, viewportLimits } from '@/modules/site/domain/grid-breakpoints'
 import { BreakpointEditor } from './GridBreakpointFields'
 import KitTransfer from './KitTransfer'
+import KitIntervals from './KitIntervals'
 import { FONT_NAMES, SCALE_NAMES, RADIUS_NAMES, BUTTON_NAMES } from './kit-appearance-labels'
 import { DEFAULT_KIT, KIT_BUTTONS, KIT_COLOR_IDS, KIT_FONTS, KIT_RADII, KIT_SCALES, KIT_WEIGHTS, kitCss, validateKit, type BuilderKit } from '@/modules/site/domain/builder-kit'
 
@@ -188,6 +189,8 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
           <h3>{L('Shapes', 'فرم‌ها')}</h3>
           {choice('radius', L('Corners', 'گردی گوشه‌ها'), KIT_RADII, RADIUS_NAMES)}
           {choice('buttons', L('Main buttons', 'دکمه‌های اصلی'), KIT_BUTTONS, BUTTON_NAMES)}
+          <KitIntervals value={kit.intervals} disabled={locked} L={L}
+            onChange={intervals => setKit(validateKit({ ...kit, intervals }))} />
           <BreakpointEditor key={resetRevision} scope="kit" L={L} disabled={locked}
             current={{ ...GRID_BREAKPOINT_DEFAULTS, ...kit.styleBreakpoints }}
             change={limits => {

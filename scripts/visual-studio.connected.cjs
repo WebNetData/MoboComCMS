@@ -579,10 +579,21 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual(resized.body.kit.styleBreakpoints,widths)
     assert.equal((await withWidths({mobile:480,tablet:910})).status,409)
     assert.deepEqual((await call(kit.GET,'GET',path)).body.kit.styleBreakpoints,widths)
-    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(resized.body.kit)),
+    const intervalAppearance=kitAppearance(resized.body.kit), intervals=[{name:'Phone compact',min:241,max:480},{name:'Phone wide',min:481,max:700}]
+    const withIntervals=value=>call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(intervalAppearance),kit:{...intervalAppearance,intervals:value}})
+    assert.equal((await withIntervals([{name:'Phone compact',min:240,max:480}])).status,400)
+    viewer=editor
+    assert.equal((await withIntervals(intervals)).status,403)
+    viewer=owner
+    const withSavedIntervals=await withIntervals(intervals)
+    assert.equal(withSavedIntervals.status,200)
+    assert.deepEqual(withSavedIntervals.body.kit.intervals,intervals)
+    assert.deepEqual((await call(kit.GET,'GET',path)).body.kit.intervals,intervals)
+    const palette=await call(kit.PUT,'PUT',path,{expectedAppearance:JSON.stringify(kitAppearance(withSavedIntervals.body.kit)),
       kit:{colors:[],styles:[],queries:[{...query,name:'injected'}]}})
     assert.equal(palette.status,200)
     assert.equal((await call(kit.GET,'GET',path)).body.kit.styleBreakpoints,undefined)
+    assert.equal((await call(kit.GET,'GET',path)).body.kit.intervals,undefined)
     assert.deepEqual(palette.body.kit.queries.find(q=>q.id===query.id),restoredQuery)
     assert.deepEqual((await revisionsOfQuery()).body.history.map(row=>row.version),[4,3,2,1])
     assert.deepEqual((await revisionsOfQuery('&revision=1')).body.query,query)

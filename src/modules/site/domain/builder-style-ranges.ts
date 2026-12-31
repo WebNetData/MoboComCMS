@@ -22,6 +22,8 @@ type NumberField = keyof typeof STYLE_RANGE_NUMBER_LIMITS
 type BoxField = keyof typeof STYLE_RANGE_BOX_LIMITS
 type StyleRangeBounds = { min: number; max: number }
 export type WidthVisibility = { mode: 'hide' | 'only'; ranges: StyleRangeBounds[] }
+export type KitInterval = StyleRangeBounds & { name: string }
+export const KIT_INTERVAL_LIMIT = 8
 
 /** A layer's local viewport override. Absent fields follow the underlying band. */
 export type StyleRange = StyleRangeBounds & Partial<Record<NumberField, number>> &
@@ -29,6 +31,27 @@ export type StyleRange = StyleRangeBounds & Partial<Record<NumberField, number>>
 
 function boundedInteger(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+}
+
+/** Presets supply numbers to the editor. A layer never depends on a mutable preset by name. */
+export function validateKitIntervals(input: unknown): KitInterval[] | undefined {
+  if (!Array.isArray(input) || !input.length || input.length > KIT_INTERVAL_LIMIT) return
+  const names = new Set<string>()
+  const result: KitInterval[] = []
+  for (const row of input) {
+    if (!row || typeof row !== 'object' || Array.isArray(row) || Object.keys(row).length !== 3 ||
+        !['name', 'min', 'max'].every(key => Object.hasOwn(row, key))) return
+    const { name, min, max } = row
+    if (typeof name !== 'string' || name.length > 32 || name !== name.trim() ||
+        !/[\p{L}\p{N}]/u.test(name) || /[<>{}\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(name) ||
+        /\p{Cf}/u.test(name.replaceAll('\u200c', ''))) return
+    const key = name.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ')
+    if (names.has(key) || !boundedInteger(min, STYLE_RANGE_MIN, STYLE_RANGE_MAX) ||
+        !boundedInteger(max, min, STYLE_RANGE_MAX)) return
+    names.add(key)
+    result.push({ name, min, max })
+  }
+  return result
 }
 
 function readBox(value: unknown, min: number, max: number): Box | undefined {
