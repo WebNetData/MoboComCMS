@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
-import { MAX_REVIEW_BODY, MAX_REVIEW_NOTES, type BuilderReviewNote, type BuilderReviews } from '@/modules/site/domain/builder-reviews'
+import { MAX_REVIEW_BODY, MAX_REVIEW_NOTES, type BuilderReviewNote, type BuilderReviews, type ReviewAlerts } from '@/modules/site/domain/builder-reviews'
 import { collectLayers } from './review-layers'
 import type { Sel } from './state'
 import './preview-review.css'
@@ -20,6 +20,7 @@ type Props = {
   L: L
 }
 type Change = { action: 'resolve' | 'reopen' | 'remove'; id: string }
+  | { action: 'alerts'; alerts: ReviewAlerts; expected: ReviewAlerts }
   | { action: 'add'; layerId: string; body: string; parentId?: string; revision?: string }
 
 function layerId(sel: Sel) {
@@ -86,6 +87,21 @@ function useDiscussion(pageId: string, L: L) {
 const timestamps = {
   fa: new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }),
   en: new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }),
+}
+
+function DiscussionAlerts({ data, request, L }: { data: BuilderReviews; request: (change: Change) => Promise<unknown>; L: L }) {
+  if (!data.notes.some(note => note.authorId === data.viewerId)) return null
+  return <label className="bld-note-alerts">{L('My inbox alerts for this design', 'اعلان‌های این طرح در صندوق من')}
+    <select className="select" data-review-alerts="" value={data.alerts} onChange={event => {
+      const alerts = event.currentTarget.value
+      if (alerts === 'all' || alerts === 'replies' || alerts === 'off')
+        void request({ action: 'alerts', alerts, expected: data.alerts })
+    }}>
+      <option value="all">{L('Replies and status changes', 'پاسخ‌ها و تغییر وضعیت گفت‌وگو')}</option>
+      <option value="replies">{L('Replies only', 'فقط پاسخ‌ها')}</option>
+      <option value="off">{L('Off for this design', 'خاموش برای این طرح')}</option>
+    </select>
+  </label>
 }
 
 function Author({ note, fa, L }: { note: BuilderReviewNote; fa: boolean; L: L }) {
@@ -186,6 +202,7 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
         </p>}
         {busy && <p role="status">{L('Updating notes…', 'در حال به‌روزرسانی یادداشت‌ها…')}</p>}
         {data && <fieldset disabled={busy}>
+          <DiscussionAlerts data={data} request={request} L={L} />
           {responding ? <div className="bld-review-actions">
             <span>{parent && !parent.resolvedAt ? L('Reply to', 'پاسخ به') + ' ' + (parent.authorName || L('Editor', 'ویراستار')) : L('Thread no longer open', 'گفت‌وگو دیگر باز نیست')}</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResponding(undefined)}>{L('End reply', 'خروج از پاسخ')}</button>

@@ -77,6 +77,28 @@ keys. No physical touch test. Rollback keeps ordinary fills and falls
 back to preset heading effects. Older readers discard headingFill on save,
 so keep a revision before editing with an older build.
 
+## Personal design alerts — 2026-12-31
+
+Once an editor has contributed, Team notes offers replies and state
+changes, replies only or off for this design. Existing discussions default
+to all eligible updates. The versioned review setting retains at most one
+choice per current contributor. A write checks the discussion and previous
+choice, claims the stored value and audits the change without the choice
+or note body. The discussion version stays unchanged. Other editors see
+only their own setting. Removing the last contribution resets that choice.
+Existing inbox entries and external channel preferences are untouched.
+
+Isolated builder-reviews PostgreSQL verified participant scope, invalid
+and stale choices, privacy, audit, removal, page isolation and delivery.
+Two authenticated Chromium sessions on mobocom-app:3000 checked a muted
+reply, a resumed status alert, saved choices after reload, unsent text,
+deep links and keyboard focus. Scoped axe and overflow passed at 390 and
+1440 px. The draft and synthetic staff were removed. See
+var/studio-review-preferences.json. TypeScript and architecture passed.
+React Doctor reported two warnings on complexity and loading reset and
+zero errors. No migration. Reverting the writer restores all eligible
+alerts and the older writer drops stored choices on subsequent edits.
+
 ## Team note alerts
 
 The site review writer calls builder-review-notices after a successful

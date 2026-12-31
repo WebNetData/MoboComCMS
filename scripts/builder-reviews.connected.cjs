@@ -88,7 +88,7 @@ async function main() {
       assert.equal((await request(pageId, actor, initial)).status, 403)
     }
     assert.equal((await request('orphan-' + stamp.slice(-12), owner)).status, 404)
-    assert.deepEqual(await request(pageId, owner), { status: 200, body: { notes: [], version: '0', viewerId: owner.id } })
+    assert.deepEqual(await request(pageId, owner), { status: 200, body: { notes: [], version: '0', viewerId: owner.id, alerts: 'all' } })
     assert.equal((await request(pageId, owner, initial, null)).status, 403)
     assert.equal((await request(pageId, owner, initial, 'https://foreign.invalid')).status, 403)
     assert.equal((await request(pageId, owner, { ...initial, body: 'x'.repeat(801) })).status, 422)
@@ -114,6 +114,7 @@ async function main() {
       createdAt: root.createdAt, resolvedAt: null, parentId: null,
     })
     assert.deepEqual((await request(pageId, peer)).body, { ...first, viewerId: peer.id })
+    assert.equal((await request(pageId, peer, { action: 'alerts', expected: 'all', alerts: 'off', version: first.version })).status, 403)
     assert.deepEqual((await request(control, owner)).body.notes, [])
     assert.equal((await request(pageId, peer, { version: first.version, action: 'remove', id: root.id })).status, 403)
     await invalidateSettingsCache()
@@ -158,15 +159,23 @@ async function main() {
     assert.equal(reopened.status, 200)
     assert.equal(reopened.body.notes.find(note => note.id === root.id).resolvedAt, null)
     assert.equal((await request(pageId, owner, { ...replyEdit, version: reopened.body.version })).status, 422)
+    const muted = await request(pageId, peer, { action: 'alerts', expected: 'all', alerts: 'off', version: reopened.body.version })
+    assert.equal(muted.body.alerts, 'off')
+    assert.equal((await request(control, peer)).body.alerts, 'all', 'independent per design')
     const withoutReply = await request(pageId, peer, { action: 'remove', id: reply.id, version: reopened.body.version })
     assert.equal(withoutReply.status, 200)
+    assert.equal(withoutReply.body.alerts, 'all', 'last contribution removed')
     const empty = await request(pageId, owner, { action: 'remove', id: root.id, version: withoutReply.body.version })
     assert.deepEqual(empty.body.notes, [])
     assert.deepEqual((await notices()).map(n=>n.userId),[owner.id,owner.id,peer.id])
     assert.notEqual(empty.body.version, '0', 'deletion never restores the initial CAS token')
     const audit = await db.auditLog.findMany({ where: { targetId: pageId, action: { startsWith: 'studio.review.' } } })
-    assert.equal(audit.length, 6)
+    assert.equal(audit.length, 7)
     for (const record of audit) {
+      if (record.action === 'studio.review.alerts') {
+        assert.deepEqual(JSON.parse(record.metadata), { preference: true })
+        continue
+      }
       assert.deepEqual(Object.keys(JSON.parse(record.metadata)).sort(), ['layerId', 'noteId', 'parentId'])
       assert.equal(record.metadata.includes(root.body), false)
       assert.equal(record.metadata.includes(reply.body), false)
@@ -194,6 +203,44 @@ async function main() {
     })
     assert.equal(protectedReply.status, 200)
     assert.equal((await notices()).length, 3, 'publication added an owner permission that the starter lacks')
+    // The private design preference does not invalidate another author's pending reply.
+    await updateThemeTemplate(template.id, { status: 'draft' })
+    const preference = (expected, alerts, version = protectedReply.body.version) =>
+      ({ action: 'alerts', expected, alerts, version, viewerId: owner.id })
+    const mode = preference('all', 'replies')
+    assert.equal((await request(template.id, settings, mode, null)).status, 403)
+    assert.equal((await request(template.id, settings, preference('all', 'bad'))).status, 422)
+    assert.equal((await request(template.id, settings, preference('all', 'off', first.version))).status, 409)
+    const replies = await request(template.id, settings, mode)
+    assert.equal(replies.body.alerts, 'replies')
+    assert.equal(replies.body.version, protectedReply.body.version)
+    assert.equal((await request(template.id, settings, preference('all', 'off'))).status, 409)
+    assert.deepEqual((await request(template.id, owner)).body, protectedReply.body)
+    const target = limited.body.notes.at(-1).id
+    const change = async (data, last) => {
+      const result = await request(template.id, owner, { ...data, version: last.version })
+      assert.equal(result.status, 200)
+      return result.body
+    }
+    const answer = { ...templateEdit, parentId: target }
+    const answered = await change(answer, protectedReply.body)
+    assert.equal((await notices()).length, 4)
+    const done = await change({ action: 'resolve', id: target }, answered)
+    const active = await change({ action: 'reopen', id: target }, done)
+    assert.equal((await notices()).length, 4, 'status changes are quiet in replies-only mode')
+    assert.equal((await request(template.id, settings, preference('replies', 'off', active.version))).status, 200)
+    const silent = await change(answer, active)
+    assert.equal((await notices()).length, 4)
+    assert.equal((await request(template.id, settings, preference('off', 'all', silent.version))).status, 200)
+    await change({ action: 'resolve', id: target }, silent)
+    assert.equal((await notices()).length, 5, 'restoring all alerts resumes status delivery')
+    const standalone = await request(template.id, settings, { ...templateEdit, version: (await request(template.id, settings)).body.version })
+    assert.equal(standalone.status, 200)
+    const quiet = await request(template.id, settings, preference('all', 'off', standalone.body.version))
+    assert.equal(quiet.body.alerts, 'off')
+    const removed = await request(template.id, settings, { action: 'remove', version: standalone.body.version, id: standalone.body.notes.at(-1).id })
+    assert.equal(removed.body.alerts, 'off', 'another note by this participant remains')
+    await updateThemeTemplate(template.id, { status: 'published' })
     const full = {
       version: note.body.version,
       notes: Array.from({ length: MAX_REVIEW_NOTES }, () => ({ ...note.body.notes[0], id: randomUUID() })),

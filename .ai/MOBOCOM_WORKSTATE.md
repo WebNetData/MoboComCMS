@@ -1,12 +1,21 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — personal controls for design discussions
+### Next — portable media for saved visual selections
 In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 run
-`rg -n 'STUDIO_REVIEW|userNotificationMute' src/modules/site/server src/modules/notifications/server scripts/builder-reviews.connected.cjs`.
-Review the existing notification preferences before extending the private
-inbox. Expected var/studio-review-preferences.json. Independent fallback
-is the media import review. Active 5e7c4d7805e21d25420d832728a9fc07a7c32425e0df805cf2dd1df2f25be8fe.
-No pending source.
+`rg -n 'image|media|limit|version' src/app/admin/builder/DesignImages.tsx src/modules/site/server/http/admin/page-builder/design-file.ts`.
+Trace the existing media library access, file limits, replacement review
+and cross-installation reference checks. Expected var/studio-transfer-media.json.
+Independent fallback is the custom card transfer path in the same owner.
+Active bf9f2aca58ef21f5892d22ad9fa9df44c19dac91870e7fc586771c0cf74de318. No pending source.
+
+### History — personal design discussion preferences
+
+Two authenticated Chromium sessions with source deeb74c43c03436469d912bd939f605cc1f116e236830e891aff84d25037bcf3
+verified private alerts, muted delivery, resume and unsent text. See
+var/studio-review-preferences.json. Isolated PostgreSQL passed again
+with extra final-contribution cleanup assertions. TypeScript, architecture
+and scoped React Doctor ran. Two warnings, no errors. Fixtures removed.
+
 
 ### History — historical layout restore
 

@@ -4,6 +4,12 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Site stores optional per-participant alert choices alongside its private
+review notes. Only the requesting editor's choice is projected. It filters
+new STUDIO_REVIEW events before inbox creation. The notification service
+retains its delivery and retention policy. The last contribution removal
+clears that participant's choice.
+
 The builder comparison dialog sends the reviewed saved revision with
 the selected version to the existing content history route. The Site
 owner checks that revision inside the serializable restore transaction.

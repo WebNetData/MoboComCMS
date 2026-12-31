@@ -15,8 +15,11 @@ export type BuilderReviewNote = {
   parentId: string | null
 }
 
+export type ReviewAlerts = 'all' | 'replies' | 'off'
+
 export type BuilderReviews = {
   version: string
   notes: BuilderReviewNote[]
   viewerId: number
+  alerts: ReviewAlerts
 }

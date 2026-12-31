@@ -77,8 +77,9 @@ export async function POST(req: NextRequest) {
       const disabled = await moduleGuard('page-builder', tx)
       if (disabled) return privateResponse(disabled)
       const { actor, permissions } = await editor(req, pageId, tx)
-      const { result, changed } = await writeBuilderReview(pageId, edit, actor.id, tx)
-      if (changed) await notifyReview(pageId, edit.action, changed, result, permissions, tx)
+      const { result, changed, preferences } = await writeBuilderReview(pageId, edit, actor.id, tx)
+      if (changed?.noteId && edit.action !== 'alerts')
+        await notifyReview(pageId, edit.action, changed, result, permissions, preferences, tx)
       if (changed) await auditAdminStrict({
         req, actor, action: 'studio.review.' + edit.action, targetType: 'Setting', targetId: pageId, metadata: changed,
       }, tx)
