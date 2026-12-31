@@ -490,6 +490,8 @@ test('design files preserve all five selection shapes and reject site references
   column.widgets = [tabs]
   tabs.props.items = JSON.stringify([{ title: 'Private', templateId: 'saved' }])
   assert.equal(portableDesign({ kind: 'design', fragment: doc }), false)
+  tabs.props.items = JSON.stringify([{ title: '', templateId: 'saved', tabImage0: 'image:photo', tabSrc0: '/photo.png', tabAlt0: 'Local' }])
+  assert.equal(portableDesign({ kind: 'design', fragment: doc }), false, 'untitled rows cannot leak template identifiers or their local images')
   tabs.props.items = JSON.stringify([{ title: 'Public', text: 'Local text' }])
   assert.equal(portableDesign({ kind: 'design', fragment: doc }), true)
   for (const adv of [{ linkedStyle: 'local' }, { customCss: 'color:red' }, { classes: ['local'] }]) {

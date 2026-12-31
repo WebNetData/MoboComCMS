@@ -1,4 +1,5 @@
-import { tabResolver } from '@/modules/site/domain/builder-embeds'
+import { tabResolver, tabRows } from '@/modules/site/domain/builder-embeds'
+import { applyTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 
@@ -26,8 +27,15 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       const owner = builderWidgetModule(widget)
       if (owner && modules[owner] === false) continue
       const props = widget.props
+      if (widget.type === 'tabs') {
+        for (const row of tabRows(props.items)) {
+          const child = resolveTab(row.templateId, depth)
+          if (child) visit(applyTabCopy(child, row.copy, row.images), depth + 1)
+        }
+        continue
+      }
       if (depth < 3) for (const id of linkedTemplates(widget)) {
-        const nested = widget.type === 'tabs' || widget.type === 'nav' ? resolveTab(id, depth, widget.type === 'nav') : templates.get(id)
+        const nested = widget.type === 'nav' ? resolveTab(id, depth, true) : templates.get(id)
         if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'html' || widget.type === 'text') add(props.html || '')

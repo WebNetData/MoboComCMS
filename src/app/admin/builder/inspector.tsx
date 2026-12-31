@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { mediaRelationsFor, type MediaRelation } from '@/modules/media/domain/builder-relations'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
-import { BOX_ICONS, galleryFields, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { BOX_ICONS, BUILDER_ITEMS_LIMIT, galleryFields, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -40,7 +40,8 @@ import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
-import { TabCopyFields } from './TabCopyFields'
+import { withTabImages } from '@/modules/site/domain/builder-tab-images'
+import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
 
 type Field = {
@@ -735,6 +736,7 @@ function MediaRelationField({ field, source, surface, value, L, onChange }: { fi
 
 function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, masked, L }: { masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   const initialGroup = useId()
+  const [tooLong, setTooLong] = useState(false)
   let items: Record<string, string>[] = []
   let broken = false
   try {
@@ -747,7 +749,15 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
   const mode = tabPresentation(presentation)
   const names = TAB_PRESENTATIONS[mode]
   const keys = ITEM_KEYS[widgetType] || ITEM_KEYS.list
-  const emit = (next: Record<string, string>[], history = widgetType === 'tabs') => onChange(JSON.stringify(next), history)
+  const emit = (next: Record<string, string>[], history = widgetType === 'tabs') => {
+    const serialized = JSON.stringify(next)
+    if (tabs && serialized.length > BUILDER_ITEMS_LIMIT) {
+      setTooLong(true)
+      return
+    }
+    if (tooLong) setTooLong(false)
+    onChange(serialized, history)
+  }
   if (broken) {
     return <label className="bld-field is-error"><span>{L('Items (JSON array)', 'موارد (آرایه JSON)')}</span>
       <textarea className="textarea bld-json" dir="ltr" rows={6} value={value} onChange={(event) => onChange(event.target.value)} />
@@ -776,12 +786,14 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
     if (item.templateId === templateId) return item
-    const next = withTabCopy(item, new Map())
+    const next = withTabImages(withTabCopy(item, new Map()), new Map())
     if (templateId) return { ...next, templateId }
     delete next.templateId
     return next
   }))
   return <div className="bld-items">
+    {tooLong && <p role="alert" className="error-text">{L('This change exceeds the list limit. Shorten the content or image address.',
+      'این تغییر از ظرفیت فهرست بیشتر است. متن یا نشانی تصویر را کوتاه‌تر کنید.')}</p>}
     <div className="bld-items-head">
       <span>{tabs ? L(names.name[0], names.name[1]) : L('Items', 'موارد')} {tabs && <bdi dir="ltr">{items.length} / {TAB_LIMIT}</bdi>}</span>
       <button type="button" className="btn btn-ghost btn-sm" disabled={full}
@@ -810,7 +822,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
             description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
         </label>
         <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
-        {item.templateId && <TabCopyFields key={item.templateId} item={item} L={L}
+        {item.templateId && <TabTemplateFields key={item.templateId} item={item} L={L} pageId={pageId}
           doc={listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}

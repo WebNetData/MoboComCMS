@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Per-entry template images and alternative text — 2027-01-01
+
+The existing tab item inspector now supports direct static image and hero
+widgets in each tab, accordion panel or slide. Select a library image with
+the same page permission and Media revision check used on the canvas, or
+apply a validated local or HTTPS address. Each item keeps up to eight
+changes and the existing total list size limit. Alternative text can
+change independently. Clearing the selection restores inheritance.
+Switching templates clears both image and copy overrides for that row.
+Dynamic source or alt bindings take priority. The publication checklist
+uses the resolved images. File transfers reject dormant template IDs.
+
+Candidate 4a139925fd04 passed five focused cases, architecture, container
+TypeScript and isolated PostgreSQL including personal draft storage,
+unchanged library and sibling, stale media revision and access refusal.
+React Doctor analyzed five files with no errors or skips and ten warnings
+in CanvasImage, inspector and BuilderRenderer. Authenticated Chromium
+on mobocom-app:3000 verified invalid URL refusal, preview, sibling isolation,
+restore and persisted undo in all three presentations at desktop width.
+At 390 and 1440 the image inspector had no scoped axe issues or overflow.
+Tabs additionally verified a real library selection and separate server
+preview. Accordion verified switching templates and undo. Transient Next
+development reloads interrupted early attempts. Successful runs filtered
+dev reload messages only. Fixtures were removed. No migration. Older
+renderers show the shared defaults. Published visitor checks, image edits
+inside deeper child templates and free nested layout editing remain open.
+
 ## Restore the reviewed design — 2026-12-31
 
 PreviewComparison offers a version-specific confirmation once both

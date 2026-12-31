@@ -1414,6 +1414,54 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel images and alt text use stable local targets, survive reordering and follow publication and binding rules', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { tabImageFields, tabImageValues, withTabImages } = load('src/modules/site/domain/builder-tab-images')
+  const { applyTabCopy } = load('src/modules/site/domain/builder-tab-copy')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const targets = registry => registry.BUNDLED_TEMPLATES.flatMap(({ doc }) => tabImageFields(doc).map(f => f.target))
+  const firstLoad = targets(load('src/modules/site/domain/builder-templates'))
+  assert(firstLoad.includes('image:w-hero-split-0-1-0'))
+  assert.deepEqual(firstLoad, targets(require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')))
+  const shared = doc([sec([col([
+    w('image', { src:'/original.png', alt:'Original', href:'/keep' }),
+    w('hero', { src:'/hero.png', alt:'Shared' }),
+    w('image', { src:'/bound.png', srcSource:'cover' }),
+    w('hero', { altSource:'title', src:'/dynamic.png' }),
+  ])])])
+  const [image, hero, bound, dynamic] = shared.sections[0].columns[0].widgets
+  const fields = tabImageFields(shared)
+  assert.equal(fields.length, 2)
+  const original = { title:'A', templateId:'shared' }
+  const local = withTabImages(original, new Map([
+    [fields[0].target, { src:'/local.png', alt:'A & "B"' }], [fields[1].target, { alt:'' }],
+    ['image:'+bound.id, { src:'/bad.png', alt:'Bad' }], ['hero:'+dynamic.id, { src:'/bad.png', alt:'Bad' }],
+  ]))
+  const templates = new Map([['shared', shared]])
+  for (const presentation of ['tabs','accordion','slides']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs', { presentation, items:JSON.stringify([{ ...original, title:'B' }, local]) })])])]))
+    const rows = tabRows(design.sections[0].columns[0].widgets[0].props.items)
+    const projected = rows.map(row => applyTabCopy(shared, row.copy, row.images))
+    assert.equal(projected[0], shared)
+    const rendered = projected[1].sections[0].columns[0].widgets
+    assert.deepEqual(rendered[0].props, { ...image.props, src:'/local.png', alt:'A & "B"' })
+    assert.deepEqual(rendered[1].props, { ...hero.props, alt:'' })
+    assert.equal(rendered[2], bound)
+    assert.equal(rendered[3], dynamic)
+    const html = builderPublicationHtml(design, {}, templates)
+    assert.match(html, /original\.png.*local\.png" alt="A &amp; &quot;B&quot;"/)
+    assert.doesNotMatch(html, /bad\.png/)
+    assert.equal(builderPublicationHtml(design, {}, new Map()), '')
+  }
+  assert.equal(image.props.src, '/original.png')
+  assert.deepEqual(withTabImages(local, new Map()), original)
+  for (const src of ['javascript:bad', '//invalid', '/bad\\x', 'https://u:p@host/path', 'data:image/png,abc', '/'+ 'a'.repeat(600)]) {
+    assert.equal(tabImageValues({ ...original, tabImage0:fields[0].target, tabSrc0:src, tabAlt0:'Changed' }, safeSrc).size, 0)
+  }
+  assert.equal(tabImageValues({ ...local, templateId:'' }, safeSrc).size, 0)
+})
+
 test('per-panel template text follows its row, keeps shared defaults and cannot target links or dynamic fields', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { applyTabCopy, tabCopyFields, withTabCopy, tabCopyValues } = load('src/modules/site/domain/builder-tab-copy')

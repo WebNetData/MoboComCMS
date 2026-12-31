@@ -1,12 +1,23 @@
-## Visual studio continuation — 2026-12-31
+## Visual studio continuation — 2027-01-01
 
-### Next — allow instance-specific imagery inside reusable panels
-In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 start with
-`rg -n "safeSrc|imageMarker|applyTabCopy|CoverField" src/components/content/builder/BuilderRenderer.tsx src/app/admin/builder/inspector.tsx src/modules/site/domain/builder-tab-copy.ts`.
-Reuse Media and the image picker. Check fallback, alternative text, publication
-checks, safe export and dynamic binding protection before enabling image
-choices. Fallback review grouped row recovery. Active 98ea0ed88c99aa22777935dd36587c50128dbef4f6259c6ff44dbfc477dba9dd.
-No pending runtime candidate.
+### Next — edit button and image destinations inside each reusable panel
+In .mobocom/perf-platform-1748 on feat/studio-panel-images-1748 run
+`rg -n "validBuilderLink|widgetLinkLimit|tabImageTarget|applyTabCopy" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-images.ts src/modules/site/domain/builder-tab-copy.ts src/modules/site/server/builder-publication.ts`.
+Use the existing link picker, preserve live bindings and template defaults.
+Check primary and secondary actions, stale destinations, undo and sibling
+isolation in scripts/builder-interactive.test.cjs and the real inspector.
+Fallback review stable layer IDs for moving nested content.
+Active 4a139925fd04fa7972fbc35c30a4d43c8e604c7a99ab4c2fc9a58f82c1e3aff0. No pending runtime candidate.
+
+### History — per-entry template images
+Base ad54a6e7 after PR 770. Five focused checks, architecture, container
+typecheck and isolated PostgreSQL passed. See var/studio-panel-image-pg.log
+and var/studio-{panel,slide,fold}-image.json. Real library verification,
+saved preview and editor, clear on template switch, restore and persisted
+undo passed. Scoped axe and overflow clean at 390/1440 across all three.
+Next dev reloads interrupted earlier attempts. Successful browser filtered
+reloads after initialization and retained normal preview updates. React
+Doctor 5 files, 0 errors, 10 warnings, no skips. Fixtures removed.
 
 ### History — local panel text
 Eight focused cases, architecture, container typecheck and PostgreSQL passed.

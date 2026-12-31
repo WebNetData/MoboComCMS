@@ -59,7 +59,7 @@ type SelectionProps = {
   asset: LibraryAsset; image: Target['image']; pageId: string; commit: Commit; L: L
 }
 
-function Selection(props: SelectionProps) {
+export function CanvasImageSelection(props: SelectionProps) {
   const { asset, image, L } = props
   if (asset.kind !== 'image' || asset.archivedAt || asset.id.startsWith('connected:') || !canvasImageUrl(asset.url)) {
     return <p role="alert">{L('Choose an active image from this site.', 'یک تصویر فعال از کتابخانهٔ سایت انتخاب کنید.')}</p>
@@ -222,7 +222,7 @@ export default function CanvasImage({ ref, pageId, doc, selection, blocked, root
           : current.src ? L('Replace image', 'تغییر تصویر') : L('Choose image', 'انتخاب تصویر')}
       </button>}
     {target && <LibraryDialog kind="image" onClose={() => setTarget(undefined)}
-      renderSelection={asset => <Selection key={asset.id + ':' + asset.revision} pageId={pageId}
+      renderSelection={asset => <CanvasImageSelection key={asset.id + ':' + asset.revision} pageId={pageId}
         asset={asset} image={target.image} commit={commit} L={L} />} />}
   </>
 }

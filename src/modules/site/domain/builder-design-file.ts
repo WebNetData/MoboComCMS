@@ -68,6 +68,15 @@ export function conflictingAnchor(doc: BuilderDoc, fragment: BuilderDoc) {
   }
 }
 
+// An untitled panel can become visible again as soon as the editor supplies
+// a title. File export must check dormant references as well as rendered ones.
+function localPanel(raw: string | undefined) {
+  try {
+    const rows: unknown = JSON.parse(raw || '[]')
+    return !Array.isArray(rows) || rows.some(row => row?.templateId)
+  } catch { return true }
+}
+
 export function portableDesign({ fragment, kind, components }: DesignFragment, querySlots?: ReadonlySet<string>, cardSlots?: ReadonlySet<string>) {
   const { sections } = fragment
   if (fragment.mode !== 'builder' || !sections.length || (kind !== 'design' && sections.length !== 1)) return false
@@ -82,6 +91,7 @@ export function portableDesign({ fragment, kind, components }: DesignFragment, q
         const cardSlot = widget.type === 'media' && cardSlots?.has(widget.id) && !widget.props.entries &&
           !widget.props.entrySource && widget.props.relation !== '@missing'
         if ((!portable.has(widget.type) && widget.type !== 'component' && !querySlot && !cardSlot) || local(widget.adv) || linkedTemplates(widget).length) return false
+        if (widget.type === 'tabs' && localPanel(widget.props.items)) return false
         if (widget.type === 'text' && [widget.props.html, widget.props.htmlEn].some(
           html => /<(?:iframe|object|embed|script|style)\b/i.test(html || ''),
         )) return false
