@@ -207,7 +207,11 @@ export const MEDIA_DYNAMIC_FIELDS = [
   'genre', 'duration', 'year', 'originalTitle', 'director', 'producer', 'country', 'language',
   'artist', 'album', 'trackCount', 'developer', 'publisher', 'platforms', 'version',
 ] as const
-export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec'] as const
+export const PROFILE_DYNAMIC_FIELDS = [
+  'profileTitles', 'profileAlbums', 'profileSongs', 'gamesDeveloped', 'gamesPublished',
+  'softwareDeveloped', 'softwarePublished', 'studioReviews',
+] as const
+export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec'] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
 export type BuilderValues = Partial<Record<Exclude<DynamicField, 'productSpec'>, string>> & {
   specifications?: Readonly<Record<string, string>>
@@ -228,6 +232,10 @@ export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان
   genre: 'ژانر', duration: 'مدت پخش', year: 'سال انتشار', originalTitle: 'عنوان اصلی', director: 'کارگردان',
   producer: 'تهیه‌کننده', country: 'کشور', language: 'زبان', artist: 'هنرمند', album: 'نام آلبوم',
   trackCount: 'تعداد قطعه‌ها', developer: 'سازنده', publisher: 'ناشر', platforms: 'پلتفرم‌ها', version: 'نسخه',
+  profileTitles: 'تعداد فیلم و سریال', profileAlbums: 'تعداد آلبوم‌ها', profileSongs: 'تعداد آهنگ‌ها',
+  gamesDeveloped: 'تعداد بازی‌های ساخته‌شده', gamesPublished: 'تعداد بازی‌های منتشرشده',
+  softwareDeveloped: 'تعداد نرم‌افزارهای ساخته‌شده', softwarePublished: 'تعداد نرم‌افزارهای منتشرشده',
+  studioReviews: 'تعداد دیدگاه‌های تأییدشدهٔ محصولات',
 }
 
 export function surfaceCondition(target: string) { return target === 'all' || /^entry:[1-9]\d{0,8}$/.test(target) }

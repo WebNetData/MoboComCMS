@@ -52,6 +52,8 @@ export default async function StudioPage({ params, preview }: Props) {
   return <MediaShell section={software ? 'software' : 'games'} design={{
     surface: 'studio', entryId: studio.id, preview, values: {
       title: studio.name, excerpt: studio.summary.slice(0, 320), cover: studio.logo, url: toPublicPath('/studios/' + studio.id),
+      ...(games && { gamesDeveloped: counts.gamesDeveloped.toLocaleString('fa-IR'), gamesPublished: counts.gamesPublished.toLocaleString('fa-IR') }),
+      ...(software && { softwareDeveloped: counts.softwareDeveloped.toLocaleString('fa-IR'), softwarePublished: counts.softwarePublished.toLocaleString('fa-IR') }),
       ...(counts.gamesDeveloped || counts.softwareDeveloped ? { developer: studio.name } : {}),
       ...(counts.gamesPublished || counts.softwarePublished ? { publisher: studio.name } : {}),
     },

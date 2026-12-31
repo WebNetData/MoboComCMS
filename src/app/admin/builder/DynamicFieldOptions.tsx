@@ -1,4 +1,4 @@
-import { DYNAMIC_LABELS, MEDIA_DYNAMIC_FIELDS, type DynamicField } from '@/modules/site/domain/builder-surfaces'
+import { DYNAMIC_LABELS, MEDIA_DYNAMIC_FIELDS, PROFILE_DYNAMIC_FIELDS, type DynamicField } from '@/modules/site/domain/builder-surfaces'
 
 type L = (en: string, fa: string) => string
 
@@ -9,6 +9,10 @@ const sourceNames: Record<DynamicField, string> = {
   director: 'Director', producer: 'Producer', country: 'Country', language: 'Language',
   artist: 'Artist', album: 'Album', trackCount: 'Number of tracks', developer: 'Developer',
   publisher: 'Publisher', platforms: 'Platforms', version: 'Version',
+  profileTitles: 'Film and series count', profileAlbums: 'Album count', profileSongs: 'Song count',
+  gamesDeveloped: 'Games developed', gamesPublished: 'Games published',
+  softwareDeveloped: 'Software developed', softwarePublished: 'Software published',
+  studioReviews: 'Approved product review count',
   tags: 'Article tags', readingTime: 'Reading time', brand: 'Brand', productSpec: 'Product specification',
 }
 
@@ -19,11 +23,17 @@ const fieldGroups: { title: [string, string]; fields: readonly DynamicField[] }[
   { title: ['Cinema', 'سینما'], fields: ['originalTitle', 'director', 'producer', 'country'] },
   { title: ['Music', 'موسیقی'], fields: ['artist', 'album', 'trackCount'] },
   { title: ['Games and software', 'بازی و نرم‌افزار'], fields: ['developer', 'publisher', 'platforms', 'version'] },
+  { title: ['Profiles and reviews', 'پروفایل‌ها و دیدگاه‌ها'], fields: PROFILE_DYNAMIC_FIELDS },
 ]
 const groupedFields = new Set(fieldGroups.flatMap(group => group.fields))
 const mediaFields = new Set<string>(MEDIA_DYNAMIC_FIELDS)
+const profileFields = new Set<string>(PROFILE_DYNAMIC_FIELDS)
 
 export function DynamicMediaHint({ source, manual, L }: { source: string; manual?: boolean; L: L }) {
+  if (profileFields.has(source)) return <small className="muted text-sm" data-dynamic-profile-hint="">
+    {L('Use the matching public profile or review archive. Zero is a value. Unavailable sections use the fallback.',
+      'پروفایل یا بایگانی دیدگاه‌های مربوط را انتخاب کنید. صفر یک مقدار است. برای بخش غیرفعال متن جایگزین نمایش داده می‌شود.')}
+  </small>
   if (!mediaFields.has(source)) return null
   return <small className="muted text-sm" data-dynamic-media-hint="">
     {manual ? L(

@@ -1,14 +1,34 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — expand saved layout verification by destination
+### Next — check publication precedence for article and product templates
 
-In .mobocom/perf-platform-1748 on feat/studio-preview-performance-1748,
-run `rg -n "public route|--details|--scoped|published" scripts/studio-public-browse.browser.cjs docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md`.
-Review isolated per-record fixture ownership before checking matching and
-nonmatching profile templates and restoration on localhost:3000. Expected
-var/studio-public-profile-precedence.json. Fallback is scoped native samples
-for a missing profile. Do not change defaults for existing public records.
-No pending sync. Full add-on parity and comparative acceptance remain open.
+In .mobocom/perf-platform-1748 on test/studio-profile-destinations-1748
+run `rg -n "single-post|single-product|post:|product:" src/modules/site/domain/theme-templates.ts scripts/visual-studio.connected.cjs`.
+Use only synthetic records and exact rules. Verify the current item title and
+native content before and after assignment, a nonmatching record, and restoration
+on port 3000. Expected var/studio-public-item-precedence.json. Independent
+fallback is the remaining custom profile or taxonomy fields in the matrix.
+No pending source. Keep comparative and add-on acceptance open.
+
+### History — public profile values
+
+314f08ac968d959254488b32a730b44e47a4b15e3eb4006ed4598c11e2f67e04
+verified on mobocom-app, backup /tmp/widthvis1748-bw4scq. First reproduced
+restricted album visibility on 55ebf8e5 (var/studio-profile-repro.log).
+Corrected visual-studio (var/studio-profile-fixed.log), celebrities integration,
+58 interactive tests, TypeScript and architecture passed. Four React files,
+0 errors and 2 complexity warnings. `node var/studio-public-profile-values.cjs celebrity studio studio-reviews`
+verified all eight fields and all 24 guest cases in var/studio-public-profile-values.json.
+Scoped selector axe passed. Fixture removed. No changes to existing assignments.
+
+
+### History — profile assignment evidence
+
+a5b197fd3d1e9e7aecc3667c849d9cb659b9f251bfcbc4b7c2e2832f5771f6c3 passed 24
+guest checks on synthetic celebrity, studio and studio-reviews entries. See
+var/studio-public-profile-precedence.json. Both widths verified baseline,
+exact title and layout, nonmatching record and restoration. Fixture removed.
+
 
 ### History — performance budgets
 

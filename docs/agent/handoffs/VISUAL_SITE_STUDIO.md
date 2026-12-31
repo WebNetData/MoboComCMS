@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Public profile statistics
+
+Eight text-only choices join dynamic values, text bindings and display
+rules. Celebrity profiles expose film and series, album and song counts.
+Studios expose separate game and software counts for development and
+publication. The studio review archive exposes the approved total.
+Only the owning route supplies values. Zero counts as present. A missing
+field uses the manual fallback. These fields are unavailable to loop cards.
+
+A connected regression first reproduced a public celebrity reachable only
+through a group-restricted album. The card, directory selection, collaborator
+query and score refresh now use the same liveTrack predicate as the profile
+picker. The isolated visual-studio run verified hidden tracks, a restricted
+credit, collaborator exclusion and a mixed public/private count. The separate
+celebrities integration checked sync, directory filtering, split and join.
+
+On 314f08ac TypeScript, architecture and 58 interactive tests passed. React
+Doctor completed four components with no errors and two complexity warnings.
+Authenticated Chromium inspected the eight choices with zero scoped axe issues.
+Guest Chromium made 24 checks on synthetic celebrity, studio and studio-reviews
+routes at 1440 and 390 px. Each route showed its owner heading once without
+overflow. The exact rule supplied the expected title, counts, zero-value
+visibility and fallback text. A second record stayed native and withdrawal
+restored the original view. The review archive had no approved reviews.
+The harness removed its temporary profiles, works, templates, reviews test
+context and login. See var/studio-public-profile-values.json. A development
+memory restart occurred during compilation. The harness retried the affected
+navigation. Shared rules and production caches were outside this scenario.
+
+For rollback remove the picker and field projections together, keeping the
+album visibility fix. Existing designs retain their manual text. No migration.
+
 ## Preview loading and transfer
 
 The existing frame review reads navigation and resource timings only on

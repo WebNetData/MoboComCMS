@@ -717,12 +717,12 @@ test('media cards stay opt-in, local and non-interactive inside their single own
   }
 })
 
-test('media bindings accept public text only and preserve the manual fallback outside detail views', () => {
+test('media and profile bindings accept public text only and preserve the manual fallback outside detail views', () => {
   const { resolveBindings } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')
-  const { MEDIA_DYNAMIC_FIELDS } = load('src/modules/site/domain/builder-surfaces')
+  const { MEDIA_DYNAMIC_FIELDS, PROFILE_DYNAMIC_FIELDS } = load('src/modules/site/domain/builder-surfaces')
   const { isLoopTemplate } = load('src/modules/site/domain/builder-loop')
-  for (const field of MEDIA_DYNAMIC_FIELDS) {
+  for (const field of [...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS]) {
     const layout = doc([sec([col([
       w('heading', { text:'manual', textEn:'original', textSource:field, textBefore:'[', textAfter:']' }),
       w('dynamic-value', { field, fallback:'fallback' }),
@@ -740,7 +740,8 @@ test('media bindings accept public text only and preserve the manual fallback ou
     assert.equal(resolveBindings(heading,{ [field]:' ' },safeSrc),heading.props)
     assert.equal(heading.props.text,'manual')
     assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])])),false)
-    assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])]),true),true)
+    assert.equal(isLoopTemplate(doc([sec([col([w('dynamic-value',{field:'title'}), value])])]),true),MEDIA_DYNAMIC_FIELDS.includes(field))
+    assert.equal(resolveBindings(heading,{ [field]:'۰' },safeSrc).text,'[۰]')
   }
 })
 

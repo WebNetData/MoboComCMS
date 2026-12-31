@@ -102,12 +102,12 @@ export async function syncCelebrities(): Promise<{ created: number; joined: numb
  * the «most known» order. Written only where it changed.
  */
 async function refreshScores() {
-  const now = new Date(), music = liveMusic()
+  const now = new Date(), track = liveTrack()
   const [credits, tracks, albums, songCredits, entries] = await Promise.all([
     db.cinemaCredit.groupBy({ by: ['personId'], where: { title: liveTitle(now) }, _count: { _all: true } }),
-    db.musicTrack.groupBy({ by: ['artistId'], where: music, _count: { _all: true } }),
-    db.musicAlbum.groupBy({ by: ['artistId'], where: music, _count: { _all: true } }),
-    db.musicCredit.groupBy({ by: ['artistId'], where: { track: music }, _count: { _all: true } }),
+    db.musicTrack.groupBy({ by: ['artistId'], where: track, _count: { _all: true } }),
+    db.musicAlbum.groupBy({ by: ['artistId'], where: liveMusic(), _count: { _all: true } }),
+    db.musicCredit.groupBy({ by: ['artistId'], where: { track }, _count: { _all: true } }),
     db.celebrity.findMany({ select: { id: true, score: true, cinemaPersonId: true, musicArtistId: true } }),
   ])
   const of = (rows: { _count: { _all: number } }[], key: (row: never) => number | null) => new Map(rows.map((row) => [key(row as never), row._count._all]))
@@ -129,10 +129,10 @@ export async function ensureCelebritiesSynced() {
 
 /** A person is public through a published film or series, or a published song or album (or a credit on one). */
 function publicWhere(now: Date, role: CelebrityRole | null, creditRole: string): Prisma.CelebrityWhereInput {
-  const music = liveMusic()
+  const track = liveTrack()
   const cinema = (code?: string): Prisma.CelebrityWhereInput => ({ cinemaPerson: { is: { mergedIntoId: null, credits: { some: { title: liveTitle(now), ...(code ? { role: code } : {}) } } } } })
-  const singer: Prisma.CelebrityWhereInput = { musicArtist: { is: { mergedIntoId: null, OR: [{ tracks: { some: music } }, { albums: { some: music } }] } } }
-  const credited = (code?: string): Prisma.CelebrityWhereInput => ({ musicArtist: { is: { mergedIntoId: null, credits: { some: { track: music, ...(code ? { role: code } : {}) } } } } })
+  const singer: Prisma.CelebrityWhereInput = { musicArtist: { is: { mergedIntoId: null, OR: [{ tracks: { some: track } }, { albums: { some: liveMusic() } }] } } }
+  const credited = (code?: string): Prisma.CelebrityWhereInput => ({ musicArtist: { is: { mergedIntoId: null, credits: { some: { track, ...(code ? { role: code } : {}) } } } } })
   if (creditRole) return credited(creditRole)
   if (role === 'singer') return singer
   if (role) return cinema(CELEBRITY_ROLES[role].code)
@@ -142,7 +142,7 @@ function publicWhere(now: Date, role: CelebrityRole | null, creditRole: string):
 const cardSelect = (now: Date) => ({
   id: true, slug: true, name: true, featured: true,
   cinemaPerson: { select: { image: true, credits: { where: { title: liveTitle(now) }, select: { role: true, titleId: true } } } },
-  musicArtist: { select: { image: true, cover: true, nameEn: true, _count: { select: { tracks: { where: liveMusic() }, albums: { where: liveMusic() } } }, credits: { where: { track: liveMusic() }, select: { role: true }, distinct: ['role' as const] } } },
+  musicArtist: { select: { image: true, cover: true, nameEn: true, _count: { select: { tracks: { where: liveTrack() }, albums: { where: liveMusic() } } }, credits: { where: { track: liveTrack() }, select: { role: true }, distinct: ['role' as const] } } },
 }) satisfies Prisma.CelebritySelect
 
 type CardRow = Prisma.CelebrityGetPayload<{ select: ReturnType<typeof cardSelect> }>
@@ -170,11 +170,11 @@ export type CelebritySort = 'known' | 'new' | 'name'
 export type CelebritySection = '' | 'cinema' | 'music'
 
 /** Only people of one section: those with a public film or series, or a public song, album or song credit. */
-function sectionWhere(now: Date, section: CelebritySection, checkTrackAlbum = false): Prisma.CelebrityWhereInput | null {
+function sectionWhere(now: Date, section: CelebritySection): Prisma.CelebrityWhereInput | null {
   if (section === 'cinema') return { cinemaPerson: { is: { mergedIntoId: null, credits: { some: { title: liveTitle(now) } } } } }
   if (section === 'music') {
     const music = liveMusic()
-    const track = checkTrackAlbum ? liveTrack() : music
+    const track = liveTrack()
     return { musicArtist: { is: { mergedIntoId: null, OR: [{ tracks: { some: track } }, { albums: { some: music } }, { credits: { some: { track } } }] } } }
   }
   return null
@@ -186,7 +186,7 @@ export async function publicCelebritySamples({ ids, exclude, query, limit, cinem
 }): Promise<{ id: number; title: string; slug: string }[]> {
   if ((!cinema && !music) || ids?.length === 0 || limit <= 0) return []
   const now = new Date()
-  const sources = [...(cinema ? [sectionWhere(now, 'cinema')!] : []), ...(music ? [sectionWhere(now, 'music', true)!] : [])]
+  const sources = [...(cinema ? [sectionWhere(now, 'cinema')!] : []), ...(music ? [sectionWhere(now, 'music')!] : [])]
   const q = query?.trim()
   const search = { contains: containsLiteral(q ?? ''), mode: 'insensitive' as const }
   const rows = await db.celebrity.findMany({
@@ -261,7 +261,7 @@ export async function featuredCelebrities(creditNames: Record<string, string>, t
  * public songs. Most shared works first.
  */
 export async function celebrityCollaborators(entry: { cinemaPersonId: number | null; musicArtistId: number | null }, creditNames: Record<string, string>, take = 12) {
-  const now = new Date(), music = liveMusic()
+  const now = new Date(), music = liveTrack()
   const people = new Map<number, number>(), artists = new Map<number, number>()
   if (entry.cinemaPersonId) {
     const titles = (await db.cinemaCredit.findMany({ where: { personId: entry.cinemaPersonId, title: liveTitle(now) }, select: { titleId: true }, take: 400 })).map((row) => row.titleId)
