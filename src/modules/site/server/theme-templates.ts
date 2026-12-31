@@ -3,6 +3,7 @@ import { ThemeIndexError, mutateThemeIndex, themeIndexRowForRequest } from './th
 export { THEME_INDEX_KEY, readThemeIndex, mutateThemeIndex, ThemeIndexError } from './theme-index'
 import { db } from '@/platform/database/prisma'
 import { categoryAncestors } from '@/modules/site/domain/categories'
+import { builderReviewKey } from '@/modules/site/domain/builder-reviews'
 import {
   newTemplateId, parseTemplateIndex, pickTemplate, placementConflict, validateTemplateMeta,
   type RenderContext, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -81,7 +82,9 @@ export async function deleteThemeTemplate(id: string, commit?: (tx: Prisma.Trans
     const at = list.findIndex(entry => entry.id === id)
     if (at < 0) return false
     await commit?.(tx, list[at])
-    list.splice(at, 1); await tx.setting.deleteMany({ where: { OR: [{ key: builderKey(id) }, ...allBuilderDrafts(id)] } }); return true
+    list.splice(at, 1)
+    await tx.setting.deleteMany({ where: { OR: [{ key: builderKey(id) }, { key: builderReviewKey(id) }, ...allBuilderDrafts(id)] } })
+    return true
   })
   return removed
 }

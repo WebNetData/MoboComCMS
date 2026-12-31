@@ -141,6 +141,7 @@ const CHECKS = [
   'editor-media',
   'editor-groups-experts',
   'visual-studio',
+  'builder-reviews',
   'editorial-schedule',
   'editor-patterns',
   'editor-synced-patterns',

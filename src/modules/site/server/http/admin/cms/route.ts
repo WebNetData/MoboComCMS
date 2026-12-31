@@ -1,4 +1,5 @@
 import { allBuilderDrafts } from '@/modules/site/server/builder'
+import { builderReviewKey } from '@/modules/site/domain/builder-reviews'
 import { createJournalPost } from '@/modules/journal/server/create'
 import { pagePublicationChecklist } from '@/modules/site/server/page-publication-checklist'
 import { readPagePublicationFilter } from '@/modules/site/domain/page-publication'
@@ -481,7 +482,7 @@ function deletePageWithDesign(id: number) {
   return db.$transaction(async tx => {
     const deleted = await tx.page.delete({ where: { id } })
     await tx.setting.deleteMany({ where: { OR: [
-      { key: { in: [`page.layout.${id}`, `page.builder.${id}`] } },
+      { key: { in: [`page.layout.${id}`, `page.builder.${id}`, builderReviewKey(String(id))] } },
       ...allBuilderDrafts(String(id)),
     ] } })
     return deleted

@@ -15,6 +15,7 @@ import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewReview from './PreviewReview'
+import LayerReviews from './LayerReviews'
 import { editablePreviewRoot, reviewPreview } from './preview-review-data'
 import PreviewSampleFields from './PreviewSampleFields'
 import ScopedSampleFields from './ScopedSampleFields'
@@ -626,14 +627,18 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     const current = docRef.current
     const target = current && locateWidget(current, widgetId)
     if (!target || !reviewFrame()?.widgets.has(widgetId)) return false
+    inspectLayer({ kind: 'widget', ...target })
+    return true
+  }
+
+  function inspectLayer(target: Sel) {
     if (bulk.active) bulk.setActive(false)
-    setSel({ kind: 'widget', ...target })
+    setSel(target)
     togglePanel('right', true)
     requestAnimationFrame(() => {
       const title = document.querySelector<HTMLElement>('.builder-inspector h2')
       if (title) { title.tabIndex = -1; title.focus() }
     })
-    return true
   }
 
   const findLayer = useCallback(() => {
@@ -651,7 +656,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') event.preventDefault()
         return
       }
-      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog],[data-canvas-dialog]')) return
+      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog],[data-canvas-dialog],[data-layer-reviews-dialog]')) return
       if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
         && event.target instanceof Node && toolMenu.current.contains(event.target)) {
         event.preventDefault()
@@ -972,6 +977,8 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                       onChange={onChange} notice={setMessage} L={L} />
                     <PreviewTime doc={doc} value={displayAt} onChange={setDisplayAt} L={L} />
                     <PreviewReview key={previewAudience + displayAt} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
+                    <LayerReviews key={pageId} pageId={pageId} doc={doc} selection={sel} select={inspectLayer} fa={fa} L={L} revision={revision}
+                      pending={dirty || busy || !!conflict || !!tabConflict} />
                     <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} displayAt={displayAt} width={previewWidth} L={L}
                       revision={conflict?.revision ?? revision} version={dirty && !conflict && !uploading ? live.comparisonVersion : ''} />
                     <button type="button" className="btn btn-ghost btn-sm" data-motion-preview="reduce" aria-pressed={reduceMotion}
