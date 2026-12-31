@@ -12,6 +12,7 @@ import {
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
 import LayoutInspector, { ColumnTracks } from './LayoutInspector'
 import FormPicker from './FormPicker'
+import FormAppearance from './FormAppearance'
 import { DEFAULT_LAYOUT, hasOwner, protectedWidget } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
@@ -1340,6 +1341,13 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
         }}
       />
       {widget.type === 'component' && <ComponentFields L={L} componentId={widget.props.componentId || ''} values={widget.props.values || '{}'} onChange={(next, history) => onChange(patchWidget(doc, ref, { props: { ...widget.props, ...next } }), sel, !!history)} />}
+      {widget.type === 'form' && <FormAppearance key={'appearance-' + widget.id} value={widget.props.formAppearance} L={L}
+        onChange={value => {
+          const props = { ...widget.props }
+          if (value) props.formAppearance = value
+          else delete props.formAppearance
+          onChange(patchWidget(doc, ref, { props }), sel, true)
+        }} />}
       {widget.type === 'html' && <AiCodePanel target="widget" L={L} current={{ html: widget.props.html || '', css: widget.props.css || '', js: widget.props.js || '' }} onApply={(code) => onChange(patchWidget(doc, ref, { props: { ...widget.props, html: code.html, css: code.css, js: code.js, advanced: code.js.trim() ? '1' : widget.props.advanced } }), sel, false)} />}
       <details className="bld-style" open>
         <summary>{L('Style', 'استایل')}</summary>

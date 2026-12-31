@@ -1,13 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — support form appearance per block
+### Next — review annotations on individual layers
 
-Work in .mobocom/perf-platform-1748 on feat/studio-form-composition-1748.
-Run `rg -n "THEMES|normalizeStyle|FormStyle" src/modules/forms/domain/forms.ts`.
-Reuse Forms appearance rules for local overrides on the form block, keep the
-same slug, and verify two placements without editing the shared record.
-Expected receipt var/studio-form-appearance.json. Independent fallback is to
-check the existing form theme CSS and mobile rules. No new candidate yet.
+Use .mobocom/perf-platform-1748. Current branch feat/studio-form-composition-1748,
+PR #762 to main. Run `git status -sb` and
+`rg -n "PreviewReview|annotation|reviewNote|reviewComment" src/app/admin/builder src/modules/site`.
+Inspect existing revision and permission paths before choosing persistence.
+Keep private notes out of public designs, exports, reusable blocks and visitor caches.
+Expected next proof is var/studio-review-notes.json. Fallback is the outstanding
+owner-specific public route evidence in PRO_CAPABILITY_MATRIX.md.
+No unsynced source candidate. The full comparison is still open.
+
+### History — independent form controls and motion
+
+c9bda55618b44a366141ed41ffb236bdbf2a5d89ba815b3c093ea4e4b07d2694
+verified on mobocom-app, backup /tmp/widthvis1748-P6YEel. TypeScript,
+architecture, 89 builder and Forms tests passed. Four React files, zero errors,
+eight existing warnings. QA reviewed malformed input filtering and form scope.
+`node var/studio-form-appearance.cjs` passed after filtering dev reload events
+and keeping the handshake. See var/studio-form-appearance.json and the handoff.
+Two paid placements, next/back and reduced motion, saved reset, no calls to Forms
+or payments, no scoped axe issues or horizontal overflow. Temporary records removed.
+
 
 ### History — draft creation and nested form preview
 

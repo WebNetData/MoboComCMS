@@ -18,6 +18,14 @@ the Forms record available. The existing renderer still resolves only
 published forms. The preview layout wraps shared and nested forms in
 FormPreviewScope. See the [Pay handoff](MOBOCOM_PAY.md#studio-form-preview-isolation--2026-12-31).
 
+An optional formAppearance property stores a bounded JSON string. The
+site domain filters string leaves, projects the Forms style through
+normalizeStyle and selects additional controls from enumerated options.
+The renderer makes a shallow copy for the selected style. Input edges,
+label size, button shape and alignment and step motion apply to the open
+form inside this frame. Conversation mode uses its own progress bar.
+Reset omits the property on save. Older designs inherit the shared form.
+
 Local candidate e29ef78e passed TypeScript and architecture, all 35 tests
 in scripts/forms.test.cjs and isolated PostgreSQL form-picker for the API.
 React Doctor completed eight files with no errors and 22 warnings in
@@ -29,6 +37,18 @@ The dialog at 1440 and 390 px and the inspector after resizing had zero
 horizontal overflow and zero scoped axe issues. See var/studio-form-picker.json.
 The harness filtered development reload events after an earlier dev server
 memory restart and removed its synthetic user, template and form.
+
+Candidate c9bda556 passed container TypeScript, architecture, 54 builder
+and 35 Forms tests. The four-file React Doctor review had no errors and
+eight warnings in the existing inspector and renderer. The authenticated
+Chromium probe on port 3000 duplicated a paid form, saved an appearance
+on only one copy, checked the class and computed control styles, moved
+forward, went back with reduced motion, recovered the entered value and
+removed the override with reset. No public Forms or payment call was
+attempted. The inspector had zero scoped axe findings and no horizontal
+overflow. See var/studio-form-appearance.json. Filter development reloads
+after login while preserving the initial handshake. A memory restart and
+reloads interrupted earlier probes. All temporary records were removed.
 
 Rollback can restore the prior inspector and API together without a data
 migration. Retain the preview guard and step fix. Existing slugs remain

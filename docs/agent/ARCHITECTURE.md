@@ -4,8 +4,11 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
-Visual Studio form blocks (2026-12-31) store only a form slug and optional
-block headings. Forms owns field composition, validation, drafts, publication
+Visual Studio form blocks (2026-12-31) store a form slug, optional block
+headings and optional appearance overrides. The document validator strips
+unknown settings. Rendering merges the permitted style keys into a copy
+and restricts control styles to the open form in this block.
+Forms owns field composition, validation, drafts, publication
 and submissions. The private Studio picker requires cms.pages and can only
 create an unpublished form. The builder-preview layout disables PublicForm
 side effects across its subtree. See the

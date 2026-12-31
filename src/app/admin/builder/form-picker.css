@@ -2,4 +2,9 @@
 .bld-form-picker label { display: grid; gap: .375rem; }
 .bld-form-picker [role=status]:empty { display: none; }
 .bld-form-picker .text-link { color: var(--text); text-decoration: underline; text-underline-offset: .25em; }
+.bld-form-look { min-inline-size: 0; border-block: 1px solid var(--border); }
+.bld-form-look summary { cursor: pointer; padding-block: .875rem; font-weight: 600; }
+.bld-form-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; padding-block-end: 1rem; }
+.bld-form-settings p { margin: 0; line-height: 1.8; }
+.bld-form-settings .select { max-inline-size: 100%; }
 .bld-form-actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }

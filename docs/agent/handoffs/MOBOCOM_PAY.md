@@ -17,6 +17,15 @@ that the new endpoint discarded payment settings, denied unrelated roles
 and left published forms unchanged. No money, gateway or settlement test ran.
 The change adds no financial state, migration or new checkout permission.
 
+The placement check on c9bda556 duplicated a paid form, changed the second
+appearance, entered an amount in preview and navigated forward and back.
+Chromium observed zero public Forms, checkout or payment requests and the
+reset restored the shared appearance. Independent review found a malformed
+accent could throw. Filtering non-string inputs before normalization and a
+builder regression address this case. Follow-up review confirmed that
+receipts and payment screens fall outside the open-form control selectors.
+This checks preview isolation only. No charge or gateway was exercised.
+
 ## Account design wrapper — 2026-12-28
 
 The design manager can select an account frame around existing dashboard routes,
