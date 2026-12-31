@@ -1,5 +1,55 @@
 # Visual site studio — 2026-11-07
 
+## Edit literal text from the canvas
+
+The existing preview bridge sends a widget ID and a field key on double
+click. The editor checks the message origin, iframe identity and page,
+then uses the same snapshot and layer ownership checks as Preview Review.
+The toolbar also opens the dialog for a selected text-bearing block. The
+dialog is in the editor viewport and accounts for iframe scaling. An edit
+requires the same current rendered root when applied.
+
+BuilderRenderer places inert field identifiers only in editable preview
+content. The standalone private preview cannot send edit commands and
+comparisons have no bridge. Public pages and nested templates receive no
+copy markers. Authoritative values come from the document. The allowlist
+covers heading, hero, CTA, button, image label, icon box and notice.
+The literal field uses the preview language and the existing document
+length limit. No HTML, binding source, URL or structured field is accepted.
+Rich text, hidden and empty elements stay with the inspector.
+
+The dialog commits all its changed fields through patchWidget as one
+editor change. Existing undo, private draft, revision, permissions and
+manual save paths remain authoritative. Reverting these changes removes
+the shortcut and preserves edits in the standard document. No migration.
+
+Candidate eba31856 passed container TypeScript and authenticated Chromium
+on mobocom-app:3000. The editor rejected a mismatched frame marker, kept
+Escape non-mutating, applied a hero title and button label in one undo
+step, redid the edit, retained the link and English fallback, escaped
+literal markup and saved the private draft as the final document. A
+dynamic heading and rich text had no markers. RTL at 1440, 820 and 390 px
+had zero dialog overflow and no scoped axe findings. The real kit stayed
+unchanged. The synthetic user and template were removed. React Doctor
+checked four files with 12 warnings, zero errors and no skipped files.
+The 50 interactive tests, architecture and isolated visual-studio PostgreSQL
+passed on 506960c1 before a local state initialization cleanup. Review
+confirmed the guard and language behavior. Browser coverage does not
+extend to every widget.
+
+The same eba31856 source passed a public CMS page check in Chromium on
+mobocom-app:3000. Two synthetic local pages had distinct native content.
+The authenticated builder saved a content-page design with a heading and
+an owner slot. Before publication the first page had no wrapper. With
+the template published for that page ID, it had one unique heading and
+one wrapper at 1440 and 390 px. The second page had neither. Both retained
+their own content once, with no horizontal overflow or editor markers.
+Returning the template to draft restored the first page's prior view.
+The pages, scoped template, actor and role were removed. The site default
+was untouched. The isolated site-identity-homepages PostgreSQL scenario
+separately verified default and exact selection. Their combination has
+not been observed on public routes in a browser.
+
 ## Preview a shared style restore at independent widths
 
 Revision history stores direct style values. The old sample omitted

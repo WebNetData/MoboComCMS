@@ -15,7 +15,7 @@ import Palette from './palette'
 import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewReview from './PreviewReview'
-import { reviewPreview } from './preview-review-data'
+import { editablePreviewRoot, reviewPreview } from './preview-review-data'
 import PreviewSampleFields from './PreviewSampleFields'
 import ScopedSampleFields from './ScopedSampleFields'
 import { validSpecKey } from '@/modules/site/domain/builder-surfaces'
@@ -30,6 +30,7 @@ import PreviewComparison from './PreviewComparison'
 import PreviewTime from './PreviewTime'
 import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
+import CanvasText, { type CanvasTextHandle } from './CanvasText'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
 import { AiLauncherSlot } from '@/components/admin/ai/PageContext'
@@ -148,6 +149,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const lastEdit = useRef<{ key: string; at: number }>({ key: '', at: 0 })
   const [postTpl, setPostTpl] = useState<PostTemplateState | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const canvasText = useRef<CanvasTextHandle | null>(null)
   const previewReady = useRef(false), refreshPending = useRef(false)
   const selRef = useRef<Sel | null>(null)
   useEffect(() => { selRef.current = sel }, [sel])
@@ -407,9 +409,13 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const data = event.data as {
         pageId?: string; source?: string; type?: string; sectionId?: string | null; columnId?: string | null; widgetId?: string | null
         fromId?: string | null; toId?: string | null; after?: number | boolean; index?: number; parent?: string | null
-        widgetType?: string; columns?: number; key?: string; shift?: boolean; sample?: string; cover?: string; specs?: unknown
+        widgetType?: string; columns?: number; key?: string; field?: string; shift?: boolean; sample?: string; cover?: string; specs?: unknown
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
+      if (data.type === 'edit-text') {
+        if (typeof data.widgetId === 'string' && typeof data.field === 'string') canvasText.current?.open(data.widgetId, data.field)
+        return
+      }
       if (data.type === 'pin-cover') {
         const current = selRef.current
         if (!data.cover) setPinCover(null)
@@ -576,13 +582,23 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     }
   }
 
-  function reviewFrame() {
+  function currentSnapshot() {
     const current = docRef.current
     if (!current || refreshPending.current || !revision || live.state !== 'ready'
       || busy || uploading || conflict || tabConflict || (dirty && !live.comparisonVersion)) return null
-    return reviewPreview(iframeRef.current, current, {
+    return { current, expected: {
       pageId, sample, audience: previewAudience, displayAt, revision, version: dirty ? live.comparisonVersion : '',
-    })
+    } }
+  }
+
+  function reviewFrame() {
+    const snapshot = currentSnapshot()
+    return snapshot && reviewPreview(iframeRef.current, snapshot.current, snapshot.expected)
+  }
+
+  function textRoot(id: string) {
+    const snapshot = currentSnapshot()
+    if (snapshot && snapshot.current === doc) return editablePreviewRoot(iframeRef.current, snapshot.current, snapshot.expected, id)
   }
 
   function inspectReviewedWidget(widgetId: string) {
@@ -610,7 +626,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
-      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog]')) return
+      if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog],[data-canvas-dialog]')) return
       if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
         && event.target instanceof Node && toolMenu.current.contains(event.target)) {
         event.preventDefault()
@@ -901,7 +917,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
             ? (
               <div className="bld-preview-wrap">
                 <div className="bld-preview-bar">
-                  <span>{L('Live preview — click to select, drag to move, drop blocks from the left panel', 'پیش‌نمایش زنده — کلیک برای انتخاب، کشیدن برای جابه‌جایی، رهاکردن بلوک از پنل')}</span>
+                  <span>{L('Click to select, drag to move or double-click text to edit.', 'برای انتخاب کلیک کنید، برای جابه‌جایی بکشید و برای ویرایش متن دوبار کلیک کنید.')}</span>
                   <div className="bld-preview-tools">
                     <div className="bld-modes bld-devices" role="tablist" aria-label={L('Preview width', 'عرض پیش‌نمایش')}>
                       {(['desktop', 'tablet', 'mobile'] as Device[]).map((entry) => <button
@@ -923,6 +939,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                         <option value="member">{L('VIP member', 'عضو ویژه')}</option>
                       </select>
                     </label>
+                    <CanvasText ref={canvasText} doc={doc} selection={sel} blocked={bulk.active || showKit || showTemplates}
+                      rootFor={textRoot}
+                      onChange={onChange} notice={setMessage} L={L} />
                     <PreviewTime doc={doc} value={displayAt} onChange={setDisplayAt} L={L} />
                     <PreviewReview key={previewAudience + displayAt} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
                     <PreviewComparison pageId={pageId} sample={sample} audience={previewAudience} displayAt={displayAt} width={previewWidth} L={L}

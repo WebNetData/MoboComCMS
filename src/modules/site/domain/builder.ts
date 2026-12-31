@@ -341,6 +341,12 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
 
 export type JsonItem = Record<string, string>
 
+/** Keep canvas text limits identical to the document parser. */
+export function widgetTextLimit(type: WidgetType, key: string) {
+  const rule = WIDGET_PROPS[type]?.[key]
+  return rule && !rule.url && !rule.enum && rule.json === undefined ? rule.max : undefined
+}
+
 function validateItems(rule: number, raw: string, type: WidgetType): string {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '[]') } catch { throw new Error('Invalid items list') }

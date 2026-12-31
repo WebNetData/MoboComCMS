@@ -59,6 +59,7 @@ import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/cont
 import BuilderSlides from '@/components/content/builder/BuilderSlides'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { styleResolver } from '@/modules/site/domain/builder-linked-styles'
+import { canvasTextKey } from '@/modules/site/domain/builder-canvas-text'
 import { queryResolver } from '@/modules/site/domain/builder-queries'
 import { kitCss } from '@/modules/site/domain/builder-kit'
 import { AnimatedWords, BeforeAfter, VideoBox } from '@/components/content/builder/BuilderBlocks'
@@ -218,6 +219,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'ماژول این بلوک غیرفعال است' : 'This block\'s module is turned off'}</div>) : null
   }
   const props = resolveBindings(widget, ctx.values, safeSrc)
+  const copyKey = (field: string) => ctx.preview && !ctx.nested ? canvasTextKey(widget, locale, field) : undefined
   const radius = radiusOf(widget)
   const artwork = hasImageSequence(widget.type) ? artworkMask(widget.style) : undefined
   const mask = artwork ? undefined : maskStyle(widget.style.mask)
@@ -259,7 +261,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const level = LEVELS.has(props.level || '') ? props.level : 'h2'
       const text = pick(locale, props.text, props.textEn)
       const Tag = level as 'h2'
-      return frame(widget, ctx, text ? <Tag className="br-h">{text}</Tag> : null)
+      return frame(widget, ctx, text ? <Tag className="br-h" data-bld-copy={copyKey('text')}>{text}</Tag> : null)
     }
     case 'text': {
       const html = locale === 'fa' ? props.html : props.htmlEn || props.html
@@ -270,15 +272,15 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const img = <img src={props.src} alt={props.alt || ''} loading="lazy" {...imageProps} />
       const linked = props.href ? <Link href={safeHref(props.href)}>{img}</Link> : img
       const label = pick(locale, props.label, props.labelEn)
-      return frame(widget, ctx, <figure className="br-figure">{linked}{label && props.href && <figcaption><Link className="btn btn-ghost" href={safeHref(props.href)}>{label}</Link></figcaption>}</figure>)
+      return frame(widget, ctx, <figure className="br-figure">{linked}{label && props.href && <figcaption><Link className="btn btn-ghost" data-bld-copy={copyKey('label')} href={safeHref(props.href)}>{label}</Link></figcaption>}</figure>)
     }
     case 'button': {
       const primary = pick(locale, props.label, props.labelEn)
       const secondary = pick(locale, props.secondaryLabel, props.secondaryLabelEn)
       const variantClass = props.variant === 'ghost' ? 'btn btn-ghost' : props.variant === 'link' ? 'text-link' : 'btn btn-primary'
       return frame(widget, ctx, <div className="br-buttons">
-        {primary && <Link className={variantClass} style={radius} href={safeHref(props.href)}>{primary}</Link>}
-        {secondary && props.secondaryHref && <Link className="btn btn-ghost" style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
+        {primary && <Link className={variantClass} data-bld-copy={copyKey('label')} style={radius} href={safeHref(props.href)}>{primary}</Link>}
+        {secondary && props.secondaryHref && <Link className="btn btn-ghost" data-bld-copy={copyKey('secondaryLabel')} style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
       </div>)
     }
     case 'divider':
@@ -324,7 +326,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'icon-box': {
       const title = pick(locale, props.title, props.titleEn), text = pick(locale, props.text, props.textEn)
-      const body = <><span className="br-iconbox-icon"><Icon name={props.icon || 'sparkles'} size={26} /></span><span className="br-iconbox-copy">{title && <strong>{title}</strong>}{text && <span>{text}</span>}</span></>
+      const body = <><span className="br-iconbox-icon"><Icon name={props.icon || 'sparkles'} size={26} /></span><span className="br-iconbox-copy">{title && <strong data-bld-copy={copyKey('title')}>{title}</strong>}{text && <span data-bld-copy={copyKey('text')}>{text}</span>}</span></>
       return frame(widget, ctx, props.href && safeHref(props.href) !== '#'
         ? <Link className={`br-iconbox is-${props.layout === 'side' ? 'side' : 'top'} is-link`} style={radius} href={safeHref(props.href)}>{body}</Link>
         : <div className={`br-iconbox is-${props.layout === 'side' ? 'side' : 'top'}`} style={radius}>{body}</div>)
@@ -444,7 +446,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'alert': {
       const tone = ['success', 'warning', 'danger'].includes(props.tone) ? props.tone : 'info'
       const href = props.href && safeHref(props.href) !== '#' ? safeHref(props.href) : ''
-      return frame(widget, ctx, <div className={`br-alert is-${tone}`} role="note" style={radius}><span className="br-alert-icon" aria-hidden="true"><Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'bell' : 'shield'} size={20} /></span><div>{props.title && <strong>{props.title}</strong>}{props.text && <p>{props.text}</p>}{props.label && href && <Link href={href}>{props.label}</Link>}</div></div>)
+      return frame(widget, ctx, <div className={`br-alert is-${tone}`} role="note" style={radius}><span className="br-alert-icon" aria-hidden="true"><Icon name={tone === 'success' ? 'check' : tone === 'info' ? 'bell' : 'shield'} size={20} /></span><div>{props.title && <strong data-bld-copy={copyKey('title')}>{props.title}</strong>}{props.text && <p data-bld-copy={copyKey('text')}>{props.text}</p>}{props.label && href && <Link data-bld-copy={copyKey('label')} href={href}>{props.label}</Link>}</div></div>)
     }
     case 'rating': {
       const value = Math.max(0, Math.min(5, Number(props.value) || 0))
@@ -523,12 +525,12 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const eyebrow = pick(locale, props.eyebrow, props.eyebrowEn)
       return frame(widget, ctx, <div className="br-hero">
         <div className="br-hero-copy">
-          {eyebrow && <span className="br-eyebrow">{eyebrow}</span>}
-          {title && <h1 className="br-h br-hero-title">{title}</h1>}
-          {text && <p className="br-lead">{text}</p>}
+          {eyebrow && <span className="br-eyebrow" data-bld-copy={copyKey('eyebrow')}>{eyebrow}</span>}
+          {title && <h1 className="br-h br-hero-title" data-bld-copy={copyKey('title')}>{title}</h1>}
+          {text && <p className="br-lead" data-bld-copy={copyKey('text')}>{text}</p>}
           <div className="br-buttons">
-            {label && <Link className="btn btn-primary" style={radius} href={safeHref(props.href)}>{label}</Link>}
-            {secondary && props.secondaryHref && <Link className="btn btn-ghost" style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
+            {label && <Link className="btn btn-primary" data-bld-copy={copyKey('label')} style={radius} href={safeHref(props.href)}>{label}</Link>}
+            {secondary && props.secondaryHref && <Link className="btn btn-ghost" data-bld-copy={copyKey('secondaryLabel')} style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
           </div>
         </div>
         {props.src && <div className="br-hero-art"><img src={props.src} alt={props.alt || ''} loading="eager" {...imageProps} /></div>}
@@ -539,9 +541,9 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const text = pick(locale, props.text, props.textEn)
       const label = pick(locale, props.label, props.labelEn)
       return frame(widget, ctx, <div className="br-cta" style={radius}>
-        {title && <h2 className="br-h">{title}</h2>}
-        {text && <p>{text}</p>}
-        {label && <Link className="btn btn-primary" style={radius} href={safeHref(props.href)}>{label}</Link>}
+        {title && <h2 className="br-h" data-bld-copy={copyKey('title')}>{title}</h2>}
+        {text && <p data-bld-copy={copyKey('text')}>{text}</p>}
+        {label && <Link className="btn btn-primary" data-bld-copy={copyKey('label')} style={radius} href={safeHref(props.href)}>{label}</Link>}
       </div>)
     }
     case 'plans': {

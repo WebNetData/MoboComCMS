@@ -91,7 +91,7 @@ observations associated with the same destination and candidate.
 | Single post and single product | 2 | Editor samples for both owners, recorded in studio-single-samples-browser.json. | Published item rule versus the general default. |
 | Shared archive, Journal archive, Shop archive, search, missing page | 5 | Draft frame previews and default picker links. studio-public-frames.json records native archive, search and 404 responses. | Shared and specific archive precedence on both owners, custom search and 404 with recovery links and status preserved. |
 | Dashboard and account | 2 | Authenticated previews in studio-destinations-browser.json. | Signed-in published layouts, guest access and account isolation. |
-| CMS content page | 1 | Two real-content previews, draft isolation and the separate audience check on a disposable public page with its own document. | A published shared surface default and a per-page override. |
+| CMS content page | 1 | Guest Chromium verified a published exact rule on one disposable page, a nonmatching page, native copy once, removal and restoration. See studio-public-cms.json at eba31856. Isolated site-identity-homepages verified specific versus general selection in PostgreSQL. | Browser verification of a shared default in combination with the exact rule. |
 | Celebrity, studio, studio reviews | 3 | Draft rule and sample checks in studio-celebrity-profile.json and studio-profile.json. | Published profile-specific rules and native empty states. |
 | Movie, series, track, album, game, software | 6 | Preview data bindings in studio-values-browser.json. | Public detail overrides with the same item and a nonmatch. |
 | Fixed media directories and calendars | 15 | Six browse views, eight directories and calendars, one language directory in the media-browse, directories and languages receipts. | Assigned layouts on the corresponding public URLs. |
@@ -540,6 +540,24 @@ the visual template depth and aggregate rendering limits. They cannot
 embed another menu, a protected slot, custom component or advanced code.
 The public page description excludes navigation. Same-site paste checks
 the current referenced templates again.
+
+## Edit text from the live canvas
+
+Double-click a heading, hero text, call to action, button label, linked
+image caption, icon box or notice. On a touch screen or with the keyboard,
+select the block and choose **Edit text** on the preview toolbar. The editor
+opens a text dialog near the selected copy. Switch between the visible
+fields of a block to edit several before choosing **Apply** or pressing
+Ctrl+Enter. Escape cancels. One undo restores the whole group. Save the
+design as usual after reviewing the preview.
+
+The selected preview language determines the field. When the visible
+copy comes from the other language, the dialog shows that fallback as a
+placeholder. Type a local value to override it. Notices have one shared
+copy field per label. Rich text, live data bindings, linked templates and
+URLs remain in their own editors. Use the inspector to add missing copy,
+or when the layer is hidden. If the preview changes during an edit,
+reopen the dialog after synchronization.
 
 ## Name and find a layer
 

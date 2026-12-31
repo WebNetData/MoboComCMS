@@ -7,6 +7,31 @@ const { validateBuilderDoc, createWidget } = load('src/modules/site/domain/build
 const { advancedCss, validateAdvancedStyle, transferableStyle } = load('src/modules/site/domain/builder-style')
 const { builderContentText, nextDisplayChange } = load('src/modules/site/domain/builder-content')
 
+test('canvas copy edits stay within the selected literal fields, active locale and parser limits',()=>{
+  const {canvasTextField,canvasTextKey,changedCanvasProps,hasCanvasText}=load('src/modules/site/domain/builder-canvas-text')
+  const hero=w('hero',{title:'تازه',titleEn:'',text:'درباره',label:'اکنون',href:'/blog',textSource:'title'})
+  const field=canvasTextField(hero,canvasTextKey(hero,'en','title'))
+  assert.deepEqual([field.key,field.value,field.fallback,field.limit],['titleEn','','تازه',400])
+  const result=changedCanvasProps(hero,[field],{titleEn:'  New heading  '})
+  assert.deepEqual(result,{...hero.props,titleEn:'New heading'})
+  assert.equal(hero.props.titleEn,'')
+  assert.equal(canvasTextKey(hero,'fa','text'),undefined)
+  assert.equal(canvasTextKey(hero,'en','text'),undefined)
+  for(const key of ['href','titleSource','titleBefore','src','html','style','constructor','__proto__']){
+    assert.equal(canvasTextField(hero,key),undefined)
+  }
+  assert.equal(changedCanvasProps(hero,[field],{title:'نباید'}),undefined)
+  assert.equal(changedCanvasProps(hero,[field],{titleEn:'x'.repeat(401)}),undefined)
+  assert.equal(changedCanvasProps({...hero,props:{...hero.props,title:'updated'}},[field],{titleEn:'new'}),undefined)
+  assert.equal(changedCanvasProps({...hero,props:{...hero.props,titleSource:'title'}},[field],{titleEn:'new'}),undefined)
+  assert.equal(hasCanvasText(w('heading',{text:'fallback',textSource:'title'})),false)
+  assert.equal(canvasTextField(w('text',{html:'<p>Rich</p>'}),'html'),undefined)
+  assert.equal(canvasTextKey(w('alert',{title:'خبر'}),'en','title'),'title')
+  const heading=w('heading',{text:'old'})
+  const escaped=changedCanvasProps(heading,[canvasTextField(heading,'text')],{text:'<b>plain</b>'})
+  assert.equal(validateBuilderDoc(doc([sec([col([{...heading,props:escaped}])])])).sections[0].columns[0].widgets[0].props.text,'<b>plain</b>')
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()
