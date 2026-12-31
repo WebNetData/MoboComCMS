@@ -3,7 +3,7 @@ import { err, ok } from '@/platform/http/response'
 import { originIsThisSite } from '@/platform/http/origin-policy'
 import { readJsonObject, JsonBodyError } from '@/platform/http/read-json'
 import { ThemeIndexError } from '@/modules/site/server/theme-templates'
-import { createEntryDraft, createHomepageDraft, homepageSamples, homepageSettings, selectHomepage } from '@/modules/site/server/homepage-settings'
+import { createEntryDraft, createHomepageDraft, homepageItemDesigns, homepageSamples, homepageSettings, selectHomepage } from '@/modules/site/server/homepage-settings'
 
 const reply = (data: unknown) => { const response = ok(data); response.headers.set('Cache-Control', 'private, no-store'); return response }
 const failure = (e: unknown) => e instanceof ThemeIndexError || e instanceof JsonBodyError ? err(e.message, e.status) : err('تغییر طرح انجام نشد؛ طرح فعلی و مدارک قبلی حفظ شده‌اند', 503)
@@ -11,6 +11,8 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams
   const id = params.get('samples')
   try {
+    const key = params.get('designsFor')
+    if (key !== null) return reply(await homepageItemDesigns(req, id ?? '', key))
     return reply(id === null ? await homepageSettings(req) : await homepageSamples(req, id, params.get('q') ?? ''))
   } catch (e) { return failure(e) }
 }

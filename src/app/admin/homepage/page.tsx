@@ -276,7 +276,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         </div>
       </section>
       {access.enabled && hasDestinationSamples(target) &&
-        <PublicSamples key={data.revision} target={target} busy={busy}
+        <PublicSamples revision={data.revision} target={target} busy={busy}
           create={sample => void action('entry-draft', 'POST', { action: 'entry-draft', destination: target.id, sample })} />}
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()

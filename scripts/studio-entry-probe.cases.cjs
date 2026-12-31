@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 
-module.exports = async ({ db, stamp, entity, type, lookup, templates, builder, sample, alternate, main }) => {
+module.exports = async ({ db, stamp, entity, type, lookup, templates, builder, sample, alternate, main, itemDesigns, forItem }) => {
   const selected = String(sample.id)
   const params = { entryProbe: type, selected }
   await lookup({ entryProbe: type }, 400)
@@ -32,6 +32,11 @@ module.exports = async ({ db, stamp, entity, type, lookup, templates, builder, s
     const row = options[0]
     assert.deepEqual(Object.keys(row).sort(), ['ctx', 'footer', 'header', 'layout'])
     assert.deepEqual(row.layout, expected)
+    const current = await itemDesigns('frame-' + type, 'entry:' + selected)
+    assert.equal(current.source, expected.source)
+    assert.equal(current.active?.id, expected.id)
+    assert.ok(current.specific.some(t => t.id === forItem.id && t.status === 'draft'))
+    assert.ok(!current.specific.some(t => t.id === current.active?.id || t.id === main))
     assert.equal(row.ctx.route, entity)
     assert.equal(row.ctx[entity + 'Id'], sample.id)
     const ids = row.ctx[entity + 'CategoryIds']

@@ -41,6 +41,21 @@ try{
  await exactDraft('surface-content-page','entry:1',403,false)
  await exactDraft('surface-content-page','all',400)
  await exactDraft('surface-movie','entry:1',403)
+ const itemDesigns=async(samples,designsFor,status=200)=>{
+  const response=await api.GET(new NextRequest(req.url+'?'+new URLSearchParams({samples,designsFor})))
+  assert.equal(response.status,status,await response.clone().text())
+  if(status!==200)return
+  assert.equal(response.headers.get('cache-control'),'private, no-store')
+  const {options}=await response.json()
+  assert.equal(options.length,1)
+  const result=options[0]
+  for(const item of [result.active,...result.specific].filter(Boolean)){
+   assert.deepEqual(Object.keys(item).sort(),['id','name','status'])
+  }
+  return result
+ }
+ await itemDesigns('surface-movie','entry:1',403)
+ await itemDesigns('surface-content-page','entry:0',400)
  const publicSamples=async(samples,q='',status=200)=>{
   const response=await api.GET(new NextRequest(req.url+'?'+new URLSearchParams({samples,q})))
   assert.equal(response.status,status,await response.clone().text())
@@ -182,6 +197,15 @@ try{
   assert.deepEqual(scoped.conditions,[{mode:'include',target:key}])
   assert.equal(scoped.surface,'content-page')
   assert.equal((await resolvePreviewTarget(scoped.id)).sample,pageSlug)
+  const found=await itemDesigns('surface-content-page',key)
+  assert.equal(found.active.id,specificFrame)
+  assert.deepEqual(found.specific.map(t=>t.id),[scoped.id])
+  await itemDesigns('surface-content-page','entry:'+hidden.id,409)
+  await templates.updateThemeTemplate(specificFrame,{status:'draft'})
+  const inherited=await itemDesigns('surface-content-page',key)
+  assert.equal(inherited.active.id,pageFrame)
+  assert.deepEqual(new Set(inherited.specific.map(t=>t.id)),new Set([scoped.id,specificFrame]))
+  await templates.updateThemeTemplate(specificFrame,{status:'published'})
   assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
   assert.equal((await resolveSurfaceTemplate('content-page',hidden.id)).meta.id,pageFrame)
   assert.deepEqual(await publicSamples('surface-content-page',draftSlug),[])
@@ -510,7 +534,7 @@ try{
    const label=async()=> (await lookup({browseLabels:'1'})).ruleLabels?.[target]
    assert.equal(await label(),stamp)
    const probe={entryProbe:type,selected:String(sample.id)}
-   await require('./studio-entry-probe.cases.cjs')({db,stamp,entity,type,lookup,templates,builder,sample,alternate,main})
+   await require('./studio-entry-probe.cases.cjs')({db,stamp,entity,type,lookup,templates,builder,sample,alternate,main,itemDesigns,forItem})
    if(entity==='post'){
     const header=await templates.createThemeTemplate({
      type:'header',name:stamp+' probe header',doc:original,conditions:[{mode:'include',target}],
@@ -526,11 +550,13 @@ try{
    }
    perms.delete(permission)
    await exactDraft(destination,'entry:'+sample.id,403)
+   await itemDesigns(destination,'entry:'+sample.id,403)
    await lookup(probe,403)
    assert.equal(await label(),undefined)
    perms.add(permission)
    await db[entity].update({where:{id:sample.id},data:{audienceGroups:'["restricted"]'}})
    await exactDraft(destination,'entry:'+sample.id,409)
+   await itemDesigns(destination,'entry:'+sample.id,409)
    assert.deepEqual(await lookup(probe),{options:[]})
    assert.deepEqual((await lookup(params)).options,[])
    assert.equal(await label(),undefined)

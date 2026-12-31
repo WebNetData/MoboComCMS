@@ -1,5 +1,25 @@
 # Visual site studio — 2026-11-07
 
+## Inspect the active layout and exact alternatives
+
+On demand, GET /api/admin/homepage with samples and designsFor reuses the
+same authorization and eligible public record selection as creation.
+The article and product probe resolves explicit choices and rules. Other
+destinations use the public surface resolver, including its fallback.
+The inspector returns the source and minimal edit metadata for the winner
+and other templates limited to one exact include. Editing the winner
+can affect other pages. Direct designs have no template link.
+
+Candidate d356e9af passed TypeScript, architecture and isolated PostgreSQL
+site-identity-homepages including permission failures, product, post and
+CMS choices. React Doctor reported zero errors and two existing warnings.
+Authenticated Chromium on mobocom-app:3000 covered a CMS draft, switch
+between records, exact publication, withdrawal, fallback and editor preview.
+Both guest pages were restored and fixtures removed. The sample panel
+passed scoped axe and RTL width checks at 390, 820 and 1440. Browser
+evidence for the inspector covers CMS only. Reverting removes this read
+path and panel without changing stored documents.
+
 ## Create a draft for the selected public example
 
 PublicSamples offers a scoped draft on the 21 destinations that expose

@@ -1,15 +1,22 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — open and manage existing designs for the selected public item
+### Next — create an item draft from the effective template
 
-Work in .mobocom/perf-platform-1748 after feat/studio-exact-drafts-1748.
-Check PR status and main. Inspect src/app/admin/homepage/PublicSamples.tsx,
-src/modules/site/domain/page-destinations.ts and the existing entry probe.
-Expose scoped templates and distinguish the published winner from private
-drafts, preserving explicit item assignments and permission boundaries.
-Exercise with the temporary entries in var/studio-exactdraft-browser.cjs,
-expected receipt var/studio-item-designs-browser.json. Fallback is the
-isolated site-identity-homepages fixture.
+Use .mobocom/perf-platform-1748 after feat/studio-item-designs-1748.
+Check the winning template and its stored document before copying to an
+exact draft. Reject a stale selection. Preserve the shared source and defaults.
+Run trs raw -- node var/studio-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages
+after parity. Independent fallback is node --test scripts/site-identity-homepages.cases.cjs.
+
+### Item inspector — verified candidate
+
+Active d356e9af99c9f22ec3b968297e3139480581944c9890ecef54c5d791b3568924. No pending digest.
+Run trs raw -- node var/studio-item-designs-browser.cjs for
+var/studio-item-designs-browser.json. Authenticated Chromium passed CMS
+selection, publish, withdraw, editor and restored guest views. Fixtures
+removed. TypeScript, architecture, isolated site-identity-homepages and
+scoped axe passed. React Doctor found no errors and two existing warnings.
+
 
 ### Exact drafts — verified candidate
 
