@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Multi-select range editing — 2026-12-30
+
+SelectionRanges uses the existing range editor for matching selections.
+For mixed selections it requires an explicit source, shows the ranges
+and lists the affected properties. A source with no ranges offers a
+clear action. Selection changes reset this choice. The batch operation
+validates the selected IDs and ranges and copies only the range list in
+one history step. GridPreviewContext now also wraps the batch toolbar.
+No renderer, shared kit or storage change. Reverting this slice restores
+the individual editor and leaves stored ranges in place.
+
+Authenticated Chromium on mobocom-app:3000 checked source review, the
+clear label, changing selection, copy, undo, redo, editing with Persian
+digits, removing a range and undoing the removal. At 800 px both selected
+headings computed to 46 px. An unselected block, the original tablet
+values, motion and the kit were preserved. The PostgreSQL-backed draft
+and saved unassigned template matched. Both panels passed scoped axe and
+overflow checks at 390 and 1440. The first run caught missing batch preview
+buttons. Both temporary fixtures were removed. Three focused batch cases,
+architecture and container type checking passed. React Doctor checked
+four TSX files without skips or errors and reported 11 warnings in the
+main editor. Clearing from an empty source was exercised by the domain
+test, while the browser checked the label without confirming that action.
+
 ## Custom responsive ranges — 2026-12-30
 
 AdvancedStyle accepts up to four optional non-overlapping viewport ranges

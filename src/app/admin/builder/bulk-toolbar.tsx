@@ -8,6 +8,7 @@ import { GRID_BREAKPOINT_DEFAULTS } from '@/modules/site/domain/grid-breakpoints
 import { BreakpointEditor } from './GridBreakpointFields'
 import { useKit } from './kit-panel'
 import BulkMotion from './BulkMotion'
+import SelectionRanges from './SelectionRanges'
 import './bulk-toolbar.css'
 
 type Props = {
@@ -27,27 +28,31 @@ function SelectionBreakpoints({ doc, selected, onAction, L }: Pick<Props, 'doc' 
   const first = blocks[0]?.adv?.kitBreakpoints ? kit?.styleBreakpoints : blocks[0]?.adv?.styleBreakpoints
   const mixed = linked > 0 ? linked !== blocks.length : blocks.some(({ adv }) =>
     adv?.styleBreakpoints?.mobile !== first?.mobile || adv?.styleBreakpoints?.tablet !== first?.tablet)
-  return <details className="bld-width-limits" data-batch-breakpoints="">
-    <summary>{L('Style breakpoints', 'نقطه‌های شکست استایل')}</summary>
-    {blocks.length ? <>
-      <div className="bld-grid-breakpoint-actions">
-        <button type="button" className="btn btn-ghost btn-sm" disabled={!kit || kit.unavailable || linked === blocks.length}
-          data-batch-width-kit="" onClick={() => onAction({ kind: 'kit-breakpoints', follow: true })}>
-          {L('Follow design kit', 'پیروی از کیت طراحی')}
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm" disabled={!linked}
-          data-batch-width-local="" onClick={() => onAction({ kind: 'kit-breakpoints', follow: false })}>
-          {L('Restore local widths', 'بازیابی عرض‌های محلی')}
-        </button>
-      </div>
-      {linked > 0 && <p role="status">{L(`${linked} follow the kit. Applying widths here sets local values for all.`,
-        `${linked.toLocaleString('fa-IR')} بلوک از کیت پیروی می‌کنند. اعمال عرض‌ها در اینجا برای همه مقدار محلی می‌گذارد.`)}</p>}
-      <BreakpointEditor key={linked + ':' + blocks.map(w => w.id).join(':')}
-      current={{ ...GRID_BREAKPOINT_DEFAULTS, ...first }} scope="style" batch={mixed ? 'mixed' : 'uniform'} L={L}
-      change={value => onAction({ kind: 'style-breakpoints', limits: value && { mobile: value.mobile, tablet: value.tablet } })} />
-    </>
-      : <p>{L('Select blocks to edit their breakpoints.', 'برای تغییر نقطه‌های شکست، بلوک‌ها را انتخاب کنید.')}</p>}
-  </details>
+  return <>
+    <details className="bld-width-limits" data-batch-breakpoints="">
+      <summary>{L('Style breakpoints', 'نقطه‌های شکست استایل')}</summary>
+      {blocks.length ? <>
+        <div className="bld-grid-breakpoint-actions">
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!kit || kit.unavailable || linked === blocks.length}
+            data-batch-width-kit="" onClick={() => onAction({ kind: 'kit-breakpoints', follow: true })}>
+            {L('Follow design kit', 'پیروی از کیت طراحی')}
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!linked}
+            data-batch-width-local="" onClick={() => onAction({ kind: 'kit-breakpoints', follow: false })}>
+            {L('Restore local widths', 'بازیابی عرض‌های محلی')}
+          </button>
+        </div>
+        {linked > 0 && <p role="status">{L(`${linked} follow the kit. Applying widths here sets local values for all.`,
+          `${linked.toLocaleString('fa-IR')} بلوک از کیت پیروی می‌کنند. اعمال عرض‌ها در اینجا برای همه مقدار محلی می‌گذارد.`)}</p>}
+        <BreakpointEditor key={linked + ':' + blocks.map(w => w.id).join(':')}
+        current={{ ...GRID_BREAKPOINT_DEFAULTS, ...first }} scope="style" batch={mixed ? 'mixed' : 'uniform'} L={L}
+        change={value => onAction({ kind: 'style-breakpoints', limits: value && { mobile: value.mobile, tablet: value.tablet } })} />
+      </>
+        : <p>{L('Select blocks to edit their breakpoints.', 'برای تغییر نقطه‌های شکست، بلوک‌ها را انتخاب کنید.')}</p>}
+    </details>
+    {blocks.length > 0 && <SelectionRanges key={blocks.map(block => block.id).join(':')}
+      blocks={blocks} onAction={onAction} L={L} />}
+  </>
 }
 
 export function BulkToolbar({ doc, selected, L, onAction, onReadStyle, onExit }: Props) {

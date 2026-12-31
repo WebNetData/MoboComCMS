@@ -1,14 +1,28 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — applying ranges to selected blocks
+### Next criterion — public detail samples for page defaults
 
-In .mobocom/perf-platform-1748 start from feat/studio-style-ranges-1748.
-Run rg -n "style-breakpoints|BatchBreakpoints|styleRanges" src/app/admin/builder
-and inspect bulk-operations.ts and bulk-toolbar.tsx. Reuse StyleRanges
-and the selection history. Preserve unrelated local styles, linked styles
-and effects, make replacement of mixed values explicit and cover undo.
-No pending candidate. Independent fallback is the public detail sample
-coverage in the Studio matrix.
+In .mobocom/perf-platform-1748 on feat/studio-batch-ranges-1748 run
+rg -n "publicPaths|async function sample|async function visit" scripts/studio-public-browse.browser.cjs
+and inspect src/modules/site/domain/page-destinations.ts and the detail owners.
+Reuse the anonymous browser pass for public examples of each of the six
+media details and three profile destinations. Keep public native fallback,
+editor selection and published overrides distinct. No pending candidate.
+Independent fallback is improving the destination picker’s link to an
+actual public sample without changing the site's assignments.
+
+### Batch ranges — local evidence
+
+Candidate 9344eac61165f21ecfc3fe65a85392d7959126b9e525efa6eb6bb6f25fae5a0d
+matches /app for seven files. Backups /tmp/batchrng1748-vFqfDp and
+/tmp/batchrng1748-iqupSZ. Three batch tests, architecture and container
+type checking passed. React Doctor checked four TSX files with zero errors
+and 11 main editor warnings. The first browser run found missing preview
+buttons, fixed by extending the preview provider. The matching receipt
+var/studio-batchrng-browser.json records mixed and common ranges at 390
+and 1440 px, undo, redo, two computed headings at the boundary, preserved
+third block, draft and save through PostgreSQL. Fixtures removed.
+No public template or kit changed.
 
 ### Responsive ranges — local evidence
 

@@ -956,17 +956,19 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
           )
         : <CodePane doc={doc} L={L} onChange={(next) => onChange(next, sel, false)} />}
 
-      {bulk.active ? <BulkToolbar doc={doc} selected={bulk.selected} L={L}
-        onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <GridPreviewContext.Provider value={trackPreview}><Inspector
-        pageId={pageId}
-        surface={meta?.surface}
-        doc={doc} sel={sel} fa={fa} L={L}
-        pinCover={view === 'live' && sel?.kind === 'widget' && pinCover?.widgetId === sel.widgetId && pinCover.sample === sample ? pinCover.src : undefined}
-        onBusy={setUploading}
-        onChange={onChange}
-        onDuplicate={duplicateSelection}
-        onRemove={removeSelection}
-      /></GridPreviewContext.Provider>}
+      <GridPreviewContext.Provider value={trackPreview}>
+        {bulk.active ? <BulkToolbar doc={doc} selected={bulk.selected} L={L}
+          onAction={applyBatch} onReadStyle={readBatchStyle} onExit={() => bulk.setActive(false)} /> : <Inspector
+          pageId={pageId}
+          surface={meta?.surface}
+          doc={doc} sel={sel} fa={fa} L={L}
+          pinCover={view === 'live' && sel?.kind === 'widget' && pinCover?.widgetId === sel.widgetId && pinCover.sample === sample ? pinCover.src : undefined}
+          onBusy={setUploading}
+          onChange={onChange}
+          onDuplicate={duplicateSelection}
+          onRemove={removeSelection}
+        />}
+      </GridPreviewContext.Provider>
     </div>
     <KitPanel open={showKit} L={L} onClose={() => setShowKit(false)} onSaved={setMessage} />
     <TemplatesPanel
