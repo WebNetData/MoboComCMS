@@ -83,6 +83,7 @@ export type AdvancedStyle = {
   scrollFx?: typeof SCROLL_FX[number]
   pointer?: typeof POINTERS[number]
   textFx?: typeof TEXT_EFFECTS[number]
+  headingFill?: { bg: string; bg2: string; bgAngle: number; gradient?: Gradient }
   zIndex?: number
   minHeight?: number; maxWidth?: number
   /** Height in percent of the screen (10–100), for a block, column or section that fills the view. */
@@ -149,6 +150,14 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   set('radius', box(raw.radius, 0, 300))
   set('shadow', pick(raw.shadow, SHADOWS)); set('hover', pick(raw.hover, HOVERS)); set('motion', pick(raw.motion, MOTIONS))
   set('loop', pick(raw.loop, LOOPS)); set('surface', pick(raw.surface, SURFACES)); set('textFx', pick(raw.textFx, TEXT_EFFECTS))
+  if ((out.textFx === 'gradient' || out.textFx === 'shimmer') && raw.headingFill && typeof raw.headingFill === 'object' && !Array.isArray(raw.headingFill)) {
+    const fill = raw.headingFill as Record<string, unknown>
+    const bg = hex(fill.bg), bg2 = hex(fill.bg2)
+    if (bg && bg2) {
+      const gradient = readGradient(fill.gradient)
+      out.headingFill = { bg, bg2, bgAngle: int(fill.bgAngle, 0, 360) ?? 135, ...(gradient && { gradient }) }
+    }
+  }
   const opacity = int(raw.opacity, 0, 100); if (opacity !== null && opacity < 100) out.opacity = opacity
   set('zIndex', int(raw.zIndex, -1, 100), 0); set('minHeight', size(raw.minHeight, 40, 1600)); set('minHeightVh', size(raw.minHeightVh, 10, 100)); set('maxWidth', size(raw.maxWidth, 120, 2400))
   set('widthT', size(raw.widthT, 10, 100)); set('widthM', size(raw.widthM, 10, 100))
@@ -330,7 +339,7 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   const timing = readTiming(adv.timing, adv)
   const motionSel = previewControl ? ':where(:root:not([data-br-reduce])) ' + sel : sel
   if (adv.surface) out.push(surfaceCss(sel, adv.surface, motionSel, timing))
-  if (adv.textFx) out.push(textCss(sel, adv.textFx, motionSel, timing))
+  if (adv.textFx) out.push(textCss(sel, adv.textFx, motionSel, timing, adv.headingFill))
   if (adv.hover) {
     const duration = timing?.hoverDuration === undefined ? '.25s' : timing.hoverDuration + 'ms'
     // Shine draws a light across the element; colorize starts grey. Both only where a pointer hovers, so a phone sees the element as it is.
@@ -387,14 +396,22 @@ function surfaceCss(sel: string, surface: typeof SURFACES[number], motionSel: st
   }
 }
 
-function textCss(sel: string, effect: typeof TEXT_EFFECTS[number], motionSel: string, timing?: MotionTiming): string {
+function textCss(sel: string, effect: typeof TEXT_EFFECTS[number], motionSel: string, timing?: MotionTiming, fill?: AdvancedStyle['headingFill']): string {
   const headings = (selector: string) => `${selector} :is(h1, h2, h3, h4, h5, h6), ${selector}:is(h1, h2, h3, h4, h5, h6)`
   const heads = headings(sel)
   switch (effect) {
-    case 'gradient': return `${heads} { background: linear-gradient(120deg, ${ACCENTS}); -webkit-background-clip: text; background-clip: text; color: transparent; }`
-    case 'shimmer': return `${heads} { background: linear-gradient(110deg, var(--primary) 20%, #ffffff 40%, #8b5cf6 60%, var(--primary) 80%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }` + onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${headings(motionSel)} { animation: br-shimmer 4s linear infinite; } }`, timing, 'textFx')
+    case 'gradient':
+    case 'shimmer': {
+      const shimmer = effect === 'shimmer'
+      const image = fill ? gradientCss(fill.bg, fill.bg2, fill.bgAngle, fill.gradient)
+        : shimmer ? 'linear-gradient(110deg, var(--primary) 20%, #ffffff 40%, #8b5cf6 60%, var(--primary) 80%)' : `linear-gradient(120deg, ${ACCENTS})`
+      const size = shimmer ? 'background-size: 200% 100%; ' : ''
+      const animation = shimmer ? onMotionDevices(`@media (prefers-reduced-motion: no-preference) { ${headings(motionSel)} { animation: br-shimmer 4s linear infinite; } }`, timing, 'textFx') : ''
+      return `@media screen and (forced-colors: none) { @supports ((background-clip: text) or (-webkit-background-clip: text)) { ${heads} { background: ${image}; ${size}-webkit-background-clip: text; background-clip: text; color: transparent; } ${animation} } }`
+    }
     case 'glow': return `${heads} { text-shadow: 0 0 26px color-mix(in srgb, var(--primary) 55%, transparent), 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent); }`
-    case 'outline': return `${heads} { -webkit-text-stroke: 1.5px currentColor; color: transparent; }`
+    // currentColor supplies the stroke. Only make the interior transparent.
+    case 'outline': return `@media screen and (forced-colors: none) { @supports (-webkit-text-stroke: 1px currentColor) { ${heads} { -webkit-text-stroke: 1.5px currentColor; -webkit-text-fill-color: transparent; } } }`
   }
 }
 

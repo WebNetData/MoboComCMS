@@ -2,6 +2,24 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { validateAdvancedStyle: validate, advancedCss, pointerClass } = require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-style.ts')
 
+test('heading fill is independent, bounded and omitted outside gradient effects, outline preserves currentColor', () => {
+  const gradient = { kind:'radial', x:12, y:70, stops:[{ at:60, color:'kit:c3' }] }
+  const headingFill = { bg:'#ab4521', bg2:'kit:c4', bgAngle:88, gradient }
+  const style = validate({ bg:'#fefefe', textFx:'shimmer', headingFill })
+  assert.deepEqual(style.headingFill, headingFill)
+  assert.deepEqual(validate(style), style)
+  const css = advancedCss('a', style)
+  assert.match(css, /background: #fefefe;/)
+  assert.match(css, /radial-gradient\(circle at 12% 70%, #ab4521, var\(--bk-c3, var\(--primary\)\) 60%, var\(--bk-c4/)
+  assert.match(css, /@media screen and \(forced-colors: none\)/)
+  assert.match(css, /prefers-reduced-motion: no-preference/)
+  assert.deepEqual(validate({ textFx:'gradient', headingFill:{ ...headingFill, bg:'url(forged)' } }), { textFx:'gradient' })
+  assert.deepEqual(validate({ textFx:'outline', headingFill }), { textFx:'outline' })
+  const outline = advancedCss('a', { textFx:'outline' })
+  assert.match(outline, /-webkit-text-stroke: 1.5px currentColor; -webkit-text-fill-color: transparent;/)
+  assert.doesNotMatch(outline, /\scolor: transparent;/)
+})
+
 test('timing drops unrelated fields, defaults, forged curves and malformed scroll windows', () => {
   const timing = { trigger:'load', duration:5000, delay:-6, easing:'ease}</style>', entry:[1, 84], exit:[66, 66],
     depth:[NaN, 70], axis:'z', loopDuration:0, iterations:Infinity, hoverDuration:0, disabled:['mobile', 'tablet', 'mobile', 'print'] }

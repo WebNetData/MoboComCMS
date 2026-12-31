@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Direct gradient controls and heading paint
+
+GradientCanvas edits angle and centre on the existing gradient swatch for
+ordinary fills and background layers. A pointer preview stays local until
+release. Escape cancels. The existing sliders remain usable. Keyboard and
+touch share the same physical direction even in RTL. Under gradient and
+shimmer only, AdvancedStyle accepts an independent validated headingFill.
+It uses the existing gradient reader, bounded angle and kit/hex colours.
+Keep the text colour available to the outline and clear only the glyph
+interior. Screen paint is conditional on CSS support and normal colours.
+
+On 2f2ffee1 Chromium on mobocom-app:3000 verified direction, Escape, one
+undo, radial and conic adjustments, keyboard and emulated touch input,
+live preview and a private draft. See var/studio-gradient-direct.json.
+Before the fix, Chromium, WebKit and Firefox all computed a transparent
+stroke. Afterward all three retained the specified stroke and printable
+text on a local CSS fixture. See var/studio-outline-{before,after}.log.
+On 05f0525f a second authenticated Chromium draft verified heading paint
+independent of the section, custom stops, shimmer, reduced motion and preset
+recovery. See var/studio-heading-fill.json. Both scoped axe and overflow
+checks passed at 390 and 1440. Both drafts and users were removed.
+TypeScript, architecture and 75 builder and motion tests passed. React
+Doctor reviewed three files with three warnings for complexity and index
+keys. No physical touch test. Rollback keeps ordinary fills and falls
+back to preset heading effects. Older readers discard headingFill on save,
+so keep a revision before editing with an older build.
+
 ## Team note alerts
 
 The site review writer calls builder-review-notices after a successful

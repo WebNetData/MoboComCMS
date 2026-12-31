@@ -1,11 +1,19 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — direct gradient editing
+### Next — recurring visibility for sections, columns and blocks
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`rg -n "GradientFields|gradientCss" src/app/admin/builder src/modules/site/domain`.
-Reuse the gradient schema, palette and slider controls. Expect var/studio-gradient-direct.json.
-Independent fallback is the existing gradient regression and saved-design checks.
-Active c8ae6971332ed23fb8fa860fdf357a7d8462e7b5a8b1a4a6a1f64aa51f42a0fd. No pending source.
+`rg -n "nextDisplayChange|displayBoundaries|visibleDesign" src/modules/site/domain src/app/admin/builder scripts/builder-interactive.test.cjs`.
+Keep fixed dates, protected content and linked-template cache expiry.
+Expect var/studio-weekly.json. Independent fallback is validation of overnight windows and expiry.
+Active 05f0525fc264c454496658ff16c922f19d57b585fe839147c882e2fda7d76317. No pending source.
+
+### History — heading colour and direct gradient controls
+
+Two authenticated Chromium drafts passed. See var/studio-gradient-direct.json
+and var/studio-heading-fill.json. Chromium, Firefox and WebKit reproduced and
+then passed the outline fix. TypeScript, architecture and 75 tests passed.
+Three scoped React Doctor warnings remain. Fixtures removed.
+
 
 ### History — team note alerts
 
