@@ -188,7 +188,7 @@ export const BUNDLED_TEMPLATES = sections.map(template => ({
   doc: { ...template.doc, sections: template.doc.sections.map((section, s) => ({
     ...section, columns: section.columns.map((column, c) => ({
       ...column, widgets: column.widgets.map((widget, w) =>
-        ['heading', 'button', 'hero', 'cta'].includes(widget.type)
+        ['heading', 'button', 'hero', 'cta', 'image'].includes(widget.type)
           ? { ...widget, id: `w-${template.id}-${s}-${c}-${w}` } : widget),
     })),
   })) },

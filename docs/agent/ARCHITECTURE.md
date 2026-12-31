@@ -6,10 +6,16 @@
 
 Tabs, accordion entries and slides reuse the same item schema. Each row
 can store eight short plain-text values keyed by widget type, ID and
-localized property. The domain filters allowed fields and lengths and
-skips dynamically bound targets. The renderer and text extractor project
-values onto resolved direct children without changing the template cache.
-Bundled text widget IDs derive from template ID and structural position
+localized property. Up to eight separate image choices address direct
+image and hero widgets by type and ID. An absent source inherits the
+image. Explicit empty alt text is retained for decorative use. Media
+library choices reuse the page-scoped canvas revision check. Manual
+addresses use the shared image URL policy and the 600 character item
+limit. The domain filters allowed fields and lengths and skips dynamically
+bound targets. Rendering, publication and text extraction project the
+same changes without mutating the template cache. Design files reject
+dependent rows even when their titles are empty.
+Bundled text and image widget IDs derive from template ID and structural position
 before visibility filtering. Keep these positions stable when revising a
 bundled design. User templates retain their persisted widget IDs.
 

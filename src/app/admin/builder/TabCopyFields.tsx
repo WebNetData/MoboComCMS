@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
 import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/modules/site/domain/builder-tab-copy'
+import { TabImageFields } from './TabImageFields'
 
 type Translate = (en: string, fa: string) => string
 const labels: Record<string, [string, string]> = {
@@ -10,12 +11,19 @@ const labels: Record<string, [string, string]> = {
   label: ['Button', 'دکمه'], secondaryLabel: ['Second button', 'دکمهٔ دوم'],
 }
 
-export function TabCopyFields({ doc, item, onChange, L }: {
+export type TabFieldProps = {
+  pageId: string
   doc?: BuilderDoc
   item: JsonItem
   onChange: (next: JsonItem, history: boolean) => void
   L: Translate
-}) {
+}
+
+export function TabTemplateFields(props: TabFieldProps) {
+  return <><TabCopyFields {...props} /><TabImageFields {...props} /></>
+}
+
+function TabCopyFields({ doc, item, onChange, L }: TabFieldProps) {
   const [selected, select] = useState('')
   const fields = useMemo(() => doc ? tabCopyFields(doc) : [], [doc])
   const values = tabCopyValues(item)

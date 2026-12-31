@@ -1253,16 +1253,25 @@ async function main(){
     await db.setting.update({where:{key:templateKey},data:{value}})
     const tabDoc=structuredClone(d2)
     const tabs=domain.createWidget('tabs')
+    const panelTemplate=structuredClone(d2),picture=domain.createWidget('image')
+    picture.props.src='/inherited.png'
+    panelTemplate.sections[0].columns[0].widgets.push(picture)
+    const panelLibrary=withLink(panelTemplate)
+    await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
-    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle},
+    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
+      tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel'},
       {title:'Sibling',templateId:stamp,text:'Other fallback'}])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
     assert.equal(panelRows[0].tabCopy0,nestedTitle)
     assert.equal(panelRows[1].tabCopy0,undefined)
-    assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,value)
-    console.log('Studio local panel text persisted without changing its sibling or template')
+    assert.equal(panelRows[0].tabSrc0,'/local.png')
+    assert.equal(panelRows[0].tabAlt0,'Only this panel')
+    assert.equal(panelRows[1].tabSrc0,undefined)
+    assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
+    console.log('Studio local panel image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

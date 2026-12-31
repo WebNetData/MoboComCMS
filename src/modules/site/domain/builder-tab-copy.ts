@@ -1,4 +1,5 @@
 import type { BuilderDoc, BuilderWidget, JsonItem } from './builder'
+import { tabImageTarget, type TabImage } from './builder-tab-images'
 
 // Each row travels with its own bounded, plain-text choices. Only direct
 // children of the selected template can be addressed, never HTML or links.
@@ -54,10 +55,16 @@ export function tabCopyFields(doc: BuilderDoc) {
 }
 
 /** Never mutate a cached template or the other panels sharing it. */
-export function applyTabCopy(doc: BuilderDoc, values: ReadonlyMap<string, string>): BuilderDoc {
-  if (!values.size) return doc
+export function applyTabCopy(doc: BuilderDoc, values: ReadonlyMap<string, string>, images?: ReadonlyMap<string, TabImage>): BuilderDoc {
+  if (!values.size && !images?.size) return doc
   const replace = (widget: BuilderWidget) => {
     const updates: JsonItem = {}
+    const target = tabImageTarget(widget)
+    const image = target && images?.get(target)
+    if (image) {
+      if (image.src) updates.src = image.src
+      updates.alt = image.alt
+    }
     for (const field of fields(widget)) {
       const value = values.get(field.target)
       if (value) updates[field.key] = value

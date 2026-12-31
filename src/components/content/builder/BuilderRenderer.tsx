@@ -358,7 +358,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
           gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
         return { title, effect: row.effect, initial: row.initial, template: row.templateId,
-          content: renderNestedSections(applyTabCopy(design, row.copy).sections, child) }
+          content: renderNestedSections(applyTabCopy(design, row.copy, row.images).sections, child) }
       })
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
       const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])
