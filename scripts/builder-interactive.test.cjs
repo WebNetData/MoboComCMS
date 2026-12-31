@@ -745,6 +745,27 @@ test('media and profile bindings accept public text only and preserve the manual
   }
 })
 
+test('category links use address validation, path labels and the original uncategorized fallback', () => {
+  const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
+  const { safeSrc } = load('src/modules/site/domain/builder')
+  const [button, heading, link] = doc([sec([col([
+    w('button',{label:'All',labelSource:'categoryPath',href:'/browse',hrefSource:'categoryUrl',hrefBefore:'bad',secondaryHrefSource:'categoryUrl'}),
+    w('heading',{textSource:'categoryUrl'}),
+    w('dynamic-value',{field:'categoryUrl'}),
+  ])])]).sections[0].columns[0].widgets
+  assert.equal(heading.props.textSource,undefined)
+  assert.equal(link.props.field,'categoryUrl')
+  assert.equal(button.props.hrefBefore,undefined)
+  assert.equal(setBinding(button,'href','categoryPath').hrefSource,undefined)
+  const categoryUrl='/blog?category='+encodeURIComponent('آموزش وب')
+  const result=resolveBindings(button,{categoryPath:'Learn / Web',categoryUrl},safeSrc)
+  assert.deepEqual([result.label,result.href,result.secondaryHref],['Learn / Web',categoryUrl,categoryUrl])
+  for (const value of ['', ' ', 'javascript:bad', '//unexpected.test', 'https://user@example.test/']) {
+    assert.equal(resolveBindings(button,{categoryUrl:value},safeSrc),button.props)
+  }
+  assert.deepEqual([button.props.label,button.props.href],['All','/browse'])
+})
+
 test('dynamic bindings are sparse, typed per field and replace only available localized values', () => {
   const { resolveBindings, setBinding } = load('src/modules/site/domain/builder-bindings')
   const { safeSrc } = load('src/modules/site/domain/builder')

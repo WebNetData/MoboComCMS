@@ -302,6 +302,8 @@ export default async function ProductPage({ params: paramsPromise, preview, surf
   const specs = chromeDoc || isPreview(preview) ? publicSpecifications(fields, specificationValues, isFa) : []
   const productFields = {
     category: product.category?.name || '', brand: product.brand?.name || '',
+    categoryPath: categoryChain.map(node => node.name).join(' / '),
+    categoryUrl: product.category ? `/products?category=${encodeURIComponent(product.category.slug)}` : '',
     specifications: Object.fromEntries(specs.map(({ key, value }) => [key, value])),
   }
   const entryValues = { title: product.name, cover: product.image || '', url: `/products/${product.slug}`, kind: product.kind, ...productFields }

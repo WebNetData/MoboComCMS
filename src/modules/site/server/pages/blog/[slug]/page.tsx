@@ -194,7 +194,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   })
   // The path of the article: home, the magazine, the category it is filed under with the categories above it, then the title.
   const filedUnder = post.category ?? tagList[0] ?? null
-  const categoryName = (item: typeof tagList[number]) => isFa ? item.name : item.nameEn || item.name
+  const categoryName = (item: Pick<typeof tagList[number], 'name' | 'nameEn'>) => isFa ? item.name : item.nameEn || item.name
   const readingTime = `${readingMinutes(content)} ${t.minRead}`
   const categoryTrail: { id: number; slug: string; name: string; nameEn: string; parentId: number | null }[] = []
   for (let node: (typeof categoryTrail)[number] | null = filedUnder, depth = 0; node && depth < 4; depth += 1) {
@@ -204,7 +204,7 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
   const trail = [
     { label: isFa ? 'خانه' : 'Home', href: '/' },
     { label: await sectionName('journal', isFa, { fa: 'مجله', en: 'Magazine' }), href: '/blog' },
-    ...categoryTrail.map((category) => ({ label: isFa ? category.name : category.nameEn || category.name, href: `/blog?category=${encodeURIComponent(category.slug)}` })),
+    ...categoryTrail.map((category) => ({ label: categoryName(category), href: `/blog?category=${encodeURIComponent(category.slug)}` })),
   ]
   const crumbsLd = breadcrumbJsonLd(base, [...trail.map((step) => ({ name: step.label, path: step.href })), { name: title, path: `/blog/${post.slug}` }])
 
@@ -470,6 +470,8 @@ export default async function PostPage({ params: paramsPromise, preview, askedSt
           {crumb}<BuilderRenderer doc={ensureContentSlot(designDoc)} locale={locale} preview={isPreview(preview)} entryValues={{
             title, excerpt: lead, cover: coverImage, author: authorName, date: fmt(post.publishedAt || post.createdAt), url: '/blog/'+post.slug,
             category: filedUnder ? categoryName(filedUnder) : '', tags: tagList.map(categoryName).join(isFa ? '، ' : ', '), readingTime,
+            categoryPath: categoryTrail.map(categoryName).join(' / '),
+            categoryUrl: filedUnder ? `/blog?category=${encodeURIComponent(filedUnder.slug)}` : '',
           }} slots={{ 'post-header':headerSlot,'post-cover':coverSlot,content:contentSlot,'post-footer':footerSlot }} context={builderContext} />
         </main>
         return (

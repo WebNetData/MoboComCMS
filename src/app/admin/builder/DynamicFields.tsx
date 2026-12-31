@@ -1,6 +1,7 @@
 'use client'
 
 import { bindingSources, bindingTargets, setBinding, type BindingOwner, type BindingTarget } from '@/modules/site/domain/builder-bindings'
+import { isLinkField } from '@/modules/site/domain/builder-surfaces'
 import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
 import './dynamic-fields.css'
@@ -34,7 +35,7 @@ type FieldProps = Props & { target: BindingTarget }
 function BindingField({ widget, target, L, onApply }: FieldProps) {
   const choices = bindingSources(target)
   const source = choices.find(item => item === widget.props[target + 'Source']) ?? ''
-  const text = !!source && source !== 'cover' && source !== 'url'
+  const text = !!source && source !== 'cover' && !isLinkField(source)
   const [en, fa] = (widget.type === 'hero' || widget.type === 'cta') && target === 'text'
     ? ['Description', 'توضیحات']
     : (widget.type === 'hotspot-point' && pointLabels[target]) || targetLabels[target]

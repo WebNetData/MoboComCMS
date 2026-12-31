@@ -4,6 +4,12 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio category bindings (2026-12-31) reuse the current article
+or product's breadcrumb data. The owner supplies a text path and an
+encoded local category link. Only link targets accept the address.
+The editor stores field keys and manual fallbacks. No additional
+category query, shared index or loop-card relationship is introduced.
+
 Visual Studio profile statistics (2026-12-31) are text projections of
 counts already read by the public profile or studio review archive.
 The surface owner omits unavailable catalogs. A reported zero remains
