@@ -11,7 +11,7 @@ receipt `var/studio-queryfile-browser.json` records 1440 and 390 axe-clean,
 zero-overflow review, stale revision rejection, destination mapping and draft
 persistence with a local `limit` override. Container parity is 6539 paths with
 only runtime tsconfig differing. Independent fallback is custom card mapping
-in the transfer owner. Candidate changes are ready to commit and digest.
+in the transfer owner. Committed as 7c283d7b and pushed to PR #770. Recheck after owner merge.
 
 
 ### History — optional media bundles
