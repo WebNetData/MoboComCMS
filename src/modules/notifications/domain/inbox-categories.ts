@@ -28,6 +28,6 @@ export const inboxCategoryKinds = {
   },
   content: {
     prefixes: ['COMMENT_', 'FORUM_', 'COMMUNITY_'],
-    kinds: ['FOLLOWED_UPDATE', 'REVIEW_APPROVED', 'TRASH_DECISION', 'POST_REVIEW'],
+    kinds: ['FOLLOWED_UPDATE', 'REVIEW_APPROVED', 'TRASH_DECISION', 'POST_REVIEW', 'STUDIO_REVIEW'],
   },
 } satisfies Record<InboxCategory, { prefixes: string[]; kinds: string[] }>

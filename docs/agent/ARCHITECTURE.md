@@ -93,7 +93,11 @@ additional permissions required by a published placement. It stores a separate
 versioned discussion per design under `studio.review.v1.<pageId>`. General
 settings reads exclude these keys. Each thread anchors to a saved layer and
 design revision. Notes stay out of BuilderDoc, personal drafts and transfers.
-The write and metadata-only audit share a serializable transaction.
+The write, metadata-only audit and in-app review notice share a serializable
+transaction. Site resolves one other participant with current design permissions.
+The shared inbox deduplicates by discussion version and stores a generic title
+and thread link. There is no external delivery. Opening the link requires a
+fresh authorized discussion read.
 See the [Studio handoff](handoffs/VISUAL_SITE_STUDIO.md#team-notes).
 
 Visual Studio form blocks (2026-12-31) store a form slug, optional block

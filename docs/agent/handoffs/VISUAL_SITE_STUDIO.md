@@ -1,5 +1,28 @@
 # Visual site studio — 2026-11-07
 
+## Team note alerts
+
+The site review writer calls builder-review-notices after a successful
+claim. Replies and state changes notify the starter, or the last different
+reply author if the starter acts. A participant who fails current access
+checks receives nothing. STUDIO_REVIEW is in the content category, with
+external channels disabled. A link opens the authorized thread, selects
+the appropriate tab and focuses the discussion. Older links can outlive
+the note. A missing discussion gives an unavailable message.
+
+The isolated builder-reviews check on 348028c3 covered concurrent replies,
+no duplicates, permission loss, no self notice and no body leakage.
+With the category added, c8ae6971 passed TypeScript and a local Chromium
+run on mobocom-app:3000 with two synthetic staff sessions. The content
+inbox API returned two notices for the starter, none for the peer and
+one for the peer after mobile reopening. Navigation to the returned link
+showed the resolved and active thread. Dialog axe and overflow checks
+were clear at 390 and 1440. The draft and both accounts were removed.
+See var/studio-review-alerts.json. React Doctor reported two warnings
+in LayerReviews (complexity and loading reset) and no errors. Architecture
+passed. To roll back, remove the new writer call, category entry and
+deep-link handling. Retain existing inbox records and review protections.
+
 ## Temporary landing designs
 
 Publish an unassigned page with both dates from the destination picker

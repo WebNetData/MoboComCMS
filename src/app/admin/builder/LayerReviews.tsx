@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { MAX_REVIEW_BODY, MAX_REVIEW_NOTES, type BuilderReviewNote, type BuilderReviews } from '@/modules/site/domain/builder-reviews'
 import { collectLayers } from './review-layers'
@@ -55,7 +55,7 @@ function useDiscussion(pageId: string, L: L) {
       if (controller.signal.aborted) return false
       if (response.ok && Array.isArray(result?.notes) && typeof result.version === 'string') {
         setData(result)
-        return true
+        return result as BuilderReviews
       }
       if (response.status === 409) {
         setProblem(L('The discussion or design changed. Refresh notes and check the saved design before retrying.',
@@ -95,6 +95,12 @@ function Author({ note, fa, L }: { note: BuilderReviewNote; fa: boolean; L: L })
   </div>
 }
 
+function focusDiscussion(article: HTMLElement | null) {
+  if (!article) return
+  article.focus({ preventScroll: true })
+  article.scrollIntoView({ block: 'nearest' })
+}
+
 export default function LayerReviews({ pageId, revision, doc, selection, pending, select, fa, L }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
@@ -106,6 +112,19 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
   const [resolved, setResolved] = useState(false)
   const [removing, setRemoving] = useState('')
   const composer = useRef<HTMLTextAreaElement>(null)
+  const openButton = useRef<HTMLButtonElement>(null)
+  const link = useRef('')
+  const [linked, setLinked] = useState('')
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get('review')
+    if (!target || !/^[a-f0-9-]{36}$/.test(target)) return
+    // Defer until the editor is mounted. Opening still uses the normal protected notes request.
+    const frame = requestAnimationFrame(() => {
+      link.current = target
+      openButton.current?.click()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pageId])
   const notes = data?.notes ?? []
   const threads = notes.filter(note => !note.parentId)
   const filtered = threads.filter(note => !!note.resolvedAt === resolved).reverse()
@@ -121,7 +140,18 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
     } else if (!list.some(layer => layer.id === anchor)) setAnchor('')
     setRemoving('')
     dialog.current?.showModal()
-    void request()
+    const target = link.current
+    link.current = ''
+    setLinked('')
+    void request().then(result => {
+      if (!target || !result || !dialog.current?.open) return
+      const thread = result.notes.find(item => item.id === target && !item.parentId)
+      setLinked(target)
+      if (thread) {
+        setAnchor(thread.layerId)
+        setResolved(!!thread.resolvedAt)
+      }
+    })
   }
   async function post() {
     if (unavailable || !body.trim() || !data || full) return
@@ -139,7 +169,7 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
     </> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRemoving(note.id)}>{L('Remove', 'حذف')}</button>
   }
   return <>
-    <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" data-layer-reviews-open="" onClick={open}>{L('Team notes', 'یادداشت‌های تیم')}</button>
+    <button ref={openButton} type="button" className="btn btn-ghost btn-sm" aria-haspopup="dialog" data-layer-reviews-open="" onClick={open}>{L('Team notes', 'یادداشت‌های تیم')}</button>
     <dialog className="bld-review-dialog bld-notes" ref={dialog} aria-labelledby={heading} data-layer-reviews-dialog="" onClose={close}>
       <div className="bld-review-head">
         <h2 id={heading}>{L('Team notes', 'یادداشت‌های تیم')}</h2>
@@ -151,6 +181,9 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
       <div className="bld-review-body">
         <p>{L('Only editors with access to this design can read these notes.', 'این یادداشت‌ها را فقط ویراستارانی می‌بینند که به این طرح دسترسی دارند.')}</p>
         {problem && <p role="alert">{problem}</p>}
+        {linked && data && !threads.some(thread => thread.id === linked) && <p role="status">
+          {L('This discussion is no longer available.', 'این گفت‌وگو دیگر در دسترس نیست.')}
+        </p>}
         {busy && <p role="status">{L('Updating notes…', 'در حال به‌روزرسانی یادداشت‌ها…')}</p>}
         {data && <fieldset disabled={busy}>
           {responding ? <div className="bld-review-actions">
@@ -180,7 +213,9 @@ export default function LayerReviews({ pageId, revision, doc, selection, pending
           {!filtered.length && <p role="status">{resolved ? L('No resolved threads.', 'گفت‌وگوی انجام‌شده‌ای نیست.') : L('No open threads.', 'گفت‌وگوی بازی نیست.')}</p>}
           {filtered.map(root => {
             const current = !pending && root.revision === revision && layers.find(layer => layer.id === root.layerId)
-            return <article key={root.id} className="bld-note-thread">
+            return <article key={root.id} className="bld-note-thread" data-linked-review={linked === root.id || undefined}
+              tabIndex={-1} ref={linked === root.id ? focusDiscussion : undefined}>
+              {linked === root.id && <strong>{L('From your inbox', 'از صندوق اعلان‌های شما')}</strong>}
               {current ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => { dialog.current?.close(); select(current.target) }}>
                 {L('Go to', 'رفتن به')} <bdi>{current.name}</bdi>
               </button> : <span>{pending ? L('Saved design', 'طرح ذخیره‌شده') : L('Earlier design or removed layer', 'نسخهٔ پیشین یا لایهٔ حذف‌شده')}</span>}

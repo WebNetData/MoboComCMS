@@ -1,14 +1,19 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — review notifications on saved designs
-
+### Next — direct gradient editing
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`rg -n "builderReviewKey|addBuilderReview|reviewThread|createNotification" src/modules/site/server src/modules/notifications`.
-Use the existing identity and inbox. Require current template permission
-before a notification can reveal content. Verify reply and resolution
-events and prevent self-notifications. Expected receipt var/studio-review-alerts.json.
-Independent fallback is browser coverage for the remaining campaign
-destinations. Active 00febd9d4a6a635f61ac7b8a865ed47e5e6b591a742aa5863fd15a22c70611cb. No pending source.
+`rg -n "GradientFields|gradientCss" src/app/admin/builder src/modules/site/domain`.
+Reuse the gradient schema, palette and slider controls. Expect var/studio-gradient-direct.json.
+Independent fallback is the existing gradient regression and saved-design checks.
+Active c8ae6971332ed23fb8fa860fdf357a7d8462e7b5a8b1a4a6a1f64aa51f42a0fd. No pending source.
+
+### History — team note alerts
+
+The isolated PostgreSQL builder-reviews suite, TypeScript, architecture and
+scoped React Doctor (two warnings) ran. Two authenticated editors on
+mobocom-app:3000 verified inbox privacy, open and resolved deep links and
+mobile reopen. See var/studio-review-alerts.json. Fixtures removed.
+
 
 ### History — temporary campaigns
 

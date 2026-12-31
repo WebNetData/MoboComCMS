@@ -7,6 +7,7 @@ import {
   BuilderReviewError, readBuilderReviews, readReviewEdit, reviewOwnerPermissions, writeBuilderReview,
 } from '@/modules/site/server/builder-reviews'
 import { ThemeIndexError } from '@/modules/site/server/theme-index'
+import { notifyReview } from '@/modules/site/server/builder-review-notices'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { db } from '@/platform/database/prisma'
 import { mutationOrigin } from '@/platform/http/origin-policy'
@@ -28,7 +29,7 @@ async function editor(req: NextRequest, pageId: string, tx?: Prisma.TransactionC
   if (!actor) throw noAccess()
   const required = await reviewOwnerPermissions(pageId, tx)
   if (required.some(permission => !currentAdminHasPermission(actor, permission))) throw noAccess()
-  return actor
+  return { actor, permissions: [permFor(pageId), ...required] }
 }
 
 function pageIdOf(value: unknown) {
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     if (off) return privateResponse(off)
     const pageId = pageIdOf(req.nextUrl.searchParams.get('pageId'))
     return await db.$transaction(async tx => {
-      const actor = await editor(req, pageId, tx)
+      const { actor } = await editor(req, pageId, tx)
       return respond(await readBuilderReviews(pageId, actor.id, tx))
     }, { isolationLevel: 'RepeatableRead' })
   } catch (error) {
@@ -75,8 +76,9 @@ export async function POST(req: NextRequest) {
     return await db.$transaction(async tx => {
       const disabled = await moduleGuard('page-builder', tx)
       if (disabled) return privateResponse(disabled)
-      const actor = await editor(req, pageId, tx)
+      const { actor, permissions } = await editor(req, pageId, tx)
       const { result, changed } = await writeBuilderReview(pageId, edit, actor.id, tx)
+      if (changed) await notifyReview(pageId, edit.action, changed, result, permissions, tx)
       if (changed) await auditAdminStrict({
         req, actor, action: 'studio.review.' + edit.action, targetType: 'Setting', targetId: pageId, metadata: changed,
       }, tx)
