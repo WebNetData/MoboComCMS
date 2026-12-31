@@ -1,8 +1,8 @@
 'use client'
 
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import { BUILDER_DOC_LIMIT, type BuilderDoc } from '@/modules/site/domain/builder'
-import { canvasTextField, canvasEdit, hasCanvasText, type CanvasField } from '@/modules/site/domain/builder-canvas-text'
+import { BUILDER_DOC_LIMIT, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
+import { canvasTextField, canvasEdit, canvasLink, validCanvasLink, hasCanvasText, type CanvasField } from '@/modules/site/domain/builder-canvas-text'
 import { readCanvasItems } from '@/modules/site/domain/builder-canvas-items'
 import { getWidget, locateWidget, patchWidget, type Sel, type WidgetRef } from './state'
 import './canvas-text.css'
@@ -11,6 +11,8 @@ type L = (en: string, fa: string) => string
 export type CanvasTextHandle = { open: (id: string, field?: string) => void }
 type Target = {
   ref: WidgetRef; root: HTMLElement; anchor: HTMLElement; fields: CanvasField[]; key: string
+  widget: BuilderWidget; links: Map<string, NonNullable<ReturnType<typeof canvasLink>>>
+  sections: BuilderDoc['sections']
 }
 type Props = {
   ref: Ref<CanvasTextHandle>
@@ -45,6 +47,7 @@ function findTarget(doc: BuilderDoc, id: string, root: HTMLElement, key?: string
   if (!ref || !widget) return
   const items = readCanvasItems(widget)
   const fields: CanvasField[] = []
+  const links: Target['links'] = new Map()
   let anchor: HTMLElement | undefined
   for (const el of root.querySelectorAll<HTMLElement>('[data-bld-copy]')) {
     if (el.closest('[data-bid]') !== root || el.closest('[inert],[aria-hidden="true"]')) continue
@@ -56,10 +59,12 @@ function findTarget(doc: BuilderDoc, id: string, root: HTMLElement, key?: string
     if (!item || fields.some(f => f.key === item.key)) continue
     const source = item.value || item.fallback
     if (el.textContent !== (widget.type === 'filter-gallery' ? source.trim() : source)) continue
+    const link = el.matches('a[href]') && canvasLink(widget, item)
+    if (link) links.set(item.key, link)
     fields.push(item)
     if (!closedAnswer && !anchor && (key === undefined || key === item.key)) anchor = el
   }
-  if (anchor) return { ref, root, anchor, fields, key: key ?? fields[0].key }
+  if (anchor) return { ref, root, anchor, fields, key: key ?? fields[0].key, widget, links, sections: doc.sections }
 }
 
 // The inner document is rendered at the preview device width and scaled to
@@ -116,21 +121,53 @@ function FieldPicker({ fields, field, dirty, setKey, L }: {
   </>
 }
 
-type Problem = 'length' | 'stale' | undefined
+type Problem = 'length' | 'stale' | 'link' | undefined
+
+function Destination({ sections, value, limit, change, L }: {
+  sections: Target['sections']; value: string; limit: number; change: (value: string) => void; L: L
+}) {
+  const hint = useId()
+  const counts = new Map<string, number>()
+  for (const { anchor } of sections) if (anchor) counts.set(anchor, (counts.get(anchor) ?? 0) + 1)
+  const anchors = sections.filter(section => counts.get(section.anchor) === 1)
+  const invalid = !validCanvasLink(value, limit)
+  return <div className="bld-canvas-link">
+    <label>{L('Link destination', 'مقصد پیوند')}
+      <input className="input" data-canvas-link="" dir="ltr" inputMode="url" autoComplete="off" spellCheck={false}
+        aria-invalid={invalid} aria-describedby={hint} value={value} maxLength={limit}
+        placeholder="/blog" onChange={event => change(event.currentTarget.value)} />
+    </label>
+    <p id={hint} className="bld-canvas-meta">{invalid
+      ? L('Use /path, #section or a full HTTP or HTTPS address.', 'مسیر را با / یا # شروع کنید یا نشانی کامل HTTP یا HTTPS بنویسید.')
+      : L('Both languages use this link.', 'این پیوند در هر دو زبان مشترک است.')}</p>
+    {!!anchors.length && <select className="select" data-canvas-anchor="" aria-label={L('Choose a section on this page', 'انتخاب بخش همین صفحه')}
+      value={anchors.some(s => '#' + s.anchor === value) ? value : ''}
+      onChange={event => { if (event.currentTarget.value) change(event.currentTarget.value) }}>
+      <option value="" disabled>{L('Choose a section on this page', 'انتخاب بخش همین صفحه')}</option>
+      {anchors.map(s => <option key={s.id} value={'#' + s.anchor}>{s.layerName ? s.layerName + ' · ' : ''}#{s.anchor}</option>)}
+    </select>}
+  </div>
+}
+
+type Draft = Record<string, string>
 
 function CopyDialog({ target, commit, cancel, L }: {
-  target: Target; commit: (changes: Record<string, string>) => Problem; cancel: () => void; L: L
+  target: Target; commit: (changes: Draft, links: Draft) => Problem; cancel: () => void; L: L
 }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const [chosen, setKey] = useState<string>()
   const key = chosen ?? target.key
-  const [changes, setChanges] = useState<Record<string, string>>({})
+  const [changes, setChanges] = useState<Draft>({})
+  const [links, setLinks] = useState<Draft>({})
   const [problem, setProblem] = useState<Problem>()
   const field = target.fields.find(item => item.key === key)!
   const value = changes[key] ?? field.value
-  const dirty = new Set(target.fields.filter(item => changes[item.key] !== undefined && changes[item.key].trim() !== item.value))
+  const link = target.links.get(key)
+  const dirty = new Set(target.fields.filter(item =>
+    (changes[item.key] !== undefined && changes[item.key].trim() !== item.value)
+    || (links[item.key] !== undefined && links[item.key].trim() !== target.links.get(item.key)?.value)))
 
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -149,7 +186,14 @@ function CopyDialog({ target, commit, cancel, L }: {
   }, [target])
 
   function apply() {
-    if (dirty.size && !problem) setProblem(commit(changes))
+    if (!dirty.size || problem) return
+    const invalid = Object.keys(links).find(k => !validCanvasLink(links[k], target.links.get(k)!.limit))
+    if (invalid) {
+      setKey(invalid)
+      setProblem('link')
+      return
+    }
+    setProblem(commit(changes, links))
   }
 
   return <dialog ref={dialog} data-canvas-dialog="" className="bld-canvas-text" aria-labelledby={id}
@@ -158,8 +202,11 @@ function CopyDialog({ target, commit, cancel, L }: {
       if (e.nativeEvent.isComposing || !(e.ctrlKey || e.metaKey)) return
       if (e.key === 'Enter' || e.key.toLowerCase() === 's') { e.preventDefault(); apply() }
     }}>
-    <h2 id={id}>{L('Edit text on canvas', 'ویرایش متن روی بوم')}</h2>
-    <FieldPicker fields={target.fields} field={field} dirty={dirty} setKey={setKey} L={L} />
+    <h2 id={id}>{target.links.size ? L('Edit text and links', 'ویرایش متن و پیوندها') : L('Edit text on canvas', 'ویرایش متن روی بوم')}</h2>
+    <FieldPicker fields={target.fields} field={field} dirty={dirty} setKey={selected => {
+      if (problem === 'link') setProblem(undefined)
+      setKey(selected)
+    }} L={L} />
     <label>{name(field, L)}
       <textarea ref={input} data-canvas-input={key} className="input" dir="auto" rows={3} value={value} maxLength={field.limit}
         aria-describedby={id + '-hint'} placeholder={field.fallback} onChange={e => {
@@ -171,6 +218,12 @@ function CopyDialog({ target, commit, cancel, L }: {
       <bdi>{value.length} / {field.limit}</bdi> · {L('Ctrl + Enter to apply', 'اعمال با Ctrl + Enter')}
       {!value.trim() && field.fallback && <span> · {L('The other language supplies the placeholder.', 'متن راهنما از زبان دیگر است.')}</span>}
     </p>
+    {link && <Destination sections={target.sections} value={links[key] ?? link.value} limit={link.limit} L={L}
+      change={url => {
+        if (problem === 'length' || problem === 'link') setProblem(undefined)
+        setLinks({ ...links, [key]: url })
+      }} />}
+    {problem === 'link' && <p role="alert">{L('Correct the link before applying.', 'پیش از اعمال، پیوند را اصلاح کنید.')}</p>}
     {dirty.size > 1 && <p className="bld-canvas-meta" role="status">
       {dirty.size.toLocaleString(L('en-US', 'fa-IR'))} {L('fields will change together.', 'فیلد با هم تغییر می‌کنند.')}
     </p>}
@@ -198,17 +251,18 @@ export default function CanvasText({ ref, doc, selection, blocked, rootFor, onCh
   }
   useImperativeHandle(ref, () => ({ open }))
 
-  function commit(changes: Record<string, string>): Problem {
+  function commit(changes: Draft, links: Draft): Problem {
     if (!target || blocked || !target.anchor.isConnected || rootFor(target.ref.widgetId) !== target.root) return 'stale'
     const widget = getWidget(doc, target.ref)
-    if (!widget) return 'stale'
-    if (widget.type === 'slides' || widget.type === 'filter-gallery') {
+    if (!widget || widget !== target.widget) return 'stale'
+    if (widget.type === 'slides' || widget.type === 'filter-gallery' || Object.keys(links).length) {
       const visible = findTarget(doc, target.ref.widgetId, target.root, target.key)
       if (!visible || visible.anchor !== target.anchor ||
+        Object.keys(links).some(key => !visible.links.has(key)) ||
         Object.keys(changes).some(key => !visible.fields.some(field => field.key === key))) return 'stale'
     }
-    const result = canvasEdit(widget, target.fields, changes)
-    if (!result.props) return result.error === 'length' ? 'length' : 'stale'
+    const result = canvasEdit(widget, target.fields, changes, links)
+    if (!result.props) return result.error === 'length' || result.error === 'link' ? result.error : 'stale'
     const next = patchWidget(doc, target.ref, { props: result.props })
     if (JSON.stringify(next).length > BUILDER_DOC_LIMIT) return 'length'
     onChange(next, { kind: 'widget', ...target.ref })

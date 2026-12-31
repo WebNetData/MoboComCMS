@@ -92,7 +92,27 @@
   background: color-mix(in srgb, var(--text) 8%, var(--panel, var(--card)));
 }
 
-.bld-canvas-text :is(textarea, select, button):focus-visible {
+.bld-canvas-link {
+  display: grid;
+  gap: .375rem;
+  padding-block-start: .75rem;
+  border-block-start: 1px solid var(--border);
+  min-inline-size: 0;
+}
+
+.bld-canvas-link input.input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  text-align: left;
+}
+
+.bld-canvas-link input[aria-invalid="true"] {
+  border-color: var(--admin-danger-text, var(--text));
+}
+
+.bld-canvas-text :is(textarea, input, select, button):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

@@ -194,6 +194,14 @@ const safeUrl = (value: unknown, max = 2048) => {
   } catch { /* invalid */ }
   throw new Error('Invalid URL')
 }
+
+/** Test authored links without silently truncating a canvas edit. */
+export function validBuilderLink(value: string, limit: number) {
+  if (typeof value !== 'string' || !Number.isSafeInteger(limit) || limit < 1) return false
+  const link = value.trim()
+  if (link.length > limit || /[\u0000-\u001f\u007f]/.test(link)) return false
+  try { return safeUrl(link, limit) === link } catch { return false }
+}
 const enumOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T) => (allowed.includes(value as T) ? (value as T) : fallback)
 const numberIn = (value: unknown, min: number, max: number, fallback: number) => {
   const n = typeof value === 'number' ? value : Number(value)
@@ -354,6 +362,11 @@ export function widgetItemLimit(type: WidgetType) {
 export function widgetTextLimit(type: WidgetType, key: string) {
   const rule = WIDGET_PROPS[type]?.[key]
   return rule && !rule.url && !rule.enum && rule.json === undefined ? rule.max : undefined
+}
+
+export function widgetLinkLimit(type: WidgetType, key: string) {
+  const rule = WIDGET_PROPS[type]?.[key]
+  return rule?.url === 'link' ? rule.max || 2048 : undefined
 }
 
 function validateItems(rule: number, raw: string, type: WidgetType): string {

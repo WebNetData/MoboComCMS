@@ -554,10 +554,26 @@ design as usual after reviewing the preview.
 The selected preview language determines the field. When the visible
 copy comes from the other language, the dialog shows that fallback as a
 placeholder. Type a local value to override it. Notices have one shared
-copy field per label. Rich text, live data bindings, linked templates and
-URLs remain in their own editors. Use the inspector to add missing copy,
+copy field per label. Rich text, live data bindings and linked templates
+remain in their own editors. Use the inspector to add missing copy,
 or when the layer is hidden. If the preview changes during an edit,
 reopen the dialog after synchronization.
+
+### Edit a button destination with its label
+
+Double-click a visible button label in a button group, hero, call to
+action, linked image, notice, pricing table or active slide. Pick an
+existing section anchor or enter a local path, fragment or full HTTP(S)
+address. The selector lists only unique anchors in the current document.
+Editing an image caption link changes the image destination as well.
+
+Text uses the preview language. A destination is shared by both languages.
+If the label or destination is populated from a live field, use the
+inspector for that binding. A changed label and both button destinations
+can be applied and undone together. Invalid destinations block the whole
+edit. Row addresses allow up to 600 UTF-16 units. Standalone button
+addresses allow 2048. Clearing the link can hide a secondary action, image
+caption or notice link. Reopen its settings to restore it.
 
 ### Edit multiple rows together
 
@@ -632,7 +648,7 @@ In a filterable gallery, select a group, open a photo and use **Replace
 image**, **Add title** or **Edit title** in the viewer. **Choose gallery photo** opens the
 first visible image. Navigate within the chosen group before editing.
 The original row survives filtering, repeated URLs and resized thumbnails.
-Use the block settings for group names and link destinations.
+Use the block settings for group names.
 
 ## Name and find a layer
 
