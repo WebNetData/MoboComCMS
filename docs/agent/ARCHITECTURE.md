@@ -13,6 +13,14 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
+The same projection applies up to eight complete ColumnLayout overrides
+per entry. Keys address a column ID or a column and its local group ID.
+Both save and read paths use readLayout. Bundled templates assign stable
+column IDs before filtering, preserving loop card IDs. Only surviving
+targets receive layouts. Nested controls share the column inspector with
+the outer canvas resize context disconnected. Restoring a layout removes
+that target from the row and resumes inheritance.
+
 Tabs, accordion entries and slides reuse the same item schema. Each row
 can store eight short plain-text values keyed by widget type, ID and
 localized property. Up to eight separate image choices address direct

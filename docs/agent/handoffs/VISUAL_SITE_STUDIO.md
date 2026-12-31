@@ -1,5 +1,24 @@
 # Visual site studio — 2026-11-07
 
+## Independent layouts for reusable panels — 2027-01-01
+
+Candidate c1a66eb52e61 adds a shared column inspector to the tab, slide
+and accordion item fields. Each entry can override up to eight column
+or group layouts including device widths and grid breakpoints. The first
+edit copies that target's layout. Reset returns to the latest template.
+Template changes clear local choices. Widget membership stays intact.
+
+Twelve focused tests, TypeScript inside mobocom-app, architecture and
+isolated PostgreSQL passed. React Doctor checked four files with no errors
+or skips and seven warnings in inspector.tsx. Chromium on localhost:3000
+verified a 65/35 split, container breakpoints, separate sibling, reset
+and persisted undo in all three presentations. Accordion also wrapped a
+second column and reset it independently. No scoped axe violations or
+horizontal overflow at 390 or 1440. The browser fixture suppressed dev
+reloads after initialization and removed its temporary data. Older
+renderers ignore local layout fields. No migration. Physical touch,
+published visitor proof and movement between groups remain open.
+
 ## Per-entry destinations and block order — 2027-01-01
 
 The tab inspector reuses the canvas link field and page anchor choices.

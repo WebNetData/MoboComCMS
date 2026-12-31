@@ -1,14 +1,24 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — edit the layout of each reusable panel independently
+### Next — move a block into a different group within one template entry
 In .mobocom/perf-platform-1748 on feat/studio-panel-layout-1748 run
-`rg -n "ColumnLayout|readLayout|DEFAULT_LAYOUT|layoutItems" src/app/admin/builder/LayoutInspector.tsx src/modules/site/domain/builder-layout.ts`.
-Reuse the layout inspector for per-entry direction, gap, alignment and grid
-tracks. Keep responsive settings and parent group membership. Check the
-template projection before visibility filtering, sibling isolation, conditional
-children, restoring defaults and undo. Fallback check keyboard movement in
-the existing inspector. Active 0771bac63b5095e72e446c66f7acdb50a52921faffdd304ba5caa19020ed216c.
+`rg -n "assignContainer|canNest|compactContainers|orderedColumn|tabGroups" src/app/admin/builder/container-edits.ts src/modules/site/domain/builder-layout.ts src/modules/site/domain/builder-tab-layout.ts`.
+Reuse existing membership rules. Preserve pinned positions, protected
+blocks, conditional visibility, sibling isolation, undo and the shared
+template. Expect var/studio-panel-groups-unit.log. Fallback inspect
+`rg -n "projectTab|tabRows" src/modules/site/domain/builder-content.ts src/modules/site/server/builder-publication.ts`.
+Active c1a66eb52e6135af2f524d0ee93bc845928964306a73e9d71a6474a560e344e6.
 No pending runtime candidate.
+
+### History — per-entry column and group layouts
+Base 4d883cf9. Twelve focused cases, architecture, typecheck and isolated
+PostgreSQL passed. Guarded sync to mobocom-app:3000. React Doctor covered
+four files and reported seven inspector warnings, no errors or skips.
+See var/studio-panel-flow-pg.log and var/studio-panel-flow{,-slides,-accordion}.json.
+Authenticated preview tested grid width, container breakpoints, reset,
+undo and sibling isolation in three presentations. Scoped axe and overflow
+clean at 390 and 1440. Accordion also covered independent second-column
+wrapping and reset. Temporary fixtures removed.
 
 ### History — panel links and ordering
 Base b3034c5b after PR 771. Guarded sync and TypeScript, architecture, seven

@@ -10,7 +10,7 @@ import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
 import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
-import LayoutInspector, { ColumnTracks } from './LayoutInspector'
+import LayoutInspector, { ColumnFlowFields } from './LayoutInspector'
 import FormPicker from './FormPicker'
 import FormAppearance from './FormAppearance'
 import { DEFAULT_LAYOUT, hasOwner, protectedWidget } from '@/modules/site/domain/builder-layout'
@@ -41,6 +41,7 @@ import ProductSpecField from './ProductSpecField'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
+import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
 import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
@@ -788,7 +789,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     if (row !== index) return item
     if (item.templateId === templateId) return item
     const content = withTabImages(withTabCopy(item, new Map()), new Map())
-    const next = withTabOrder(withTabLinks(content, new Map()), [])
+    const next = withTabFlows(withTabOrder(withTabLinks(content, new Map()), []), new Map())
     if (templateId) return { ...next, templateId }
     delete next.templateId
     return next
@@ -1303,20 +1304,9 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
       </div>
       <p className="muted text-sm">{L(`${column.widgets.length} blocks inside.`, `${column.widgets.length} بلوک داخل این ستون.`)}</p>
       <h3 className="bld-sub">{L('Layout of its blocks', 'چیدمان بلوک‌های داخل ستون')}</h3>
-      {(() => {
-        const layout = column.layout || DEFAULT_LAYOUT
-        const set = (change: Partial<typeof layout>) => onChange(patchColumn(doc, section.id, column.id, { layout: { ...layout, ...change } }), sel, false)
-        const pick = (key: 'dir' | 'gap' | 'justify' | 'align', label: string, options: [string, string][]) => <label className="bld-field"><span>{label}</span><select className="select" value={layout[key]} onChange={(event) => set({ [key]: event.target.value } as never)}>{options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
-        return <>
-          {pick('dir', L('Direction', 'جهت'), [['column', L('One under another', 'زیر هم')], ['row', L('Side by side', 'کنار هم')], ['grid', L('Grid', 'شبکه')]])}
-          <ColumnTracks key={column.id} layout={layout} L={L} change={layout => onChange(patchColumn(doc, section.id, column.id, { layout }), sel, true)} />
-          {pick('gap', L('Space between blocks', 'فاصلهٔ بلوک‌ها'), [['none', L('None', 'بدون')], ['sm', L('Small', 'کم')], ['md', L('Medium', 'متوسط')], ['lg', L('Large', 'زیاد')], ['xl', L('Very large', 'خیلی زیاد')]])}
-          {layout.dir !== 'grid' && pick('justify', layout.dir === 'row' ? L('Horizontal alignment', 'چیدمان افقی') : L('Vertical alignment', 'چیدمان عمودی'), [['start', L('Start', 'ابتدا')], ['center', L('Centre', 'وسط')], ['end', L('End', 'انتها')], ['between', L('Spread out', 'پخش در فاصله')]])}
-          {pick('align', layout.dir !== 'column' ? L('Vertical alignment', 'تراز عمودی') : L('Horizontal alignment', 'تراز افقی'), [['stretch', L('Full', 'کشیده')], ['start', L('Start', 'ابتدا')], ['center', L('Centre', 'وسط')], ['end', L('End', 'انتها')]])}
-          {layout.dir === 'row' && <label className="sa-check"><input type="checkbox" checked={layout.wrap} onChange={(event) => set({ wrap: event.target.checked })} /> {L('Wrap to the next line when there is no room', 'رفتن به خط بعد وقتی جا نیست')}</label>}
-          {column.layout && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchColumn(doc, section.id, column.id, { layout: undefined }), sel, true)}>{L('Back to the default layout', 'بازگشت به چیدمان پیش‌فرض')}</button>}
-        </>
-      })()}
+      <ColumnFlowFields key={column.id} layout={column.layout ?? DEFAULT_LAYOUT} L={L}
+        change={(layout, history) => onChange(patchColumn(doc, section.id, column.id, { layout }), sel, history)} />
+      {column.layout && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(patchColumn(doc, section.id, column.id, { layout: undefined }), sel, true)}>{L('Back to the default layout', 'بازگشت به چیدمان پیش‌فرض')}</button>}
       <DisplayRules key={'display-' + column.id} value={column.display} L={L} onChange={display => onChange(patchColumn(doc, section.id, column.id, { display }), sel, true)} />
       <AdvancedStyleFields key={column.id} section value={column.adv} L={L}
         protectedContent={hasOwner(column)}

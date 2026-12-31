@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
 import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/modules/site/domain/builder-tab-copy'
+import { TabFlowFields } from './TabFlowFields'
 import { TabImageFields } from './TabImageFields'
 import { TabLinkFields, TabOrderFields } from './TabLayoutFields'
 
@@ -27,6 +28,7 @@ export function TabTemplateFields(props: TabFieldProps) {
     <TabImageFields {...props} />
     <TabLinkFields {...props} />
     <TabOrderFields {...props} />
+    <TabFlowFields {...props} />
   </>
 }
 

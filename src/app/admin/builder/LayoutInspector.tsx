@@ -35,6 +35,21 @@ function TrackFields({ L, tracks, max = GRID_LIMITS, title, change }: {
   </fieldset>
 }
 
+export function ColumnFlowFields({ layout, L, change }: {
+  layout: ColumnLayout; L: Translate; change: (layout: ColumnLayout, history: boolean) => void
+}) {
+  const set = (patch: Partial<ColumnLayout>) => change({ ...layout, ...patch }, false)
+  const pick = (key: 'dir' | 'gap' | 'justify' | 'align', label: string, options: [string, string][]) => <label className="bld-field"><span>{label}</span><select className="select" value={layout[key]} onChange={(event) => set({ [key]: event.target.value })}>{options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+  return <>
+    {pick('dir', L('Direction', 'جهت'), [['column', L('One under another', 'زیر هم')], ['row', L('Side by side', 'کنار هم')], ['grid', L('Grid', 'شبکه')]])}
+    <ColumnTracks layout={layout} L={L} change={next => change(next, true)} />
+    {pick('gap', L('Space between blocks', 'فاصلهٔ بلوک‌ها'), [['none', L('None', 'بدون')], ['sm', L('Small', 'کم')], ['md', L('Medium', 'متوسط')], ['lg', L('Large', 'زیاد')], ['xl', L('Very large', 'خیلی زیاد')]])}
+    {layout.dir !== 'grid' && pick('justify', layout.dir === 'row' ? L('Horizontal alignment', 'چیدمان افقی') : L('Vertical alignment', 'چیدمان عمودی'), [['start', L('Start', 'ابتدا')], ['center', L('Centre', 'وسط')], ['end', L('End', 'انتها')], ['between', L('Spread out', 'پخش در فاصله')]])}
+    {pick('align', layout.dir !== 'column' ? L('Vertical alignment', 'تراز عمودی') : L('Horizontal alignment', 'تراز افقی'), [['stretch', L('Full', 'کشیده')], ['start', L('Start', 'ابتدا')], ['center', L('Centre', 'وسط')], ['end', L('End', 'انتها')]])}
+    {layout.dir === 'row' && <label className="sa-check"><input type="checkbox" checked={layout.wrap} onChange={(event) => set({ wrap: event.target.checked })} /> {L('Wrap to the next line when there is no room', 'رفتن به خط بعد وقتی جا نیست')}</label>}
+  </>
+}
+
 export function ColumnTracks({ layout, L, change, groupId }: { layout: ColumnLayout; groupId?: string; L: Translate; change: (layout: ColumnLayout) => void }) {
   if (layout.dir !== 'grid') return null
   return <>

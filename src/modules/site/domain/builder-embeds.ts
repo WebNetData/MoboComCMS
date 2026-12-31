@@ -1,6 +1,7 @@
 import { slideEffect } from './builder-deck'
 import { tabCopyValues } from './builder-tab-copy'
 import { tabImageValues } from './builder-tab-images'
+import { tabFlows } from './builder-tab-flow'
 import { tabLinks, tabOrder } from './builder-tab-layout'
 import { safeSrc, TAB_LIMIT, validBuilderLink, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
 import { portableWidget } from './builder-transfer'
@@ -18,6 +19,7 @@ export function tabRows(raw: string | undefined) {
     if (!title && !titleEn) return []
     const templateId = /^[a-zA-Z0-9_-]{1,80}$/.test(field('templateId')) ? field('templateId') : ''
     return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, copy: tabCopyValues(row),
+      flows: tabFlows(row),
       images: tabImageValues(row, safeSrc), links: tabLinks(row, validBuilderLink), order: tabOrder(row),
       index, effect: slideEffect(field('slideEffect')), initial: row.initial === '1' }]
   })
