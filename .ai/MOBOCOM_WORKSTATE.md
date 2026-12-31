@@ -1,12 +1,23 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — create an item draft from the effective template
+### Next — preserve the selected example on opening a shared design
 
-Use .mobocom/perf-platform-1748 after feat/studio-item-designs-1748.
-Check the winning template and its stored document before copying to an
-exact draft. Reject a stale selection. Preserve the shared source and defaults.
-Run trs raw -- node var/studio-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages
-after parity. Independent fallback is node --test scripts/site-identity-homepages.cases.cjs.
+Work from .mobocom/perf-platform-1748 after feat/studio-item-copy-1748.
+Run trs raw -- rg -n sampleChoice src/app/admin/builder/editor.tsx
+and check preview authorization and owner selection before passing a
+record to the shared editor. A missing or restricted sample must not leak.
+Independent fallback is node --test scripts/site-identity-homepages.cases.cjs.
+
+### Item copy — verified candidate
+
+Active 78699096dbc24c13f7a0dbcc208066bc671bdcdc7817a9364114d38fe5e79370. No pending digest.
+Run trs raw -- node var/studio-item-copy-browser.cjs for
+var/studio-item-copy-browser.json. Authenticated CMS copy from a published
+source, editor, withdrawal, guest restoration and scoped axe passed.
+Fixtures removed. TypeScript, architecture and isolated PostgreSQL
+site-identity-homepages passed. React Doctor found zero errors and two
+existing warnings.
+
 
 ### Item inspector — verified candidate
 

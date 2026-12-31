@@ -10,7 +10,7 @@ import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-template
 import { hasDashboardContent, surfacePreset } from '../domain/builder-surfaces'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
 import { createThemeTemplate, mutateThemeIndex, readThemeIndex, ThemeIndexError } from './theme-templates'
-import { builderKey } from './builder'
+import { builderKey, builderRevision, readBuilderState } from './builder'
 import { parseBuilderDoc } from '../domain/builder'
 import { closedSectionPlugins } from './maintenance'
 
@@ -69,46 +69,76 @@ async function selectedExample(req: NextRequest, destination: unknown, key: unkn
 /** The actual resolver chooses the live layout. A direct assignment can
  * override a published condition. Return only authorized edit links. */
 export async function homepageItemDesigns(req: NextRequest, destination: string, key: string): Promise<{ options: ItemDesigns[] }> {
-  const { target, type, id, rule } = await selectedExample(req, destination, key)
+  const resolved = await resolveItemDesigns(await selectedExample(req, destination, key))
+  return { options: resolved ? [resolved.result] : [] }
+}
+
+async function resolveItemDesigns({ target, type, id, rule }: Awaited<ReturnType<typeof selectedExample>>) {
   let choice: EntryDesignChoice
   if (type === 'single-post' || type === 'single-product') {
     const { probeEntry } = await import('./entry-probe')
     const probe = await probeEntry(type, id)
-    if (!probe) return { options: [] }
+    if (!probe) return null
     choice = probe.layout
   } else if (target.surface) {
     const { resolveSurfaceTemplate } = await import('./builder-surfaces')
     const frame = await resolveSurfaceTemplate(target.surface, id)
     choice = frame ? { source: 'rule', id: frame.meta.id } : { source: 'default' }
-  } else return { options: [] }
+  } else return null
 
-  const { list } = await readThemeIndex()
+  const { list, revision } = await readThemeIndex()
   const eligible = list.filter(t => matchesDestinationType(t, target))
   const summary = ({ id, name, status }: ThemeTemplateMeta) => ({ id, name, status })
   const active = eligible.find(t => t.id === choice.id)
   const specific = eligible.filter(t => t.id !== choice.id && t.conditions.length === 1 &&
     t.conditions[0].mode === 'include' && t.conditions[0].target === rule)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(summary)
-  return { options: [{ source: choice.source, ...(active && { active: summary(active) }), specific }] }
+  const result: ItemDesigns = { source: choice.source, ...(active && { active: summary(active) }), specific }
+  if (!active || active.status !== 'published') return { result }
+  const state = await readBuilderState(active.id)
+  if (!state.doc) return { result }
+  result.copyRevision = builderRevision(JSON.stringify([target.id, rule, active.id, active.updatedAt, state.revision]))
+  return { result, copy: { id: active.id, doc: state.doc, revision: state.revision, index: revision } }
 }
 
-/** A scoped draft is created with its exact rule in the initial transaction.
- * Never briefly create a general layout or trust a title, URL or rule from the browser. */
-export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
-  const { actor, target, item, type, rule } = await selectedExample(req, input.destination, input.sample)
+function staleCopy() {
+  return new ThemeIndexError('قالب فعال تغییر کرده است. «بررسی دوباره» را بزنید و سپس نسخه بسازید.', 409)
+}
+
+async function draftSource(example: Awaited<ReturnType<typeof selectedExample>>, revision: unknown) {
+  if (revision !== undefined) {
+    if (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision)) throw staleCopy()
+    const resolved = await resolveItemDesigns(example)
+    if (!resolved?.copy || resolved.result.copyRevision !== revision) throw staleCopy()
+    return { doc: resolved.copy.doc, copy: resolved.copy }
+  }
+  const { type, target } = example
   const post = type === 'single-post'
   const presetId = target.surface ? surfacePreset(target.surface) : post ? 'post-classic' : 'product-classic'
   const presets = target.surface ? (await import('../domain/builder-surface-presets')).SURFACE_PRESETS
     : post ? (await import('../domain/builder-templates')).POST_TEMPLATES : (await import('../domain/builder-templates')).PRODUCT_TEMPLATES
   const preset = presets.find(p => p.id === presetId)
   if (!preset) throw new ThemeIndexError('طرح اولیه برای این مقصد موجود نیست', 409)
+  return { doc: preset.doc, preset: preset.id }
+}
+
+/** A scoped draft is created with its exact rule in the initial transaction.
+ * Never briefly create a general layout or trust a title, URL or rule from the browser. */
+export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
+  const example = await selectedExample(req, input.destination, input.sample)
+  const { actor, target, item, type, rule } = example
+  const { doc, copy, preset } = await draftSource(example, input.copyRevision)
   const template = await createThemeTemplate({
-    type, surface: target.surface, name: target.name + ' · ' + item.title, doc: preset.doc,
+    type, surface: target.surface, name: (copy ? 'نسخهٔ اختصاصی · ' : target.name + ' · ') + item.title, doc,
     conditions: [{ mode: 'include', target: rule }],
   }, actor, async (tx, created) => {
     await sampleAccess(req, target.id, tx)
+    if (copy) {
+      const stored = await tx.setting.findUnique({ where: { key: builderKey(copy.id) }, select: { value: true } })
+      if (!stored || builderRevision(stored.value) !== copy.revision || (await readThemeIndex(tx)).revision !== copy.index) throw staleCopy()
+    }
     await auditAdminStrict({ req, actor, action: 'site.homepage.draft', targetType: 'theme-template', targetId: created.id,
-      metadata: { destination: target.id, rule, preset: preset.id } }, tx)
+      metadata: { destination: target.id, rule, ...(copy ? { sourceTemplate: copy.id } : { preset }) } }, tx)
   })
   return { ...await homepageSettings(req), createdId: template.id }
 }

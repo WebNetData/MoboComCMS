@@ -23,10 +23,10 @@ try{
  const faultHome=failLoad('src/modules/site/server/homepage-settings.ts');await assert.rejects(faultHome.selectHomepage(req,{revision:state.revision,templateId:first.id}),/owned audit failure/);assert.equal((await home.homepageSettings(req)).selectedId,second.id)
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:null});assert.equal(state.selectedId,null);assert.equal(await templates.resolvePlacedPage('home'),null);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  const api=load('src/modules/site/server/http/admin/homepage.ts')
- const exactDraft=async(destination,sample,status=200,origin=true)=>{
+ const exactDraft=async(destination,sample,status=200,origin=true,copyRevision)=>{
   const response=await api.POST(new NextRequest(req.url,{method:'POST',headers:{'Content-Type':'application/json',
    ...(origin?{Origin:'https://owned.test'}:{})},body:JSON.stringify({action:'entry-draft',destination,sample,
-   status:'published',conditions:[{mode:'include',target:'all'}]})}))
+   copyRevision,status:'published',conditions:[{mode:'include',target:'all'}]})}))
   assert.equal(response.status,status,await response.clone().text())
   if(status!==200)return
   const state=await response.json(),meta=state.templates.find(t=>t.id===state.createdId)
@@ -205,6 +205,22 @@ try{
   const inherited=await itemDesigns('surface-content-page',key)
   assert.equal(inherited.active.id,pageFrame)
   assert.deepEqual(new Set(inherited.specific.map(t=>t.id)),new Set([scoped.id,specificFrame]))
+  const copyPage=(revision,status=200)=>exactDraft('surface-content-page',key,status,true,revision)
+  assert.match(inherited.copyRevision,/^[0-9a-f]{64}$/)
+  const beforeCopies=await templates.listThemeTemplates()
+  await copyPage(found.copyRevision,409)
+  await copyPage(null,409)
+  await builder.saveBuilderDoc(pageFrame,slotDoc,actor)
+  await copyPage(inherited.copyRevision,409)
+  assert.deepEqual(await templates.listThemeTemplates(),beforeCopies)
+  const current=await itemDesigns('surface-content-page',key)
+  const source=await builder.readBuilderState(pageFrame)
+  const copy=await copyPage(current.copyRevision)
+  assert.deepEqual(copy.conditions,[{mode:'include',target:key}])
+  assert.deepEqual(await builder.getBuilderDoc(copy.id),source.doc)
+  assert.deepEqual(await builder.readBuilderState(pageFrame),source)
+  assert.deepEqual((await templates.listThemeTemplates()).filter(t=>t.id!==copy.id),beforeCopies)
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,pageFrame)
   await templates.updateThemeTemplate(specificFrame,{status:'published'})
   assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
   assert.equal((await resolveSurfaceTemplate('content-page',hidden.id)).meta.id,pageFrame)

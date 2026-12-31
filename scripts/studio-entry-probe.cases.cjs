@@ -35,6 +35,7 @@ module.exports = async ({ db, stamp, entity, type, lookup, templates, builder, s
     const current = await itemDesigns('frame-' + type, 'entry:' + selected)
     assert.equal(current.source, expected.source)
     assert.equal(current.active?.id, expected.id)
+    assert.equal(!!current.copyRevision, current.active?.status === 'published')
     assert.ok(current.specific.some(t => t.id === forItem.id && t.status === 'draft'))
     assert.ok(!current.specific.some(t => t.id === current.active?.id || t.id === main))
     assert.equal(row.ctx.route, entity)

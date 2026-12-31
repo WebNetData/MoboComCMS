@@ -22,5 +22,6 @@ export type ItemDesign = {
 export type ItemDesigns = {
   source: EntryDesignChoice['source']
   active?: ItemDesign
+  copyRevision?: string
   specific: ItemDesign[]
 }
