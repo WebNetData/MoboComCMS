@@ -1,0 +1,95 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const load = require('./connected-source-loader.cjs')()
+const { advancedCss, transferableStyle, validateAdvancedStyle } = load('src/modules/site/domain/builder-style')
+const { validateStyleRange, styleRangesOverlap } = load('src/modules/site/domain/builder-style-ranges')
+
+test('range validation bounds each layer and rejects ambiguous or malformed overrides', () => {
+  const first = { min: 241, max: 420, fontSize: 8 }
+  const second = { min: 421, max: 421, width: 100 }
+  const third = { min: 1500, max: 1600, minHeight: 1600 }
+  const fourth = { min: 2559, max: 2559, gap: 0 }
+  const fifth = { min: 600, max: 750, align: 'end' }
+  assert.deepEqual(validateAdvancedStyle({ styleRanges: [fourth, second, first, third, fifth] }),
+    { styleRanges: [first, second, third, fourth] })
+  const overlap = { min: 420, max: 430, order: 0 }
+  assert.equal(styleRangesOverlap(first, overlap), true)
+  assert.equal(styleRangesOverlap(first, second), false)
+  assert.deepEqual(validateAdvancedStyle({ styleRanges: [first, overlap, second] }), { styleRanges: [first, second] })
+  assert.deepEqual(validateStyleRange({ ...first, hiddenT: true, customCss: '</style>' }), first)
+
+  for (const invalid of [
+    { ...first, min: 240 }, { ...first, max: 2560 }, { ...first, min: 241.5 },
+    { ...first, min: '241' }, { ...first, max: 240 }, { min: 300, max: 300 },
+    { ...first, fontSize: 201 }, { ...first, width: 0 }, { ...first, minHeight: 0 },
+    { ...first, order: 13 }, { ...first, gap: -1 }, { ...first, gap: Infinity },
+    { ...first, align: 'end; color:red' }, { ...first, margin: { t: 3 } },
+    { ...first, padding: { t: -1, r: 0, b: 0, l: 0 } },
+    { ...first, padding: { t: 0, r: '0; color:red', b: 0, l: 0 } },
+  ]) {
+    assert.equal(validateStyleRange(invalid), undefined)
+    assert.equal(advancedCss('probe', { styleRanges: [invalid] }), '')
+  }
+  assert.equal(validateAdvancedStyle({ styleRanges: [] }), undefined)
+})
+
+test('range CSS overlays chosen fields and preserves the normal bands and visibility', () => {
+  const zero = { t: 0, r: 0, b: 0, l: 0 }
+  const basic = {
+    styleBreakpoints: { mobile: 500, tablet: 900 }, fontSize: 28, fontSizeT: 24, fontSizeM: 20,
+    margin: { ...zero, l: 16 }, gapT: 24, hiddenT: true, stickyT: 'top',
+    motion: 'up', timing: { disabled: ['mobile'] }, customCss: 'text-decoration: underline',
+  }
+  const range = { min: 480, max: 700, width: 70, minHeight: 400, order: 0, gap: 0, padding: zero,
+    margin: { t: -12, r: 13, b: 19, l: 21 }, align: 'end', fontSize: 48 }
+  const css = advancedCss('probe', validateAdvancedStyle({ ...basic, styleRanges: [range, { min: 241, max: 241, padding: zero }] }))
+  const lines = css.split('\n')
+  const narrow = lines.find(line => line.startsWith('@media (min-width: 241px)'))
+  const overlay = lines.find(line => line.startsWith('@media (min-width: 480px)'))
+  assert.match(narrow, /\(max-width: 241px\).*\.br-x-probe \{ padding-block: 0px 0px; padding-inline: 0px 0px; \}/)
+  assert.match(narrow, /\.br-x-probe\.br-section \{ --br-range-padding: 0px 0px; \}/)
+  assert.match(overlay, /\(max-width: 700px\).*max-inline-size:70%; min-height:400px; order:0;/)
+  assert.match(overlay, /margin-block: -12px 19px; margin-inline: 13px 21px; padding-block: 0px 0px; padding-inline: 0px 0px;/)
+  assert.match(overlay, /\.br-widget \{ --br-range-width: none; \}/)
+  assert.match(overlay, /\.br-widget \{ text-align: inherit; \}.*text-align: end;/)
+  assert.match(overlay, /\.br-x-probe :is\(h1,.*font-size: 48px;/)
+  assert.match(overlay, /\.br-x-probe\.br-col, \.br-x-probe\.br-section > \.br-container > \.br-cols \{ gap:0px; \}/)
+  assert.ok(lines.indexOf(overlay) > lines.findIndex(line => line.includes('(width <= 500px)') && line.includes('font-size: 20px')))
+  assert.ok(lines.indexOf(overlay) > lines.findIndex(line => line.includes('gap:24px')))
+  assert.equal(lines.at(-1), '.br-x-probe { text-decoration: underline }')
+  assert.equal(lines.filter(line => line !== narrow && line !== overlay && !line.includes('--br-range-') &&
+    !line.includes('--br-frame-align')).join('\n'), advancedCss('probe', basic))
+})
+
+test('local ranges survive all layer saves and portable transfer alongside kit styles', () => {
+  const { doc, col, sec, w } = load('src/modules/site/domain/builder-template-kit')
+  const { validateBuilderDoc } = load('src/modules/site/domain/builder')
+  const { patchLinkedStyle, sharedValues, STARTER_STYLES, styleResolver } = load('src/modules/site/domain/builder-linked-styles')
+  const { portableDesign } = load('src/modules/site/domain/builder-design-file')
+  const title = STARTER_STYLES[1]
+  const styleRanges = [{ min: 520, max: 700, fontSize: 42 }]
+  const kitWidths = { mobile: 540, tablet: 940 }
+  const localWidths = { mobile: 450, tablet: 850 }
+  const draft = doc([sec([col([w('heading', { text: 'Title' })])])])
+  const section = draft.sections[0]
+  const column = section.columns[0]
+  for (const layer of [section, column, column.widgets[0]]) {
+    layer.adv = patchLinkedStyle({ linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths }, title, { styleRanges })
+    assert.deepEqual(layer.adv, { linkedStyle: title.id, kitBreakpoints: true, styleBreakpoints: localWidths, styleRanges })
+  }
+  const saved = validateBuilderDoc(draft)
+  const prior = structuredClone(saved)
+  const resolved = styleResolver([], kitWidths)(saved)
+  const rendered = resolved.sections[0]
+  for (const layer of [rendered, rendered.columns[0], rendered.columns[0].widgets[0]]) {
+    assert.deepEqual(layer.adv.styleRanges, styleRanges)
+    assert.deepEqual(layer.adv.styleBreakpoints, kitWidths)
+    assert.deepEqual(transferableStyle(layer.adv).styleRanges, styleRanges)
+    assert.doesNotMatch(JSON.stringify(sharedValues(layer.adv)), /styleRanges/)
+    const css = advancedCss(layer.id, layer.adv)
+    assert.match(css, /540px < width <= 940px.*font-size: 36px;/)
+    assert.match(css, /min-width: 520px.*font-size: 42px;/)
+  }
+  assert.equal(portableDesign({ kind: 'design', fragment: resolved }), true)
+  assert.deepEqual(saved, prior)
+})

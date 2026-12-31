@@ -3,7 +3,9 @@
 // Everything is a bounded number, a choice from a list or a hex colour, so the CSS written from it can hold
 // nothing a writer typed: no free-form CSS reaches the page from here.
 
-export type Box = { t: number; r: number; b: number; l: number }
+import { STYLE_RANGE_ALIGNS as MOBILE_ALIGNS, validateStyleRanges, type Box, type StyleRange } from './builder-style-ranges'
+
+export { MOBILE_ALIGNS, type Box }
 
 export const BORDER_STYLES = ['solid', 'dashed', 'dotted'] as const
 export const SHADOWS = ['sm', 'md', 'lg', 'xl', 'glow'] as const
@@ -26,7 +28,6 @@ export const STICKY = ['top', 'bottom'] as const
 const DEVICE_STICKY = [...STICKY, 'off'] as const
 export const SCROLL_FX = ['fade', 'shrink', 'blur', 'rotate'] as const
 export const POINTERS = ['tilt', 'magnet', 'spotlight'] as const
-export const MOBILE_ALIGNS = ['start', 'center', 'end'] as const
 export const FONT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900] as const
 
 export const LINKED_STYLE_ID = /^(?:ls_[a-f0-9]{24}|preset_(?:card|title|panel))$/
@@ -49,6 +50,7 @@ export type AdvancedStyle = {
   styleBreakpoints?: ViewportLimits
   /** Follow the kit while retaining local limits for an explicit unlink. */
   kitBreakpoints?: true
+  styleRanges?: StyleRange[]
   /** Tablet values (768–1024px by default). */
   marginT?: Box; paddingT?: Box; fontSizeT?: number; alignT?: typeof MOBILE_ALIGNS[number]
   /** Typography: size in px (and on a phone), weight, line height ×100, letter spacing in tenths of a px. */
@@ -127,6 +129,7 @@ export function validateAdvancedStyle(input: unknown): AdvancedStyle | undefined
   }
   set('styleBreakpoints', viewportLimits(raw.styleBreakpoints))
   if (raw.kitBreakpoints === true) out.kitBreakpoints = true
+  set('styleRanges', validateStyleRanges(raw.styleRanges))
   set('margin', box(raw.margin, -300, 400)); set('padding', box(raw.padding, 0, 400))
   set('marginM', box(raw.marginM, -300, 400)); set('paddingM', box(raw.paddingM, 0, 400))
   set('marginT', box(raw.marginT, -300, 400)); set('paddingT', box(raw.paddingT, 0, 400)); set('fontSizeT', size(raw.fontSizeT, 8, 200)); set('alignT', pick(raw.alignT, MOBILE_ALIGNS))
@@ -192,6 +195,33 @@ const ACCENTS = 'var(--primary), #8b5cf6'
 const behind = (sel: string, body: string) => `${sel}::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit; ${body} }`
 const sides = (prop: string, b: Box) => `${prop}-block: ${b.t}px ${b.b}px; ${prop}-inline: ${b.r}px ${b.l}px;`
 const TEXT = ':is(h1, h2, h3, h4, h5, h6, p, li, blockquote)'
+const gapRule = (sel: string, value: number) => `${sel}.br-col, ${sel}.br-section > .br-container > .br-cols { gap:${value}px; }`
+
+const rangeFrame = (sel: string) => `:where(${sel}.br-cell) > .br-widget`
+
+function rangeCss(sel: string, range: StyleRange) {
+  const rules: string[] = [], layer: string[] = []
+  if (range.width !== undefined) {
+    layer.push(`max-inline-size:${range.width}%;`)
+    rules.push(`${rangeFrame(sel)} { --br-range-width: none; }`)
+  }
+  if (range.minHeight !== undefined) layer.push(`min-height:${range.minHeight}px;`)
+  if (range.order !== undefined) layer.push(`order:${range.order};`)
+  if (range.margin) layer.push(sides('margin', range.margin))
+  if (range.padding) {
+    layer.push(sides('padding', range.padding))
+    rules.push(`${sel}.br-section { --br-range-padding: ${range.padding.t}px ${range.padding.b}px; }`)
+    rules.push(`${rangeFrame(sel)} { --br-range-padding: 0px; }`)
+  }
+  if (range.align) {
+    layer.push(`text-align: ${range.align};`)
+    rules.push(`${rangeFrame(sel)} { text-align: inherit; }`)
+  }
+  if (layer.length) rules.push(`${sel} { ${layer.join(' ')} }`)
+  if (range.fontSize !== undefined) rules.push(`${sel}, ${sel} ${TEXT} { font-size: ${range.fontSize}px; }`)
+  if (range.gap !== undefined) rules.push(gapRule(sel, range.gap))
+  return `@media (min-width: ${range.min}px) and (max-width: ${range.max}px) { ${rules.join(' ')} }`
+}
 
 /** The id an element's rules hang on. Only ids of the document's own shape are styled. */
 export const CUSTOM_CSS_MAX = 8000
@@ -277,9 +307,17 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   if (limits && adv.hiddenT) out.push(`@media (min-width: 768px) and (max-width: 1024px) { ${sel} { display:none!important; } }`)
   if (tablet.length || tabletText.length) out.push(`@media ${tabletMedia} { ${tablet.length ? `${sel} { ${tablet.join(' ')} } ` : ''}${tabletText.length ? `${sel}, ${sel} ${TEXT} { ${tabletText.join(' ')} }` : ''} }`)
   if (phone.length || phoneText.length) out.push(`@media ${phoneMedia} { ${phone.length ? `${sel} { ${phone.join(' ')} } ` : ''}${phoneText.length ? `${sel}, ${sel} ${TEXT} { ${phoneText.join(' ')} }` : ''} }`)
-  const gap = (value: number) => `${sel}.br-col, ${sel}.br-section > .br-container > .br-cols { gap:${value}px; }`
-  if (adv.gapT !== undefined) out.push(`@media ${tabletMedia} { ${gap(adv.gapT)} }`)
-  if (adv.gapM !== undefined) out.push(`@media ${phoneMedia} { ${gap(adv.gapM)} }`)
+  if (adv.gapT !== undefined) out.push(`@media ${tabletMedia} { ${gapRule(sel, adv.gapT)} }`)
+  if (adv.gapM !== undefined) out.push(`@media ${phoneMedia} { ${gapRule(sel, adv.gapM)} }`)
+  const ranges = validateStyleRanges(adv.styleRanges)
+  if (ranges) {
+    // Reset inherited variables when a template nests another ranged layer.
+    const frame = rangeFrame(sel)
+    if (ranges.some(range => range.width)) out.push(`${frame} { --br-range-width: initial; }`)
+    if (ranges.some(range => range.padding)) out.push(`${sel}.br-section, ${frame} { --br-range-padding: initial; }`)
+    if (ranges.some(range => range.align)) out.push(`${frame} { text-align: var(--br-frame-align, start); }`)
+    for (const range of ranges) out.push(rangeCss(sel, range))
+  }
   const timing = readTiming(adv.timing, adv)
   const motionSel = previewControl ? ':where(:root:not([data-br-reduce])) ' + sel : sel
   if (adv.surface) out.push(surfaceCss(sel, adv.surface, motionSel, timing))

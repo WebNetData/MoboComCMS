@@ -1,14 +1,27 @@
 ## Visual studio continuation — 2026-12-30
 
-### Next criterion — additional responsive style ranges
+### Next criterion — applying ranges to selected blocks
 
-In .mobocom/perf-platform-1748 start from feat/studio-embedded-images-1748.
-Run rg -n "viewportLimits|tabletMedia|phoneMedia" src/modules/site/domain/builder-style.ts
-and inspect src/app/admin/builder/StyleBreakpoints.tsx, grid-breakpoints.ts
-and existing per-layer preview controls. Add bounded style overrides
-while preserving the kit, tablet, desktop and phone defaults. Include both
-edges in preview, reduced motion and browser verification. No pending candidate.
-Independent fallback is public detail sample checks listed in the Studio matrix.
+In .mobocom/perf-platform-1748 start from feat/studio-style-ranges-1748.
+Run rg -n "style-breakpoints|BatchBreakpoints|styleRanges" src/app/admin/builder
+and inspect bulk-operations.ts and bulk-toolbar.tsx. Reuse StyleRanges
+and the selection history. Preserve unrelated local styles, linked styles
+and effects, make replacement of mixed values explicit and cover undo.
+No pending candidate. Independent fallback is the public detail sample
+coverage in the Studio matrix.
+
+### Responsive ranges — local evidence
+
+Candidate 2953a3c22e80bd97c0ac75efcb8615d5040c9e89051586be05f77a3ac8d8faec
+matches /app across nine files. Backups /tmp/ranges1748-6Mb5sk,
+/tmp/ranges1748-LKQr9R and /tmp/ranges1748-pFnv9m. Three range and four
+legacy cases, PostgreSQL visual-studio, architecture and container
+type checking passed. React Doctor reported three complexity warnings
+and no errors across three files. var/studio-ranges-browser.json records
+eight live and eight saved preview widths, scoped axe and no overflow
+at 390 and 1440, undo, redo and reduced motion. Temporary fixtures from
+the successful and interrupted runs were removed. No shared kit edits
+or public assignments. See the Studio handoff for scope and rollback.
 
 ### Embedded images — local evidence
 

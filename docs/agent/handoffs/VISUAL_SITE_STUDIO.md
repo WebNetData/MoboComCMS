@@ -1,5 +1,44 @@
 # Visual site studio — 2026-11-07
 
+## Custom responsive ranges — 2026-12-30
+
+AdvancedStyle accepts up to four optional non-overlapping viewport ranges
+per section, column or block. The domain normalizes whole widths from
+241 through 2559 px, reserving one preview pixel on either side. Both
+endpoints are included. A gap between adjacent integer ranges at a
+fractional CSS viewport uses the underlying style. No extra device state
+is stored in kits, motion, grids or visibility. Shared style resolution
+retains these local settings. No migration is needed.
+
+StyleRanges stages edits, accepts Persian and Arabic digits, rejects
+overlaps and previews both sides of each edge. A confirmed edit creates
+one history entry. Range CSS follows regular layer overrides. The renderer
+keeps the original inline defaults outside the applicable ranges and
+avoids doubling the widget width or vertical padding. A scoped frame rule
+lets the widget inherit the selected alignment without an important rule.
+The renderer still emits per-layer custom CSS last.
+
+The focused range suite is in test:site. Three new cases and four related
+legacy cases passed. The isolated visual-studio PostgreSQL fixture checked
+section, column and widget round trips and file export. Architecture passed.
+React Doctor covered three TSX files, with three complexity warnings, zero
+errors and no skipped checks.
+
+Container type checking and authenticated Chromium on mobocom-app:3000
+passed for 2953a3c2. Eight live preview widths and eight saved preview
+widths covered adjacent ranges, Persian input, overlap rejection, edit,
+remove, undo and redo. The saved check used reduced motion and verified
+the original 50% frame became an 80% cell with no inner cap, section
+padding changed from 16 to 40/60 px, the column gap reached zero and
+default values returned at 931 px. The kit stayed unchanged. The editor
+passed scoped axe and overflow checks at 390 and 1440 px. Temporary
+records were removed. These are draft and saved preview checks. Public
+assignments and other engines were outside this scenario.
+
+Revert the range changes to withdraw the controls and CSS. Older editors
+ignore this optional field and may drop it on re-save. Preserve an export
+of affected designs before editing them with an earlier version.
+
 ## Embedded images during import — 2026-12-30
 
 The design import now includes inline images and media posters using
