@@ -1,15 +1,28 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — article and product display rules by name
+### Next criterion — evaluate a real article or product in the rule probe
 
-In .mobocom/perf-platform-1748 on feat/studio-single-lookup-1748 run
-rg -n "post-id|product-id|ruleLabels|ForumScopePicker|TYPE_PERMISSION" src/app/admin/theme-builder src/modules/site/server/http/theme/templates.ts
-Extend the remaining two numeric item rule pickers and the probe with title
-and slug searches. Guard by cms.posts and cms.products independently, keep
-manual IDs for scheduled items and preserve post generation checks. Reuse
-singleSamples and the existing picker. Verify stale labels, cross-role
-denials and existing include and exclusion behavior. Independent fallback
-is the scoped fixture in scripts/visual-studio.connected.cjs. No pending sync.
+In .mobocom/perf-platform-1748 on feat/studio-entry-rules-1748 run
+rg -n "postContext|productContext|resolveEntryLayout|singleRuleSamples" src/modules/site/server
+The rule probe uses only the ID and manually entered category and kind.
+Offer the actual eligible item context, keeping manual simulation available.
+Use the owner category ancestry and secondary article categories, product
+kind and category. Preserve scoped permissions, stale-item behavior and
+manual overrides. Verify competing rules and exclusions. Independent fallback
+is the PostgreSQL fixture in scripts/visual-studio.connected.cjs. No pending sync.
+
+### Article and product rules — local evidence
+
+Candidate 7c37332726e460bc689bf50c98ee5971ac50195543629a9094813f3b3dea3485
+matches /app on eight files. Backups /tmp/entryrules1748-cFWna2 and
+/tmp/entryrules1748-84aUXD. Candidate d08513f5 passed site-identity-homepages
+and visual-studio on isolated PostgreSQL. After moving the picker limit to
+the status helper, architecture and container type checks passed again.
+React Doctor reviewed three components with no skips, zero errors and twelve
+manager and probe warnings. var/studio-entryrules-browser.json records both
+authenticated draft save and restore cases, search, manual fallback, probe
+reset, and axe and width checks on both controls at 390 and 1440.
+Temporary account and drafts removed. Sample search is #740 at 1603f1db.
 
 ### Single sample lookup — local evidence
 

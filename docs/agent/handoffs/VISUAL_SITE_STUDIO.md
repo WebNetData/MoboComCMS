@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Article and product rule targets — 2026-12-31
+
+The template manager and probe resolve article and product names through
+the existing singleSamples owner queries. The rule picker deliberately
+looks outside the current template's exclusions so an editor can change
+an exception. The private preview always applies that template's rules.
+The existing post and product permissions gate their respective lookups
+and batches of up to 200 label IDs, even when Settings is available.
+Archived article templates are omitted. Numeric conditions stay compatible.
+The probe still uses the supplied category and kind context. A manual ID
+does not grant access. Revert the changes to restore numeric entry only.
+
+The isolated site-identity-homepages and visual-studio scenarios passed
+for cross-section denials, selected item recovery, audience withdrawal,
+title removal after permission loss, direct pricing and membership.
+Architecture and type checks passed. React Doctor completed three files
+with zero errors and twelve warnings in the manager and probe.
+
+Authenticated Chromium on mobocom-app:3000 selected each type by slug,
+kept the choice during a different search, tested invalid and unavailable
+IDs, saved and reopened both draft conditions and searched by card title.
+The probe handled both item types and reset on route change. Scoped axe
+and width checks passed for both dialogs and probe pickers at 390 and
+1440. The test removed both drafts and the temporary account.
+
 ## Article and product sample search — 2026-12-31
 
 All 21 record-based destinations now accept title or slug searches in

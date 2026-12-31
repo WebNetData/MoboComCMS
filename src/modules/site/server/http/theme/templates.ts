@@ -13,6 +13,7 @@ import {
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { recordSamples } from '@/modules/site/server/preview-samples'
+import { singleRuleSamples } from '@/modules/site/server/single-preview-samples'
 import { profileSources } from '@/modules/celebrities/server/visibility'
 import { studioSources } from '@/modules/studios/server/visibility'
 import { hasSurfaceSamples, isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
@@ -46,9 +47,10 @@ async function anyBuilderUser(req: NextRequest) {
 
 // Fetch labels in batches for the manager, never one request per card.
 // A deleted or no-longer-public target falls back to its stored numeric ID.
-async function browseLabels(templates: ThemeTemplateMeta[]) {
+async function browseLabels(templates: ThemeTemplateMeta[], editable: ThemeTemplateType[]) {
   const labels: Record<string, string> = {}
-  await Promise.all(BUILDER_SURFACES.filter(hasSurfaceSamples).map(async surface => {
+  const surfaces = editable.includes('surface') ? BUILDER_SURFACES.filter(hasSurfaceSamples) : []
+  await Promise.all(surfaces.map(async surface => {
     const ids = new Set<number>()
     for (const meta of templates) {
       if (meta.surface !== surface) continue
@@ -59,6 +61,20 @@ async function browseLabels(templates: ThemeTemplateMeta[]) {
     if (!ids.size) return
     const items = await recordSamples(surface, { ids: [...ids].slice(0, 200) })
     for (const item of items) labels[surface + ':entry:' + item.id] = item.title
+  }))
+  await Promise.all((['single-post', 'single-product'] as const).map(async type => {
+    if (!editable.includes(type)) return
+    const prefix = type === 'single-post' ? 'post-id:' : 'product-id:'
+    const ids = new Set<number>()
+    for (const meta of templates) {
+      if (meta.type !== type || (type === 'single-post' && meta.generation !== 1)) continue
+      for (const { target } of meta.conditions) {
+        if (target.startsWith(prefix)) ids.add(Number(target.slice(prefix.length)))
+      }
+    }
+    if (!ids.size) return
+    const items = await singleRuleSamples(type, { ids: [...ids] })
+    for (const item of items) labels[prefix + item.id] = item.title
   }))
   return labels
 }
@@ -76,14 +92,17 @@ export async function GET(req: NextRequest) {
   const legacy = params.get('forumScope')
   const scope = legacy ?? params.get('browseScope')
   if (scope !== null) {
-    if (!await requirePerm(req, TYPE_PERMISSION('surface'))) return err('forbidden', 403)
-    if (!hasSurfaceSamples(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
+    const single = scope === 'single-post' || scope === 'single-product'
+    if (!await requirePerm(req, TYPE_PERMISSION(single ? scope : 'surface'))) return err('forbidden', 403)
+    if ((!single && !hasSurfaceSamples(scope)) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
     const query = req.nextUrl.searchParams.get('q')?.trim().slice(0, 80)
     const id = req.nextUrl.searchParams.get('selected')
     if (id && !/^[1-9]\d{0,8}$/.test(id)) return err('Invalid selection', 400)
-    const rows = await recordSamples(scope, { query })
+    const lookup = (filter: { query?: string; ids?: number[] }) =>
+      single ? singleRuleSamples(scope, filter) : recordSamples(scope, filter)
+    const rows = await lookup({ query })
     if (id && !rows.some(row => row.id === Number(id))) {
-      rows.unshift(...await recordSamples(scope, { ids: [Number(id)] }))
+      rows.unshift(...await lookup({ ids: [Number(id)] }))
     }
     return privateResponse({ options: rows.map(({ id, title, slug }) => ({ id, title, slug })) })
   }
@@ -94,8 +113,9 @@ export async function GET(req: NextRequest) {
   const presets = Object.fromEntries(THEME_TEMPLATE_TYPES.map((type) => [type, presetsFor(type).map((entry) => ({
     id: entry.id, fa: entry.fa, en: entry.en, descFa: entry.descFa, descEn: entry.descEn, sections: entry.doc.sections.length,
   }))]))
-  const ruleLabels = (params.get('browseLabels') === '1' || params.get('forumLabels') === '1') && editableTypes.includes('surface')
-    ? await browseLabels(templates) : undefined
+  const scopes = params.get('browseLabels') === '1' ? editableTypes
+    : params.get('forumLabels') === '1' ? editableTypes.filter(type => type === 'surface') : []
+  const ruleLabels = scopes.length ? await browseLabels(templates, scopes) : undefined
   return privateResponse({ editableTypes, ruleLabels, templates: templates.filter(meta => meta.type !== 'single-post' || meta.generation === 1), postCategories, productCategories, presets })
 }
 

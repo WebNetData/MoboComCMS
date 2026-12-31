@@ -436,7 +436,15 @@ try{
   assert(!hidden.templates.some(t=>t.id===main))
   assert(!hidden.destinations.some(d=>d.id===destination))
   await setFrame(type,main,403)
+  const lookup=async(params,status=200)=>{
+   const response=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+new URLSearchParams(params)))
+   assert.equal(response.status,status)
+   return response.json()
+  }
+  await lookup({browseScope:type},403)
   perms.add(permission)
+  await lookup({browseScope:entity==='post'?'single-product':'single-post'},403)
+  await lookup({forumScope:type},400)
   if(entity==='product'){
    await db.setting.upsert({where:{key:'storeEnabled'},create:{key:'storeEnabled',value:'false'},update:{value:'false'}})
    assert(!(await home.homepageSettings(req)).destinations.find(d=>d.id===destination).enabled)
@@ -444,6 +452,29 @@ try{
    await db.setting.update({where:{key:'storeEnabled'},data:{value:'true'}})
   }
   await setFrame(type,specific,409)
+  const slug=stamp+'-rule-'+entity
+  const sample=entity==='post'
+   ? await db.post.create({data:{slug,title:stamp,content:stamp,status:'PUBLISHED',publishedAt:new Date()}})
+   : await db.product.create({data:{slug,name:stamp,active:true,approval:'APPROVED',price:1,priceMinor:100n,currency:'USD'}})
+  try{
+   const target=entity+'-id:'+sample.id
+   await templates.updateThemeTemplate(alternate,{conditions:[{mode:'include',target}]})
+   const params={browseScope:type,q:'missing'+stamp,selected:String(sample.id)}
+   const expected=[{id:sample.id,title:stamp,slug}]
+   assert.deepEqual((await lookup(params)).options,expected)
+   assert.deepEqual((await lookup({browseScope:type,q:slug})).options,expected)
+   const label=async()=> (await lookup({browseLabels:'1'})).ruleLabels?.[target]
+   assert.equal(await label(),stamp)
+   perms.delete(permission)
+   assert.equal(await label(),undefined)
+   perms.add(permission)
+   await db[entity].update({where:{id:sample.id},data:{audienceGroups:'["restricted"]'}})
+   assert.deepEqual((await lookup(params)).options,[])
+   assert.equal(await label(),undefined)
+  }finally{
+   await db[entity].deleteMany({where:{id:sample.id,slug}})
+   await templates.updateThemeTemplate(alternate,{conditions:[{mode:'include',target:'all'}]})
+  }
   const active=await setFrame(type,main)
   const state=active.destinations.find(d=>d.id===destination)
   assert.equal(state.selectedId,main)

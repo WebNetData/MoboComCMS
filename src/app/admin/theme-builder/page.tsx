@@ -18,7 +18,7 @@ import {
 
 type Category = { id: number; name: string; nameEn: string; parentId: number | null; slug: string }
 type Preset = { id: string; fa: string; en: string; descFa: string; descEn: string; sections: number }
-type Payload = { ruleLabels?: Record<string, string>; templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
+type Payload = { editableTypes: ThemeTemplateType[]; ruleLabels?: Record<string, string>; templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
 type L = (en: string, fa: string) => string
 const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
 
@@ -125,6 +125,9 @@ export default function ThemeBuilderPage() {
   const templates = (data?.templates || []).filter(entry => entry.type !== 'single-post' || entry.generation === 1)
   const words = discoveryTerms(query)
   function targetName(meta: ThemeTemplateMeta, target: string) {
+    if ((meta.type === 'single-post' || meta.type === 'single-product') && data?.ruleLabels?.[target]) {
+      return data.ruleLabels[target]
+    }
     if (hasSurfaceSamples(meta.surface)) {
       if (target === 'all') return isProfileSurface(meta.surface) ? generalProfileLabel(meta.surface, L) : surfaceName(meta.surface, L)
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
@@ -161,7 +164,7 @@ export default function ThemeBuilderPage() {
 
     {error && <p role="alert" className="tb-alert">{error}</p>}
 
-    {data && <TemplateProbe templates={templates} postCategories={data.postCategories} productCategories={data.productCategories} fa={fa} />}
+    {data && <TemplateProbe templates={templates} editableTypes={data.editableTypes} postCategories={data.postCategories} productCategories={data.productCategories} fa={fa} />}
     <section className="tb-overview" aria-label={L('What your site uses now', 'وضعیت فعلی سایت')}>
       {overview.map((item) => <div className={`tb-overview-card${item.empty ? ' is-default' : ''}`} key={item.label}>
         <small>{item.label}</small>
@@ -334,7 +337,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const scope = hasSurfaceSamples(meta.surface) ? meta.surface : undefined
   const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
-  const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !surfaceCondition(`entry:${rule.value}`))
+  const needsTarget = rules.some(rule => ((scope && rule.kind === 'entry') || rule.kind === 'post-id' || rule.kind === 'product-id')
+    && !surfaceCondition('entry:' + rule.value))
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
@@ -369,7 +373,11 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
     if (scope && rule.kind === 'entry') {
       return <ForumScopePicker surface={scope} value={rule.value} fa={fa} onChange={set} />
     }
-    if (['post-id', 'product-id'].includes(rule.kind)) return <input className="input" aria-label={L('Item ID', 'شناسهٔ مورد')} type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
+    if (rule.kind === 'post-id' || rule.kind === 'product-id') {
+      const type = rule.kind === 'post-id' ? 'single-post' : 'single-product'
+      if (data.editableTypes.includes(type)) return <ForumScopePicker surface={type} value={rule.value} fa={fa} onChange={set} />
+      return <input className="input" aria-label={L('Item ID', 'شناسهٔ مورد')} type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
+    }
     if (rule.kind === 'post-category') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
       <option value="">{L('Choose a category', 'انتخاب دسته')}</option>
       {data.postCategories.map((c) => <option key={c.id} value={c.id}>{catLabel(fa, c)}</option>)}
@@ -454,7 +462,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{scope && !isSampleScope(scope)
+        <p className="muted text-sm">{(scope && !isSampleScope(scope)) || meta.type === 'single-post' || meta.type === 'single-product'
           ? L('Search by title or enter an ID. Exclusions take precedence.',
             'عنوان را جست‌وجو کنید یا شناسه را وارد کنید. استثناها اولویت دارند.')
           : isStudioSurface(scope)

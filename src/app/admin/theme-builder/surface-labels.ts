@@ -4,6 +4,8 @@ import {
 } from '@/modules/site/domain/builder-surfaces'
 
 const records = {
+  'single-post': ['Article', 'مقاله'],
+  'single-product': ['Product', 'محصول'],
   movie: ['Movie', 'فیلم'],
   series: ['Series', 'سریال'],
   track: ['Track', 'تک‌آهنگ'],
@@ -13,7 +15,7 @@ const records = {
   'content-page': ['Content page', 'برگهٔ محتوایی'],
 }
 
-export function recordLabel(surface: Exclude<RecordSurface, SampleScope>, fa: boolean) {
+export function recordLabel(surface: Exclude<RecordSurface, SampleScope> | 'single-post' | 'single-product', fa: boolean) {
   return records[surface][fa ? 1 : 0]
 }
 

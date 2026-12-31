@@ -7,13 +7,14 @@ import { isMediaTerm, isSampleScope, surfaceCondition, type RecordSurface, type 
 
 type Row = { id: number; title: string; slug: string }
 
-function pickerStatus(rows: Row[] | null | undefined, missing: boolean, manual: boolean, L: (en: string, fa: string) => string) {
+function pickerStatus(rows: Row[] | null | undefined, missing: boolean, surface: Props['surface'], L: (en: string, fa: string) => string) {
   if (rows === undefined) return L('Loading…', 'در حال دریافت…')
   if (!rows) return L('Could not load choices.', 'دریافت فهرست ممکن نشد.')
-  if (missing && manual) return L('This ID is outside the public list. Check the ID or select a result.', 'این شناسه در فهرست عمومی نیست. شناسه را بررسی یا یکی از نتایج را انتخاب کنید.')
+  if (missing && !isSampleScope(surface)) return L('This ID is outside the public list. Check the ID or select a result.', 'این شناسه در فهرست عمومی نیست. شناسه را بررسی یا یکی از نتایج را انتخاب کنید.')
   if (missing) return L('Choose a public item or remove this rule.', 'یک مورد عمومی انتخاب یا شرط را حذف کنید.')
   if (!rows.length) return L('No public matches.', 'مورد عمومی پیدا نشد.')
-  return rows.length >= 40 ? L('Narrow the search for more choices.', 'برای یافتن گزینه‌های دیگر جست‌وجو کنید.') : ''
+  const limit = surface === 'single-post' || surface === 'single-product' ? 16 : 40
+  return rows.length >= limit ? L('Narrow the search for more choices.', 'برای یافتن گزینه‌های دیگر جست‌وجو کنید.') : ''
 }
 
 function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string) {
@@ -40,7 +41,7 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
 }
 
 type Props = {
-  surface: RecordSurface
+  surface: RecordSurface | 'single-post' | 'single-product'
   value: string
   onChange: (id: string) => void
   fa: boolean
@@ -78,7 +79,7 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
       <input data-record-id={surface} type="number" min={1} max={999999999} className="input" dir="ltr"
         aria-invalid={invalid} value={value} onChange={event => onChange(event.currentTarget.value)} />
     </label>}
-    <small role="status">{invalid ? L('Enter an ID from 1 to 999999999.', 'شناسه‌ای بین ۱ تا ۹۹۹۹۹۹۹۹۹ وارد کنید.') : pickerStatus(rows, missing, manual, L)}</small>
+    <small role="status">{invalid ? L('Enter an ID from 1 to 999999999.', 'شناسه‌ای بین ۱ تا ۹۹۹۹۹۹۹۹۹ وارد کنید.') : pickerStatus(rows, missing, surface, L)}</small>
     {rows === null && <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>
       {L('Retry', 'تلاش دوباره')}
     </button>}

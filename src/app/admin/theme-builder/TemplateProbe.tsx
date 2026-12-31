@@ -16,6 +16,7 @@ import s from '@/components/Growth.module.css'
 
 type Category = { id: number; name: string; parentId: number | null }
 type Props = {
+  editableTypes: ThemeTemplateType[]
   templates: ThemeTemplateMeta[]
   postCategories: Category[]
   productCategories: Category[]
@@ -43,7 +44,7 @@ const bodies: Partial<Record<RenderContext['route'], ThemeTemplateType>> = {
   'not-found': 'not-found',
 }
 
-export default function TemplateProbe({ templates, postCategories, productCategories, fa }: Props) {
+export default function TemplateProbe({ templates, editableTypes, postCategories, productCategories, fa }: Props) {
   const [route, setRoute] = useState<keyof typeof routes>('home')
   const [category, setCategory] = useState('')
   const [entry, setEntry] = useState('')
@@ -51,6 +52,8 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   const labels = (persian: string, english: string) => (fa ? persian : english)
   const [surface,setSurface]=useState<BuilderSurface>('dashboard')
   const surfaceHasEntry = hasSurfaceSamples(surface)
+  const single = route === 'post' ? 'single-post' : route === 'product' ? 'single-product' : null
+  const entryId = surfaceCondition('entry:' + entry) ? Number(entry) : undefined
   const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
   const [slug,setSlug]=useState('')
   const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
@@ -66,11 +69,11 @@ export default function TemplateProbe({ templates, postCategories, productCatego
   }
   const ctx: RenderContext = {
     route,
-    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry && surfaceCondition('entry:' + entry) ? Number(entry) : undefined}:{}),
+    ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry ? entryId : undefined}:{}),
     ...(route === 'post'
-      ? { postId: Number(entry) || undefined, postCategoryIds: [...ancestors] }
+      ? { postId: entryId, postCategoryIds: [...ancestors] }
       : route === 'product'
-        ? { productId: Number(entry) || undefined, productKind, productCategoryIds: [...ancestors] }
+        ? { productId: entryId, productKind, productCategoryIds: [...ancestors] }
         : {}),
   }
   const types: ThemeTemplateType[] = ['header', 'footer']
@@ -121,6 +124,8 @@ export default function TemplateProbe({ templates, postCategories, productCatego
           <>
             {route === 'surface' && surfaceHasEntry ?
               <ForumScopePicker key={surface} surface={surface} fa={fa} value={entry} onChange={setEntry} optional />
+              : single && editableTypes.includes(single) ?
+                <ForumScopePicker key={single} surface={single} value={entry} onChange={setEntry} fa={fa} optional />
               : route!=='archive' && <label>
               {labels('شناسه', 'ID')}
               <input type="number" min={1} value={entry} onChange={(e) => setEntry(e.target.value)} />
