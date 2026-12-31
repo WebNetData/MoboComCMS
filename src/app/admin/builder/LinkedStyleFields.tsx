@@ -3,6 +3,9 @@
 import { useState } from 'react'
 import { detachStyle, linkStyle, sharedValues, STARTER_STYLES, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
+import type { BuilderKit } from '@/modules/site/domain/builder-kit'
+import type { ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
+import { styleReviewVersion } from '@/modules/site/domain/builder-style-history'
 import { acceptKit, loadKit, useKit } from './kit-panel'
 import LinkedStyleHistory from './LinkedStyleHistory'
 import StyleFile from './StyleFile'
@@ -57,7 +60,8 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
       </>}
       {kit?.canManage && !kit.unavailable && source?.id.startsWith('ls_') &&
         <StyleUsage key={'usage-' + source.id} id={source.id} styles={kit.styles ?? []} L={L} />}
-      {kit?.canManage && <StyleManager key={linked ?? 'new'} source={source} styles={kit.styles ?? []}
+      {kit?.canManage && <StyleManager key={linked ?? 'new'} source={source} kit={kit}
+        limits={value?.kitBreakpoints ? kit.styleBreakpoints : value?.styleBreakpoints}
         values={sharedValues(detachStyle(value ?? {}, source))} L={L} />}
       {kit?.canManage && !kit.unavailable && <StyleFile kit={kit} source={source} L={L} />}
     </div>
@@ -65,9 +69,10 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
 }
 
 type Action = 'create' | 'update' | 'rename' | 'archive' | 'restore' | 'revert'
-function StyleManager({ source, styles, values, L }: {
-  source?: LinkedStyle; styles: LinkedStyle[]; values?: AdvancedStyle; L: Props['L']
+function StyleManager({ source, kit, limits, values, L }: {
+  source?: LinkedStyle; kit: BuilderKit; limits?: ViewportLimits; values?: AdvancedStyle; L: Props['L']
 }) {
+  const styles = kit.styles ?? []
   const custom = source?.id.startsWith('ls_') ? source : undefined
   const [name, setName] = useState(custom?.name ?? '')
   const [parentId, setParentId] = useState(custom?.parentId ?? '')
@@ -79,13 +84,14 @@ function StyleManager({ source, styles, values, L }: {
   const save = async (action: Action, item?: LinkedStyle, revision?: number) => {
     if (busy || review) return
     if (action === 'update' && !window.confirm(L('Replace the shared appearance with this element’s current visual settings, including local overrides?', 'ظاهر این عنصر، از جمله تغییرات محلی آن، جایگزین استایل سراسری در همهٔ صفحه‌ها شود؟'))) return
-    if (action === 'revert' && !window.confirm(L('Restore this appearance on all linked elements? The name and local overrides will stay the same.', 'ظاهر این نسخه روی همهٔ عناصر متصل اعمال شود؟ نام استایل و تغییرات محلی حفظ می‌شوند.'))) return
+    if (action === 'revert' && !window.confirm(L('Restore this appearance on all linked elements? The current parent, name and local overrides will stay the same.', 'ظاهر این نسخه روی همهٔ عناصر متصل اعمال شود؟ والد فعلی، نام استایل و تغییرات محلی حفظ می‌شوند.'))) return
     setBusy(true)
     setMessage('')
     try {
       const response = await fetch('/api/admin/builder/kit', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, id: item?.id, version: item?.version, revision, name, parentId: parentId || undefined,
+          ...(action === 'revert' && item ? { expectedReview: styleReviewVersion(kit, item.id) } : {}),
           ...(action === 'create' || action === 'update' ? { values } : {}) }),
       })
       if (response.status === 409) {
@@ -136,7 +142,7 @@ function StyleManager({ source, styles, values, L }: {
           onClick={() => void save('archive', custom)}>{L('Archive', 'بایگانی')}</button>
       </>}
     </div>
-    {custom && !custom.archived && <LinkedStyleHistory key={custom.id + ':' + custom.version} source={custom}
+    {custom && !custom.archived && <LinkedStyleHistory key={styleReviewVersion(kit, custom.id)} source={custom} kit={kit} limits={limits}
       disabled={busy || review} L={L} onRestore={revision => void save('revert', custom, revision)} />}
     {styles.length >= STYLE_LIMIT && <p>{L('Style limit reached. Update an existing style.', 'ظرفیت تکمیل است. یک استایل موجود را ویرایش کنید.')}</p>}
     {archived.length > 0 && <details>

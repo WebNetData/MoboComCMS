@@ -730,6 +730,26 @@ async function verifyLinkedStyles(owner,editor) {
     assert.deepEqual(parentEdit.body.kit.styles.at(-1).values,{fontSize:34,bg:'#778899'})
     assert.deepEqual(parentEdit.body.kit.styles.find(s=>s.id===child.body.style.id),child.body.style)
     await verifyStyleUsage(owner,editor,kit,parentEdit.body.kit.styles,baseCopy,leafCopy)
+    const {restoredAppearance,styleReviewVersion}=load('src/modules/site/domain/builder-style-history')
+    const switchParent=await patch({action:'update',id:leafCopy.id,name:leafCopy.name,version:1,
+      parentId:id,values:{...winner.values,fontSize:51}})
+    assert.equal(switchParent.status,200)
+    const earlier=(await call(kit.GET,'GET',path+'?styleHistory='+leafCopy.id+'&revision=1')).body.style
+    assert.equal(earlier.parentId,baseCopy.id)
+    const reviewKit=switchParent.body.kit
+    assert.deepEqual(restoredAppearance(reviewKit.styles,earlier).values,{...winner.values,fontSize:34})
+    const restoreChild={action:'revert',id:leafCopy.id,version:2,revision:1,expectedReview:styleReviewVersion(reviewKit,leafCopy.id)}
+    const editedParent=await patch({action:'update',id,version:7,name:'Renamed',values:{bg:'#122233',fontSizeM:17}})
+    assert.equal(editedParent.status,200)
+    const revisionCount=await count()
+    assert.equal((await patch(restoreChild)).status,409,'changed parent invalidates a child review even if the child version stays fixed')
+    assert.equal(await count(),revisionCount)
+    const latest=editedParent.body.kit
+    const applied=await patch({...restoreChild,expectedReview:styleReviewVersion(latest,leafCopy.id)})
+    assert.equal(applied.status,200)
+    assert.deepEqual(applied.body.style.values,restoredAppearance(latest.styles,earlier).values)
+    assert.deepEqual(applied.body.style.values,{bg:'#122233',fontSize:34,fontSizeM:17})
+    assert.equal(applied.body.style.parentId,id)
   } finally {
     fault=false;disabled=false;viewer=owner
     if(extraHistories.length) await db.contentRevision.deleteMany({where:{entityType:{in:extraHistories},entityId:1}})

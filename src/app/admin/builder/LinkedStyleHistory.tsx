@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
-import { kitCss } from '@/modules/site/domain/builder-kit'
-import { readStyle, sharedValues, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
-import { advancedCss, styleClass } from '@/modules/site/domain/builder-style'
-import { useKit } from './kit-panel'
+import { useEffect, useRef, useState } from 'react'
+import type { BuilderKit } from '@/modules/site/domain/builder-kit'
+import type { ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
+import { readStyle, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
+import StyleComparison from './StyleComparison'
 
 type L = (en: string, fa: string) => string
 type Revision = { version: number; at: string; source: string }
@@ -39,30 +39,10 @@ async function requestHistory(id: string, signal: AbortSignal, revision?: number
   return response.json()
 }
 
-function StyleComparison({ current, previous, L }: { current: LinkedStyle; previous: LinkedStyle; L: L }) {
-  const id = 'style-sample-' + useId().replace(/[^a-zA-Z0-9_-]/g, '-')
-  const kit = useKit()
-  const css = (kit && !kit.unavailable ? kitCss(kit).replaceAll(':is(.br-doc, .br-page)', '.' + id) : '') +
-    advancedCss(id + '-current', sharedValues(current.values)) +
-    advancedCss(id + '-previous', sharedValues(previous.values))
-  return <div className={`bld-style-comparison ${id}`}>
-    <style>{css}</style>
-    {([
-      ['current', current.name, L('Current style', 'سبک فعلی')],
-      ['previous', previous.name, L('Earlier style', 'سبک قبلی')],
-    ] as const).map(([key, name, label]) => <figure key={key}>
-      <figcaption>{label}<small dir="auto">{name}</small></figcaption>
-      <div className="bld-style-sample-window" aria-hidden="true">
-        <div className={`bld-style-sample ${styleClass(id + '-' + key)}`}>
-          {L('Sample heading', 'تیتر نمونه')}
-        </div>
-      </div>
-    </figure>)}
-  </div>
-}
-
-export default function LinkedStyleHistory({ source, disabled, onRestore, L }: {
+export default function LinkedStyleHistory({ source, kit, limits, disabled, onRestore, L }: {
   source: LinkedStyle
+  kit: BuilderKit
+  limits?: ViewportLimits
   disabled: boolean
   onRestore: (revision: number) => void
   L: L
@@ -135,13 +115,7 @@ export default function LinkedStyleHistory({ source, disabled, onRestore, L }: {
       <button type="button" className="btn btn-ghost btn-sm" disabled={disabled}
         onClick={() => void choose(selection.revision)}>{L('Retry revision', 'تلاش دوباره')}</button>
     </div>}
-    {selection?.status === 'ready' && <>
-      <StyleComparison current={source} previous={selection.style} L={L} />
-      <p>{L('Samples use the current window width and site palette.', 'نمونه‌ها با عرض همین پنجره و رنگ‌های فعلی سایت نمایش داده می‌شوند.')}</p>
-      <div className="bld-linked-actions">
-        <button type="button" className="btn btn-ghost btn-sm" data-style-revert disabled={disabled}
-          onClick={() => onRestore(selection.revision)}>{L('Restore this revision', 'بازگردانی این نسخه')}</button>
-      </div>
-    </>}
+    {selection?.status === 'ready' && <StyleComparison current={source} previous={selection.style} kit={kit}
+      limits={limits} L={L} disabled={disabled} onRestore={() => onRestore(selection.revision)} />}
   </section>
 }
