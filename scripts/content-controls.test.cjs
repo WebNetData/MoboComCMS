@@ -1114,9 +1114,14 @@ test('disabled public API denies access without resolving credentials', async ()
 })
 
 test('category trees expose complete paths, exclude descendants and reject invalid selections', () => {
-  const { categoryDescendants, categoryOptions, parseCategoryIds, postCategories } = load('src/modules/site/domain/categories.ts')
+  const { categoryAncestors, categoryDescendants, categoryOptions, parseCategoryIds, postCategories } = load('src/modules/site/domain/categories.ts')
   const nodes = [{id:1,name:'Root'}, {id:2,name:'Child',parentId:1}, {id:3,name:'Leaf',parentId:2}, {id:4,name:'Other'}]
   assert.deepEqual(categoryDescendants(nodes,1),[1,2,3])
+  assert.deepEqual(categoryAncestors(nodes,[3,2,3,99]),[1,2,3])
+  const cycle=[{id:5,parentId:6},{id:7,parentId:99},{id:6,parentId:5}]
+  assert.deepEqual(categoryAncestors(cycle,[6]),[5,6])
+  assert.deepEqual(categoryAncestors(cycle,[7,99]),[7])
+  assert.deepEqual(categoryAncestors(cycle,[99]),[])
   assert.equal(categoryOptions(nodes,'en').find(x=>x.value==='3').label,'Root / Child / Leaf')
   assert.deepEqual(categoryOptions(nodes,'en',1).map(x=>x.value),['4'])
   assert.deepEqual(parseCategoryIds(['1',2,1]),[1,2])

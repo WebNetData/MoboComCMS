@@ -1,5 +1,19 @@
 export type CategoryNode = { id: number; parentId?: number | null; name: string; nameEn?: string; slug?: string }
 
+/** Walk each selected branch once and preserve the owner's category order. */
+export function categoryAncestors(nodes: Pick<CategoryNode, 'id' | 'parentId'>[], ids: number[]): number[] {
+  const parents = new Map(nodes.map(node => [node.id, node.parentId]))
+  const found = new Set<number>()
+  for (const id of ids) {
+    let current: number | null | undefined = id
+    while (current != null && parents.has(current) && !found.has(current)) {
+      found.add(current)
+      current = parents.get(current)
+    }
+  }
+  return nodes.filter(node => found.has(node.id)).map(node => node.id)
+}
+
 export function categoryDescendants(nodes: CategoryNode[], id: number): number[] {
   const found = new Set<number>([id])
   const queue = [id]

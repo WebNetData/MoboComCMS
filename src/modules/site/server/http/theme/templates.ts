@@ -14,6 +14,7 @@ import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplate
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { recordSamples } from '@/modules/site/server/preview-samples'
 import { singleRuleSamples } from '@/modules/site/server/single-preview-samples'
+import { probeEntry } from '@/modules/site/server/entry-probe'
 import { profileSources } from '@/modules/celebrities/server/visibility'
 import { studioSources } from '@/modules/studios/server/visibility'
 import { hasSurfaceSamples, isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
@@ -89,6 +90,16 @@ export async function GET(req: NextRequest) {
   const off = await moduleGuard('page-builder')
   if (off) return off
   const params = req.nextUrl.searchParams
+  const probe = params.get('entryProbe')
+  if (probe !== null) {
+    const id = params.get('selected')
+    if ((probe !== 'single-post' && probe !== 'single-product') || !id || !/^[1-9]\d{0,8}$/.test(id)) {
+      return err('Invalid probe selection', 400)
+    }
+    if (!await requirePerm(req, TYPE_PERMISSION(probe))) return err('forbidden', 403)
+    const result = await probeEntry(probe, Number(id))
+    return privateResponse({ options: result ? [result] : [] })
+  }
   const legacy = params.get('forumScope')
   const scope = legacy ?? params.get('browseScope')
   if (scope !== null) {

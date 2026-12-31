@@ -1,15 +1,28 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — evaluate a real article or product in the rule probe
+### Next criterion — viewport-specific visibility
 
-In .mobocom/perf-platform-1748 on feat/studio-entry-rules-1748 run
-rg -n "postContext|productContext|resolveEntryLayout|singleRuleSamples" src/modules/site/server
-The rule probe uses only the ID and manually entered category and kind.
-Offer the actual eligible item context, keeping manual simulation available.
-Use the owner category ancestry and secondary article categories, product
-kind and category. Preserve scoped permissions, stale-item behavior and
-manual overrides. Verify competing rules and exclusions. Independent fallback
-is the PostgreSQL fixture in scripts/visual-studio.connected.cjs. No pending sync.
+In .mobocom/perf-platform-1748 on feat/studio-live-rule-probe-1748 run
+rg -n "hiddenT|transferableStyle|styleRanges|hideOn" src/modules/site/domain/builder-style.ts src/app/admin/builder src/components/content/builder/BuilderRenderer.tsx
+Extend local layer visibility to custom widths for sections, columns and
+blocks, retaining legacy hide rules and destination-specific visibility
+through paste and batch styles. Verify exact boundaries, editor recovery
+of hidden content and public rendering. Independent fallback is the existing
+range validator and CSS fixture. No pending sync.
+
+### Current design probe — local evidence
+
+Candidate ff0fddafe4775bef5f6a3587196729e00e4260cd0b0fc4cc628788ca45dbe2b9
+matches /app on fourteen files. Backups /tmp/liveprobe1748-wp9oGK,
+/tmp/liveprobe1748-PgqEM9 and /tmp/liveprobe1748-Qq8wFE. Final PostgreSQL
+site-identity-homepages and visual-studio, type checking, architecture and
+category regression passed. var/studio-ancestor-check.json covers parity
+and the synthetic benchmark. Four React components reviewed without skips,
+zero errors and sixteen warnings. After initial development hot reload,
+var/studio-liveprobe-browser.json shows both categorized records matched
+native guest output, axe and widths at 390 and 1440, stale and manual cases,
+no admin writes and successful fixture cleanup. Published override browser
+evidence remains open. Article and product rule selectors are #741 at d90a6872.
 
 ### Article and product rules — local evidence
 

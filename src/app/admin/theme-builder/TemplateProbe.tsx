@@ -1,6 +1,7 @@
 'use client'
 
 import ForumScopePicker from './ForumScopePicker'
+import EntryProbeResult from './EntryProbeResult'
 import { englishSurfaceName } from './surface-labels'
 import { BUILDER_SURFACES, hasSurfaceSamples, surfaceCondition, SURFACE_LABELS, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 import { useState } from 'react'
@@ -17,6 +18,7 @@ import s from '@/components/Growth.module.css'
 type Category = { id: number; name: string; parentId: number | null }
 type Props = {
   editableTypes: ThemeTemplateType[]
+  productPresets: { id: string; fa: string; en: string }[]
   templates: ThemeTemplateMeta[]
   postCategories: Category[]
   productCategories: Category[]
@@ -44,16 +46,19 @@ const bodies: Partial<Record<RenderContext['route'], ThemeTemplateType>> = {
   'not-found': 'not-found',
 }
 
-export default function TemplateProbe({ templates, editableTypes, postCategories, productCategories, fa }: Props) {
+export default function TemplateProbe({ templates, editableTypes, productPresets, postCategories, productCategories, fa }: Props) {
   const [route, setRoute] = useState<keyof typeof routes>('home')
   const [category, setCategory] = useState('')
   const [entry, setEntry] = useState('')
   const [productKind, setProductKind] = useState('')
+  const [simulate, setSimulate] = useState(false)
   const labels = (persian: string, english: string) => (fa ? persian : english)
   const [surface,setSurface]=useState<BuilderSurface>('dashboard')
   const surfaceHasEntry = hasSurfaceSamples(surface)
   const single = route === 'post' ? 'single-post' : route === 'product' ? 'single-product' : null
   const entryId = surfaceCondition('entry:' + entry) ? Number(entry) : undefined
+  const canInspect = single && editableTypes.includes(single) && entryId
+  const inspecting = !!canInspect && !simulate
   const [archiveOf,setArchive]=useState<'posts'|'products'>('posts')
   const [slug,setSlug]=useState('')
   const cats=route==='archive' ? archiveOf==='posts'?postCategories:productCategories : route==='post'?postCategories:productCategories
@@ -84,8 +89,8 @@ export default function TemplateProbe({ templates, editableTypes, postCategories
       <summary>{labels('استودیوی قالب · آزمون قواعد نمایش', 'Studio · test display rules')}</summary>
       <p>
         {labels(
-          'بر اساس نمونهٔ انتخابی و قواعد منتشرشده. فقط ویژگی‌های واردشده بررسی می‌شوند.',
-          'Uses published rules and only the supplied context.',
+          'برای مقاله و محصول، یک نمونه را انتخاب کنید تا طرح فعلی را ببینید. در شبیه‌سازی، فقط شرط‌های واردشده بررسی می‌شوند.',
+          'Choose an article or product to see its current design. Simulation uses only the values you supply.',
         )}
       </p>
       <div className={s.tools}>
@@ -97,6 +102,8 @@ export default function TemplateProbe({ templates, editableTypes, postCategories
               setRoute(e.target.value as keyof typeof routes)
               setCategory('')
               setEntry('')
+              setProductKind('')
+              setSimulate(false)
             }}
           >
             {Object.entries(routes).map(([id, names]) => (
@@ -125,31 +132,29 @@ export default function TemplateProbe({ templates, editableTypes, postCategories
             {route === 'surface' && surfaceHasEntry ?
               <ForumScopePicker key={surface} surface={surface} fa={fa} value={entry} onChange={setEntry} optional />
               : single && editableTypes.includes(single) ?
-                <ForumScopePicker key={single} surface={single} value={entry} onChange={setEntry} fa={fa} optional />
+                <ForumScopePicker key={single} surface={single} value={entry} onChange={id => {
+                  setEntry(id)
+                  setSimulate(false)
+                }} fa={fa} optional />
               : route!=='archive' && <label>
               {labels('شناسه', 'ID')}
               <input type="number" min={1} value={entry} onChange={(e) => setEntry(e.target.value)} />
             </label>}
-            {route === 'product' && (
+            {!!canInspect && <button type="button" data-probe-toggle="" aria-pressed={simulate}
+              onClick={() => setSimulate(value => !value)}>
+              {simulate ? labels('بازگشت به طرح فعلی', 'Show current design') : labels('شبیه‌سازی دستی', 'Simulate manually')}
+            </button>}
+            {route === 'product' && !inspecting && (
               <label>
                 {labels('نوع کالا', 'Product kind')}
                 <select value={productKind} onChange={(e) => setProductKind(e.target.value)}>
                   <option value="">{labels('نامشخص', 'Unspecified')}</option>
-                  {[
-                    ...new Set(
-                      templates.flatMap((meta) =>
-                        meta.conditions
-                          .filter((condition) => condition.target.startsWith('product-kind:'))
-                          .map((condition) => condition.target.slice(13)),
-                      ),
-                    ),
-                  ].map((kind) => (
-                    <option key={kind}>{kind}</option>
-                  ))}
+                  <option value="PHYSICAL">{labels('فیزیکی', 'Physical')}</option>
+                  <option value="VIRTUAL">{labels('مجازی', 'Virtual')}</option>
                 </select>
               </label>
             )}
-            {route!=='surface' && <label>
+            {route!=='surface' && !inspecting && <label>
               {labels('دسته', 'Category')}
               <select value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="">{labels('بدون دسته', 'No category')}</option>
@@ -163,7 +168,10 @@ export default function TemplateProbe({ templates, editableTypes, postCategories
           </>
         )}
       </div>
-      <div className={s.grid} aria-live="polite">
+      {inspecting && single && entryId ? <EntryProbeResult
+        key={[single, entryId, ...templates.map(item => item.updatedAt)].join('/')}
+        type={single} id={entryId} templates={templates} categories={cats} productPresets={productPresets} fa={fa} />
+      : <div className={s.grid} data-probe-simulation="" aria-live="polite">
         {types.map((type) => {
           const candidates=type==='surface'?templates.filter(item=>item.surface===surface):templates
           const chosen=type==='page'?templates.find(item=>item.type==='page' && item.status==='published' &&
@@ -189,7 +197,7 @@ export default function TemplateProbe({ templates, editableTypes, postCategories
             </div>
           )
         })}
-      </div>
+      </div>}
     </details>
   )
 }

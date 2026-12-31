@@ -2,12 +2,13 @@ import type { Prisma } from '@prisma/client'
 import { ThemeIndexError, mutateThemeIndex, themeIndexRowForRequest } from './theme-index'
 export { THEME_INDEX_KEY, readThemeIndex, mutateThemeIndex, ThemeIndexError } from './theme-index'
 import { db } from '@/platform/database/prisma'
-import { categoryDescendants } from '@/modules/site/domain/categories'
+import { categoryAncestors } from '@/modules/site/domain/categories'
 import {
   newTemplateId, parseTemplateIndex, pickTemplate, placementConflict, validateTemplateMeta,
   type RenderContext, type ThemeTemplateMeta, type ThemeTemplateType,
 } from '@/modules/site/domain/theme-templates'
 import type { BuilderSurface } from '../domain/builder-surfaces'
+import type { EntryDesignChoice } from '../domain/entry-probe'
 import { emptyDoc, parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
 import {
   builderKey, allBuilderDrafts, getBuilderDoc, getEntityTemplateId, saveBuilderDoc,
@@ -89,19 +90,14 @@ export async function deleteThemeTemplate(id: string, commit?: (tx: Prisma.Trans
 
 async function postCategoryAncestors(ids: number[]): Promise<number[]> {
   if (!ids.length) return []
-  const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true, name: true } }).catch(() => [])
-  const out = new Set<number>()
-  for (const node of nodes) {
-    // node is an ancestor (or self) of a post category when that category is among its descendants
-    if (categoryDescendants(nodes, node.id).some((descendant) => ids.includes(descendant))) out.add(node.id)
-  }
-  return [...out]
+  const nodes = await db.postCategory.findMany({ select: { id: true, parentId: true } }).catch(() => [])
+  return categoryAncestors(nodes, ids)
 }
 
 async function productCategoryAncestors(id: number | null | undefined): Promise<number[]> {
   if (!id) return []
-  const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true, name: true } }).catch(() => [])
-  return nodes.filter((node) => categoryDescendants(nodes, node.id).includes(id)).map((node) => node.id)
+  const nodes = await db.productCategory.findMany({ select: { id: true, parentId: true } }).catch(() => [])
+  return categoryAncestors(nodes, [id])
 }
 
 export async function postContext(categoryIds: number[]): Promise<RenderContext> {
@@ -209,17 +205,28 @@ export async function layoutDocById(entity: 'post' | 'product', id: string): Pro
  * `previewDoc` replaces the chosen theme template while it is edited.
  */
 export async function resolveEntryLayout(entity: 'post' | 'product', entryId: number, ctx: RenderContext, previewTemplate?: { id: string; doc: BuilderDoc | null }): Promise<BuilderDoc | null> {
-  if (!await isModuleEnabled('page-builder')) return null
   if (previewTemplate) {
+    if (!await isModuleEnabled('page-builder')) return null
     if (entity !== 'post' || previewTemplate.id === `post-${entryId}` || (await getThemeTemplate(previewTemplate.id))?.generation === 1) return previewTemplate.doc
     return null
   }
-  if (entity === 'post') { const direct = await getBuilderDoc(`post-${entryId}`); if (direct?.layout?.designVersion === 1) return direct }
+  return (await resolveStoredEntryDesign(entity, entryId, ctx)).doc
+}
+
+export async function resolveStoredEntryDesign(entity: 'post' | 'product', entryId: number, ctx: RenderContext):
+  Promise<{ doc: BuilderDoc | null; choice: EntryDesignChoice }> {
+  if (!await isModuleEnabled('page-builder')) return { doc: null, choice: { source: 'default' } }
+  if (entity === 'post') {
+    const direct = await getBuilderDoc(`post-${entryId}`)
+    if (direct?.layout?.designVersion === 1) return { doc: direct, choice: { source: 'direct' } }
+  }
   const manual = await getEntityTemplateId(entity, entryId)
   if (manual) {
     const doc = await layoutDocById(entity, manual)
-    if (doc) return doc
+    if (doc) return { doc, choice: { source: 'manual', id: manual } }
   }
   const resolved = await resolveThemeTemplate(entity === 'post' ? 'single-post' : 'single-product', ctx)
-  return resolved?.doc || null
+  return resolved
+    ? { doc: resolved.doc, choice: { source: 'rule', id: resolved.meta.id } }
+    : { doc: null, choice: { source: 'default' } }
 }

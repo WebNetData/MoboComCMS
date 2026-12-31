@@ -164,7 +164,7 @@ export default function ThemeBuilderPage() {
 
     {error && <p role="alert" className="tb-alert">{error}</p>}
 
-    {data && <TemplateProbe templates={templates} editableTypes={data.editableTypes} postCategories={data.postCategories} productCategories={data.productCategories} fa={fa} />}
+    {data && <TemplateProbe templates={templates} editableTypes={data.editableTypes} productPresets={data.presets['single-product']} postCategories={data.postCategories} productCategories={data.productCategories} fa={fa} />}
     <section className="tb-overview" aria-label={L('What your site uses now', 'وضعیت فعلی سایت')}>
       {overview.map((item) => <div className={`tb-overview-card${item.empty ? ' is-default' : ''}`} key={item.label}>
         <small>{item.label}</small>
