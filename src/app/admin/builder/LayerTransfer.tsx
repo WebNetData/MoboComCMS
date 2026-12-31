@@ -70,7 +70,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
 
   async function exchange(payload:
     | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; imageMappings?: DesignImageMapping[]; imageSchema?: string }
-    | { action: 'export'; selection: TransferSelection; version?: string }
+    | { action: 'export'; selection: TransferSelection; version?: string; includeImages?: boolean }
   ) {
     fileRequest.current?.abort()
     const controller = new AbortController()
@@ -80,6 +80,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
       body: JSON.stringify({ pageId, ...payload }),
     }).catch(() => null)
     if (response?.status === 403) throw new Error(L('Page access required.', 'دسترسی ویرایش این صفحه لازم است.'))
+    if (response?.status === 413 && payload.action === 'export') throw new Error(L(
+      'This bundle exceeds 24 images or 12 MiB. Download smaller selections or turn off image bundling.',
+      'این بسته از سقف ۲۴ تصویر یا ۱۲ مگابایت عبور کرد. بخش‌های کوچک‌تری دانلود کنید یا همراه کردن تصاویر را غیرفعال کنید.',
+    ))
     if (response?.status === 409) {
       if (payload.action === 'import') {
         const problem = await response.json().catch(() => null)
@@ -125,15 +129,20 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     return response
   }
 
-  async function exportFile(selection: TransferSelection) {
-    const response = await exchange({ action: 'export', selection, version: dirty ? draftVersion.current : revision })
+  async function exportFile(selection: TransferSelection, includeImages: boolean) {
+    const response = await exchange({ action: 'export', selection, version: dirty ? draftVersion.current : revision, includeImages: includeImages || undefined })
     const file = await response.blob()
-    if (fileRequest.current?.signal.aborted) return
+    if (fileRequest.current?.signal.aborted) return 0
+    const count = Number(response.headers.get('X-Design-Images'))
+    if (includeImages && !response.headers.has('X-Design-Images')) throw new Error(L(
+      'This server does not support image bundles.', 'این سرور از بستهٔ تصویری پشتیبانی نمی‌کند.',
+    ))
     const link = document.createElement('a')
     const url = URL.createObjectURL(file)
     link.href = url
-    link.download = 'mobocom-' + selection.kind + '.json'
+    link.download = 'mobocom-' + selection.kind + (includeImages ? '-bundle.json' : '.json')
     try { link.click() } finally { window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+    return count
   }
 
   function insert({ fragment, kind }: DesignFragment, append: boolean, rechecked = false) {

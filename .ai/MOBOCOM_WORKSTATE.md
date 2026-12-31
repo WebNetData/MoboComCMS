@@ -1,12 +1,22 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — portable media for saved visual selections
+### Next — local feed overrides in portable designs
 In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 run
-`rg -n 'image|media|limit|version' src/app/admin/builder/DesignImages.tsx src/modules/site/server/http/admin/page-builder/design-file.ts`.
-Trace the existing media library access, file limits, replacement review
-and cross-installation reference checks. Expected var/studio-transfer-media.json.
-Independent fallback is the custom card transfer path in the same owner.
-Active bf9f2aca58ef21f5892d22ad9fa9df44c19dac91870e7fc586771c0cf74de318. No pending source.
+`rg -n 'overrid|selector|exportQueries|mapFileQueries' src/modules/site/server/http/admin/page-builder/design-queries.ts src/modules/site/domain/builder-queries.ts`.
+Trace non-ID presentation and navigation choices separately from
+site-specific selectors. Expected var/studio-query-overrides.json.
+Independent fallback is custom card mapping in the transfer owner.
+Active db546a0325f2743eb6d2b4e46cf7e73422fb6f01405990dfa2fb6873b7211e66. No pending source.
+
+### History — optional media bundles
+
+Authenticated Chromium on e2ebfe4e235b209a22a54a7a401960f563730e4307cd33be37235231e17fb08c verified
+two bundled images, interrupted upload retry, mapping, draft and undo.
+See var/studio-transfer-media.json. The final test-only change exercised
+an unavailable source and separate storage on isolated PostgreSQL. Types,
+architecture and 10 transfer tests passed. Scoped React Doctor returned
+six warnings and no errors. See the Visual Studio handoff.
+
 
 ### History — personal design discussion preferences
 

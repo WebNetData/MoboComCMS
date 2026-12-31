@@ -77,6 +77,44 @@ keys. No physical touch test. Rollback keeps ordinary fills and falls
 back to preset heading effects. Older readers discard headingFill on save,
 so keep a revision before editing with an older build.
 
+## Portable image bundles — 2026-12-31
+
+The existing design export can wrap its version 1–3 document with
+deduplicated public library images. Source reads require the uploader or
+a library manager. An eligible original may omit the site's serving
+watermark. Only canonical active local files enter the bounded reader.
+Strict WebP conversion strips metadata. Public serving is unchanged.
+An export allows 24 reads, 12 MiB each in aggregate input and output
+and an 18 MiB JSON envelope. Unsupported addresses remain references.
+
+The browser unwraps the envelope locally, submits only the original
+design for inspection, matches by reviewed URL and displays thumbnails.
+The editor must choose library replacements, opt into retaining addresses
+or explicitly create public library files through the standard media route.
+Confirmed uploads survive a failed batch in the open review. Check the
+library before retrying an uncertain write. Insertion revalidates selected
+IDs, revisions and component fields. Undo and closing retain public uploads.
+
+On mobocom-app:3000 Chromium exported two local images and kept the
+external reference. It rejected a mismatched file, checked read-only review
+and a malformed upload, interrupted the second upload, retried only that
+image, inserted into the draft and undid the insertion. Ordinary links
+were preserved. At 390 and 1440 px scoped axe and overflow passed.
+Next restarted under dev memory pressure during initial navigation.
+The same run recovered and removed its test account, template and files.
+See var/studio-transfer-media.json. TypeScript, architecture and ten
+transfer tests passed. React Doctor covered four components with zero
+errors and six warnings on component complexity, async work and URL lifetime.
+
+The isolated visual-studio PostgreSQL check covered non-owner, archived,
+missing and oversized files. It removed the source, decoded the bundle in
+a separate storage root, registered a new asset, rejected the absent source
+and verified the new slideshow and rich text references. See
+var/studio-transfer-media-pg.log. Both roots shared one test database.
+Two independent installations, audio and video transfer remain open.
+Revert client and bundle wrapping together. Keep the original design
+envelope and library assets. No migration or published change.
+
 ## Personal design alerts — 2026-12-31
 
 Once an editor has contributed, Team notes offers replies and state

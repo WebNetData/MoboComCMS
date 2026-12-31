@@ -1,6 +1,27 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('./connected-source-loader.cjs')()
+
+test('image bundles keep legacy design limits, require canonical raster data and match by reviewed URL', () => {
+  const { DESIGN_BUNDLE_FORMAT, MAX_BUNDLE_IMAGES, unpackDesign, matchBundleImages } = load('src/modules/site/domain/builder-design-bundle')
+  const design = { format: 'mobocom.builder.design', version: 1, kind: 'design', sections: [] }
+  const raw = JSON.stringify(design)
+  const item = { url: '/files/example.webp', data: Buffer.from('RIFF0000WEBP').toString('base64') }
+  const file = { format: DESIGN_BUNDLE_FORMAT, version: 1, design, images: [item] }
+  const parse = patch => unpackDesign(JSON.stringify({ ...file, ...patch }))
+  assert.deepEqual(unpackDesign(raw), { raw, images: [] })
+  assert.equal(unpackDesign(raw + ' '.repeat(600000)), null)
+  const read = parse({})
+  assert.equal(read.raw, raw)
+  assert.equal(matchBundleImages(read.images, [{ url: 'other' }, { url: item.url }]).get(1).mime, 'image/webp')
+  assert.equal(matchBundleImages(read.images, [{ url: 'other' }]), null)
+  for (const images of [[item, item], [{ ...item, source: 0 }], [{ ...item, data: 'invalid' }],
+    [{ ...item, data: btoa('<svg></svg>') }], [{ ...item, data: item.data + '\n' }],
+    Array.from({ length: MAX_BUNDLE_IMAGES + 1 }, (_, i) => ({ ...item, url: String(i) }))])
+    assert.equal(parse({ images }), null)
+  assert.equal(parse({ version: 2 }), null)
+  assert.equal(parse({ design: { ...design, extra: 'x'.repeat(600000) } }), null)
+})
 const { emptyDoc, createSection, createWidget, validateBuilderDoc, SLOT_WIDGET_TYPES } = load('src/modules/site/domain/builder')
 const { transferFragment, readReference } = load('src/modules/site/domain/builder-transfer')
 const { pasteTransfer } = load('src/app/admin/builder/transfer-edits')

@@ -4,6 +4,14 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Site exports optional version 1 image bundles around the existing design
+envelope. Media resolves only canonical active local assets for their
+uploader or library manager. The bounded reader and strict image encoder
+never resolve external URLs. The browser reviews the inner design through
+the original endpoint. Explicit public uploads use the existing media
+route with strict decoding. Insertion reuses the destination catalog
+revision and component schema checks. Undo affects the private draft.
+
 Site stores optional per-participant alert choices alongside its private
 review notes. Only the requesting editor's choice is projected. It filters
 new STUDIO_REVIEW events before inbox creation. The notification service

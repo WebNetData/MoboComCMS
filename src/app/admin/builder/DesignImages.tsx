@@ -4,11 +4,13 @@ import { useId, useState } from 'react'
 import { LibraryDialog } from '@/components/media/LibraryPicker'
 import { MAX_DESIGN_IMAGE_MAPPINGS, type DesignFragment, type DesignImageMapping } from '@/modules/site/domain/builder-design-file'
 import { maskAsset } from '@/modules/site/domain/builder-mask'
+import type { BundleImage } from '@/modules/site/domain/builder-design-bundle'
 
 export type ImageChoice = DesignImageMapping & { name: string }
 type Props = {
   sources: NonNullable<DesignFragment['imageSources']>
   choices: ImageChoice[]
+  included: ReadonlyMap<number, BundleImage>
   disabled: boolean
   onChange: (choices: ImageChoice[]) => void
   L: (en: string, fa: string) => string
@@ -16,7 +18,7 @@ type Props = {
 
 const pageSize = 5
 
-export default function DesignImages({ sources, choices, disabled, onChange, L }: Props) {
+export default function DesignImages({ sources, choices, included, disabled, onChange, L }: Props) {
   const [start, setStart] = useState(0)
   const [picking, setPicking] = useState<number | null>(null)
   const hint = useId()
@@ -38,6 +40,7 @@ export default function DesignImages({ sources, choices, disabled, onChange, L }
     {sources.slice(start, end).map(({ url, count, mask }, offset) => {
       const source = start + offset
       const choice = selected.get(source)
+      const bundled = included.get(source)
       const sourceLabel = hint + '-' + source
       const address = url.replace(/[\u202a-\u202e\u2066-\u2069]/g, '')
       return <div className="bld-design-image-row" key={url}>
@@ -46,6 +49,10 @@ export default function DesignImages({ sources, choices, disabled, onChange, L }
           {L(count === 1 ? '1 use' : number(count) + ' uses', number(count) + ' مورد استفاده')}
         </span>
         <bdi className="bld-design-image-url" dir="ltr" title={address}>{address}</bdi>
+        {bundled && <div className="bld-bundle-preview">
+          <img width="64" height="48" alt="" loading="lazy" src={'data:' + bundled.mime + ';base64,' + bundled.data} />
+          <span>{L('Included', 'همراه طرح')} · <bdi>{number(Math.ceil(bundled.bytes / 1024))} KiB</bdi></span>
+        </div>}
         {mask && <span className="muted">{L(
           'Used as a mask. Choose a local PNG or WebP file.',
           'این تصویر به‌عنوان ماسک استفاده می‌شود. یک فایل محلی PNG یا WebP انتخاب کنید.',

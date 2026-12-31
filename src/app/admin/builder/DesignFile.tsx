@@ -2,7 +2,10 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type WidgetType } from '@/modules/site/domain/builder'
-import { MAX_DESIGN_BYTES, type DesignFragment as Design, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import { MAX_DESIGN_BYTES, MAX_DESIGN_IMAGE_MAPPINGS, type DesignFragment as Design, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import { MAX_BUNDLE_FILE_BYTES, matchBundleImages, unpackDesign, type BundleImage } from '@/modules/site/domain/builder-design-bundle'
+import DesignBundle from './DesignBundle'
+import { uploadBundledImage } from './design-bundle-upload'
 import DesignImages, { type ImageChoice } from './DesignImages'
 import type { TransferKind, TransferSelection } from '@/modules/site/domain/builder-transfer'
 import './design-file.css'
@@ -14,7 +17,7 @@ type Props = {
   selected?: TransferSelection
   group?: TransferSelection
   L: L
-  exportFile: (selection: TransferSelection) => Promise<void>
+  exportFile: (selection: TransferSelection, includeImages: boolean) => Promise<number>
   readFile: (text: string, styleMappings?: DesignStyleMapping[], queryMappings?: DesignStyleMapping[], imageMappings?: DesignImageMapping[], imageSchema?: string) => Promise<Design>
   insert: (file: Design, append: boolean, rechecked?: boolean) => boolean
 }
@@ -24,6 +27,7 @@ type Upload =
   | { state: 'reading'; filename: string }
   | {
     state: 'ready'; filename: string; raw: string; design: Design
+    included: Map<number, BundleImage>; keep: boolean
     styleMappings: DesignStyleMapping[]; queryMappings: DesignStyleMapping[]; images: ImageChoice[]
   }
   | { state: 'error'; message: string }
@@ -185,6 +189,9 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   const active = useRef(false)
   const exportPending = useRef(false)
   const mappingPending = useRef(false)
+  const uploaded = useRef(new Map<number, ImageChoice>())
+  const [includeImages, setIncludeImages] = useState(false)
+  const [progress, setProgress] = useState('')
   const [upload, setUpload] = useState<Upload>({ state: 'empty' })
   const [exporting, setExporting] = useState(false)
   const [checking, setChecking] = useState(false)
@@ -192,6 +199,8 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   const [error, setError] = useState('')
   const insertingDisabled = !enabled || exporting || checking
   const missingQueries = upload.state === 'ready' && upload.queryMappings.length < (upload.design.querySources?.length ?? 0)
+  const pending = upload.state === 'ready' ? [...upload.included].filter(([source]) => !upload.images.some(row => row.source === source)) : []
+  const missingImages = upload.state === 'ready' && !upload.keep && pending.length > 0
 
   useEffect(() => {
     active.current = true
@@ -207,19 +216,24 @@ export default function DesignFile({ enabled, canExport, selected, group, export
 
   async function choose(file: File) {
     const id = ++generation.current
+    uploaded.current.clear()
     setNotice('')
     setError('')
-    if (file.size > MAX_DESIGN_BYTES) {
+    if (file.size > MAX_BUNDLE_FILE_BYTES) {
       setUpload({ state: 'error', message: L('The design file exceeds the size limit.', 'حجم فایل طرح بیشتر از حد مجاز است.') })
       return
     }
     setUpload({ state: 'reading', filename: file.name })
     try {
-      const raw = await file.text()
+      const unpacked = unpackDesign(await file.text())
+      if (!unpacked) throw new Error(L('Invalid or oversized design or bundle.', 'فایل طرح یا بستهٔ تصاویر نامعتبر یا بیش از حد مجاز است.'))
+      const { raw } = unpacked
       if (id !== generation.current) return
       const design = await readFile(raw)
+      const included = matchBundleImages(unpacked.images, design.imageSources)
+      if (!included) throw new Error(L('A bundled image does not match the reviewed design.', 'تصویر همراه فایل با طرح بررسی‌شده تطابق ندارد.'))
       if (id === generation.current) setUpload({
-        state: 'ready', filename: file.name, raw, design, styleMappings: [], queryMappings: [], images: [],
+        state: 'ready', filename: file.name, raw, design, included, keep: false, styleMappings: [], queryMappings: [], images: [],
       })
     } catch (reason) {
       if (id !== generation.current) return
@@ -236,8 +250,11 @@ export default function DesignFile({ enabled, canExport, selected, group, export
     setNotice('')
     setError('')
     try {
-      await exportFile(selection)
-      if (active.current) setNotice(L('Design download started.', 'دانلود طرح آغاز شد.'))
+      const count = await exportFile(selection, includeImages)
+      if (active.current) setNotice(includeImages
+        ? L('The download includes ' + count + ' images. Other media keep their addresses.',
+          'تعداد تصاویر همراه فایل ' + formatNumber(count, L) + ' است. نشانی سایر رسانه‌ها حفظ شد.')
+        : L('Design download started.', 'دانلود طرح آغاز شد.'))
     } catch (reason) {
       if (active.current) setError(reason instanceof Error && reason.message ? reason.message
         : L('Could not download the design.', 'دانلود طرح انجام نشد.'))
@@ -249,6 +266,7 @@ export default function DesignFile({ enabled, canExport, selected, group, export
 
   function clear(message: string) {
     generation.current++
+    uploaded.current.clear()
     mappingPending.current = false
     restoreChooserFocus.current = true
     setChecking(false)
@@ -267,8 +285,39 @@ export default function DesignFile({ enabled, canExport, selected, group, export
     setUpload({ ...upload, [field]: mappings })
   }
 
+  async function uploadImages() {
+    if (insertingDisabled || mappingPending.current || upload.state !== 'ready' || !pending.length) return
+    if (upload.images.length + pending.length > MAX_DESIGN_IMAGE_MAPPINGS) {
+      setError(L('Reset some replacements before uploading.', 'پیش از بارگذاری چند جایگزین را پاک کنید.'))
+      return
+    }
+    const id = generation.current
+    mappingPending.current = true
+    setError('')
+    setChecking(true)
+    const images = [...upload.images]
+    try {
+      for (const [index, [source, image]] of pending.entries()) {
+        setProgress(L('Uploading image ', 'بارگذاری تصویر ') + formatNumber(index + 1, L) + ' / ' + formatNumber(pending.length, L))
+        const choice = uploaded.current.get(source) ?? await uploadBundledImage(source, image, L)
+        if (id !== generation.current) return
+        uploaded.current.set(source, choice)
+        images.push(choice)
+        setUpload({ ...upload, images: [...images], keep: false })
+      }
+    } catch (reason) {
+      if (id === generation.current) setError(reason instanceof Error ? reason.message : L('Upload failed.', 'بارگذاری انجام نشد.'))
+    } finally {
+      if (id === generation.current) {
+        mappingPending.current = false
+        setProgress('')
+        setChecking(false)
+      }
+    }
+  }
+
   async function apply(append: boolean) {
-    if (insertingDisabled || missingQueries || mappingPending.current || upload.state !== 'ready') return
+    if (insertingDisabled || missingQueries || missingImages || mappingPending.current || upload.state !== 'ready') return
     const id = generation.current
     const mapped = upload.images.length > 0 || upload.styleMappings.length > 0 || !!upload.design.querySources?.length
     setNotice('')
@@ -312,18 +361,24 @@ export default function DesignFile({ enabled, canExport, selected, group, export
   const limit = formatNumber(MAX_DESIGN_BYTES, L)
   const blocked = !canExport || exporting || checking || upload.state === 'reading'
   const status = exporting ? L('Preparing download…', 'در حال آماده‌سازی دانلود…')
-    : checking ? L('Checking your selections…', 'در حال بررسی انتخاب‌های شما…')
+    : checking ? (progress || L('Checking your selections…', 'در حال بررسی انتخاب‌های شما…'))
       : upload.state === 'reading' ? L('Checking design file…', 'در حال بررسی فایل طرح…')
         : missingQueries ? L('Choose a destination for every saved query before inserting.', 'پیش از درج طرح، منبع هر فهرست را انتخاب کنید.')
+          : missingImages ? L('Review the included images before inserting.', 'پیش از درج، تصاویر همراه طرح را بررسی کنید.')
           : notice || (upload.state === 'ready' ? L('Design ready to insert.', 'طرح آمادهٔ درج است.') : '')
 
   return <details className="bld-design-file" data-design-file="">
     <summary>{L('Import or export a design file', 'ورود یا خروجی فایل طرح')}</summary>
     <div className="bld-design-file-body">
       <p className="muted">{L(
-        'A design file may contain private content. It carries link and media addresses. Transfer media files separately or choose replacement images here.',
-        'فایل طرح ممکن است محتوای خصوصی داشته باشد و نشانی پیوندها و رسانه‌ها را همراه دارد. فایل‌های رسانه را جداگانه منتقل کنید یا تصاویر جایگزین را اینجا انتخاب کنید.',
+        'Designs can contain private content. Include up to 24 local library images you own or manage (12 MiB total). Other media keep their addresses.',
+        'طرح ممکن است محتوای خصوصی داشته باشد. تا ۲۴ تصویر محلی از کتابخانه که مالک یا مدیر آن هستید با مجموع ۱۲ مگابایت قابل انتقال است. نشانی سایر رسانه‌ها حفظ می‌شود.',
       )}</p>
+      <label className="bld-bundle-option">
+        <input type="checkbox" data-design-bundle-export="" checked={includeImages} disabled={blocked}
+          onChange={event => setIncludeImages(event.currentTarget.checked)} />
+        {L('Include library images in download', 'تصاویر کتابخانه همراه طرح دانلود شوند')}
+      </label>
       <div className="bld-design-file-actions">
         <button className="btn btn-ghost btn-sm" type="button" data-design-file-export="design" disabled={blocked}
           onClick={() => void download(all)}>{L('Download all sections', 'دانلود همهٔ بخش‌ها')}</button>
@@ -332,12 +387,12 @@ export default function DesignFile({ enabled, canExport, selected, group, export
         {group && <button className="btn btn-ghost btn-sm" type="button" data-design-file-export="group" disabled={blocked}
           onClick={() => void download(group)}>{L('Download parent group', 'دانلود گروه والد')}</button>}
       </div>
-      <p className="muted">{L('Choose a MoboCom JSON file up to ' + limit + ' bytes.', 'یک فایل JSON موبوکام تا ' + limit + ' بایت انتخاب کنید.')}</p>
+      <p className="muted">{L('JSON design up to ' + limit + ' bytes or an image bundle up to 18 MiB.', 'فایل JSON طرح تا ' + limit + ' بایت یا بستهٔ تصویری تا ۱۸ مگابایت انتخاب کنید.')}</p>
       <div className="bld-design-file-actions">
         <button className="btn btn-ghost btn-sm" type="button" ref={chooseButton} data-design-file-choose=""
           disabled={insertingDisabled} onClick={() => input.current?.click()}>{L('Choose design file', 'انتخاب فایل طرح')}</button>
         {upload.state !== 'empty' && <button className="btn btn-ghost btn-sm" type="button" data-design-file-clear=""
-          disabled={exporting} onClick={() => clear(L('File cleared.', 'فایل پاک شد.'))}>{L('Clear file', 'پاک کردن فایل')}</button>}
+          disabled={exporting || !!progress} onClick={() => clear(L('File cleared.', 'فایل پاک شد.'))}>{L('Clear file', 'پاک کردن فایل')}</button>}
         <input type="file" ref={input} hidden data-design-file-input="" accept=".json,application/json" onChange={event => {
           const file = event.currentTarget.files?.[0]
           event.currentTarget.value = ''
@@ -350,17 +405,20 @@ export default function DesignFile({ enabled, canExport, selected, group, export
       {error && <p role="alert" data-design-file-error="">{error}</p>}
       {upload.state === 'ready' && <>
         <DesignReview design={upload.design} L={L} />
-        {!!upload.design.imageSources?.length && <DesignImages sources={upload.design.imageSources} choices={upload.images}
+        {!!upload.included.size && <DesignBundle count={upload.included.size} total={upload.design.imageSources?.length ?? 0}
+          pending={pending.length} busy={insertingDisabled} progress={progress} keep={upload.keep} onKeep={keep => setUpload({ ...upload, keep })}
+          onUpload={() => void uploadImages()} L={L} />}
+        {!!upload.design.imageSources?.length && <DesignImages sources={upload.design.imageSources} choices={upload.images} included={upload.included}
           disabled={insertingDisabled} onChange={images => setUpload({ ...upload, images })} L={L} />}
         <QueryMappingFields design={upload.design} mappings={upload.queryMappings} disabled={insertingDisabled}
           onChange={(index, value) => changeMapping('queryMappings', index, value)} L={L} />
         <StyleMappingFields design={upload.design} mappings={upload.styleMappings} disabled={insertingDisabled}
           onChange={(index, value) => changeMapping('styleMappings', index, value)} L={L} />
         <div className="bld-design-file-actions">
-          {selected && <button className="btn btn-primary btn-sm" type="button" data-design-file-insert="" disabled={insertingDisabled || missingQueries}
+          {selected && <button className="btn btn-primary btn-sm" type="button" data-design-file-insert="" disabled={insertingDisabled || missingQueries || missingImages}
             onClick={() => void apply(false)}>{L('Insert here', 'درج در همین‌جا')}</button>}
           <button className={selected ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'} type="button" data-design-file-append=""
-            disabled={insertingDisabled || missingQueries} onClick={() => void apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
+            disabled={insertingDisabled || missingQueries || missingImages} onClick={() => void apply(true)}>{L('Append to page', 'افزودن به انتهای صفحه')}</button>
         </div>
       </>}
     </div>

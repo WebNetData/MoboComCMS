@@ -5,6 +5,7 @@ import { mutationOrigin } from '@/platform/http/origin-policy'
 import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
 import { MAX_DESIGN_BYTES } from '@/modules/site/domain/builder-design-file'
 import { exportDesign, inspectDesign } from './design-file'
+import { exportDesignBundle } from './design-bundle'
 import { designImages, validImageReference } from './design-images'
 import { canvasImageUrl } from '@/modules/site/domain/builder-canvas-image'
 import { libraryActor, selectedLibraryImages } from '@/modules/media/server/library'
@@ -104,8 +105,23 @@ export async function POST(req: NextRequest) {
     if (!part) continue
     const fragment = sanitizeBuilderDoc(part)
     if (body.action === 'export') {
-      const file = await exportDesign(fragment, selection.kind)
-      return file ? respond(file) : err('protected', 422)
+      if (body.includeImages !== undefined && typeof body.includeImages !== 'boolean') return err('invalid', 422)
+      if (!body.includeImages) {
+        const file = await exportDesign(fragment, selection.kind)
+        return file ? respond(file) : err('protected', 422)
+      }
+      try {
+        const actor = await libraryActor(req)
+        if (actor.id !== admin.id) return err('forbidden', 403)
+        const bundle = await exportDesignBundle(actor, fragment, selection.kind)
+        if (!bundle) return err('protected', 422)
+        const response = respond(bundle)
+        response.headers.set('X-Design-Images', String(bundle.images.length))
+        return response
+      } catch (error) {
+        if (error instanceof LibraryError) return error.status === 413 ? err('bundle-too-large', 413) : err('forbidden', 403)
+        throw error
+      }
     }
     const tag = builderRevision(JSON.stringify([admin.id, sourceId, selection, fragment]))
     if (!copy && tag !== reference?.tag) continue

@@ -422,6 +422,24 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(stale.body.error,'changed-images')
     const applied=await send([pick])
     assert.equal(applied.status,200)
+    const {exportDesignBundle}=load('src/modules/site/server/http/admin/page-builder/design-bundle')
+    const {unpackDesign,matchBundleImages}=load('src/modules/site/domain/builder-design-bundle')
+    const actor=user=>({id:user.id,authAt:started})
+    const pack=user=>exportDesignBundle(actor(user),applied.body.fragment,applied.body.kind)
+    assert.deepEqual((await pack(editor)).images,[],'a page editor cannot export another uploader’s originals')
+    const bundle=await pack(owner)
+    assert.equal(bundle.images.length,1,'repeated local assets travel once and unmanaged addresses stay references')
+    assert.equal(bundle.images[0].url,target)
+    const unpacked=unpackDesign(JSON.stringify(bundle))
+    const imported=await call(transfer,'POST','/api/admin/page-builder',{action:'import',pageId,file:unpacked.raw})
+    assert.equal(imported.status,200)
+    const included=matchBundleImages(unpacked.images,imported.body.imageSources)
+    assert.equal(included.size,1)
+    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,2)
+    const {portableLibraryImages}=load('src/modules/media/server/library')
+    const only=(urls,maxBytes=12000000)=>portableLibraryImages(actor(owner),urls,{maxImages:1,maxBytes})
+    assert.deepEqual(await only(['https://invalid.test/x.png','/files/../private.png',target+'?foo=1','/api/admin/media']),[])
+    await assert.rejects(only([target],1),error=>error.status===413)
     const slides=applied.body.fragment.sections[0].style.layers[0].slides
     assert.equal(applied.body.fragment.sections[0].columns[0].widgets.at(-1).props.html,
       '<a href="/images/network-earth.webp"><img src="'+target+'" alt="original" /></a>')
@@ -429,10 +447,43 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(slides[1].src,'/images/nova/forum.webp')
     assert.deepEqual(await db.mediaAsset.findUnique({where:{id:asset.id}}),asset)
     await fs.unlink(path.join(root,key))
+    assert.deepEqual((await pack(owner)).images,[])
     assert.equal((await send([pick])).status,409,'physical file is gone')
     assert.equal((await verify()).status,409,'canvas image file is gone')
+    // A fresh destination has no source bytes. Only the exported payload and
+    // the destination's own active catalog identifiers may reconstruct it.
+    const destination=path.join(root,'destination')
+    const localKey='uploads/general/2026-12/'+stamp+'-destination.webp'
+    const url='/files/'+localKey
+    const {encodeCoverImage}=load('src/modules/site/server/cover-store')
+    const {registerLocalAsset}=load('src/modules/media/server/library')
+    const [[index, image]]=included
+    const {output}=await encodeCoverImage(Buffer.from(image.data,'base64'),{strict:true})
+    let replacement
+    try {
+      process.env.DOWNLOADS_ROOT=destination
+      await fs.mkdir(path.dirname(path.join(destination,localKey)),{recursive:true})
+      await fs.writeFile(path.join(destination,localKey),output,{flag:'wx'})
+      replacement=await registerLocalAsset(url,editor.id)
+      assert.notEqual(replacement.id,asset.id)
+      const insert=(assetId,revision)=>call(transfer,'POST','/api/admin/page-builder',{
+        action:'import',pageId,file:unpacked.raw,imageMappings:[{source:index,assetId,revision}],
+      })
+      assert.equal((await insert(asset.id,asset.revision)).status,409)
+      const moved=await insert(replacement.id,replacement.revision)
+      assert.equal(moved.status,200)
+      const section=moved.body.fragment.sections[0]
+      assert.equal(section.style.layers[0].slides[0].src,url)
+      assert.equal(section.columns[0].widgets.at(-1).props.html,
+        '<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
+      console.log('Studio image bundle passed with source removed, separate storage and destination catalog identity')
+    } finally {
+      process.env.DOWNLOADS_ROOT=root
+      if(replacement)await db.mediaAsset.deleteMany({where:{id:replacement.id,key:localKey,createdById:editor.id}})
+    }
     await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:new Date()}})
+    assert.deepEqual((await pack(owner)).images,[])
     assert.equal((await send([pick])).status,409,'archived choice')
     assert.equal((await verify()).status,409,'archived canvas choice')
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:null,kind:'video'}})

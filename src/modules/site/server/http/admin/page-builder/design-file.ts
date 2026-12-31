@@ -41,7 +41,8 @@ async function packageComponents(fragment: BuilderDoc) {
   return components
 }
 
-export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
+/** Keep the installed image-field metadata beside the export, outside its public envelope. */
+export async function designSnapshot(doc: BuilderDoc, kind: TransferKind) {
   const kit = await getBuilderKit(true)
   const resolved = styleResolver(kit.styles ?? [], kit.styleBreakpoints)(doc)
   const fragment = sanitizeBuilderDoc(validateBuilderDoc(resolved))
@@ -50,7 +51,11 @@ export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
   const queries = await exportQueries(fragment, kit.queries)
   if (queries === null || !portableDesign(design, new Set(queries?.flatMap(q => q.widgets)))) return null
   const file = envelope(design, fileStyles(doc, kit.styles ?? []), queries)
-  return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? file : null
+  return Buffer.byteLength(JSON.stringify(file)) <= MAX_DESIGN_BYTES ? { file, design } : null
+}
+
+export async function exportDesign(doc: BuilderDoc, kind: TransferKind) {
+  return (await designSnapshot(doc, kind))?.file ?? null
 }
 
 /** A file must round-trip without fallback widgets, discarded properties or HTML repairs.

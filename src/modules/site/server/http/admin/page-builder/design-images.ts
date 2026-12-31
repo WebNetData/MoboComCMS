@@ -89,8 +89,7 @@ function validChoices(input: unknown, count: number): input is DesignImageMappin
 
 /** The order comes from validated fields, never from an uploaded index or
  * an object property enumeration. Resolve the original addresses only once. */
-export async function designImages(design: DesignFragment, input: unknown, lookup: LibraryLookup, schema?: unknown) {
-  if (input !== undefined && schema !== design.imageSchema) return { changedImageFields: true }
+export function designImageSources(design: DesignFragment) {
   const sources = new Map<string, DesignImageSource>()
   visit(design.fragment, design.components, (url, mask) => {
     const item = sources.get(url) ?? { url, count: 0, mask: false }
@@ -99,9 +98,14 @@ export async function designImages(design: DesignFragment, input: unknown, looku
     sources.set(url, item)
     return url
   })
-  if (input === undefined) return sources.size ? { ...design, imageSources: [...sources.values()] } : design
-  if (design.querySources?.length || !validChoices(input, sources.size)) return null
-  const images = [...sources.values()]
+  return [...sources.values()]
+}
+
+export async function designImages(design: DesignFragment, input: unknown, lookup: LibraryLookup, schema?: unknown) {
+  if (input !== undefined && schema !== design.imageSchema) return { changedImageFields: true }
+  const images = designImageSources(design)
+  if (input === undefined) return images.length ? { ...design, imageSources: images } : design
+  if (design.querySources?.length || !validChoices(input, images.length)) return null
   const library = await lookup(input.map(row => row.assetId))
   const replacements = new Map<string, string>()
   for (const { source, assetId, revision } of input) {

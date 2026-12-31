@@ -59,6 +59,8 @@ export async function receiveImage(req: NextRequest, creator?: number, allowOrga
     // An item's editor sends who the picture belongs to; the folder and readable name are worked out here, never taken from the browser.
     // Only an upload that names its item loads the organizer; every other upload keeps the flat store untouched.
     const organizationField = form.get('organization')
+    const bundle = form.get('designBundle') === '1'
+    if (bundle && organizationField) return err('تصویر همراه طرح باید در کتابخانهٔ عمومی ثبت شود', 400)
     if (!allowOrganization && organizationField) return err('بارگذاری پاپ‌آپ در پوشهٔ بخش‌های دیگر مجاز نیست', 403)
     const organizer = creator && typeof organizationField === 'string' && organizationField ? await Promise.all([import('@/modules/downloads/domain/organization'), import('@/modules/media/server/library/organized-image')]) : null
     const [domain, organized] = organizer || [null, null]
@@ -68,7 +70,7 @@ export async function receiveImage(req: NextRequest, creator?: number, allowOrga
       return ok({ url: stored.url, assetId: stored.asset.id, revision: stored.asset.revision, folder: destination })
     }
     // Stored as WebP (max 2400px, EXIF orientation applied) — much smaller pages.
-    const url = await storeCoverImage(bytes)
+    const url = await storeCoverImage(bytes, { strict: bundle })
     const asset = creator ? await (await import('@/modules/media/server/library')).registerLocalAsset(url, creator, null, file.name) : null
     return ok({ url, ...(asset ? { assetId: asset.id, revision: asset.revision } : {}) })
   } catch {
