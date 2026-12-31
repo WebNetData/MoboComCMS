@@ -1,12 +1,22 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — edit nested template content per tab, accordion panel or slide
+### Next — allow instance-specific imagery inside reusable panels
 In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 start with
-`rg -n "tabRows|resolveTab|componentValues" src/modules/site/domain/builder-embeds.ts src/components/content/builder/BuilderRenderer.tsx`.
-Use the existing validated fields, isolate siblings, retain fallback text and
-check preview, saved draft and undo. Target scripts/builder-interactive.test.cjs
-and var/studio-nested-browser.json. Fallback review list recovery for renamed rows.
-Active 9bde88e39a560492c4147315be813baa99a315e0f1778455d5f39a6a2d977874. No pending runtime candidate.
+`rg -n "safeSrc|imageMarker|applyTabCopy|CoverField" src/components/content/builder/BuilderRenderer.tsx src/app/admin/builder/inspector.tsx src/modules/site/domain/builder-tab-copy.ts`.
+Reuse Media and the image picker. Check fallback, alternative text, publication
+checks, safe export and dynamic binding protection before enabling image
+choices. Fallback review grouped row recovery. Active 98ea0ed88c99aa22777935dd36587c50128dbef4f6259c6ff44dbfc477dba9dd.
+No pending runtime candidate.
+
+### History — local panel text
+Eight focused cases, architecture, container typecheck and PostgreSQL passed.
+See var/studio-nested-pg.log and var/studio-{panel,fold,deck}-verified.json.
+Authenticated Chromium passed at 390 and 1440 on all three presentations,
+including preview, sibling isolation, persisted restore and undo, scoped axe
+and overflow. Earlier dev reloads lost the selection. The successful harness
+kept the dev socket open. A tab screenshot logged a newsletter caret hydration
+warning, absent on both follow-ups using the initial caret. React Doctor
+analyzed three files, 8 warnings and no errors or skips. Fixtures removed.
 
 ### History — loop card mapping
 Candidate 9bde88e39a56. 11 transfer checks, architecture, container typecheck,

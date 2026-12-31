@@ -17,3 +17,8 @@
 .bld-tab-initial span { overflow-wrap: anywhere; }
 .bld-tab-fields select { min-inline-size: 0; inline-size: 100%; }
 .bld-tab-fields small { color: var(--muted); line-height: 1.6; }
+.bld-tab-copy { min-inline-size: 0; }
+.bld-tab-copy summary { cursor: pointer; padding-block: .375rem; font-weight: 600; }
+.bld-tab-copy summary bdi { font-weight: 400; color: var(--muted); }
+.bld-tab-copy > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.bld-tab-copy textarea { inline-size: 100%; resize: vertical; min-inline-size: 0; }

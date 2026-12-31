@@ -1,4 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
+import { tabCopyValues, withTabCopy } from './builder-tab-copy'
 import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
 import type { VisualMask } from './builder-mask'
@@ -387,6 +388,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true
+      return withTabCopy(out, tabCopyValues(out))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)

@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Tabs, accordion entries and slides reuse the same item schema. Each row
+can store eight short plain-text values keyed by widget type, ID and
+localized property. The domain filters allowed fields and lengths and
+skips dynamically bound targets. The renderer and text extractor project
+values onto resolved direct children without changing the template cache.
+Bundled text widget IDs derive from template ID and structural position
+before visibility filtering. Keep these positions stable when revising a
+bundled design. User templates retain their persisted widget IDs.
+
 Site design files (v3) group loop-card references by source type and card.
 Each reference names a widget and its primary or alternate field. Review
 offers compatible bundled and saved templates from the destination library.

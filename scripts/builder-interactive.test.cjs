@@ -1414,6 +1414,44 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel template text follows its row, keeps shared defaults and cannot target links or dynamic fields', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { applyTabCopy, tabCopyFields, withTabCopy, tabCopyValues } = load('src/modules/site/domain/builder-tab-copy')
+  const targets = registry => registry.BUNDLED_TEMPLATES.map(({ doc }) =>
+    tabCopyFields(validateBuilderDoc(doc)).map(field => field.target))
+  assert.deepEqual(targets(load('src/modules/site/domain/builder-templates')),
+    targets(require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')))
+  const shared = validateBuilderDoc(doc([sec([col([
+    w('heading', { text: 'پیش‌فرض', textEn: 'Default' }), w('button', { label: 'Open', href: '/journal' }),
+    w('hero', { titleSource: 'title', title: 'Original' }),
+  ])])]))
+  const [heading, button, hero] = shared.sections[0].columns[0].widgets
+  const target = 'heading:' + heading.id + ':text'
+  const first = { templateId: 'shared', title: 'A', text: 'Fallback' }
+  const custom = withTabCopy(first, new Map([[target, 'ویژه'], [target + 'En', 'Local: one']]))
+  const forged = { ...custom, tabCopy2: 'button:' + button.id + ':href:/other', tabCopy3: 'hero:' + hero.id + ':title:Injected',
+    tabCopy4: target + ':' + 'x'.repeat(301), tabCopy5: 'heading:' + heading.id + ':constructor:blocked' }
+  assert(!tabCopyFields(shared).some(f => f.type === 'hero' && f.base === 'title'))
+  const templates = new Map([['shared', shared]])
+  for (const presentation of ['tabs', 'accordion', 'slides']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs', { presentation, items: JSON.stringify([{ ...first, title: 'B' }, forged]) })])])]))
+    const items = design.sections[0].columns[0].widgets[0].props.items
+    assert.doesNotMatch(items, /other|blocked|x{301}/)
+    const rows = tabRows(items)
+    const copy = applyTabCopy(shared, rows[1].copy).sections[0].columns[0].widgets
+    assert.equal(copy[0].props.text, 'ویژه')
+    assert.equal(copy[1].props.href, '/journal')
+    assert.equal(copy[2].props.title, 'Original')
+    assert.equal(applyTabCopy(shared, rows[0].copy), shared)
+    assert.match(builderContentText(design, 'en', templates), /B Default .*A Local: one/)
+    assert.match(builderContentText(design, 'fa', templates), /B پیش‌فرض .*A ویژه/)
+    assert.match(builderContentText(design, 'fa', new Map()), /A Fallback/)
+  }
+  assert.equal(heading.props.textEn, 'Default')
+  assert.deepEqual(withTabCopy(custom, new Map()), first)
+  assert.equal(tabCopyValues({ ...custom, templateId: '' }).size, 0)
+})
+
 test('tabs share title-bearing template links, fallback and multilingual extraction with the publication checklist', () => {
   const {tabRows,linkedTemplates}=load('src/modules/site/domain/builder-embeds')
   const {builderPublicationHtml}=load('src/modules/site/server/builder-publication')

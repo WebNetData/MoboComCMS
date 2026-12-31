@@ -93,6 +93,36 @@ revision handling and rejection of site-specific selectors. TypeScript and
 architecture checks remain part of the integrated receipt. Custom card transfer,
 permission-scoped overrides and two-installation browser evidence remain open.
 
+## Local template text in tabs, accordions and slides — 2026-12-31
+
+The existing tab item editor offers a field and locale picker with up to
+eight explicit plain text values per row. They follow the item on reorder.
+Clearing a value restores inheritance. Switching templates clears the row's
+overrides. Static heading, hero, CTA and button copy are eligible. Dynamically
+bound fields, URLs, HTML, code and deeper template widgets remain outside
+the picker. Rendering and description extraction project the same values
+after resolving the template. Keep the existing depth and cost checks.
+
+Five focused cases passed including independent template loads, both
+locales, all three presentations, unavailable template fallback and
+rejection of link and dynamic field overrides. Architecture, container
+typecheck and connected PostgreSQL passed. The database test verified
+that a personal draft keeps the override without changing its sibling or
+library record. React Doctor analyzed three files, no skips or errors and
+eight warnings in the inspector and renderer. No migration. A rollback
+to the earlier renderer shows the shared template defaults.
+
+Authenticated Chromium on mobocom-app:3000 exercised all three presentations
+with two instances of the same template. The first heading changed in the
+preview, its sibling retained the original, and restore and undo persisted.
+Scoped axe and panel overflow passed at 1440 and 390 for each. The harness
+kept its dev socket open across Next restarts. The tab screenshot logged a
+React hydration warning for caret-color on unrelated newsletter controls.
+Keeping the caret unchanged in the accordion and slide captures avoided
+that warning. Three additional checks covered nested display deadlines,
+loop templates and menu reference safety. Two-site browser evidence,
+free nested layout edits and physical touch checks remain open.
+
 ## Portable custom loop cards — 2026-12-31
 
 Version 3 design files can carry Journal, Store and media loop-card slots
