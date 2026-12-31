@@ -102,6 +102,22 @@
 .bld-design-file-mapping label { display: grid; gap: .25rem; min-inline-size: 0; }
 .bld-design-file-mapping select { min-inline-size: 0; max-inline-size: 100%; }
 
+.bld-design-image-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25rem;
+  padding-block-start: .5rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.bld-design-image-url {
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .bld-design-file [data-design-file-status]:empty { display: none; }
 .bld-design-file [data-design-file-error] { color: var(--admin-danger-text, var(--danger)); }
 

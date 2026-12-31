@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Replacing images during design import — 2026-12-30
+
+Design files v1–v3 use the existing review and personal draft workflow.
+The server groups exact addresses from typed image fields, masks, list
+items and section layers. The editor sends source positions, local asset
+IDs and revisions. Media resolves active images with the current library
+user, one catalog query and bounded checks of the physical public files.
+No supplied path is fetched. Replacement is simultaneous and the result
+must round-trip through submission validation. Maximum 256 choices per
+insertion. Unselected image references remain unchanged. Rich text and
+package settings are outside this first set of typed fields.
+
+Eight focused transfer cases passed. The isolated PostgreSQL run checked
+the real library, page guards, Origin, revision conflict, missing blob,
+archive and wrong kind. Container tsc and architecture passed. React Doctor
+checked three TSX files without skips, zero errors and five warnings.
+Authenticated Chromium on mobocom-app:3000 exercised review of six sources,
+pagination, local library selection and reset, focus return, a stale 409,
+three uses mapped together with a shared style, draft persistence and undo.
+No requests to the source host, library mutations or scoped axe violations.
+No overflow at 390 or 1440 px. The initial login was interrupted on a dev
+reload. Both temporary accounts were removed. No migration or default
+change. Undo reverses the insertion. Reverting this slice retains existing
+documents and removes the optional mapping controls.
+
 ## Public listing baselines — 2026-12-30
 
 See the [71 destinations](../../specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md#public-route-evidence-by-destination).

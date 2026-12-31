@@ -8,10 +8,14 @@ export const MAX_DESIGN_BYTES = 600_000
 export const DESIGN_FORMAT = 'mobocom.builder.design'
 export type DesignComponent = { id: string; package: string }
 export type DesignStyleMapping = { source: number; target: string; revision: string }
+export const MAX_DESIGN_IMAGE_MAPPINGS = 256
+export type DesignImageMapping = { source: number; assetId: string; revision: number }
+export type DesignImageSource = { url: string; count: number; mask: boolean }
 export type DesignFragment = {
   kind: TransferKind
   fragment: BuilderDoc
   components?: DesignComponent[]
+  imageSources?: DesignImageSource[]
   styleSources?: { firstLayer: string; name: string; count: number }[]
   styleTargets?: { id: string; name: string; revision: string }[]
   querySources?: { firstLayer: string; type: NamedQuery['type']; name: string; count: number }[]

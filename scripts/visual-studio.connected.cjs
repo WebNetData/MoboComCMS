@@ -354,6 +354,55 @@ async function liveGrid() {
   }
 }
 
+async function verifyDesignImagePicks(editor, owner, pageId, file) {
+  const fs=require('node:fs/promises'), path=require('node:path')
+  const root=await fs.mkdtemp(path.join(require('node:os').tmpdir(),'studio-images-'))
+  const previous=process.env.DOWNLOADS_ROOT
+  const key='uploads/general/2026-12/'+stamp+'.webp'
+  const target='/files/'+key
+  const transfer=load('src/app/api/admin/page-builder/route.ts').POST
+  const send=(imageMappings,origin=true,destination=pageId)=>call(transfer,'POST','/api/admin/page-builder',
+    {action:'import',pageId:destination,file:JSON.stringify(file),imageMappings},origin)
+  let asset
+  try {
+    process.env.DOWNLOADS_ROOT=root
+    await fs.mkdir(path.dirname(path.join(root,key)),{recursive:true})
+    await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
+    asset=await load('src/modules/media/server/library').registerLocalAsset(target,owner.id)
+    viewer=editor
+    const review=await send()
+    assert.equal(review.status,200)
+    const source=review.body.imageSources.findIndex(item=>item.url==='/images/network-earth.webp')
+    assert(source>=0)
+    const pick={source,assetId:asset.id,revision:asset.revision}
+    assert.equal((await send([pick],false)).status,403)
+    assert.equal((await send([pick],true,'home')).status,403)
+    assert.equal((await send([{...pick,url:'/files/other.png'}])).status,422)
+    const stale=await send([{...pick,revision:asset.revision+1}])
+    assert.equal(stale.status,409)
+    assert.equal(stale.body.error,'changed-images')
+    const applied=await send([pick])
+    assert.equal(applied.status,200)
+    const slides=applied.body.fragment.sections[0].style.layers[0].slides
+    assert.equal(slides[0].src,target)
+    assert.equal(slides[1].src,'/images/nova/forum.webp')
+    assert.deepEqual(await db.mediaAsset.findUnique({where:{id:asset.id}}),asset)
+    await fs.unlink(path.join(root,key))
+    assert.equal((await send([pick])).status,409,'physical file is gone')
+    await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
+    await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:new Date()}})
+    assert.equal((await send([pick])).status,409,'archived choice')
+    await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:null,kind:'video'}})
+    assert.equal((await send([pick])).status,409,'non-image choice')
+  } finally {
+    viewer=owner
+    if(previous===undefined)delete process.env.DOWNLOADS_ROOT
+    else process.env.DOWNLOADS_ROOT=previous
+    if(asset)await db.mediaAsset.deleteMany({where:{id:asset.id,key}})
+    await fs.rm(root,{recursive:true,force:true})
+  }
+}
+
 async function verifyLinkedStyles(owner,editor) {
   const kit=load('src/modules/site/server/http/builder/kit.ts')
   const key='page.builder.kit.v1',path='/api/admin/builder/kit'
@@ -819,6 +868,7 @@ async function main(){
     transition:'fade',loop:true,autoplay:true,shuffle:false,slides:[{id:'a',src:'/images/network-earth.webp',x:55,y:20},{id:'b',src:'/images/nova/forum.webp',x:10,y:40}]}
   slideshow.sections[0].style.layers=[photos]
   assert.equal((await inspect(slideshow)).status,200)
+  await verifyDesignImagePicks(editor,owner,pageId,slideshow)
   photos.slides[1].src='javascript:alert(1)'
   assert.equal((await inspect(slideshow)).status,422)
   assert.deepEqual(Object.keys(file).sort(),['format','kind','sections','version'])

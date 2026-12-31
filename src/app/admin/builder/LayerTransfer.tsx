@@ -6,7 +6,7 @@ import { readReference, type TransferKind, type TransferSelection } from '@/modu
 import { getWidget, type Sel } from './state'
 import { pasteTransfer } from './transfer-edits'
 import DesignFile from './DesignFile'
-import { conflictingAnchor, type DesignFragment, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
+import { conflictingAnchor, type DesignFragment, type DesignImageMapping, type DesignStyleMapping } from '@/modules/site/domain/builder-design-file'
 import './layer-transfer.css'
 
 type Props = {
@@ -69,7 +69,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
   }, [])
 
   async function exchange(payload:
-    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[] }
+    | { action: 'import'; file: string; styleMappings?: DesignStyleMapping[]; queryMappings?: DesignStyleMapping[]; imageMappings?: DesignImageMapping[] }
     | { action: 'export'; selection: TransferSelection; version?: string }
   ) {
     fileRequest.current?.abort()
@@ -83,6 +83,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     if (response?.status === 409) {
       if (payload.action === 'import') {
         const problem = await response.json().catch(() => null)
+        if (problem?.error === 'changed-images') throw new Error(L(
+          'A selected image changed or is no longer available. Choose the replacement again.',
+          'یکی از تصاویر انتخابی تغییر کرده یا دیگر در دسترس نیست. تصویر جایگزین را دوباره انتخاب کنید.',
+        ))
         if (problem?.error === 'changed-queries') throw new Error(L(
           'The saved queries changed. Choose the file again and review the available queries.',
           'تنظیمات ذخیره‌شده تغییر کرده‌اند. فایل را دوباره انتخاب کنید و تنظیمات موجود را بررسی کنید.',
@@ -96,6 +100,10 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     }
     if (response?.status === 422 && payload.action === 'import') {
       const problem = await response.json().catch(() => null)
+      if (problem?.error === 'incompatible-images') throw new Error(L(
+        'A selected image cannot be used here. Choose another library image or keep the original address.',
+        'یکی از تصاویر انتخابی برای این بخش مناسب نیست. تصویر دیگری از کتابخانه انتخاب کنید یا نشانی اصلی را حفظ کنید.',
+      ))
       if (problem?.error === 'unavailable-queries') throw new Error(L(
         'A required section is unavailable. Check whether Journal or Store is disabled or under maintenance.',
         'یکی از بخش‌های مورد نیاز در دسترس نیست. فعال بودن مجله یا فروشگاه و وضعیت تعمیرات آن را بررسی کنید.',
@@ -217,7 +225,7 @@ export default function LayerTransfer({ doc, sel, L, pageId, revision, dirty, re
     <DesignFile key={pageId} enabled={!blocked && doc.mode === 'builder'} canExport={canCopy}
       selected={sel ? choice(sel) : undefined} group={inGroup ? choice(sel, 'group') : undefined}
       L={L} exportFile={exportFile} insert={insert}
-      readFile={async (file, styleMappings, queryMappings) =>
-        (await exchange({ action: 'import', file, styleMappings, queryMappings })).json()} />
+      readFile={async (file, styleMappings, queryMappings, imageMappings) =>
+        (await exchange({ action: 'import', file, styleMappings, queryMappings, imageMappings })).json()} />
   </details>
 }
