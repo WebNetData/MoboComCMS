@@ -1414,6 +1414,111 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel grids and grouped rows survive validation and stay local across template loads', () => {
+  const { tabFlows, withTabFlows, tabFlowTargets } = load('src/modules/site/domain/builder-tab-flow')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const targets = registry => registry.BUNDLED_TEMPLATES.filter(t => !t.id.startsWith('loop-'))
+    .flatMap(({ doc }) => tabFlowTargets(doc).map(f => f.target))
+  const ids = targets(load('src/modules/site/domain/builder-templates'))
+  assert(ids.includes('c-hero-split-0-0'))
+  assert.deepEqual(ids, targets(require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates')))
+  const grouped = label => {
+    const child = w('heading', { text:label })
+    child.containerId = 'lead'
+    const column = col([child])
+    column.containers = [{ id:'lead', name:label }]
+    return column
+  }
+  const shared = validateBuilderDoc(doc([sec([grouped('One'), grouped('Two')])]))
+  const before = structuredClone(shared)
+  const [first, second] = shared.sections[0].columns
+  const grid = { dir:'grid', gap:'lg', align:'end', justify:'start', wrap:false,
+    tracks:{ desktop:2, tablet:2, mobile:1 }, widths:{ desktop:[650,350] },
+    breakpoints:{ basis:'container', mobile:400, tablet:720 } }
+  const base = { title:'Shared', templateId:'template' }
+  const local = withTabFlows(base, new Map([[second.id, grid], [first.id+':lead', { dir:'row', wrap:true }]]))
+  const forged = { ...base, tabFlow0:'bad:bad:bad', tabLayout0:local.tabLayout0, tabFlow1:first.id, tabLayout1:'{',
+    tabFlow2:second.id, tabLayout2:'{"dir":"row","gap":"url(x)","css":"<script>"}' }
+  assert.equal(tabFlows({ ...local, templateId:'' }).size,0)
+  const filtered = { ...shared, sections:[{ ...shared.sections[0], columns:[second] }] }
+  for (const presentation of ['tabs','slides','accordion']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs', { presentation, items:JSON.stringify([local,base,forged]) })])])]))
+    const raw = design.sections[0].columns[0].widgets[0].props.items
+    assert.doesNotMatch(raw,/script|url\(x\)|bad:bad/)
+    const [custom, sibling, cleaned] = tabRows(raw)
+    assert.equal(cleaned.flows.size,1)
+    assert.equal(cleaned.flows.get(second.id).gap,'md')
+    const [a,b] = projectTab(shared,custom).sections[0].columns
+    assert.deepEqual(b.layout,grid)
+    assert.equal(a.containers[0].layout.dir,'row')
+    assert.equal(a.containers[0].layout.wrap,true)
+    assert.deepEqual(b.containers,second.containers)
+    assert.deepEqual(a.widgets,first.widgets)
+    assert.equal(projectTab(shared,sibling),shared)
+    assert.deepEqual(projectTab(filtered,custom).sections[0].columns[0].layout,grid)
+  }
+  assert.deepEqual(shared,before)
+  assert.deepEqual(withTabFlows(local,new Map()),base)
+})
+
+test('per-panel links, ordering and checklist stay scoped to eligible widgets and their parent', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { applyTabCopy } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabLinks, withTabLinks, tabOrder, withTabOrder, tabGroups, moveTabWidget, tabLinkFields } = load('src/modules/site/domain/builder-tab-layout')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const { validBuilderLink } = load('src/modules/site/domain/builder')
+  const first = w('heading', { text:'First' }), last = w('heading', { text:'Last' })
+  const button = w('button', { label:'Go', href:'/base', secondaryLabel:'Next', secondaryHref:'/old' })
+  const photo = w('image', { src:'/photo.png', href:'/original' })
+  const live = w('cta', { href:'/fallback', hrefSource:'url', label:'Read' })
+  const pinned = w('heading', { text:'Pinned' })
+  pinned.span = { desktop:1, tablet:1, mobile:1, rows:1, start:{ desktop:{ column:2 } } }
+  photo.containerId = live.containerId = 'group'
+  const root = col([first, photo, live, pinned, last, button])
+  root.containers = [{ id:'group', name:'Group' }]
+  const template = doc([sec([root])])
+  const groups = tabGroups(template)
+  assert.equal(groups.length, 2)
+  const [siblings, children] = groups.map(g => g.list)
+  assert.deepEqual(siblings.map(w => w.id), [first.id, last.id, button.id])
+  assert.equal(tabLinkFields(template.sections[0].columns[0].widgets[2]).length, 0)
+  const order = moveTabWidget(siblings, [], last.id, -1)
+  const both = moveTabWidget(children, order, live.id, -1)
+  assert.deepEqual(moveTabWidget(children, both, live.id, 1), order)
+  assert.equal(moveTabWidget(siblings, order, last.id, -1), undefined)
+  const key = 'button:' + button.id + ':href'
+  const custom = withTabOrder(withTabLinks({ title:'Local', templateId:'shared' }, new Map([
+    [key,'/new?one=1&two=2'], ['button:'+button.id+':secondaryHref','#contact'],
+    ['image:'+photo.id+':href','https://example.org/info'], ['cta:'+live.id+':href','/forged'],
+  ])), [pinned.id,...both,'deleted',last.id])
+  const reference = { title:'Shared', templateId:'shared' }
+  assert.deepEqual(tabOrder(custom),[pinned.id,...both,'deleted'])
+  for (const presentation of ['slides','tabs','accordion']) {
+    const design = doc([sec([col([w('tabs', { presentation, items:JSON.stringify([custom,reference]) })])])])
+    const rows = tabRows(design.sections[0].columns[0].widgets[0].props.items)
+    const [a,b] = rows.map(r => applyTabCopy(template, r.copy, r.images, r.links, r.order))
+    const widgets = a.sections[0].columns[0].widgets
+    assert.deepEqual(widgets.map(w=>w.id), [last,live,photo,pinned,first,button].map(w=>w.id))
+    assert.equal(widgets[1].props.href,'/fallback')
+    assert.equal(widgets[2].props.href,'https://example.org/info')
+    assert.equal(widgets[5].props.secondaryHref,'#contact')
+    assert.equal(b,template)
+    assert.equal(b.sections[0].columns[0].widgets[5].props.href,'/base')
+    const templates = new Map([['shared',template]])
+    assert.match(builderContentText(design,'fa',templates), /Local Last .*Pinned First Shared First .*Pinned Last/)
+    const html = builderPublicationHtml(design,{},templates)
+    assert.match(html, /href="\/new\?one=1&amp;two=2".*href="#contact".*href="\/base"/)
+    assert.doesNotMatch(html,/forged/)
+  }
+  for (const href of ['javascript:alert(1)', 'data:text/html,x', '//bad.test', 'https://me:pass@bad.test', '/x\\bad', '/'+ 'a'.repeat(600)]) {
+    assert.equal(tabLinks({ ...reference, tabLink0:key, tabHref0:href }, validBuilderLink).size,0)
+  }
+  assert.throws(()=>doc([sec([col([w('tabs',{items:JSON.stringify([{...reference,tabLink0:key,tabHref0:'/'+ 'a'.repeat(600)}])})])])]),/Invalid panel address/)
+  assert.equal(tabLinks({...custom,templateId:''},validBuilderLink).size,0)
+  assert.deepEqual(tabOrder({...custom,templateId:''}),[])
+})
+
 test('per-panel images and alt text use stable local targets, survive reordering and follow publication and binding rules', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { tabImageFields, tabImageValues, withTabImages } = load('src/modules/site/domain/builder-tab-images')

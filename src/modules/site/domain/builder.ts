@@ -1,6 +1,8 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
 import { tabImageValues, withTabImages } from './builder-tab-images'
+import { tabFlows, withTabFlows } from './builder-tab-flow'
+import { tabLinks, tabOrder, withTabLinks, withTabOrder } from './builder-tab-layout'
 import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
 import type { VisualMask } from './builder-mask'
@@ -382,8 +384,8 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     const out: JsonItem = {}
     for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
       if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
-      if (type === 'tabs' && /^tabSrc\d+$/.test(key) && (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) {
-        throw new Error('Invalid panel image')
+      if (type === 'tabs' && /^tab(Src|Href)\d+$/.test(key) && (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) {
+        throw new Error('Invalid panel address')
       }
       if (typeof value === 'string') out[key] = value.slice(0, BUILDER_ITEM_TEXT_LIMIT)
     }
@@ -392,7 +394,9 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
       if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
       else initialTab = true
-      return withTabImages(withTabCopy(out, tabCopyValues(out)), tabImageValues(out, safeSrc))
+      const content = withTabImages(withTabCopy(out, tabCopyValues(out)), tabImageValues(out, safeSrc))
+      const ordered = withTabOrder(withTabLinks(content, tabLinks(out, validBuilderLink)), tabOrder(out))
+      return withTabFlows(ordered, tabFlows(out))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)

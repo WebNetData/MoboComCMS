@@ -17,11 +17,18 @@
 .bld-tab-initial span { overflow-wrap: anywhere; }
 .bld-tab-fields select { min-inline-size: 0; inline-size: 100%; }
 .bld-tab-fields small { color: var(--muted); line-height: 1.6; }
-:is(.bld-tab-copy, .bld-tab-images) { min-inline-size: 0; }
-:is(.bld-tab-copy, .bld-tab-images) summary { cursor: pointer; padding-block: .375rem; font-weight: 600; }
-:is(.bld-tab-copy, .bld-tab-images) summary bdi { font-weight: 400; color: var(--muted); }
-:is(.bld-tab-copy, .bld-tab-images) > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.bld-tab-fields > details { min-inline-size: 0; }
+.bld-tab-fields > details summary { cursor: pointer; padding-block: .375rem; font-weight: 600; }
+.bld-tab-fields > details summary bdi { font-weight: 400; color: var(--muted); }
+.bld-tab-fields > details > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .bld-tab-images .bld-tab-thumb { inline-size: 100%; max-block-size: 9rem; object-fit: contain; }
-.bld-tab-images :is(input, .bld-item-row, button) { min-inline-size: 0; max-inline-size: 100%; }
-.bld-tab-images button { white-space: normal; block-size: auto; }
+.bld-tab-fields > details :is(input, .bld-item-row, button) { min-inline-size: 0; max-inline-size: 100%; }
+.bld-tab-fields > details button { white-space: normal; block-size: auto; }
+.bld-tab-links .bld-canvas-link { grid-template-columns: minmax(0, 1fr); padding-block-start: 0; border: 0; }
+.bld-tab-links .bld-canvas-link label { display: grid; gap: .25rem; }
+.bld-tab-links .bld-canvas-meta { margin: 0; font-size: .8rem; color: var(--muted); }
+.bld-tab-links label:has([aria-invalid="true"]) + .bld-canvas-meta { color: var(--admin-danger-text, var(--text)); }
+.bld-tab-group > div { display: flex; align-items: center; gap: .25rem; padding-block: .125rem; }
+.bld-tab-group > div > span { flex: 1; overflow-wrap: anywhere; }
+.bld-tab-group .btn { min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 .bld-tab-copy textarea { inline-size: 100%; resize: vertical; min-inline-size: 0; }

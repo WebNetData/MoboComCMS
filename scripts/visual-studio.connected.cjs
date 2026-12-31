@@ -1260,7 +1260,10 @@ async function main(){
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
     tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
-      tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel'},
+      tabFlow0:panelTemplate.sections[0].columns[0].id,
+      tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
+      tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
+      tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},
       {title:'Sibling',templateId:stamp,text:'Other fallback'}])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
@@ -1270,8 +1273,16 @@ async function main(){
     assert.equal(panelRows[0].tabSrc0,'/local.png')
     assert.equal(panelRows[0].tabAlt0,'Only this panel')
     assert.equal(panelRows[1].tabSrc0,undefined)
+    assert.equal(panelRows[0].tabHref0,'/local')
+    assert.equal(panelRows[0].tabRank0,picture.id)
+    assert.equal(panelRows[1].tabRank0,undefined)
+    assert.equal(panelRows[1].tabHref0,undefined)
+    assert.equal(panelRows[0].tabFlow0,panelTemplate.sections[0].columns[0].id)
+    assert.deepEqual(JSON.parse(panelRows[0].tabLayout0).widths.desktop,[650,350])
+    assert.equal(panelRows[1].tabFlow0,undefined)
+    assert.equal(panelRows[1].tabLayout0,undefined)
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
-    console.log('Studio local panel image, alternative text and heading persisted without changing sibling or template')
+    console.log('Studio panel layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

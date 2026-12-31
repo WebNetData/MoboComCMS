@@ -1,13 +1,34 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — edit button and image destinations inside each reusable panel
-In .mobocom/perf-platform-1748 on feat/studio-panel-images-1748 run
-`rg -n "validBuilderLink|widgetLinkLimit|tabImageTarget|applyTabCopy" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-images.ts src/modules/site/domain/builder-tab-copy.ts src/modules/site/server/builder-publication.ts`.
-Use the existing link picker, preserve live bindings and template defaults.
-Check primary and secondary actions, stale destinations, undo and sibling
-isolation in scripts/builder-interactive.test.cjs and the real inspector.
-Fallback review stable layer IDs for moving nested content.
-Active 4a139925fd04fa7972fbc35c30a4d43c8e604c7a99ab4c2fc9a58f82c1e3aff0. No pending runtime candidate.
+### Next — move a block into a different group within one template entry
+In .mobocom/perf-platform-1748 on feat/studio-panel-layout-1748 run
+`rg -n "assignContainer|canNest|compactContainers|orderedColumn|tabGroups" src/app/admin/builder/container-edits.ts src/modules/site/domain/builder-layout.ts src/modules/site/domain/builder-tab-layout.ts`.
+Reuse existing membership rules. Preserve pinned positions, protected
+blocks, conditional visibility, sibling isolation, undo and the shared
+template. Expect var/studio-panel-groups-unit.log. Fallback inspect
+`rg -n "projectTab|tabRows" src/modules/site/domain/builder-content.ts src/modules/site/server/builder-publication.ts`.
+Active c1a66eb52e6135af2f524d0ee93bc845928964306a73e9d71a6474a560e344e6.
+No pending runtime candidate.
+
+### History — per-entry column and group layouts
+Base 4d883cf9. Twelve focused cases, architecture, typecheck and isolated
+PostgreSQL passed. Guarded sync to mobocom-app:3000. React Doctor covered
+four files and reported seven inspector warnings, no errors or skips.
+See var/studio-panel-flow-pg.log and var/studio-panel-flow{,-slides,-accordion}.json.
+Authenticated preview tested grid width, container breakpoints, reset,
+undo and sibling isolation in three presentations. Scoped axe and overflow
+clean at 390 and 1440. Accordion also covered independent second-column
+wrapping and reset. Temporary fixtures removed.
+
+### History — panel links and ordering
+Base b3034c5b after PR 771. Guarded sync and TypeScript, architecture, seven
+focused cases and isolated PostgreSQL passed. React Doctor examined five
+files without skips or errors and reported eight warnings. Receipts under
+var/studio-panel-layout-pg.log and var/studio-{panel,slide,fold}-layout.json.
+Authenticated Chromium on mobocom-app:3000 verified all three presentations,
+three links, reorder, reset, undo, unchanged siblings, invalid input, live
+preview and clean scoped axe and overflow at 390/1440. Accordion also
+verified switching templates and undo. Temporary fixtures removed.
 
 ### History — per-entry template images
 Base ad54a6e7 after PR 770. Five focused checks, architecture, container

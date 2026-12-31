@@ -1,5 +1,8 @@
 import type { BuilderDoc, BuilderWidget, JsonItem } from './builder'
+import { projectTabFlows } from './builder-tab-flow'
+import type { ColumnLayout } from './builder-layout'
 import { tabImageTarget, type TabImage } from './builder-tab-images'
+import { orderedColumn, tabLinkFields } from './builder-tab-layout'
 
 // Each row travels with its own bounded, plain-text choices. Only direct
 // children of the selected template can be addressed, never HTML or links.
@@ -54,11 +57,23 @@ export function tabCopyFields(doc: BuilderDoc) {
   return doc.sections.flatMap(section => section.columns.flatMap(column => column.widgets.flatMap(fields)))
 }
 
+export function projectTab(doc: BuilderDoc, row: {
+  copy: ReadonlyMap<string, string>; images: ReadonlyMap<string, TabImage>
+  links: ReadonlyMap<string, string>; order: string[]; flows: ReadonlyMap<string, ColumnLayout>
+}) {
+  return projectTabFlows(applyTabCopy(doc, row.copy, row.images, row.links, row.order), row.flows)
+}
+
 /** Never mutate a cached template or the other panels sharing it. */
-export function applyTabCopy(doc: BuilderDoc, values: ReadonlyMap<string, string>, images?: ReadonlyMap<string, TabImage>): BuilderDoc {
-  if (!values.size && !images?.size) return doc
+export function applyTabCopy(doc: BuilderDoc, values: ReadonlyMap<string, string>, images?: ReadonlyMap<string, TabImage>,
+  links?: ReadonlyMap<string, string>, order: string[] = []): BuilderDoc {
+  if (!values.size && !images?.size && !links?.size && !order.length) return doc
   const replace = (widget: BuilderWidget) => {
     const updates: JsonItem = {}
+    if (links?.size) for (const field of tabLinkFields(widget)) {
+      const href = links.get(field.target)
+      if (href) updates[field.key] = href
+    }
     const target = tabImageTarget(widget)
     const image = target && images?.get(target)
     if (image) {
@@ -72,6 +87,6 @@ export function applyTabCopy(doc: BuilderDoc, values: ReadonlyMap<string, string
     return Object.keys(updates).length ? { ...widget, props: { ...widget.props, ...updates } } : widget
   }
   return { ...doc, sections: doc.sections.map(section => ({ ...section,
-    columns: section.columns.map(column => ({ ...column, widgets: column.widgets.map(replace) })),
+    columns: section.columns.map(column => ({ ...column, widgets: orderedColumn(column, order).map(replace) })),
   })) }
 }

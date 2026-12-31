@@ -4,6 +4,23 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Tabs, accordion entries and slides share one projection for rendering,
+description extraction and publication checks. Each entry can override
+eight direct button and image destinations. Type, ID and property must
+match an eligible target. A dynamic destination remains authoritative.
+The page editor reuses the canvas destination picker with unique anchors.
+Local order stores at most 64 widget IDs and permutes only surviving
+unpinned siblings inside their own column and container. Reading order
+does not move groups or alter shared template documents.
+
+The same projection applies up to eight complete ColumnLayout overrides
+per entry. Keys address a column ID or a column and its local group ID.
+Both save and read paths use readLayout. Bundled templates assign stable
+column IDs before filtering, preserving loop card IDs. Only surviving
+targets receive layouts. Nested controls share the column inspector with
+the outer canvas resize context disconnected. Restoring a layout removes
+that target from the row and resumes inheritance.
+
 Tabs, accordion entries and slides reuse the same item schema. Each row
 can store eight short plain-text values keyed by widget type, ID and
 localized property. Up to eight separate image choices address direct
@@ -15,7 +32,7 @@ limit. The domain filters allowed fields and lengths and skips dynamically
 bound targets. Rendering, publication and text extraction project the
 same changes without mutating the template cache. Design files reject
 dependent rows even when their titles are empty.
-Bundled text and image widget IDs derive from template ID and structural position
+Bundled widget IDs outside loop cards derive from template ID and structural position
 before visibility filtering. Keep these positions stable when revising a
 bundled design. User templates retain their persisted widget IDs.
 

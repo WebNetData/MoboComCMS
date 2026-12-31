@@ -1,5 +1,5 @@
 import { tabResolver, tabRows } from '@/modules/site/domain/builder-embeds'
-import { applyTabCopy } from '@/modules/site/domain/builder-tab-copy'
+import { projectTab } from '@/modules/site/domain/builder-tab-copy'
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import { builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 
@@ -30,7 +30,7 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       if (widget.type === 'tabs') {
         for (const row of tabRows(props.items)) {
           const child = resolveTab(row.templateId, depth)
-          if (child) visit(applyTabCopy(child, row.copy, row.images), depth + 1)
+          if (child) visit(projectTab(child, row), depth + 1)
         }
         continue
       }
