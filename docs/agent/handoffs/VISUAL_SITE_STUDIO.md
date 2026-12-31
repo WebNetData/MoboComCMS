@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Create a draft for the selected public example
+
+PublicSamples offers a scoped draft on the 21 destinations that expose
+public records. POST /api/admin/homepage accepts action entry-draft,
+the destination ID and the selected entry key. The site manager checks
+settings, page and destination permissions before the owner lookup and
+again inside the template write. The public reader resolves the specific
+record by ID, including items beyond the first page. The server derives
+the preset, name and one include rule. Surfaces use entry IDs. Journal
+and Shop use post and product IDs. A private draft, document and audit
+event are written in one transaction. Existing assignments, published
+rules and defaults are unchanged. Publication remains in Theme Builder.
+Reverting removes the shortcut. The resulting templates are normal
+conditional drafts and require no migration.
+
+Candidate c9fe3c3d passed TypeScript, architecture and the isolated
+site-identity-homepages PostgreSQL suite. It covered public CMS, Journal
+and Shop entries, denial by origin and section permission, unpublished
+or restricted records, auditing rollback, forged status and conditions,
+and unchanged active designs. React Doctor scanned both TSX files
+without skips or errors. Two findings remain in DefaultDesign for
+complexity and fetching in an effect.
+
+Authenticated Chromium on mobocom-app:3000 searched for two temporary
+CMS pages, chose one with the keyboard, created one draft and opened the
+correct entry in the editor. Both guest views stayed native and the
+default selection was unchanged. Scoped axe and RTL bounds passed at
+390, 820 and 1440 px. The actor, pages and draft were removed. See
+var/studio-exactdraft-browser.json. The other destinations share this
+flow but have no individual browser receipt for draft creation.
+
 ## Media detail visibility and exact rules
 
 On 10f1e969 guest Chromium reproduced a movie page with an invisible

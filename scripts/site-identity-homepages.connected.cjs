@@ -23,6 +23,24 @@ try{
  const faultHome=failLoad('src/modules/site/server/homepage-settings.ts');await assert.rejects(faultHome.selectHomepage(req,{revision:state.revision,templateId:first.id}),/owned audit failure/);assert.equal((await home.homepageSettings(req)).selectedId,second.id)
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:null});assert.equal(state.selectedId,null);assert.equal(await templates.resolvePlacedPage('home'),null);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  const api=load('src/modules/site/server/http/admin/homepage.ts')
+ const exactDraft=async(destination,sample,status=200,origin=true)=>{
+  const response=await api.POST(new NextRequest(req.url,{method:'POST',headers:{'Content-Type':'application/json',
+   ...(origin?{Origin:'https://owned.test'}:{})},body:JSON.stringify({action:'entry-draft',destination,sample,
+   status:'published',conditions:[{mode:'include',target:'all'}]})}))
+  assert.equal(response.status,status,await response.clone().text())
+  if(status!==200)return
+  const state=await response.json(),meta=state.templates.find(t=>t.id===state.createdId)
+  assert.ok(meta)
+  createdKeys.add(builder.builderKey(meta.id))
+  assert.equal(meta.status,'draft')
+  assert.equal(meta.placement.kind,'none')
+  assert.ok((await builder.getBuilderDoc(meta.id)).sections.length)
+  return meta
+ }
+ await exactDraft('home','entry:1',400)
+ await exactDraft('surface-content-page','entry:1',403,false)
+ await exactDraft('surface-content-page','all',400)
+ await exactDraft('surface-movie','entry:1',403)
  const publicSamples=async(samples,q='',status=200)=>{
   const response=await api.GET(new NextRequest(req.url+'?'+new URLSearchParams({samples,q})))
   assert.equal(response.status,status,await response.clone().text())
@@ -156,6 +174,16 @@ try{
   }))})
   assert(!(await publicSamples('surface-content-page')).some(item=>item.key===key))
   assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[publicOption])
+  const beforeDraft=await templates.listThemeTemplates()
+  await exactDraft('surface-content-page','entry:'+hidden.id,409)
+  await assert.rejects(faultHome.createEntryDraft(req,{destination:'surface-content-page',sample:key}),/owned audit failure/)
+  assert.deepEqual(await templates.listThemeTemplates(),beforeDraft)
+  const scoped=await exactDraft('surface-content-page',key)
+  assert.deepEqual(scoped.conditions,[{mode:'include',target:key}])
+  assert.equal(scoped.surface,'content-page')
+  assert.equal((await resolvePreviewTarget(scoped.id)).sample,pageSlug)
+  assert.equal((await resolveSurfaceTemplate('content-page',page.id)).meta.id,specificFrame)
+  assert.equal((await resolveSurfaceTemplate('content-page',hidden.id)).meta.id,pageFrame)
   assert.deepEqual(await publicSamples('surface-content-page',draftSlug),[])
   const ruleLookup=async(params,status=200)=>{
    const res=await themeApi.GET(new NextRequest('https://owned.test/api/admin/theme-templates?'+new URLSearchParams(params)))
@@ -471,6 +499,9 @@ try{
    : await db.product.create({data:{slug,name:stamp,active:true,approval:'APPROVED',price:1,priceMinor:100n,currency:'USD'}})
   try{
    const target=entity+'-id:'+sample.id
+   const forItem=await exactDraft(destination,'entry:'+sample.id)
+   assert.equal(forItem.type,type)
+   assert.deepEqual(forItem.conditions,[{mode:'include',target}])
    await templates.updateThemeTemplate(alternate,{conditions:[{mode:'include',target}]})
    const params={browseScope:type,q:'missing'+stamp,selected:String(sample.id)}
    const expected=[{id:sample.id,title:stamp,slug}]
@@ -494,10 +525,12 @@ try{
     }
    }
    perms.delete(permission)
+   await exactDraft(destination,'entry:'+sample.id,403)
    await lookup(probe,403)
    assert.equal(await label(),undefined)
    perms.add(permission)
    await db[entity].update({where:{id:sample.id},data:{audienceGroups:'["restricted"]'}})
+   await exactDraft(destination,'entry:'+sample.id,409)
    assert.deepEqual(await lookup(probe),{options:[]})
    assert.deepEqual((await lookup(params)).options,[])
    assert.equal(await label(),undefined)

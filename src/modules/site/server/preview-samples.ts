@@ -135,8 +135,8 @@ function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
   return contentPath(surface, slug, { artist: artist?.slug })
 }
 
-export async function detailOptions(meta: SampleRules, query?: string) {
-  return (await availableDetails(meta, { query })).map(item => ({
+export async function detailOptions(meta: SampleRules, query?: string, choice?: string) {
+  return (await availableDetails(meta, { query, choice })).map(item => ({
     key: 'entry:' + item.id, title: item.title, path: publicPath(meta, item),
   }))
 }

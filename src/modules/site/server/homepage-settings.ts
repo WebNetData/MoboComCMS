@@ -6,7 +6,7 @@ import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
-import { hasDashboardContent } from '../domain/builder-surfaces'
+import { hasDashboardContent, surfacePreset } from '../domain/builder-surfaces'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
 import { createThemeTemplate, mutateThemeIndex, readThemeIndex, ThemeIndexError } from './theme-templates'
 import { builderKey } from './builder'
@@ -29,20 +29,57 @@ function defaultState(list: ThemeTemplateMeta[], target: PageDestination) {
 
 /** Look up only the requested destination. No private draft or template
  * conditions are accepted from the client, even for a full manager. */
-export async function homepageSamples(req: NextRequest, id: string, query: string) {
-  const actor = await manager(req)
+async function sampleAccess(req: NextRequest, id: unknown, tx?: Prisma.TransactionClient) {
+  const actor = await manager(req, tx)
   const target = DESIGN_DESTINATIONS.find(item => item.id === id)
-  if (!target || !hasDestinationSamples(target) || query.length > 80) throw new ThemeIndexError('درخواست نمونه معتبر نیست', 400)
+  if (!target || !hasDestinationSamples(target)) throw new ThemeIndexError('درخواست نمونه معتبر نیست', 400)
   if (!destinationPermissions(target).every(key => currentAdminHasPermission(actor, key))) {
     throw new ThemeIndexError('دسترسی به این بخش ندارید', 403)
   }
+  return { actor, target }
+}
+
+async function publicOptions(target: PageDestination, query: string, choice?: string) {
+  if (query.length > 80) throw new ThemeIndexError('درخواست نمونه معتبر نیست', 400)
   if (target.surface === 'studio-reviews' && (await closedSectionPlugins()).has('reviews')) return { options: [] }
   const { detailOptions } = await import('./preview-samples')
   const options = await detailOptions({
     type: target.ownerFrame ?? 'surface', surface: target.surface, generation: 1,
     conditions: [{ mode: 'include', target: 'all' }],
-  }, query.trim())
+  }, query.trim(), choice)
   return { options: options.filter(item => item.path) }
+}
+
+export async function homepageSamples(req: NextRequest, id: string, query: string) {
+  return publicOptions((await sampleAccess(req, id)).target, query)
+}
+
+/** A scoped draft is created with its exact rule in the initial transaction.
+ * Never briefly create a general layout or trust a title, URL or rule from the browser. */
+export async function createEntryDraft(req: NextRequest, input: Record<string, unknown>) {
+  const { actor, target } = await sampleAccess(req, input.destination)
+  const key = input.sample
+  if (typeof key !== 'string' || !/^entry:[1-9]\d{0,8}$/.test(key)) throw new ThemeIndexError('نمونه را انتخاب کنید', 400)
+  const { options } = await publicOptions(target, '', key)
+  const item = options.find(option => option.key === key)
+  if (!item) throw new ThemeIndexError('این مورد دیگر در دسترس نیست. فهرست نمونه‌ها را تازه کنید.', 409)
+  const type = target.ownerFrame ?? 'surface'
+  const post = type === 'single-post', product = type === 'single-product'
+  const rule = post ? 'post-id:' + key.slice(6) : product ? 'product-id:' + key.slice(6) : key
+  const presetId = target.surface ? surfacePreset(target.surface) : post ? 'post-classic' : 'product-classic'
+  const presets = target.surface ? (await import('../domain/builder-surface-presets')).SURFACE_PRESETS
+    : post ? (await import('../domain/builder-templates')).POST_TEMPLATES : (await import('../domain/builder-templates')).PRODUCT_TEMPLATES
+  const preset = presets.find(p => p.id === presetId)
+  if (!preset) throw new ThemeIndexError('طرح اولیه برای این مقصد موجود نیست', 409)
+  const template = await createThemeTemplate({
+    type, surface: target.surface, name: target.name + ' · ' + item.title, doc: preset.doc,
+    conditions: [{ mode: 'include', target: rule }],
+  }, actor, async (tx, created) => {
+    await sampleAccess(req, target.id, tx)
+    await auditAdminStrict({ req, actor, action: 'site.homepage.draft', targetType: 'theme-template', targetId: created.id,
+      metadata: { destination: target.id, rule, preset: preset.id } }, tx)
+  })
+  return { ...await homepageSettings(req), createdId: template.id }
 }
 
 export async function homepageSettings(req: NextRequest) {

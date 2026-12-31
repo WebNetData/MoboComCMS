@@ -1,15 +1,25 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — create an exact draft from a public example
+### Next — open and manage existing designs for the selected public item
 
-Work in .mobocom/perf-platform-1748 after feat/studio-media-details-1748.
-Check main and PR status. Inspect src/app/admin/homepage/PublicSamples.tsx
-and src/modules/site/server/http/theme/templates.ts. Derive one include
-condition from a currently public sample and check destination permissions
-again at commit. Verify that the default stays in place, stale targets
-fail and the saved draft appears in the builder. Expected browser receipt
-var/studio-exactdraft-browser.json. Fallback is the existing isolated
-site-identity-homepages fixture.
+Work in .mobocom/perf-platform-1748 after feat/studio-exact-drafts-1748.
+Check PR status and main. Inspect src/app/admin/homepage/PublicSamples.tsx,
+src/modules/site/domain/page-destinations.ts and the existing entry probe.
+Expose scoped templates and distinguish the published winner from private
+drafts, preserving explicit item assignments and permission boundaries.
+Exercise with the temporary entries in var/studio-exactdraft-browser.cjs,
+expected receipt var/studio-item-designs-browser.json. Fallback is the
+isolated site-identity-homepages fixture.
+
+### Exact drafts — verified candidate
+
+Active c9fe3c3d6d08644b37ab68276799b60aad1f7d91e2e1b854b7e9bccedd5d2f21. No pending digest.
+Run trs raw -- node var/studio-exactdraft-browser.cjs for
+var/studio-exactdraft-browser.json. Chromium passed the authenticated
+CMS sample, editor and two guest pages. Temporary records removed.
+TypeScript, architecture, isolated site-identity-homepages and scoped
+axe passed. React Doctor reported no errors and two warnings.
+
 
 ### Media detail slots — verified candidate
 
