@@ -180,7 +180,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
 
   const load = useCallback(async () => {
     setLoading(true)
-    const response = await fetch(`/api/admin/page-builder?pageId=${encodeURIComponent(pageId)}`, { cache: 'no-store' }).catch(() => null)
+    const params = new URLSearchParams({ pageId })
+    const requested = new URLSearchParams(window.location.search).get('sample')
+    if (requested && /^entry:[1-9]\d{0,8}$/.test(requested)) params.set('sample', requested)
+    const response = await fetch('/api/admin/page-builder?' + params, { cache: 'no-store' }).catch(() => null)
     const data = await response?.json().catch(() => null)
     // A navigation can interrupt a successful response before its body arrives.
     // Keep the retry screen until the server supplies the current document.
@@ -197,7 +200,12 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       docRef.current = next
       setDoc(next); setMeta(data.meta); setRevision(stale ? data.draft.baseRevision ?? undefined : data.revision); setSaved(JSON.stringify(stored)); setPast([]); setFuture([])
       setSel(next.sections[0] ? { kind: 'section', sectionId: next.sections[0].id } : null)
-      setMessage(restored && !stale ? L('Unsaved draft restored.', 'پیش‌نویس ذخیره‌نشده بازیابی شد.') : '')
+      const initial = requested && data.meta?.detailOptions?.find((item: DetailOption) => item.key === requested)
+      if (requested) setSampleChoice({ key: initial?.key ?? '', item: initial })
+      setMessage([
+        restored && !stale && L('Unsaved draft restored.', 'پیش‌نویس ذخیره‌نشده بازیابی شد.'),
+        requested && !initial && L('Selected sample unavailable. Using automatic preview.', 'نمونهٔ انتخابی در دسترس نیست. پیش‌نمایش خودکار فعال شد.'),
+      ].filter(Boolean).join(' '))
       refreshPreview()
       // Opened from «＋ صفحه با صفحه‌ساز» with a whole-page template: an empty page starts from it (once; the address is cleaned).
       const asked = new URLSearchParams(window.location.search).get('template')

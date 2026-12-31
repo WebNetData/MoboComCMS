@@ -1,5 +1,24 @@
 # Visual site studio — 2026-11-07
 
+## Keep the selected record when opening a shared design
+
+The inspector's active editor link carries a sample entry key. The editor
+loads the usual authorized metadata. If a requested key is missing from
+the initial window, the server checks the owner's visibility and template
+conditions and appends an eligible example. The initial order stays intact
+for reset. The editor shows an automatic-preview notice for a missing
+record. The iframe rechecks through resolvePreviewTarget. No saved state
+changes. Revert the link, editor and lookup together to remove this behavior.
+
+Candidate 0d4ed640 passed TypeScript, architecture and isolated PostgreSQL
+site-identity-homepages including a record beyond 40, duplicates, withdrawal
+and rule mismatch. Authenticated Chromium on mobocom-app:3000 opened the
+second record of a two-record CMS template, checked the actual iframe,
+reset to the first, and passed scoped axe on the sample controls. The
+temporary publication was withdrawn, guest pages restored and fixtures
+removed. React Doctor scanned two components and reported 11 warnings in
+BuilderEditor and zero errors. This browser check covers desktop CMS only.
+
 ## Use the active template as an item draft
 
 When the winning template is published and has a stored document,

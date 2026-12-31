@@ -189,6 +189,19 @@ try{
   }))})
   assert(!(await publicSamples('surface-content-page')).some(item=>item.key===key))
   assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[publicOption])
+  const editorSamples=async(pageId,sample)=>{
+   const api=load('src/modules/site/server/http/admin/page-builder/route.ts')
+   const params=new URLSearchParams({pageId,sample})
+   const response=await api.GET(new NextRequest('https://owned.test/api/admin/page-builder?'+params))
+   assert.equal(response.status,200)
+   return (await response.json()).meta.detailOptions
+  }
+  const automatic=await editorSamples(pageFrame,'')
+  assert.equal(automatic.length,40)
+  assert.deepEqual(await editorSamples(pageFrame,key),[...automatic,publicOption])
+  assert.deepEqual(await editorSamples(pageFrame,automatic[0].key),automatic)
+  assert.deepEqual(await editorSamples(specificFrame,automatic[0].key),[publicOption])
+  assert.deepEqual(await editorSamples(pageFrame,'entry:'+hidden.id),automatic)
   const beforeDraft=await templates.listThemeTemplates()
   await exactDraft('surface-content-page','entry:'+hidden.id,409)
   await assert.rejects(faultHome.createEntryDraft(req,{destination:'surface-content-page',sample:key}),/owned audit failure/)
@@ -257,6 +270,7 @@ try{
   assert.deepEqual((await ruleLookup({...selected,q:pageSlug})).options,[])
   assert.equal(await labels(),undefined)
   assert.deepEqual(await publicSamples('surface-content-page',pageSlug),[])
+  assert.deepEqual(await editorSamples(pageFrame,key),automatic)
   assert.equal((await resolvePreviewTarget(pageFrame,key)).sample,null)
   assert.equal((await resolvePreviewTarget(specificFrame,key)).sample,null)
   assert.deepEqual(await detailOptions(exact),[])
