@@ -31,7 +31,7 @@ const MAX_BODY = 2_000_000
 const FILL_TIMEOUT_MS = 25_000
 const CONFIG_TTL_MS = 5_000
 
-interface Entry { gz: Buffer; nonce: string; status: number; type: string; robots: string; at: number; ttl: number; size: number; hits: number; path: string; fillMs: number }
+interface Entry { gz: Buffer; nonce: string; status: number; type: string; robots: string; at: number; ttl: number; until?: number; size: number; hits: number; path: string; fillMs: number }
 interface Stats { hits: number; misses: number; stale: number; errorServes: number; fills: number; fillErrors: number; bypass: Record<string, number>; evictions: number; purges: number }
 interface State {
   entries: Map<string, Entry>
@@ -189,9 +189,26 @@ export async function flushViews() {
 
 // ------------------------------------------------------------------ fill
 
-type FillResult = { entry: Entry } | { pass: Response } | { failed: true }
+type FillResult = { entry: Entry } | { pass: Response } | { failed: true } | { elapsed: true }
 
 const HOP = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'keep-alive'])
+
+// Independent page fragments can only shorten cache lifetime. Look for the
+// actual HTML attribute, not escaped copies in the hydration payload.
+const deadlinePrefix = Buffer.from(' data-mc-page-until="')
+function pageDeadline(body: Buffer) {
+  let until: number | undefined
+  for (let at = body.indexOf(deadlinePrefix); at !== -1; at = body.indexOf(deadlinePrefix, at)) {
+    at += deadlinePrefix.length
+    const match = /^(\d{1,16})"/.exec(body.toString('latin1', at, at + 17))
+    if (!match) continue
+    const timestamp = Number(match[1])
+    if (until === undefined || timestamp < until) until = timestamp
+  }
+  return until
+}
+
+const due = (entry: Entry) => entry.until !== undefined && Date.now() >= entry.until
 
 function originFor(port: string) { return `http://127.0.0.1:${process.env.PORT || port || cacheState().port || '3000'}` }
 
@@ -220,12 +237,21 @@ async function render(key: string, d: Extract<Decision, { cache: true }>, ctx: {
     }
     const body = Buffer.from(await response.arrayBuffer())
     if (body.length > MAX_BODY) return { pass: new Response(body, { status: response.status, headers: { 'content-type': type } }) }
+    const until = pageDeadline(body)
     const gz = gzipSync(body, { level: 6 })
     // A missing page is remembered briefly so crawlers cannot make the app render it again and again.
     const ttl = response.status === 404 ? Math.min(d.ttl, 30) : d.ttl
     // The nonce this page was rendered with: on the way out it is replaced by the nonce of that response.
     const nonce = nonceOf(response.headers.get('content-security-policy')) || ''
     const entry: Entry = { gz, nonce, status: response.status, type, robots: response.headers.get('x-robots-tag') || '', at: Date.now(), ttl, size: gz.length + key.length + 200, hits: 0, path: d.path, fillMs: ms }
+    if (until !== undefined) entry.until = until
+    if (due(entry)) {
+      // A background refresh may have discovered a newly scheduled layer.
+      // Prevent any earlier copy from outliving the boundary it just crossed.
+      const previous = s.entries.get(key)
+      if (previous) { s.entries.delete(key); s.bytes -= previous.size }
+      return { elapsed: true }
+    }
     put(key, entry, config)
     s.stats.fills++
     s.fillTimes.push(ms)
@@ -262,6 +288,8 @@ function serve(entry: Entry, state: 'HIT' | 'MISS' | 'STALE' | 'STALE-ERROR', co
   // The body goes out plain: Next compresses middleware responses itself and drops a Content-Encoding
   // set here, which would leave the browser with unreadable gzip bytes. Memory keeps the compressed copy.
   const headers = new Headers({ 'content-type': entry.type, 'cache-control': cacheControl(config, entry.ttl), vary: config.edgeHeaders ? 'Accept-Encoding, Cookie' : 'Accept-Encoding' })
+  // An edge cannot enforce our absolute deadline across stale/error windows.
+  if (entry.until !== undefined) headers.set('cache-control', 'private, no-store')
   if (entry.robots) headers.set('x-robots-tag', entry.robots)
   if (config.debugHeaders) { headers.set('x-cache', state); headers.set('x-cache-age', String(Math.round((Date.now() - entry.at) / 1000))) }
   // A page stored with a nonce and sent without a new one keeps its own, and says so in its policy (the middleware reads it there).
@@ -306,7 +334,7 @@ export async function pageCacheHandle(input: HandleInput): Promise<Response | nu
   await ensureSubscribed()
   const ctx = { host: input.host, fetchPath: input.publicPath, proto: input.proto, port: input.port, userAgent: h.get('user-agent') || '' }
   const entry = s.entries.get(d.key)
-  const state = entry ? freshness(config, entry.ttl, (Date.now() - entry.at) / 1000) : 'expired'
+  const state = entry && !due(entry) ? freshness(config, entry.ttl, (Date.now() - entry.at) / 1000) : 'expired'
 
   if (entry && state === 'fresh') {
     entry.hits++; s.stats.hits++; touch(d.key, entry); countView(d.path)
@@ -321,13 +349,15 @@ export async function pageCacheHandle(input: HandleInput): Promise<Response | nu
   const joined = s.inflight.has(d.key)
   const result = await fillOnce(d.key, d, ctx, config)
   if ('entry' in result) {
+    if (due(result.entry)) return null
     s.stats.misses++
     if (joined) countView(d.path)
     return serve(result.entry, 'MISS', config, input.nonce)
   }
   if ('pass' in result) return result.pass
+  if ('elapsed' in result) return null
   // The app could not render: the last good copy keeps the page available.
-  if (entry && state !== 'expired') {
+  if (entry && state !== 'expired' && !due(entry)) {
     s.stats.errorServes++
     return serve(entry, 'STALE-ERROR', config, input.nonce)
   }
@@ -359,7 +389,7 @@ export async function warmPages(options: { force?: boolean } = {}) {
     const d = decide(config, { method: 'GET', pathname: path, search: '', host, cookie: '', accept: 'text/html', rsc: false, fill: false })
     if (!d.cache) return
     const existing = s.entries.get(d.key)
-    if (!options.force && existing && (Date.now() - existing.at) / 1000 < d.ttl / 2) return
+    if (!options.force && existing && !due(existing) && (Date.now() - existing.at) / 1000 < d.ttl / 2) return
     const route = routeDecision(path, aliases)
     const result = await fillOnce(d.key, d, { host, fetchPath: route?.kind === 'redirect' ? route.path : path, proto, port: '', userAgent: 'MoboComPageCache/1.0 (warm)' }, config)
     if ('entry' in result) done++

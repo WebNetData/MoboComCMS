@@ -45,7 +45,7 @@ import ProductPage from '@/modules/catalog/server/pages/products/[slug]/page'
 import CustomPage from '@/modules/site/server/pages/p/[slug]/page'
 import { ThemePageView } from '@/modules/site/server/pages/section/page'
 import type { BuilderPreview } from '@/modules/site/server/builder-preview'
-import { setPreviewAudience } from '@/modules/site/server/builder-audience'
+import { setPreviewAudience, setPreviewTime } from '@/modules/site/server/builder-audience'
 import BuilderPreviewClient from '@/components/content/builder/BuilderPreviewClient'
 
 export const dynamic = 'force-dynamic'
@@ -78,6 +78,7 @@ body.bld-dragging,body.bld-dragging *{cursor:grabbing!important}
 
 type PreviewParams = {
   audience?: string | string[]
+  displayAt?: string | string[]
   savedOnly?: string; sample?: string | string[]
   compare?: string; baseRevision?: string; draftVersion?: string; historyVersion?: string
 }
@@ -93,13 +94,14 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
   } else {
     const query = await searchParams
     const audience = setPreviewAudience(query.audience)
+    const displayAt = setPreviewTime(query.displayAt)
     if (query.compare !== undefined) {
       const snapshot = await resolveComparisonDoc(pageId, userId, query.compare, query.baseRevision, query.draftVersion, query.historyVersion)
       if (!snapshot) return <p>نسخه تغییر کرده یا در دسترس نیست. / Version changed or unavailable.</p>
       const target = await resolvePreviewTarget(pageId, query.sample)
       if (target.kind === 'missing') return <p>صفحه در دسترس نیست. / Page unavailable.</p>
       return <>
-        <span hidden data-builder-comparison={snapshot.side} data-preview-audience={audience ?? ''} />
+        <span hidden data-builder-comparison={snapshot.side} data-preview-audience={audience ?? ''} data-preview-time={displayAt} />
         <style dangerouslySetInnerHTML={{ __html: PREVIEW_CSS }} />
         {await renderPreview(pageId, snapshot.doc, target, query.sample)}
       </>
@@ -109,7 +111,7 @@ export default async function BuilderPreviewRoute({ params, searchParams }: { pa
     ])
     body = <>
       {await renderPreview(pageId, snapshot.doc, target, query.sample)}
-      <span hidden data-preview-page={pageId} data-preview-audience={audience ?? ''} data-preview-revision={snapshot.revision} data-preview-version={snapshot.version} />
+      <span hidden data-preview-page={pageId} data-preview-audience={audience ?? ''} data-preview-time={displayAt} data-preview-revision={snapshot.revision} data-preview-version={snapshot.version} />
     </>
   }
 

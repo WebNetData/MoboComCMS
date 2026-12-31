@@ -77,6 +77,53 @@ test('freshness: fresh, stale-while-revalidate, stale-if-error, expired', () => 
   assert.equal(p.cacheControl(on(), 60), 'private, no-cache')
 })
 
+test('guest HTML respects the earliest display boundary even on a failed or slow refresh', async t => {
+  const loadSource = require('./connected-source-loader.cjs')({
+    '@/platform/database/prisma': { db: { setting: { findUnique: async () => ({ value: JSON.stringify(on({ edgeHeaders: true })) }) } } },
+    '@/modules/journal/server/views': {},
+    '@/platform/observability/logger': { logEvent: () => {} },
+    '@/platform/realtime/bus': { subscribe: async () => {} },
+  })
+  const previous = globalThis.__mobocomPageCache
+  delete globalThis.__mobocomPageCache
+  t.after(() => {
+    if (previous) globalThis.__mobocomPageCache = previous
+    else delete globalThis.__mobocomPageCache
+  })
+  const { pageCacheHandle } = loadSource('src/modules/performance/server/pagecache.ts')
+  const start = Date.UTC(2026, 11, 31)
+  let now = start, fills = 0
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(globalThis, 'fetch', async () => {
+    fills++
+    if (fills === 4) now = start + 400000
+    if (fills === 2 || fills === 4) return new Response(null, { status: 503 })
+    const marker = ms => '<div data-mc-page-until="' + (start + ms) + '"></div>'
+    const html = fills === 1 ? marker(90000) + marker(1000) + 'before'
+      : fills === 3 ? marker(400000) + 'during' : fills === 5 ? marker(400001) + 'late' : 'after'
+    if (fills === 5) now = start + 400001
+    return new Response(html, { headers: { 'content-type': 'text/html' } })
+  })
+  const visit = () => pageCacheHandle({
+    request: new Request('http://example.com/blog', { headers: { accept: 'text/html' } }),
+    canonicalPath: '/blog', publicPath: '/blog', search: '', host: 'example.com', port: '3000', proto: 'http',
+  })
+  const first = await visit()
+  assert.match(await first.text(), /before/)
+  now = start + 999
+  assert.equal((await visit()).headers.get('x-cache'), 'HIT')
+  now++
+  assert.equal(await visit(), null, 'an expired fragment cannot be served when the origin fails')
+  assert.equal(first.headers.get('cache-control'), 'private, no-store')
+  assert.match(await (await visit()).text(), /during/)
+  now = start + 399999
+  assert.equal(await visit(), null, 'the deadline also applies while waiting for stale-if-error')
+  assert.equal(await visit(), null, 'a render that crossed its own deadline must be retried at the origin')
+  assert.match(await (await visit()).text(), /after/)
+  assert.match((await visit()).headers.get('cache-control'), /s-maxage/)
+  assert.equal(fills, 6)
+})
+
 test('cached pages still count their visits: address → record', () => {
   assert.deepEqual(p.viewTarget('/blog/my-post'), { model: 'post', slug: 'my-post' })
   assert.deepEqual(p.viewTarget('/products/abc'), { model: 'product', slug: 'abc' })
