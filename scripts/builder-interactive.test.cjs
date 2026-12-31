@@ -245,6 +245,21 @@ test('weekly display supports consecutive full days, negative offsets and the ex
   assert.equal(nextDisplayChange(design,null,start+day*2), start+day*7)
 })
 
+test('weekly display keeps the legacy interval and evaluates multiple independent intervals', () => {
+  const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
+  const legacy = readWeeklyDisplay({ days:[4], from:1320, until:120, offset:210 })
+  assert.equal(legacy.windows, undefined)
+  const multi = readWeeklyDisplay({ days:[4], from:540, until:600, offset:210,
+    windows:[{from:540,until:600},{from:1320,until:120},{from:720,until:780}] })
+  assert.deepEqual(multi.windows, [{from:540,until:600},{from:720,until:780},{from:1320,until:120}])
+  const first = Date.parse('2026-12-31T05:30:00Z')
+  assert.deepEqual(displayWindow(multi, first), {start:first,end:first+3600000})
+  const second = Date.parse('2026-12-31T18:30:00Z')
+  assert.deepEqual(displayWindow(multi, second), {start:second,end:second+4*3600000})
+  assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:[] }))
+  assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:Array.from({length:5},()=>({from:1,until:2})) }))
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()

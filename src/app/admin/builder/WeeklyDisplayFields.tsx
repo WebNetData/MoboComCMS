@@ -1,4 +1,4 @@
-import type { WeeklyDisplay } from '@/modules/site/domain/builder-weekly'
+import type { WeeklyDisplay, WeeklyWindow } from '@/modules/site/domain/builder-weekly'
 import './weekly-display.css'
 
 type Props = {
@@ -14,6 +14,10 @@ const days = [
 const offsets = Array.from({ length: 105 }, (_, index) => index * 15 - 720)
 const digits = (number: number) => String(number).padStart(2, '0')
 const clock = (minutes: number) => digits(Math.floor(minutes / 60)) + ':' + digits(minutes % 60)
+const windowsOf = (value: WeeklyDisplay): WeeklyWindow[] => value.windows ?? [{ from: value.from, until: value.until }]
+const withWindows = (value: WeeklyDisplay, windows: WeeklyWindow[]): WeeklyDisplay => ({
+  ...value, from: windows[0].from, until: windows[0].until, ...(windows.length > 1 ? { windows } : { windows: undefined }),
+})
 
 export default function WeeklyDisplayFields({ value, onChange, L }: Props) {
   const order = L('en', 'fa') === 'fa' ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]
@@ -42,19 +46,27 @@ export default function WeeklyDisplayFields({ value, onChange, L }: Props) {
           })}
         </div>
       </fieldset>
-      <div className="bld-weekly-grid">
+      {windowsOf(value).map((window, index) => <div className="bld-weekly-grid" key={index} data-weekly-window={index}>
         {(['from', 'until'] as const).map(key => <label key={key} className="bld-field">
           <span>{key === 'from' ? L('From', 'از ساعت') : L('Until', 'تا ساعت')}</span>
-          <input className="input" type="time" dir="ltr" data-weekly-time={key} value={clock(value[key])}
+          <input className="input" type="time" dir="ltr" data-weekly-time={key} value={clock(window[key])}
             onChange={event => {
               const ms = event.currentTarget.valueAsNumber
-              if (Number.isFinite(ms)) onChange({ ...value, [key]: Math.floor(ms / 60000) })
+              if (!Number.isFinite(ms)) return
+              const next = windowsOf(value).map((item, itemIndex) => itemIndex === index ? { ...item, [key]: Math.floor(ms / 60000) } : item)
+              onChange(withWindows(value, next))
             }} />
         </label>)}
-      </div>
-      {value.until <= value.from && <p role="status">{value.until === value.from
-        ? L('Each run lasts 24 hours.', 'هر نوبت ۲۴ ساعت طول می‌کشد.')
-        : L('Ends the next day.', 'پایان در روز بعد است.')}</p>}
+        {windowsOf(value).length > 1 && <button type="button" className="btn btn-ghost btn-sm"
+          data-weekly-remove={index} onClick={() => onChange(withWindows(value, windowsOf(value).filter((_, itemIndex) => itemIndex !== index)))}>
+          {L('Remove interval', 'حذف بازه')}</button>}
+        {window.until <= window.from && <p role="status">{window.until === window.from
+          ? L('Each run lasts 24 hours.', 'هر نوبت ۲۴ ساعت طول می‌کشد.')
+          : L('Ends the next day.', 'پایان در روز بعد است.')}</p>}
+      </div>)}
+      {windowsOf(value).length < 4 && <button type="button" className="btn btn-ghost btn-sm" data-weekly-add=""
+        onClick={() => onChange(withWindows(value, [...windowsOf(value), { from: 720, until: 780 }]))}>
+        {L('Add another interval', 'افزودن بازهٔ دیگر')}</button>}
       <label className="bld-field">
         <span>{L('Fixed UTC offset', 'اختلاف ثابت با ساعت جهانی')}</span>
         <select className="select" dir="ltr" data-weekly-offset="" value={value.offset}

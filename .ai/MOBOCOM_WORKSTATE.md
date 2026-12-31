@@ -1,6 +1,6 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — confirm clean weekly preview capture and record this batch
+### Next — commit multi-interval weekly display
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 check
 `Get-Content var/studio-weekly-clean.log -Tail 14`. If interrupted retry
 `node var/studio-weekly.cjs` on the existing mobocom-app:3000 after cleanup.
@@ -9,7 +9,7 @@ The first run passed with var/studio-weekly.json. A screenshot changed
 the menu search caret during hydration. The first retest selected an
 unrelated hidden cart heading. The next hit a Next dev memory restart
 and HMR during weekday selection. Both cleaned up. Recheck with normal
-caret and filtered HMR. Independent fallback is the media transfer review.
+caret and filtered HMR. Independent fallback is the media transfer review. The clean one-interval browser run passed. The focused multi-interval browser run saved two intervals, passed axe and overflow at 390 and 1440, and removed fixtures.
 
 
 ### History — heading colour and direct gradient controls
