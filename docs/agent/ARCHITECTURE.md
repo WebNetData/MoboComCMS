@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Site design files (v3) group loop-card references by source type and card.
+Each reference names a widget and its primary or alternate field. Review
+offers compatible bundled and saved templates from the destination library.
+Insertion resolves every choice against a fresh catalog and the reviewed
+revision of its name and document. The transfer never writes a template.
+Media availability and named query requirements apply independently.
+
 Site exports optional version 1 image bundles around the existing design
 envelope. Media resolves only canonical active local assets for their
 uploader or library manager. The bounded reader and strict image encoder

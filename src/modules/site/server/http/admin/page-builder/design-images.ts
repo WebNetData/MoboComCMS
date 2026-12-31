@@ -105,7 +105,7 @@ export async function designImages(design: DesignFragment, input: unknown, looku
   if (input !== undefined && schema !== design.imageSchema) return { changedImageFields: true }
   const images = designImageSources(design)
   if (input === undefined) return images.length ? { ...design, imageSources: images } : design
-  if (design.querySources?.length || !validChoices(input, images.length)) return null
+  if (design.querySources?.length || design.cardSources?.length || !validChoices(input, images.length)) return null
   const library = await lookup(input.map(row => row.assetId))
   const replacements = new Map<string, string>()
   for (const { source, assetId, revision } of input) {

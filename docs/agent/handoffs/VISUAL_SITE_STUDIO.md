@@ -93,6 +93,26 @@ revision handling and rejection of site-specific selectors. TypeScript and
 architecture checks remain part of the integrated receipt. Custom card transfer,
 permission-scoped overrides and two-installation browser evidence remain open.
 
+## Portable custom loop cards — 2026-12-31
+
+Version 3 design files can carry Journal, Store and media loop-card slots
+without exporting a source template document or trusting a source ID. Each
+slot records its compatible type, use count and source name. The review panel
+requires an explicit destination card choice. Only current compatible bundled
+or user templates are listed. A changed, removed or incompatible destination stops
+insertion. Card IDs are restored only after the destination revision check.
+
+All 11 focused transfer cases, architecture, container typecheck and isolated
+PostgreSQL passed, including Origin, owner scope, module off, incomplete
+choices and changed card refusal. An earlier synthetic catalog covered a
+changed query. On candidate 9bde88e39a56 authenticated Chromium used the
+real catalog on mobocom-app:3000, exported and reviewed a media list,
+confirmed 409 for a stale card, saved both replacement cards and verified
+the restored private draft after undo. Scoped axe and overflow were clean at
+390 and 1440. React Doctor reported six warnings and no errors or skips.
+No migration. Card documents, two-installation verification and rollback
+across libraries remain open.
+
 ## Portable image bundles — 2026-12-31
 
 The existing design export can wrap its version 1–3 document with

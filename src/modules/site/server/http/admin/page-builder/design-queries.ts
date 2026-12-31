@@ -1,6 +1,6 @@
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
-import { readFeedQuery, type BuilderDoc } from '@/modules/site/domain/builder'
+import { queryOverrideKeys, readFeedQuery, type BuilderDoc } from '@/modules/site/domain/builder'
 import type { DesignFragment } from '@/modules/site/domain/builder-design-file'
 import { styleName } from '@/modules/site/domain/builder-linked-styles'
 import { loopCardIds } from '@/modules/site/domain/builder-loop'
@@ -36,8 +36,7 @@ async function available(queries: FileQuery[]) {
   return true
 }
 
-/** Work on a validated copy. Replace the entire snapshot, including navigation
- * and local numeric selectors. Never guess which overrides should travel. */
+/** Store approved overrides separately from the empty review snapshot. */
 export async function exportQueries(doc: BuilderDoc, library: NamedQuery[] = []) {
   const used = new Map<string, FileQuery>()
   for (const widget of feeds(doc)) {
@@ -119,7 +118,7 @@ export async function mapFileQueries(design: DesignFragment, queries: FileQuery[
       if (overrides) widget.props = {
         ...widget.props,
         ...overrides,
-        queryOverrides: Object.keys(overrides).sort().join(','),
+        queryOverrides: queryOverrideKeys(targets[index].type, Object.keys(overrides)).join(','),
       }
       if (widget.props.queryId !== target) return null
     }

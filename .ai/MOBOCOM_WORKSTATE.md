@@ -1,17 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — custom card portability in reviewed designs
-In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748, the safe local
-feed override slice is implemented in design-queries.ts and LayerTransfer.tsx.
-Run `node --test scripts/builder-transfer.test.cjs` first and expect 10 passing
-cases. That suite passed on host and in mobocom-app. TypeScript and architecture
-passed, then the connected visual-studio PostgreSQL scenario passed with the
-existing receipt `var/studio-transfer-media-pg.log`. The authenticated browser
-receipt `var/studio-queryfile-browser.json` records 1440 and 390 axe-clean,
-zero-overflow review, stale revision rejection, destination mapping and draft
-persistence with a local `limit` override. Container parity is 6539 paths with
-only runtime tsconfig differing. Independent fallback is custom card mapping
-in the transfer owner. Committed as 7c283d7b and pushed to PR #770. Recheck after owner merge.
+### Next — edit nested template content per tab, accordion panel or slide
+In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 start with
+`rg -n "tabRows|resolveTab|componentValues" src/modules/site/domain/builder-embeds.ts src/components/content/builder/BuilderRenderer.tsx`.
+Use the existing validated fields, isolate siblings, retain fallback text and
+check preview, saved draft and undo. Target scripts/builder-interactive.test.cjs
+and var/studio-nested-browser.json. Fallback review list recovery for renamed rows.
+Active 9bde88e39a560492c4147315be813baa99a315e0f1778455d5f39a6a2d977874. No pending runtime candidate.
+
+### History — loop card mapping
+Candidate 9bde88e39a56. 11 transfer checks, architecture, container typecheck,
+isolated PostgreSQL and authenticated real browser passed. See
+var/studio-cards-type.log, var/studio-cards-pg.log and var/studio-card-real.json
+(390/1440, real catalog and API, stale 409, both cards, persisted undo, scoped
+axe and overflow clean). React Doctor 0 errors, 6 warnings. Temporary fixtures
+removed. Library migration and verification across separate sites remain open.
+
+### History — query overrides
+PR #770 at 54c7a368. Chromium used synthetic query targets for the
+mixed case and persisted a local override in a real private draft.
 
 
 ### History — optional media bundles

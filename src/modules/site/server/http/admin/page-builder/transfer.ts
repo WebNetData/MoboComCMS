@@ -68,9 +68,10 @@ export async function POST(req: NextRequest) {
   }
   if (body.action === 'import') {
     if (!await editor(req, pageId)) return err('forbidden', 403)
-    const design = await inspectDesign(body.file, body.styleMappings, body.queryMappings)
+    const design = await inspectDesign(body.file, body.styleMappings, body.queryMappings, body.cardMappings)
     if (design && 'unavailableQueries' in design) return err('unavailable-queries', 422)
     if (design && 'changedQueries' in design) return err('changed-queries', 409)
+    if (design && 'changedCards' in design) return err('changed-cards', 409)
     if (design && 'changedStyles' in design) return err('changed-styles', 409)
     if (design && 'incompatible' in design) return err('incompatible-components', 422, { packages: design.incompatible })
     if (!design) return err('invalid', 422)

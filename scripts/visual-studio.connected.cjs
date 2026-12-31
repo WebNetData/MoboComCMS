@@ -1211,7 +1211,39 @@ async function main(){
     const mediaCopy=await copy(pageId,mediaVersion,all)
     assert.equal(mediaCopy.status,200)
     assert.equal((await paste(pageId,mediaCopy.body.reference)).status,200)
+    const portable=await download(mediaVersion,{kind:'widget',id:media.id})
+    assert.equal(portable.status,200)
+    const cardFile=portable.body
+    const reviewCards=await inspect(cardFile)
+    assert.equal(reviewCards.status,200)
+    assert.deepEqual(reviewCards.body.cardSources.map(c=>c.firstField),['cardId','alternateCardId'])
+    const choices=['loop-screen',stamp].map((target,source)=>{
+      const item=reviewCards.body.cardTargets.find(t=>t.id===target)
+      assert.ok(item && !item.doc && item.type==='media')
+      return {source,target,revision:item.revision}
+    })
+    const bind=(cardMappings,origin=true,target=pageId)=>call(transfer,'POST',path,
+      {action:'import',pageId:target,file:JSON.stringify(cardFile),cardMappings},origin)
+    assert.equal((await bind(choices,false)).status,403)
+    viewer=editor
+    assert.equal((await bind(choices,true,'home')).status,403)
+    viewer=owner
+    assert.equal((await bind(choices.slice(1))).status,422)
+    disabledModules.add('cinema')
+    try {
+      assert.equal((await bind(choices)).body.error,'unavailable-queries')
+      assert.equal((await download(mediaVersion,all)).status,422)
+    } finally { disabledModules.delete('cinema') }
+    const linked=await bind(choices)
+    assert.equal(linked.status,200)
+    const result=linked.body.fragment.sections[0].columns[0].widgets[0].props
+    assert.deepEqual([result.cardId,result.alternateCardId,result.alternateEvery],['loop-screen',stamp,'2'])
+    assert.equal((await builder.getBuilderDraft(pageId,owner.id)).version,mediaVersion)
     await db.setting.update({where:{key:templateKey},data:{value:withLink(guarded)}})
+    const staleCard=await bind(choices)
+    assert.equal(staleCard.status,409)
+    assert.equal(staleCard.body.error,'changed-cards')
+    console.log('Studio card mapping passed for two slots, owner scope, Origin, module off, draft isolation and stale card refusal')
     assert.equal((await paste(pageId,mediaCopy.body.reference)).status,422,'paste revalidates the current card')
     media.props.presentation='native'
     const nativeVersion=await builder.saveBuilderDraft(pageId,mediaDoc,owner.id,source.revision)
