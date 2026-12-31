@@ -16,11 +16,13 @@ export default async function DesignSurface({ design, children, locale, slots }:
   if (!template) return children
   const browse = isBrowseSurface(design.surface)
   const preserveOwner = browse || isProfileSurface(design.surface)
-  const doc = preserveOwner ? template.doc : ownerSurfaceDoc(template.doc, design.surface === 'account' || design.surface === 'content-page')
+  const currentMedia = currentMediaOf(design.surface, design.entryId)
+  const doc = preserveOwner ? template.doc : ownerSurfaceDoc(template.doc,
+    currentMedia ? 'detail' : design.surface === 'account' || design.surface === 'content-page')
   return <div className={`br-surface br-surface-${design.surface}`}>
     <BuilderRenderer doc={doc} preserveListing={preserveOwner} locale={locale} preview={!!design.preview} values={design.values}
       entryValues={design.entryId > 0 && !browse ? design.values : undefined}
-      context={{ currentMedia: currentMediaOf(design.surface, design.entryId) }}
+      context={{ currentMedia }}
       editable={editableFor(design.preview, template.meta.id)} slots={{ 'surface-content': children, ...slots }} />
     {!preserveOwner && design.surface !== 'dashboard' && !docHasSlotWidget(doc, 'surface-content') && children}
   </div>

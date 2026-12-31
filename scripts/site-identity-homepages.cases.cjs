@@ -72,6 +72,30 @@ test('media and forum listings inherit their own section and reject item conditi
  assert.equal(ownerSurfaceDoc(design,'listing').sections[0].columns[0].widgets.length,1)
  assert.equal(widgets.length,3)
 })
+test('media detail content uses the first nontransparent slot, retaining visible effects and the source design',()=>{
+ const {ownerSurfaceDoc}=load('src/modules/site/domain/builder-surfaces.ts')
+ for(const layer of ['section','column','widget']){
+  const design=builder.emptyDoc()
+  const section=builder.createSection(1),column=section.columns[0],widget=builder.createWidget('surface-content')
+  const decoration=builder.createWidget('heading')
+  column.widgets.push(decoration,widget)
+  design.sections.push(section)
+  const parent={section,column,widget}[layer]
+  parent.adv={opacity:0}
+  const original=structuredClone(design)
+  const without=ownerSurfaceDoc(design,'detail')
+  assert.equal(builder.docHasSlotWidget(without,'surface-content'),false)
+  assert.deepEqual(without.sections[0].columns[0].widgets,[decoration])
+  assert.deepEqual(design,original)
+  const second=builder.createSection(1),usable=builder.createWidget('surface-content')
+  usable.adv={opacity:85,scrollFx:'fade'}
+  second.columns[0].widgets.push(usable,builder.createWidget('surface-content'))
+  design.sections.push(second)
+  const placed=ownerSurfaceDoc(design,'detail')
+  assert.deepEqual(placed.sections[1].columns[0].widgets,[usable])
+  assert.deepEqual(placed.sections[0].columns[0].widgets,[decoration])
+ }
+})
 test('surface defaults are isolated from landing slugs and keep one usable owner slot',()=>{
  const {DESIGN_DESTINATIONS,PAGE_DESTINATIONS,atDestination,destinationPlacement}=load('src/modules/site/domain/page-destinations.ts')
  const {BUILDER_SURFACES,surfacePreset,ownerSurfaceDoc,hasDashboardContent}=load('src/modules/site/domain/builder-surfaces.ts')
