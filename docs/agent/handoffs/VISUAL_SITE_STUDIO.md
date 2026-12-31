@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Transfer shared style definitions — 2026-12-31
+
+The existing inspector and kit API now support one active custom style
+with its active custom ancestor chain. GET styleFile exports direct
+values only, in root-first order. PATCH import-style accepts a reviewed
+version 1 file and a snapshot of destination IDs and versions. Both paths
+require settings.manage. Import rechecks permission, library revision,
+capacity and unique names in the setting transaction. The 64 KiB parser
+checks every field against the shared visual allowlist. The host creates
+each ID, links it to its local parent and records a revision per style
+plus a single strict audit. Changes to the palette and queries survive.
+Existing links keep their IDs. No migration or page rewrite is involved.
+
+Candidate 3cd525d6 was verified in mobocom-app on port 3000. TypeScript,
+architecture, five transfer tests and isolated visual-studio PostgreSQL
+passed. The connected test covered authorization, Origin, duplicates,
+competing imports, audit rollback, new histories and independent parent
+updates. React Doctor analyzed both changed components with zero errors,
+five warnings and no skips. Authenticated Chromium covered invalid input,
+download, renaming, the inherited background, stale review, retry and
+selection with a browser-only kit fixture. The RTL panel had zero overflow
+and no scoped axe violations at 1440, 820 and 390 px. The real kit was
+unchanged and the temporary user and template were removed.
+
+Rehearsing separate installations and multi-branch imports remains open.
+For rollback, detach any new links that should retain their appearance,
+archive the copies and revert this slice. Older renderers understand the
+existing linked-style format. Never replace the entire site kit to undo
+one transfer.
+
 ## Scheduled layer preview and guest HTML
 
 The editor supplies an optional canonical UTC displayAt after a local
@@ -117,8 +147,8 @@ The existing design-file transfer maps links to styles already in the
 destination library. Its versioned file records only shared-style names and layer
 inheritance, reviews destination revisions before mapping, rejects changed
 parents and preserves local overrides. The focused builder-transfer suite
-passed this audit. Creating missing library definitions from a file is a
-separate open capability. No parallel style-file system was added.
+passed this audit. To create missing definitions first, use the shared
+style file controls in the existing kit editor as described above.
 
 ## Inspect the current design for a public item — 2026-12-31
 

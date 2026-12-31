@@ -70,7 +70,7 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Query and loop | Native and custom lists support localized catalog links with editable destinations, placement and appearance. Media cards support all five existing media feed kinds, three specialist card templates, responsive grids, masonry, carousel, local title search and local pagination. Each of the 12 media sources supports search, inclusion, exclusion and manual ordering. On detail templates, relate items by primary artist, track credit, album, actor, producer, director, format, developer studio, publisher or software category. Journal and shop accept reusable and alternate one-section card designs, responsive grids, masonry or card carousels, card gaps, local and server pagination with numbered navigation, direct page entry, Load more and pausable infinite scroll, server search, primary category filters and Journal matching across multiple categories, selected or current authors and exact article tags (any, all, exclude). Article layouts can show products linked from the current article or other stories sharing a public item. Product layouts can show stories that link to that product. Editors can search, include, exclude or manually order up to 24 public stories or products per list. Selection is applied before facets and paging. Editors can link named queries with local overrides or copy settings from the current design or a template. The server applies the public listing rules and preserves native filters. | More relationship sources and controlled remote sources. Verify saved cards across placements and more locales. |
 | Campaigns | Existing popup owner handles page load, scroll, pointer exit and exact hash click events with page, audience, timing and frequency checks. | Conversion reporting, journeys and form/CRM handoff. Verify marketing behavior without touching real recipients. |
 | Forms and commerce | Current PublicForm, products, membership, catalog and protected checkout owners. | Visual form field composition, conditional steps and transitions, cart/account content slots and owner checks for financial flows. |
-| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Styles can inherit through a single parent chain. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, permission-scoped overrides and cross-site rollback. |
+| Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Managers can transfer one shared style with its ancestor chain, rename each copy and review the destination palette. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. | Collaborative review, annotations, complete accessibility coverage, transfer size and real loading measurements, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
 ## Public route evidence by destination
@@ -442,8 +442,8 @@ up to 50 revisions per custom style. Public appearance follows kit cache
 expiry. No page rewrite or schema migration is required.
 
 Still open are impact counts by destination, comparisons at independent
-device widths, portability across installations and measured comparison with
-third-party workflows.
+device widths, a transfer rehearsal between separate installations and
+measured comparison with third-party workflows.
 
 ## Shared component fields
 
@@ -1036,9 +1036,25 @@ visitor. Do not use display conditions to protect sensitive information.
 
 ## Creating shared styles from files
 
-Design file mapping can reuse an existing destination style. It cannot
-create missing library definitions or their parent chain from the file.
-That operation still needs a separate review and an authorized kit write.
+With permission to manage site settings, select a layer and open **Shared style →
+Shared style files**. Link an active custom style and choose **Download
+selected style**. The JSON contains each ancestor’s own visual choices,
+starting at the root. Restore any archived parents first. Starter styles
+are built in. Linked palette colours follow the destination site.
+
+On the destination, choose the file even if the current layer has no style.
+Check the preview, then give each row a unique name and choose **Create
+these styles**. The 48 slots include archived styles. If the library changes,
+refresh the review and check the names again. The manager can select the
+new child on this layer or map a design file to it later. The operation
+creates independent copies and leaves existing designs and links intact.
+To withdraw these choices from the picker, archive the copies. Detach any
+new links first if they should stop following the shared appearance.
+
+The 64 KiB file carries one ancestor chain. It excludes site IDs, revision
+history, visibility rules, CSS and page content. Design files retain their
+separate mapping workflow. Multi-branch bundles and automatic rollback
+across sites remain open.
 
 ## Check a scheduled campaign
 
