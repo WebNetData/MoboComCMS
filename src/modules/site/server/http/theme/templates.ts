@@ -12,10 +12,10 @@ import {
 } from '@/modules/site/server/theme-templates'
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
-import { browseScopeSamples } from '@/modules/site/server/preview-samples'
+import { recordSamples } from '@/modules/site/server/preview-samples'
 import { profileSources } from '@/modules/celebrities/server/visibility'
 import { studioSources } from '@/modules/studios/server/visibility'
-import { isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { hasSurfaceSamples, isBuilderSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -48,7 +48,7 @@ async function anyBuilderUser(req: NextRequest) {
 // A deleted or no-longer-public target falls back to its stored numeric ID.
 async function browseLabels(templates: ThemeTemplateMeta[]) {
   const labels: Record<string, string> = {}
-  await Promise.all(BUILDER_SURFACES.filter(isSampleScope).map(async surface => {
+  await Promise.all(BUILDER_SURFACES.filter(hasSurfaceSamples).map(async surface => {
     const ids = new Set<number>()
     for (const meta of templates) {
       if (meta.surface !== surface) continue
@@ -57,10 +57,16 @@ async function browseLabels(templates: ThemeTemplateMeta[]) {
       }
     }
     if (!ids.size) return
-    const items = await browseScopeSamples(surface, { ids: [...ids].slice(0, 200) })
+    const items = await recordSamples(surface, { ids: [...ids].slice(0, 200) })
     for (const item of items) labels[surface + ':entry:' + item.id] = item.title
   }))
   return labels
+}
+
+function privateResponse(data: unknown) {
+  const response = ok(data)
+  response.headers.set('Cache-Control', 'private, no-store')
+  return response
 }
 
 export async function GET(req: NextRequest) {
@@ -71,15 +77,15 @@ export async function GET(req: NextRequest) {
   const scope = legacy ?? params.get('browseScope')
   if (scope !== null) {
     if (!await requirePerm(req, TYPE_PERMISSION('surface'))) return err('forbidden', 403)
-    if (!isSampleScope(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
+    if (!hasSurfaceSamples(scope) || (legacy !== null && !isForumScope(scope))) return err('Invalid browse scope', 400)
     const query = req.nextUrl.searchParams.get('q')?.trim().slice(0, 80)
     const id = req.nextUrl.searchParams.get('selected')
     if (id && !/^[1-9]\d{0,8}$/.test(id)) return err('Invalid selection', 400)
-    const rows = await browseScopeSamples(scope, { query })
+    const rows = await recordSamples(scope, { query })
     if (id && !rows.some(row => row.id === Number(id))) {
-      rows.unshift(...await browseScopeSamples(scope, { ids: [Number(id)] }))
+      rows.unshift(...await recordSamples(scope, { ids: [Number(id)] }))
     }
-    return ok({ options: rows })
+    return privateResponse({ options: rows.map(({ id, title, slug }) => ({ id, title, slug })) })
   }
   if (!await anyBuilderUser(req)) return err('forbidden', 403)
   const [templates, postCategories, productCategories] = await Promise.all([listThemeTemplates(), getPostCategoryOptions(), getProductCategoryOptions()])
@@ -90,7 +96,7 @@ export async function GET(req: NextRequest) {
   }))]))
   const ruleLabels = (params.get('browseLabels') === '1' || params.get('forumLabels') === '1') && editableTypes.includes('surface')
     ? await browseLabels(templates) : undefined
-  return ok({ editableTypes, ruleLabels, templates: templates.filter(meta => meta.type !== 'single-post' || meta.generation === 1), postCategories, productCategories, presets })
+  return privateResponse({ editableTypes, ruleLabels, templates: templates.filter(meta => meta.type !== 'single-post' || meta.generation === 1), postCategories, productCategories, presets })
 }
 
 export async function POST(req: NextRequest) {
@@ -160,7 +166,7 @@ export async function PATCH(req: NextRequest) {
       const rules = validateConditions('surface', patch.conditions ?? existing.conditions)
       const ids = [...new Set(rules.flatMap(rule =>
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
-      if (ids.length && (await browseScopeSamples(existing.surface, { ids })).length !== ids.length) {
+      if (ids.length && (await recordSamples(existing.surface, { ids })).length !== ids.length) {
         if (existing.surface === 'celebrity') return err('چهرهٔ انتخاب‌شده دیگر پروفایل عمومی در دسترس ندارد.', 400)
         if (isStudioSurface(existing.surface)) return err('سازندهٔ انتخاب‌شده دیگر محصول عمومی در دسترس ندارد یا بخش غیرفعال است.', 400)
         if (existing.surface === 'browse-games-franchise') return err('مجموعهٔ انتخاب‌شده بازی عمومی ندارد یا در دسترس نیست.', 400)

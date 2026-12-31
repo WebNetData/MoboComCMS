@@ -54,7 +54,7 @@ export async function surfaceExamples(surface: BuilderSurface, ids?: number[], e
       ...(query && { OR: [{ title: search }, { slug: search }] }) },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     select: { id: true, slug: true, title: true },
-    take: ids ? Math.min(ids.length, 40) : 40,
+    take: ids ? Math.min(ids.length, 200) : 40,
   })
   return getBuilderMediaExamples(SOURCE[surface], ids, exclude, query)
 }

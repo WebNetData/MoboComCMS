@@ -136,6 +136,22 @@ Published overrides still need separate browser evidence.
 
 ## Choosing defaults across the site
 
+### Target a specific item by name
+
+In **شرط نمایش**, choose the item rule on a movie, series, track, album,
+game, software or custom page template. Search the public title or slug,
+then choose the item to include or exclude. **آزمون قواعد نمایش** offers
+the same choices for testing published rules. Switching the surface resets
+the probe. The template cards and their search use the current public title.
+
+The first 40 matches are shown. A previous selection stays available
+separately when it falls outside the search. For these seven types a manual
+ID remains valid for preparing designs ahead of publication. If that item
+is unavailable, the editor shows its ID without disclosing a private title.
+Choosing a number grants no access to the referenced item. A probe based
+on an ID only evaluates template rules. It does not verify publication
+or public visibility. The same distinction applies to the general default.
+
 ### Open a public example
 
 Select a destination in **مدیریت طرح‌ها**. **مشاهدهٔ نمونهٔ عمومی** offers

@@ -1,13 +1,27 @@
-## Visual studio continuation — 2026-12-30
+## Visual studio continuation — 2026-12-31
 
-### Next criterion — choosing a specific media or CMS record by name
+### Next criterion — article and product sample search
 
-In .mobocom/perf-platform-1748 on feat/studio-public-samples-1748 run
-rg -n "isSampleScope|browseScopeSamples|ForumScopePicker" src/app/admin/theme-builder src/modules/site/server/http/theme/templates.ts
-Extend search and labels to additional record surfaces in the rule editor and probe,
-retaining IDs, permissions and fallback for unavailable records. Reuse preview
-owner filters and verify stale selections, inclusion and exclusion. Independent
-fallback is a scoped rule check for an unassigned fixture. No pending candidate.
+In .mobocom/perf-platform-1748 on feat/studio-record-rules-1748 run
+rg -n "singleSamples|sampleLookup|availableDetails|sampleQuery" src/modules/site/server src/app/admin/builder
+Extend public example and private preview searches beyond the first 16.
+Recheck exact choices using the same owner rules including category and
+kind exclusions, membership, audience and maintenance. Keep query limits
+and stable entry IDs. The independent fallback is the existing single
+sample fixture in scripts/visual-studio.connected.cjs. No pending sync.
+
+### Record rules — local evidence
+
+Candidate bbf1882361c2575c1c65ba37c0a5cdcd6e364a6c632251fab7df323ec3920a6b
+matches /app for eleven files. Backups /tmp/recordrules1748-FU2XWq,
+/tmp/recordrules1748-9gbqj1 and /tmp/recordrules1748-cd4WYa. Both isolated
+PostgreSQL scenarios passed at a5bdb7d2. Later changes only touched UI.
+Architecture and container type checks passed. React Doctor found 12 warnings,
+zero errors, no skipped checks. var/studio-recordrules-browser.json records
+the authenticated seven-type probe, draft save and restore, scoped axe
+and width checks at 390 and 1440. Repeated after improving the mobile
+search hint and visible ID label. Test fixtures removed. No published changes.
+Previous public examples shipped for owner review in #738 at 5d6d8970.
 
 ### Public samples — local evidence
 

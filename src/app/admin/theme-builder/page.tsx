@@ -3,13 +3,14 @@
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import TemplateProbe from './TemplateProbe'
 import ForumScopePicker from './ForumScopePicker'
+import { recordLabel, surfaceName } from './surface-labels'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -20,13 +21,6 @@ type Preset = { id: string; fa: string; en: string; descFa: string; descEn: stri
 type Payload = { ruleLabels?: Record<string, string>; templates: ThemeTemplateMeta[]; postCategories: Category[]; productCategories: Category[]; presets: Record<ThemeTemplateType, Preset[]> }
 type L = (en: string, fa: string) => string
 const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
-
-function surfaceName(surface: BuilderSurface, L: L) {
-  if (surface === 'celebrity') return L('Celebrity profile', SURFACE_LABELS[surface])
-  if (surface === 'studio') return L('Studio profile', SURFACE_LABELS[surface])
-  if (surface === 'studio-reviews') return L('Studio product reviews', SURFACE_LABELS[surface])
-  return SURFACE_LABELS[surface]
-}
 
 function generalProfileLabel(surface: ProfileSurface, L: L) {
   if (surface === 'studio') return L('All studio profiles', 'همهٔ پروفایل‌های سازندگان')
@@ -131,8 +125,8 @@ export default function ThemeBuilderPage() {
   const templates = (data?.templates || []).filter(entry => entry.type !== 'single-post' || entry.generation === 1)
   const words = discoveryTerms(query)
   function targetName(meta: ThemeTemplateMeta, target: string) {
-    if (isSampleScope(meta.surface)) {
-      if (target === 'all') return isProfileSurface(meta.surface) ? generalProfileLabel(meta.surface, L) : SURFACE_LABELS[meta.surface]
+    if (hasSurfaceSamples(meta.surface)) {
+      if (target === 'all') return isProfileSurface(meta.surface) ? generalProfileLabel(meta.surface, L) : surfaceName(meta.surface, L)
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
       if (name) return name
     }
@@ -337,10 +331,10 @@ function fromDraft(rule: RuleDraft): ConditionRule | null {
 }
 
 function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean; meta: ThemeTemplateMeta; data: Payload; onClose: () => void; onSave: (body: Record<string, unknown>) => Promise<void> }) {
-  const scope = isSampleScope(meta.surface) ? meta.surface : undefined
+  const scope = hasSurfaceSamples(meta.surface) ? meta.surface : undefined
   const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) && !scope
   const [rules, setRules] = useState<RuleDraft[]>(() => meta.conditions.map(toDraft).filter(rule => !browse || rule.kind === 'all'))
-  const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !rule.value)
+  const needsTarget = scope && rules.some(rule => rule.kind === 'entry' && !surfaceCondition(`entry:${rule.value}`))
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
@@ -348,7 +342,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
-  if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
+  if (scope && !isSampleScope(scope)) {
+    labels.entry = L('One ' + recordLabel(scope, false).toLowerCase(), 'یک ' + recordLabel(scope, true))
+    labels.all = L('All entries', 'همهٔ موارد این بخش')
+  } else if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
   else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
@@ -356,7 +353,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
-  else if (meta.surface) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
+  else if (meta.surface && (!scope || isSampleScope(scope))) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
 
   const save = async () => {
@@ -372,7 +369,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
     if (scope && rule.kind === 'entry') {
       return <ForumScopePicker surface={scope} value={rule.value} fa={fa} onChange={set} />
     }
-    if (['entry', 'post-id', 'product-id'].includes(rule.kind)) return <input className="input" aria-label="شناسهٔ مورد" type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
+    if (['post-id', 'product-id'].includes(rule.kind)) return <input className="input" aria-label={L('Item ID', 'شناسهٔ مورد')} type="number" min="1" max="999999999" value={rule.value} onChange={event => set(event.target.value)} />
     if (rule.kind === 'post-category') return <select aria-label={L('Category', 'دسته')} className="select" value={rule.value} onChange={(event) => set(event.target.value)}>
       <option value="">{L('Choose a category', 'انتخاب دسته')}</option>
       {data.postCategories.map((c) => <option key={c.id} value={c.id}>{catLabel(fa, c)}</option>)}
@@ -457,7 +454,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{isStudioSurface(scope)
+        <p className="muted text-sm">{scope && !isSampleScope(scope)
+          ? L('Search by title or enter an ID. Exclusions take precedence.',
+            'عنوان را جست‌وجو کنید یا شناسه را وارد کنید. استثناها اولویت دارند.')
+          : isStudioSurface(scope)
           ? L('Choose a studio with a public game or software title. Its profile and product reviews have separate templates.',
             'سازنده‌ای با دست‌کم یک بازی یا نرم‌افزار عمومی انتخاب کنید. پروفایل سازنده و دیدگاه‌های محصولاتش قالب‌های جداگانه دارند.')
           : scope === 'celebrity'

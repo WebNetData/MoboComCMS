@@ -1,13 +1,16 @@
 'use client'
 
 import { useState } from 'react'
+import { recordLabel } from './surface-labels'
 import { useBuilderOptions } from '../builder/useBuilderOptions'
-import { isMediaTerm, type SampleScope } from '@/modules/site/domain/builder-surfaces'
+import { isMediaTerm, isSampleScope, surfaceCondition, type RecordSurface, type SampleScope } from '@/modules/site/domain/builder-surfaces'
 
 type Row = { id: number; title: string; slug: string }
-function pickerStatus(rows: Row[] | null | undefined, missing: boolean, L: (en: string, fa: string) => string) {
+
+function pickerStatus(rows: Row[] | null | undefined, missing: boolean, manual: boolean, L: (en: string, fa: string) => string) {
   if (rows === undefined) return L('Loading…', 'در حال دریافت…')
   if (!rows) return L('Could not load choices.', 'دریافت فهرست ممکن نشد.')
+  if (missing && manual) return L('This ID is outside the public list. Check the ID or select a result.', 'این شناسه در فهرست عمومی نیست. شناسه را بررسی یا یکی از نتایج را انتخاب کنید.')
   if (missing) return L('Choose a public item or remove this rule.', 'یک مورد عمومی انتخاب یا شرط را حذف کنید.')
   if (!rows.length) return L('No public matches.', 'مورد عمومی پیدا نشد.')
   return rows.length >= 40 ? L('Narrow the search for more choices.', 'برای یافتن گزینه‌های دیگر جست‌وجو کنید.') : ''
@@ -37,7 +40,7 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
 }
 
 type Props = {
-  surface: SampleScope
+  surface: RecordSurface
   value: string
   onChange: (id: string) => void
   fa: boolean
@@ -49,22 +52,33 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
   const [query, setQuery] = useState('')
   const tag = surface === 'browse-forum-tag'
   const L = (en: string, persian: string) => fa ? persian : en
-  const params = new URLSearchParams({ browseScope: surface, q: query.trim(), selected: value }).toString()
+  const manual = !isSampleScope(surface)
+  const invalid = manual && !!value && !surfaceCondition('entry:' + value)
+  const params = new URLSearchParams({ browseScope: surface, q: query.trim(), selected: invalid ? '' : value }).toString()
   const { rows, retry } = useBuilderOptions<Row>('/api/admin/theme-templates?' + params)
 
-  const [label, search] = scopeLabels(surface, L)
+  const label = manual ? recordLabel(surface, fa) : ''
+  const [choice, search] = manual
+    ? [label, L(`Search by title or slug · ${label}`, `جست‌وجوی عنوان یا نامک ${label}`)]
+    : scopeLabels(surface, L)
   const missing = !!value && !rows?.some(row => String(row.id) === value)
   return <div className="tb-forum-picker" data-forum-picker={surface}>
-    <input type="search" dir="auto" className="input" aria-label={search} placeholder={search}
+    <input type="search" dir="auto" className="input" aria-label={search}
+      placeholder={manual ? L('Search title or slug', 'جست‌وجوی عنوان یا نامک') : search}
       maxLength={80} value={query} onChange={event => setQuery(event.currentTarget.value)} />
-    <select className="select" aria-label={label} value={value} onChange={event => onChange(event.currentTarget.value)}>
-      <option value="">{optional ? L('General default', 'پیش‌فرض عمومی') : label}</option>
-      {missing && <option value={value} disabled>{rows ? L('Unavailable', 'خارج از فهرست عمومی') : label} · {value}</option>}
+    <select className="select" aria-label={choice} value={value} onChange={event => onChange(event.currentTarget.value)}>
+      <option value="">{optional ? L('General default', 'پیش‌فرض عمومی') : choice}</option>
+      {missing && <option value={value} disabled>{rows ? L('Unavailable', 'خارج از فهرست عمومی') : choice} · {value}</option>}
       {rows?.map(row => <option dir="auto" key={row.id} value={row.id}>
         {tag || isMediaTerm(surface) ? row.title : row.title + ' · ' + row.slug}
       </option>)}
     </select>
-    <small role="status">{pickerStatus(rows, missing, L)}</small>
+    {manual && <label className="tb-record-id">
+      <span>{L(`${label} ID`, `شناسهٔ ${label}`)}</span>
+      <input data-record-id={surface} type="number" min={1} max={999999999} className="input" dir="ltr"
+        aria-invalid={invalid} value={value} onChange={event => onChange(event.currentTarget.value)} />
+    </label>}
+    <small role="status">{invalid ? L('Enter an ID from 1 to 999999999.', 'شناسه‌ای بین ۱ تا ۹۹۹۹۹۹۹۹۹ وارد کنید.') : pickerStatus(rows, missing, manual, L)}</small>
     {rows === null && <button type="button" className="btn btn-ghost btn-sm" onClick={retry}>
       {L('Retry', 'تلاش دوباره')}
     </button>}

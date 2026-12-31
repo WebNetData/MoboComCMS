@@ -88,6 +88,8 @@
 .tb-forum-picker{display:grid;min-inline-size:0;gap:.375rem}
 .tb-forum-picker :is(input,select){min-inline-size:0;inline-size:100%;min-block-size:44px}
 .tb-forum-picker small:empty{display:none}
+.tb-forum-picker .tb-record-id{display:grid;grid-template-columns:fit-content(48%) minmax(0,1fr);align-items:center;gap:.5rem;font-size:.83rem}
+.tb-page details .tb-forum-picker:has(.tb-record-id){flex:1 1 17rem}
 .tb-rule:has(.tb-forum-picker){grid-template-columns:130px minmax(0,1fr) minmax(0,1.5fr) auto}
 @media(max-width:640px){
   .tb-rule:has(.tb-forum-picker){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
