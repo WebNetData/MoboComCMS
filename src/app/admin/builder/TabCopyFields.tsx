@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
 import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { TabImageFields } from './TabImageFields'
+import { TabLinkFields, TabOrderFields } from './TabLayoutFields'
 
 type Translate = (en: string, fa: string) => string
 const labels: Record<string, [string, string]> = {
@@ -12,6 +13,7 @@ const labels: Record<string, [string, string]> = {
 }
 
 export type TabFieldProps = {
+  sections: BuilderDoc['sections']
   pageId: string
   doc?: BuilderDoc
   item: JsonItem
@@ -20,7 +22,12 @@ export type TabFieldProps = {
 }
 
 export function TabTemplateFields(props: TabFieldProps) {
-  return <><TabCopyFields {...props} /><TabImageFields {...props} /></>
+  return <>
+    <TabCopyFields {...props} />
+    <TabImageFields {...props} />
+    <TabLinkFields {...props} />
+    <TabOrderFields {...props} />
+  </>
 }
 
 function TabCopyFields({ doc, item, onChange, L }: TabFieldProps) {

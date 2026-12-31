@@ -41,6 +41,7 @@ import ProductSpecField from './ProductSpecField'
 import { templateListing, type PageTemplateListing } from './template-listing'
 import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
+import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
 
@@ -734,7 +735,7 @@ function MediaRelationField({ field, source, surface, value, L, onChange }: { fi
   </Row>
 }
 
-function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, masked, L }: { masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
+function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sections, presentation, masked, L }: { sections: BuilderDoc['sections']; masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   const initialGroup = useId()
   const [tooLong, setTooLong] = useState(false)
   let items: Record<string, string>[] = []
@@ -786,7 +787,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
     if (item.templateId === templateId) return item
-    const next = withTabImages(withTabCopy(item, new Map()), new Map())
+    const content = withTabImages(withTabCopy(item, new Map()), new Map())
+    const next = withTabOrder(withTabLinks(content, new Map()), [])
     if (templateId) return { ...next, templateId }
     delete next.templateId
     return next
@@ -822,7 +824,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
             description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
         </label>
         <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
-        {item.templateId && <TabTemplateFields key={item.templateId} item={item} L={L} pageId={pageId}
+        {item.templateId && <TabTemplateFields key={item.templateId} item={item} L={L} pageId={pageId} sections={sections}
           doc={listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
@@ -1046,7 +1048,7 @@ function SlideSettings({ props, L, onProp, feed }: {
   </>
 }
 
-function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: { widget: BuilderWidget; pinCover?: string; pageId: string; surface?: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
+function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, onBusy }: { sections: BuilderDoc['sections']; widget: BuilderWidget; pinCover?: string; pageId: string; surface?: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const media = widget.type === 'media'
   const mediaSource = widget.props.source || 'music-new'
   const feed = media || widget.type === 'posts' || widget.type === 'products'
@@ -1114,7 +1116,7 @@ function WidgetFields({ widget, pinCover, pageId, surface, L, onProp, onBusy }: 
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
+    if (field.kind === 'items') return <ItemsField sections={sections} masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
       image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
       presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
@@ -1345,6 +1347,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
       <DynamicFields key={'bindings-' + widget.id} widget={widget} L={L}
         onApply={(props, history = true) => onChange(patchWidget(doc, ref, { props }), sel, history)} />
       <WidgetFields
+        sections={doc.sections}
         surface={surface}
         pinCover={pinCover}
         widget={widget}

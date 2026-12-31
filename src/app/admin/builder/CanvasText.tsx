@@ -123,23 +123,24 @@ function FieldPicker({ fields, field, dirty, setKey, L }: {
 
 type Problem = 'length' | 'stale' | 'link' | undefined
 
-function Destination({ sections, value, limit, change, L }: {
+export function Destination({ sections, value, limit, change, L, problem }: {
   sections: Target['sections']; value: string; limit: number; change: (value: string) => void; L: L
+  problem?: string
 }) {
   const hint = useId()
   const counts = new Map<string, number>()
   for (const { anchor } of sections) if (anchor) counts.set(anchor, (counts.get(anchor) ?? 0) + 1)
   const anchors = sections.filter(section => counts.get(section.anchor) === 1)
-  const invalid = !validCanvasLink(value, limit)
+  const invalid = !!problem || !validCanvasLink(value, limit)
   return <div className="bld-canvas-link">
     <label>{L('Link destination', 'مقصد پیوند')}
       <input className="input" data-canvas-link="" dir="ltr" inputMode="url" autoComplete="off" spellCheck={false}
         aria-invalid={invalid} aria-describedby={hint} value={value} maxLength={limit}
         placeholder="/blog" onChange={event => change(event.currentTarget.value)} />
     </label>
-    <p id={hint} className="bld-canvas-meta">{invalid
+    <p id={hint} className="bld-canvas-meta">{problem || (invalid
       ? L('Use /path, #section or a full HTTP or HTTPS address.', 'مسیر را با / یا # شروع کنید یا نشانی کامل HTTP یا HTTPS بنویسید.')
-      : L('Both languages use this link.', 'این پیوند در هر دو زبان مشترک است.')}</p>
+      : L('Both languages use this link.', 'این پیوند در هر دو زبان مشترک است.'))}</p>
     {!!anchors.length && <select className="select" data-canvas-anchor="" aria-label={L('Choose a section on this page', 'انتخاب بخش همین صفحه')}
       value={anchors.some(s => '#' + s.anchor === value) ? value : ''}
       onChange={event => { if (event.currentTarget.value) change(event.currentTarget.value) }}>

@@ -1414,6 +1414,63 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel links, ordering and checklist stay scoped to eligible widgets and their parent', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { applyTabCopy } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabLinks, withTabLinks, tabOrder, withTabOrder, tabGroups, moveTabWidget, tabLinkFields } = load('src/modules/site/domain/builder-tab-layout')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const { validBuilderLink } = load('src/modules/site/domain/builder')
+  const first = w('heading', { text:'First' }), last = w('heading', { text:'Last' })
+  const button = w('button', { label:'Go', href:'/base', secondaryLabel:'Next', secondaryHref:'/old' })
+  const photo = w('image', { src:'/photo.png', href:'/original' })
+  const live = w('cta', { href:'/fallback', hrefSource:'url', label:'Read' })
+  const pinned = w('heading', { text:'Pinned' })
+  pinned.span = { desktop:1, tablet:1, mobile:1, rows:1, start:{ desktop:{ column:2 } } }
+  photo.containerId = live.containerId = 'group'
+  const root = col([first, photo, live, pinned, last, button])
+  root.containers = [{ id:'group', name:'Group' }]
+  const template = doc([sec([root])])
+  const groups = tabGroups(template)
+  assert.equal(groups.length, 2)
+  const [siblings, children] = groups.map(g => g.list)
+  assert.deepEqual(siblings.map(w => w.id), [first.id, last.id, button.id])
+  assert.equal(tabLinkFields(template.sections[0].columns[0].widgets[2]).length, 0)
+  const order = moveTabWidget(siblings, [], last.id, -1)
+  const both = moveTabWidget(children, order, live.id, -1)
+  assert.deepEqual(moveTabWidget(children, both, live.id, 1), order)
+  assert.equal(moveTabWidget(siblings, order, last.id, -1), undefined)
+  const key = 'button:' + button.id + ':href'
+  const custom = withTabOrder(withTabLinks({ title:'Local', templateId:'shared' }, new Map([
+    [key,'/new?one=1&two=2'], ['button:'+button.id+':secondaryHref','#contact'],
+    ['image:'+photo.id+':href','https://example.org/info'], ['cta:'+live.id+':href','/forged'],
+  ])), [pinned.id,...both,'deleted',last.id])
+  const reference = { title:'Shared', templateId:'shared' }
+  assert.deepEqual(tabOrder(custom),[pinned.id,...both,'deleted'])
+  for (const presentation of ['slides','tabs','accordion']) {
+    const design = doc([sec([col([w('tabs', { presentation, items:JSON.stringify([custom,reference]) })])])])
+    const rows = tabRows(design.sections[0].columns[0].widgets[0].props.items)
+    const [a,b] = rows.map(r => applyTabCopy(template, r.copy, r.images, r.links, r.order))
+    const widgets = a.sections[0].columns[0].widgets
+    assert.deepEqual(widgets.map(w=>w.id), [last,live,photo,pinned,first,button].map(w=>w.id))
+    assert.equal(widgets[1].props.href,'/fallback')
+    assert.equal(widgets[2].props.href,'https://example.org/info')
+    assert.equal(widgets[5].props.secondaryHref,'#contact')
+    assert.equal(b,template)
+    assert.equal(b.sections[0].columns[0].widgets[5].props.href,'/base')
+    const templates = new Map([['shared',template]])
+    assert.match(builderContentText(design,'fa',templates), /Local Last .*Pinned First Shared First .*Pinned Last/)
+    const html = builderPublicationHtml(design,{},templates)
+    assert.match(html, /href="\/new\?one=1&amp;two=2".*href="#contact".*href="\/base"/)
+    assert.doesNotMatch(html,/forged/)
+  }
+  for (const href of ['javascript:alert(1)', 'data:text/html,x', '//bad.test', 'https://me:pass@bad.test', '/x\\bad', '/'+ 'a'.repeat(600)]) {
+    assert.equal(tabLinks({ ...reference, tabLink0:key, tabHref0:href }, validBuilderLink).size,0)
+  }
+  assert.throws(()=>doc([sec([col([w('tabs',{items:JSON.stringify([{...reference,tabLink0:key,tabHref0:'/'+ 'a'.repeat(600)}])})])])]),/Invalid panel address/)
+  assert.equal(tabLinks({...custom,templateId:''},validBuilderLink).size,0)
+  assert.deepEqual(tabOrder({...custom,templateId:''}),[])
+})
+
 test('per-panel images and alt text use stable local targets, survive reordering and follow publication and binding rules', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { tabImageFields, tabImageValues, withTabImages } = load('src/modules/site/domain/builder-tab-images')

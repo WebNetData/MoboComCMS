@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Per-entry destinations and block order — 2027-01-01
+
+The tab inspector reuses the canvas link field and page anchor choices.
+Each entry accepts eight local links and the order of up to 64 direct
+widgets. The shared projection keeps dynamic destinations, pinned slots
+and group boundaries intact. Clearing links and resetting order are
+independent. Switching templates clears both. The public renderer,
+description and publication checklist share the projection.
+
+Candidate 0771bac63b50 passed seven focused cases, container typecheck,
+architecture and isolated PostgreSQL. React Doctor examined five files
+with eight warnings in the inspector and renderer, no errors or skips.
+Authenticated Chromium on mobocom-app:3000 verified all three presentations.
+Each exercised three destinations, invalid input, reordered preview,
+unmodified sibling, reset and persisted undo. Accordion also switched
+templates and recovered the previous settings. The new panels had no
+scoped axe issues or horizontal overflow at 390 and 1440. Tests filtered
+development reload messages and removed temporary drafts and accounts.
+No migration. Earlier renderers use the shared order and destinations.
+Cross-parent movement, published visitor behavior and physical touch
+remain open. Review internal anchors after renaming sections.
+
 ## Per-entry template images and alternative text — 2027-01-01
 
 The existing tab item inspector now supports direct static image and hero

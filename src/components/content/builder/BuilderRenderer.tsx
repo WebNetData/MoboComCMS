@@ -52,7 +52,7 @@ import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
 import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
-import { applyTabCopy } from '@/modules/site/domain/builder-tab-copy'
+import { projectTab } from '@/modules/site/domain/builder-tab-copy'
 import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates, nextDisplayChange } from '@/modules/site/domain/builder-content'
 import { sectionClocks } from '@/modules/site/domain/builder-scroll-source'
 import { widthVisibilityRule } from '@/modules/site/domain/builder-style-ranges'
@@ -358,7 +358,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
           gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
         return { title, effect: row.effect, initial: row.initial, template: row.templateId,
-          content: renderNestedSections(applyTabCopy(design, row.copy, row.images).sections, child) }
+          content: renderNestedSections(projectTab(design, row).sections, child) }
       })
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
       const key = JSON.stringify([props.presentation, initial, ...tabs.map(tab => [tab.title, tab.template])])

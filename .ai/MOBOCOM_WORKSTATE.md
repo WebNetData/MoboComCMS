@@ -1,13 +1,24 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — edit button and image destinations inside each reusable panel
-In .mobocom/perf-platform-1748 on feat/studio-panel-images-1748 run
-`rg -n "validBuilderLink|widgetLinkLimit|tabImageTarget|applyTabCopy" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-images.ts src/modules/site/domain/builder-tab-copy.ts src/modules/site/server/builder-publication.ts`.
-Use the existing link picker, preserve live bindings and template defaults.
-Check primary and secondary actions, stale destinations, undo and sibling
-isolation in scripts/builder-interactive.test.cjs and the real inspector.
-Fallback review stable layer IDs for moving nested content.
-Active 4a139925fd04fa7972fbc35c30a4d43c8e604c7a99ab4c2fc9a58f82c1e3aff0. No pending runtime candidate.
+### Next — edit the layout of each reusable panel independently
+In .mobocom/perf-platform-1748 on feat/studio-panel-layout-1748 run
+`rg -n "ColumnLayout|readLayout|DEFAULT_LAYOUT|layoutItems" src/app/admin/builder/LayoutInspector.tsx src/modules/site/domain/builder-layout.ts`.
+Reuse the layout inspector for per-entry direction, gap, alignment and grid
+tracks. Keep responsive settings and parent group membership. Check the
+template projection before visibility filtering, sibling isolation, conditional
+children, restoring defaults and undo. Fallback check keyboard movement in
+the existing inspector. Active 0771bac63b5095e72e446c66f7acdb50a52921faffdd304ba5caa19020ed216c.
+No pending runtime candidate.
+
+### History — panel links and ordering
+Base b3034c5b after PR 771. Guarded sync and TypeScript, architecture, seven
+focused cases and isolated PostgreSQL passed. React Doctor examined five
+files without skips or errors and reported eight warnings. Receipts under
+var/studio-panel-layout-pg.log and var/studio-{panel,slide,fold}-layout.json.
+Authenticated Chromium on mobocom-app:3000 verified all three presentations,
+three links, reorder, reset, undo, unchanged siblings, invalid input, live
+preview and clean scoped axe and overflow at 390/1440. Accordion also
+verified switching templates and undo. Temporary fixtures removed.
 
 ### History — per-entry template images
 Base ad54a6e7 after PR 770. Five focused checks, architecture, container
