@@ -7,6 +7,7 @@ import { storefrontEnabledFrom } from '@/modules/catalog/server/storefront'
 import { auditAdminStrict } from '@/platform/audit/server'
 import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, type ThemeTemplateMeta } from '../domain/theme-templates'
+import type { BundledTemplate } from '../domain/builder-templates'
 import { hasDashboardContent, surfacePreset } from '../domain/builder-surfaces'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
 import { createThemeTemplate, mutateThemeIndex, readThemeIndex, ThemeIndexError } from './theme-templates'
@@ -110,8 +111,17 @@ async function entryPresets(type: 'single-post' | 'single-product') {
   return type === 'single-post' ? POST_TEMPLATES : PRODUCT_TEMPLATES
 }
 
-async function entryStarters(type: 'single-post' | 'single-product'): Promise<EntryStarter[]> {
-  return (await entryPresets(type)).map(({ id, fa, descFa, doc }) => ({
+async function destinationStarters(target: PageDestination): Promise<EntryStarter[]> {
+  let presets: BundledTemplate[] = []
+  if (target.ownerFrame === 'single-post' || target.ownerFrame === 'single-product') presets = await entryPresets(target.ownerFrame)
+  else if (target.ownerFrame === 'archive' || target.ownerFrame === 'search' || target.ownerFrame === 'not-found') {
+    presets = (await import('../domain/builder-templates')).OWNER_FRAME_PRESETS[target.ownerFrame]
+  } else if (target.surface) {
+    const { SURFACE_PRESETS } = await import('../domain/builder-surface-presets')
+    const id = surfacePreset(target.surface)
+    presets = SURFACE_PRESETS.filter(item => item.id === id)
+  }
+  return presets.map(({ id, fa, descFa, doc }) => ({
     id, title: fa, description: descFa,
     rows: doc.sections.map(section => section.columns.map(column => column.width)),
   }))
@@ -167,7 +177,7 @@ export async function homepageSettings(req: NextRequest) {
       && (d.surface !== 'studio-reviews' || available('reviews'))
       && (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
-    ...((d.ownerFrame === 'single-post' || d.ownerFrame === 'single-product') && { starters: await entryStarters(d.ownerFrame) }),
+    ...((d.ownerFrame || d.surface) && { starters: await destinationStarters(d) }),
   })))
   const templates = list.filter(t => allowed.some(d => matchesDestinationType(t, d) && (!d.archiveTarget || isDestinationDefault(t, d))))
   return { revision, destinations, templates,

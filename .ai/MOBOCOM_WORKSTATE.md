@@ -1,5 +1,22 @@
 ## Visual studio continuation — 2026-12-31
 
+### Next — give surfaces their full starter choices
+
+Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
+Candidate 9f856ef passed TypeScript, architecture and connected
+site-identity-homepages. Chromium on mobocom-app:3000 checked article,
+product, archive, search, not-found and content-page starter pickers at
+1440 and 390px with zero overflow and zero scoped axe violations.
+Fixtures removed. Surface item drafts still use their existing preset path.
+
+Next inspect SURFACE_PRESETS and surfacePreset to decide which public
+surfaces genuinely need multiple native choices. Add only choices already
+owned by the registry, preserve module-off behavior and run a browser
+check for one detail surface and one browse surface.
+
+
+## Visual studio continuation — 2026-12-31
+
 ### Next — expand starter selection beyond article and product
 
 Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.

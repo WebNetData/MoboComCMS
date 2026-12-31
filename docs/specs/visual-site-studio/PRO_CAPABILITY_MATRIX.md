@@ -228,6 +228,13 @@ Existing templates, direct layouts and section defaults stay unchanged.
 Copying a published active template takes precedence over the starter choice
 because it preserves the current effective document.
 
+The same selector now reads the existing owner-frame and surface preset
+registries for archive, search, not-found and public frames. A destination
+with one native preset still gets an explicit preview and description.
+General draft creation passes the selected preset to the existing template
+route. Exact item drafts on surfaces keep their destination preset path and
+do not accept an unrelated starter from the client.
+
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is
 checked again against the template and owner before preview. The public

@@ -284,7 +284,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
       {access.enabled && hasDestinationSamples(target) &&
         <PublicSamples revision={data.revision} target={target} busy={busy}
           create={(sample, copyRevision) => void action(copyRevision ? 'entry-copy' : 'entry-draft', 'POST',
-            { action: 'entry-draft', destination: target.id, sample, copyRevision, starter: copyRevision ? undefined : starter?.id })} />}
+            { action: 'entry-draft', destination: target.id, sample, copyRevision,
+              starter: target.ownerFrame && !copyRevision ? starter?.id : undefined })} />}
       <form className={styles.start} onSubmit={event => {
         event.preventDefault()
         const draftName = name.trim() || 'طرح جدید ' + target.name
@@ -292,7 +293,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           void action('template-draft', 'POST', { type: target.ownerFrame, name: draftName, preset: starter?.id ?? framePresets[target.ownerFrame],
             archiveTarget: target.archiveTarget })
         } else if (target.surface) {
-          void action('template-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName })
+          void action('template-draft', 'POST', { type: 'surface', surface: target.surface, name: draftName, preset: starter?.id })
         }
         else void action('blank', 'POST', { type: 'page', name: draftName })
       }}>

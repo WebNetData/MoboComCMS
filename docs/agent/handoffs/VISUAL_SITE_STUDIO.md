@@ -1,5 +1,22 @@
 # Visual site studio — 2026-11-07
 
+## Extend starter selection to every frame registry
+
+Destination settings now expose compact starter metadata for archive,
+search, not-found and every public surface as well as article and product
+frames. The server reads OWNER_FRAME_PRESETS or SURFACE_PRESETS directly.
+General template creation passes the selected preset to the existing route.
+Exact surface item drafts do not accept a starter field, so their existing
+destination preset and copy path remain unchanged. No new preset catalog or
+schema was introduced.
+
+Candidate 9f856ef passed TypeScript, architecture and isolated
+site-identity-homepages. The connected check verified one starter for
+archive, search, not-found and content-page after the correct permissions
+were present. Chromium on mobocom-app:3000 checked article, product,
+archive, search, not-found and content-page pickers at 1440 and 390px with
+zero overflow and zero scoped axe violations. Fixtures were removed.
+
 ## Choose a starter for article and product drafts
 
 The homepage settings response now includes compact starter metadata for
