@@ -1,5 +1,36 @@
 # Visual site studio — 2026-11-07
 
+## Preview a shared style restore at independent widths
+
+Revision history stores direct style values. The old sample omitted
+inherited fields, even though a restore keeps the current parent. The
+comparison now runs the stored values through readLinkedStyles with
+the current ancestors. Both compact samples resolve font size and padding
+at the chosen widths using the selected layer's style limits. The result
+excludes local visual overrides and range overrides. It does not attempt
+to simulate line breaks in a full-width document.
+
+The inspector submits expectedReview along with the existing child version
+on restore. The kit transaction compares the ancestor versions, palette,
+type settings and kit breakpoints before appending history or auditing.
+Unrelated style edits leave the review valid. Earlier clients without this
+optional field retain their single-style version check. The operation
+does not persist preview widths, change a parent or rename a style.
+Revert this slice to return to the old samples. No data rewrite is needed.
+
+Candidate 740982dc passed six focused tests, container type checking,
+architecture and the isolated visual-studio PostgreSQL scenario. It
+reassigned a child to another parent, rejected a stale restore without a
+revision and matched a fresh preview to the saved values. React Doctor
+checked three components with two complexity warnings and no errors or
+skips. The browser found a preset hover contrast issue. After the CSS fix,
+candidate a5e36a4a passed authenticated Chromium on mobocom-app:3000
+at 1440, 820 and 390 px with no panel overflow or scoped axe findings.
+Tests covered Persian digits, 540/541 px boundaries, independent and
+synchronized widths, palette inheritance, invalid input and stale review.
+Browser-only kit responses protected the real site appearance. The
+temporary user and template were removed.
+
 ## Inspect saved links before editing a shared style
 
 GET kit with styleUsage and an optional after page ID is an on-demand,

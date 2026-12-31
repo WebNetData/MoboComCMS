@@ -441,6 +441,27 @@ the current name, local overrides and existing links. Content history keeps
 up to 50 revisions per custom style. Public appearance follows kit cache
 expiry. No page rewrite or schema migration is required.
 
+### Check a shared style at two widths
+
+Select a layer linked to a custom style. Under **Shared style**, load
+the history and select a revision. **After restore** shows that revision’s
+direct values combined with the current parent. The name, parent link and
+local layer settings survive a restore. If the resulting style has no
+usable appearance, the editor prevents the restore.
+
+Choose a preset or enter a width from 240 to 2560 px. Clear **Use the same
+width for both** to choose the second width independently. For example,
+compare a heading at 1440 px with the restored style at 390 px. The compact
+samples show the responsive font size and padding at the selected layer’s
+breakpoints. Actual line wrapping still depends on the available space
+in the inspector. The current palette applies to both. Per-layer overrides
+and extra ranges are outside the shared sample. Width choices remain local
+to this comparison and do not resize the canvas or change the stored style.
+
+If an ancestor or the site appearance changes during review, refresh the
+style list and reselect the revision. Confirming the restore updates the
+shared style across linked designs.
+
 ### Find designs that use a style
 
 Select a layer with a custom linked style. Under **Shared style**, open
@@ -456,9 +477,8 @@ Only accessible saved visual documents appear. Personal drafts, revisions,
 code mode, library fragments and pages embedding a listed template are
 excluded. The report does not predict visitor counts or visible changes.
 
-Open work includes following links through template consumers, comparisons
-at independent device widths, a transfer rehearsal between installations
-and measured comparison with third-party workflows.
+Open work includes following links through template consumers, a transfer
+rehearsal between installations and measured comparison with third-party workflows.
 
 ## Shared component fields
 

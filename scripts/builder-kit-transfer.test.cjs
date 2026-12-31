@@ -9,6 +9,39 @@ const sample={...DEFAULT_KIT,headingFont:'vazir',headingWeight:800,radius:'round
   colors:[{id:'c8',name:'پایانی',hex:'#aabbcc'},{id:'c1',name:'رنگ اصلی',hex:'#012345'}]}
 const local={...DEFAULT_KIT,styles:[{id:'local-style'}],queries:[{id:'local-query'}],canManage:true}
 
+test('comparison samples resolve current parents and isolate custom device widths from the editor window',()=>{
+  const {restoredAppearance,sharedStyleAtWidth,styleReviewVersion}=load('src/modules/site/domain/builder-style-history')
+  const {readLinkedStyles}=load('src/modules/site/domain/builder-linked-styles')
+  const {advancedCss}=load('src/modules/site/domain/builder-style')
+  const edges=n=>({t:n,r:n,b:n,l:n})
+  const parent={id:'ls_aaaaaaaaaaaaaaaaaaaaaaaa',name:'Parent',version:2,
+    values:{fontSize:44,fontSizeT:32,fontSizeM:21,padding:edges(24),paddingT:edges(18),paddingM:edges(8)}}
+  const child={id:'ls_bbbbbbbbbbbbbbbbbbbbbbbb',parentId:parent.id,name:'Current',version:3,values:{fontSize:48}}
+  const styles=readLinkedStyles([child,parent])
+  const prior={...child,parentId:'ls_cccccccccccccccccccccccc',version:1,values:{fontSizeM:17},name:'Before'}
+  const result=restoredAppearance(styles,prior)
+  assert.equal(result.parentId,parent.id)
+  assert.equal(result.name,child.name)
+  assert.deepEqual(result.values,{...parent.values,fontSizeM:17})
+  assert.deepEqual(restoredAppearance(styles,{...prior,values:{}}).values,parent.values)
+  assert.equal(restoredAppearance([child],{...prior,values:{}}),undefined)
+  const limits={mobile:540,tablet:950}
+  for(const [width,size,padding] of [[540,17,8],[541,32,18],[950,32,18],[951,44,24]]){
+    const view=sharedStyleAtWidth(result.values,width,limits)
+    assert.deepEqual(view,{fontSize:size,padding:edges(padding)})
+    assert.doesNotMatch(advancedCss('sample',view),/@media/)
+  }
+  assert.equal(sharedStyleAtWidth({fontSize:40,fontSizeT:28},390).fontSize,40)
+  assert.equal(sharedStyleAtWidth(result.values,767).fontSize,17)
+  assert.equal(sharedStyleAtWidth(result.values,768).fontSize,32)
+  const version=kit=>styleReviewVersion(kit,child.id)
+  const kit={...DEFAULT_KIT,styles}
+  assert.notEqual(version(kit),version({...kit,colors:[{id:'c1',name:'Red',hex:'#ff0000'}]}))
+  assert.notEqual(version(kit),version({...kit,styles:[child,{...parent,version:3}]}))
+  assert.equal(version(kit),version({...kit,styles:[parent,child,{...parent,id:prior.parentId}]}))
+  assert.equal(styles[0].values.fontSize,48)
+})
+
 test('shared style files preserve direct overrides and cannot bind to another site’s registry',()=>{
   const {exportStyleFile,parseStyleFile,styleFileProblem}=load('src/modules/site/domain/builder-style-file')
   const {readLinkedStyles,STYLE_LIMIT}=load('src/modules/site/domain/builder-linked-styles')

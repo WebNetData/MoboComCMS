@@ -15,6 +15,7 @@ import { exportStyleFile, parseStyleFile, styleFileProblem, styleListVersion, ST
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
 import { BUILDER_PAGE_ID } from '@/modules/site/domain/builder'
 import { styleUsage } from '@/modules/site/server/builder-style-usage'
+import { styleReviewVersion } from '@/modules/site/domain/builder-style-history'
 import { patchQuery, queryHistory } from './kit-queries'
 
 const historyType = (id: string) => 'builder-style:' + id
@@ -212,8 +213,12 @@ export async function PATCH(req: NextRequest) {
       } else {
         if (!current || current.version !== body.version || !!current.archived !== (body.action === 'restore')) throw new StyleConflict()
         // Restoring an appearance never rewinds the name, archive flag or concurrency token.
-        if (previous) current.ownValues = previous.ownValues ?? previous.values
-        else if (body.action === 'update' && input) {
+        if (previous) {
+          // Older clients supplied only the style version. The comparison UI
+          // also binds the reviewed ancestor versions and site appearance.
+          if (body.expectedReview !== undefined && body.expectedReview !== styleReviewVersion(validateKit(value), id)) throw new StyleConflict()
+          current.ownValues = previous.ownValues ?? previous.values
+        } else if (body.action === 'update' && input) {
           const parent = input.parentId ? styles.find(style => style.id === input.parentId) : undefined
           if (input.parentId && !parent) throw new StyleConflict()
           current.parentId = input.parentId

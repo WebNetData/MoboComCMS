@@ -1,13 +1,25 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — compare shared styles at chosen device widths
+### Next criterion — edit plain text directly on the canvas
 
-Continue in .mobocom/perf-platform-1748 after feat/studio-style-usage-1748.
-Run trs raw -- rg -n "StyleComparison|current window|previousStyle|ownValues|revert" src/app/admin/builder/LinkedStyleHistory.tsx src/modules/site/server/http/builder/kit.ts
-and check the current parent during restoration. History snapshots contain
-the direct values only. The preview must resolve them against the same parent
-that a restore keeps. Keep the selection local to the editor. Independent
-fallback is node --test scripts/builder-kit-transfer.test.cjs.
+Continue in .mobocom/perf-platform-1748 after feat/studio-style-history-viewports-1748.
+Run trs raw -- rg -n "onClick|onKey|onMessage|data-bid|postMessage" src/components/content/builder/BuilderPreviewClient.tsx src/app/admin/builder/editor.tsx
+and inspect the renderer, binding and inspector field contracts. Reuse
+the current preview bridge and undoable editor changes. Keep rich HTML,
+dynamic sources, linked template content and unrelated locale fields safe.
+Independent fallback is a focused validation test for field eligibility.
+
+### Shared style history comparison — verified candidate
+
+Branch feat/studio-style-history-viewports-1748 after #747 at 83f8ed6f.
+Candidate a5e36a4a347ceedaad2bc481b569e94c34709e24f17e09253cce01b47bf1645d
+matches var/studio-widthvis-synced.json and var/studio-restore-browser.json.
+Container types, architecture, six focused tests and visual-studio PostgreSQL
+passed before the CSS-only hover contrast correction. React Doctor checked
+three components with two warnings. The corrected browser run on mobocom-app
+passed RTL 1440, 820 and 390 px with no overflow or scoped axe violations.
+See VISUAL_SITE_STUDIO for test data scope and rollback. No pending sync.
+
 
 ### Saved style usage — verified candidate
 
