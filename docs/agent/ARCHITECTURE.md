@@ -4,6 +4,14 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Archive rules (2026-12-31) preserve category branch semantics and add
+archive-only targets `post-category-only:<id>` and `product-category-only:<id>`.
+The current category is first in the lineage used by the owner and preview.
+Exact matches outrank branches, then owner defaults and the shared fallback.
+Exclusions veto that template. A single target parser associates either
+category mode with its existing section permission and destination.
+Category paths and URLs are owner projections from the current listing.
+
 Visual Studio per-field presentation (2026-12-31) uses the selected form
 slug and canonical field IDs within a single form widget. Only its selected
 picker row adds input labels and IDs. Forms owns field identity, validation,

@@ -1,4 +1,5 @@
 import { surfaceCondition } from './builder-surfaces'
+import { categoryLineage } from './categories'
 import { conditionsScore, type ConditionRule } from './theme-templates'
 
 export type ArchiveSection = 'blog' | 'shop'
@@ -18,13 +19,8 @@ export function archiveSamples(section: ArchiveSection, categories: Category[], 
   const byId = new Map(categories.map(item => [item.id, item]))
   for (const item of categories) {
     if (!item.slug) continue
-    const path: Category[] = []
-    const visited = new Set<number>()
-    for (let node: Category | undefined = item; node && !visited.has(node.id); node = node.parentId ? byId.get(node.parentId) : undefined) {
-      visited.add(node.id)
-      path.push(node)
-    }
-    if (!allowed([...visited])) continue
+    const path = categoryLineage(item, byId)
+    if (!allowed(path.map(category => category.id))) continue
     path.reverse()
     samples.push({ key: section + ':' + item.id, section, slug: item.slug,
       fa: path.map(node => node.name).join(' / '), en: path.map(node => node.nameEn || node.name).join(' / ') })

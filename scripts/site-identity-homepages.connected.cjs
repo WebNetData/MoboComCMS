@@ -684,6 +684,26 @@ try{
  assert.equal(await match('archive',{archiveOf:'posts'}),blog)
  assert.equal(await match('archive',{archiveOf:'products'}),shop)
  assert.equal(await match('archive',{archiveOf:'posts',archiveCategoryIds:[17]}),category)
+ for(const [owner,permission,base] of [['post','cms.posts',blog],['product','cms.products',shop]]){
+  const id=await frameDraft('archive')
+  const conditions=[{mode:'include',target:owner+'-category-only:17'}]
+  const publish=()=>themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+    headers:{Origin:'https://owned.test','Content-Type':'application/json'},
+    body:JSON.stringify({id,status:'published',priority:-100,conditions})}))
+  perms.delete(permission)
+  assert.equal((await publish()).status,403)
+  perms.add(permission)
+  const applied=await publish()
+  assert.equal(applied.status,200,await applied.clone().text())
+  assert.deepEqual(await builder.activePagePermissions(id),[permission])
+  const resolve=archiveCategoryIds=>match('archive',{archiveOf:owner+'s',archiveCategoryIds})
+  assert.equal(await resolve([17,5]),id)
+  assert.equal(await resolve([18,17,5]),owner==='post'?category:base)
+  assert.equal(await resolve([]),base)
+  assert.notEqual(await match('archive',{archiveOf:owner==='post'?'products':'posts',archiveCategoryIds:[17]}),id)
+  await templates.updateThemeTemplate(id,{status:'draft'})
+  assert.equal(await resolve([17,5]),owner==='post'?category:base)
+ }
  const blogKey=builder.builderKey(blog)
  const blogDoc=await db.setting.findUniqueOrThrow({where:{key:blogKey}})
  await db.setting.update({where:{key:blogKey},data:{value:'{}'}})

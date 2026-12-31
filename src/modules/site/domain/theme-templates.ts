@@ -1,4 +1,4 @@
-import { PAGE_DESTINATIONS, surfaceDefaultScope } from './page-destinations'
+import { archiveCategoryTarget, PAGE_DESTINATIONS, surfaceDefaultScope } from './page-destinations'
 /**
  * Theme builder (Elementor Pro "Theme Builder" style).
  *
@@ -71,11 +71,11 @@ const TARGET = /^(all|home|blog|shop|pages|sections|posts|products|section:[a-z0
 /** Which targets make sense for which template type. */
 export function targetAllowed(type: ThemeTemplateType, target: string): boolean {
   if (type === 'surface') return surfaceCondition(target)
+  if (type === 'archive') return target === 'all' || target === 'blog' || target === 'shop' || !!archiveCategoryTarget(target)
   if (!TARGET.test(target)) return false
   if (type === 'single-post') return target === 'all' || target === 'posts' || target.startsWith('post-category:') || target.startsWith('post-id:')
   if (type === 'single-product') return target === 'all' || target === 'products' || target.startsWith('product-category:') || target.startsWith('product-kind:') || target.startsWith('product-id:')
   if (type === 'page') return false
-  if (type === 'archive') return target === 'all' || target === 'blog' || target === 'shop' || target.startsWith('post-category:') || target.startsWith('product-category:')
   if (type === 'search' || type === 'not-found') return target === 'all'
   return true
 }
@@ -83,7 +83,7 @@ export function targetAllowed(type: ThemeTemplateType, target: string): boolean 
 /** What is being rendered — used to pick header/footer/single templates. */
 export type RenderContext = {
   route: 'home' | 'blog' | 'shop' | 'page' | 'section' | 'post' | 'product' | 'surface' | 'archive' | 'search' | 'not-found' | 'other'
-  /** For an archive: what it lists and the category being listed (with its ancestors). */
+  /** The current archive category comes first, followed by its ancestors. */
   archiveOf?: 'posts' | 'products'
   archiveCategoryIds?: number[]
   surface?: BuilderSurface
@@ -105,10 +105,10 @@ export function targetScore(target: string, ctx: RenderContext): number {
     if (target === 'all') return 1
     if (target === 'blog') return ctx.archiveOf === 'posts' ? 3 : 0
     if (target === 'shop') return ctx.archiveOf === 'products' ? 3 : 0
-    const [kind, value] = target.split(':')
-    if (kind === 'post-category') return ctx.archiveOf === 'posts' && (ctx.archiveCategoryIds || []).includes(Number(value)) ? 4 : 0
-    if (kind === 'product-category') return ctx.archiveOf === 'products' && (ctx.archiveCategoryIds || []).includes(Number(value)) ? 4 : 0
-    return 0
+    const category = archiveCategoryTarget(target)
+    if (!category || ctx.archiveOf !== (category.section === 'blog' ? 'posts' : 'products')) return 0
+    if (category.exact) return ctx.archiveCategoryIds?.[0] === category.id ? 5 : 0
+    return ctx.archiveCategoryIds?.includes(category.id) ? 4 : 0
   }
   if (ctx.route === 'search' || ctx.route === 'not-found') return target === 'all' ? 1 : 0
   if (target.startsWith('post-id:')) return ctx.route === 'post' && ctx.postId === Number(target.slice(8)) ? 7 : 0
@@ -323,6 +323,8 @@ export function describeTarget(target: string, fa: boolean, names: { post: Map<n
   if (kind === 'post-id') return `${L('Post', 'نوشته')} #${value}`
   if (kind === 'product-id') return `${L('Product', 'محصول')} #${value}`
   if (kind === 'section') return `${L('Section', 'بخش')} /${value}`
+  if (kind === 'post-category-only') return `${L('Only this journal category', 'فقط دستهٔ مجله')} · ${names.post.get(Number(value)) || `#${value}`}`
+  if (kind === 'product-category-only') return `${L('Only this shop category', 'فقط دستهٔ فروشگاه')} · ${names.product.get(Number(value)) || `#${value}`}`
   if (kind === 'post-category') return `${L('Post category', 'دستهٔ پست')}: ${names.post.get(Number(value)) || `#${value}`}`
   if (kind === 'product-category') return `${L('Product category', 'دستهٔ محصول')}: ${names.product.get(Number(value)) || `#${value}`}`
   if (kind === 'product-kind') return value === 'PHYSICAL' ? L('Physical products', 'محصولات فیزیکی') : L('Digital products', 'محصولات مجازی')

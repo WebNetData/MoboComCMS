@@ -67,11 +67,17 @@ export function hasDestinationSamples(target: PageDestination) {
   return target.ownerFrame === 'single-post' || target.ownerFrame === 'single-product' || hasSurfaceSamples(target.surface)
 }
 
+/** Archive picker, permissions and matching must agree about the category owner. */
+export function archiveCategoryTarget(target: string) {
+  const match = /^(post|product)-category(-only)?:(\d{1,9})$/.exec(target)
+  if (!match || (match[2] && match[3].startsWith('0'))) return
+  return { section: match[1] === 'post' ? 'blog' : 'shop', id: Number(match[3]), exact: !!match[2] }
+}
+
 export function matchesDestinationType(template: ThemeTemplateMeta, target: PageDestination) {
   if (target.archiveTarget) {
-    const prefix = target.archiveTarget === 'blog' ? 'post-category:' : 'product-category:'
     return template.type === 'archive' && template.conditions.some(rule =>
-      rule.mode === 'include' && (rule.target === target.archiveTarget || rule.target.startsWith(prefix)))
+      rule.mode === 'include' && (rule.target === target.archiveTarget || archiveCategoryTarget(rule.target)?.section === target.archiveTarget))
   }
   if (target.ownerFrame) return template.type === target.ownerFrame && (template.type !== 'single-post' || template.generation === 1)
   return target.surface
@@ -146,9 +152,10 @@ export function templatePermissions(template: ThemeTemplateMeta): string[] {
 }
 
 function archivePermissions(targets: string[]) {
+  const scopes = targets.map(target => archiveCategoryTarget(target)?.section ?? target)
   const permissions: string[] = []
-  if (targets.some(t => t === 'all' || t === 'blog' || t.startsWith('post-category:'))) permissions.push('cms.posts')
-  if (targets.some(t => t === 'all' || t === 'shop' || t.startsWith('product-category:'))) permissions.push('cms.products')
+  if (scopes.includes('all') || scopes.includes('blog')) permissions.push('cms.posts')
+  if (scopes.includes('all') || scopes.includes('shop')) permissions.push('cms.products')
   return permissions
 }
 

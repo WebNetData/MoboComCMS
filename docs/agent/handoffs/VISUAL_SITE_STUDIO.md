@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Exact category archive rules
+
+In the Theme Builder display rules, choose either one category or its
+whole branch for Journal and Shop archives. An exact match outranks a
+branch even when its numeric priority is lower. A matching exclusion
+disqualifies the template. The editor blocks a missing category choice.
+The category name, path and link can also supply archive widget bindings.
+The owner keeps the listing and its controls. The archive has no single
+entry for item visibility conditions.
+
+On cec0e107 two scoped archive tests and site-identity-homepages passed
+with isolated PostgreSQL. Checks include selection, ancestry and exclusions,
+section-specific publication denial, active permissions, mixed defaults
+and withdrawal. TypeScript and architecture passed. React Doctor analyzed
+all four React files without errors and reported 19 warnings on the
+template editor and public listing routes, including complexity, metadata
+and request handling.
+
+Chromium on mobocom-app:3000 set each category-only condition in the
+authenticated editor, checked that saving required a category, saved
+and reopened the rule. No scoped axe violations or dialog overflow.
+Guest checks covered 36 combinations across both owners at 1440 and
+390 px. One shared template included only two fresh branches. The exact
+rule won at the parent, children retained the branch design, unrelated
+categories stayed native and withdrawal restored the previous layout.
+An exact exclusion left the child design intact. All 20 rendered designs
+exposed the expected heading and category path link. The native item
+link remained visible. See var/studio-archive-precedence.json. Temporary
+data was removed. The unrestricted site defaults were left alone.
+
+Before downgrading, remove new exact conditions or withdraw the affected
+layouts. Older readers skip unknown condition targets. No migration.
+
 ## Per-field appearance in a form widget
 
 Choose a specific form, open ظاهر هر فیلد and select a labeled field.

@@ -10,6 +10,7 @@ import { resolvePlacedPage } from '@/modules/site/server/theme-templates'
 import type { ReactNode } from 'react'
 import ThemeSectionComposition from '@/components/site/ThemeSectionComposition'
 import ThemeFrame from '@/components/content/builder/ThemeFrame'
+import { categoryLineage } from '@/modules/site/domain/categories'
 import { editableFor, isPreview, type BuilderPreview } from '@/modules/site/server/builder-preview'
 import { db } from '@/platform/database/prisma'
 import { getServerLocale, getServerTheme } from '@/i18n/server'
@@ -76,11 +77,14 @@ export default async function ProductsPage({ searchParams: searchParamsPromise, 
 /** A filtered shop listing inside the archive theme template that matches its category, when one is published. */
 async function ShopArchive({ query, locale, children, preview }: { preview?: BuilderPreview; query: ShopQuery; locale: 'fa' | 'en'; children: ReactNode }) {
   const nodes = query.category ? await db.productCategory.findMany({ select: { id: true, slug: true, name: true, parentId: true } }).catch(() => []) : []
-  const ancestry: number[] = []
-  for (let node = nodes.find((c) => c.slug === query.category); node && !ancestry.includes(node.id); node = nodes.find((c) => c.id === node!.parentId)) ancestry.push(node.id)
   const current = nodes.find((c) => c.slug === query.category)
+  const lineage = categoryLineage(current, new Map(nodes.map(node => [node.id, node])))
+  const ancestry = lineage.map(node => node.id)
+  const categoryPath = lineage.map(node => node.name).reverse().join(' / ')
   const title = current?.name || (query.q ? (locale === 'fa' ? `نتایج «${query.q}»` : `Results for “${query.q}”`) : locale === 'fa' ? 'فروشگاه' : 'Shop')
-  return <ThemeFrame preview={preview} type="archive" locale={locale} context={{ route: 'archive', archiveOf: 'products', archiveCategoryIds: ancestry }} values={{ title }}>{children}</ThemeFrame>
+  return <ThemeFrame preview={preview} type="archive" locale={locale} context={{ route: 'archive', archiveOf: 'products', archiveCategoryIds: ancestry }} values={{
+    title, category: current?.name || '', categoryPath, categoryUrl: current ? `/products?category=${encodeURIComponent(current.slug)}` : '',
+  }}>{children}</ThemeFrame>
 }
 
 const STORE_NAME = { VIRTUAL: 'فروشگاه دیجیتال', PHYSICAL: 'فروشگاه فیزیکی' } as const

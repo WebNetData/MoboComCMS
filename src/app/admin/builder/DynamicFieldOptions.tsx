@@ -33,8 +33,8 @@ const profileFields = new Set<string>(PROFILE_DYNAMIC_FIELDS)
 
 export function DynamicMediaHint({ source, manual, L }: { source: string; manual?: boolean; L: L }) {
   if (source === 'categoryPath' || source === 'categoryUrl') return <small className="muted text-sm" data-dynamic-category-hint="">
-    {L('Uses the category shown in the article or product breadcrumbs. Set a fallback for uncategorized entries.',
-      'از دستهٔ نمایش‌داده‌شده در مسیر راهنمای مقاله یا محصول استفاده می‌شود. برای موارد بدون دسته، مقدار جایگزین تعیین کنید.')}
+    {L('Uses the current journal or shop category on an entry or archive. Set a fallback for pages without a category.',
+      'در مجله و فروشگاه از دستهٔ مقاله، محصول یا بایگانی فعلی استفاده می‌شود. برای صفحه‌های بدون دسته مقدار جایگزین تعیین کنید.')}
   </small>
   if (profileFields.has(source)) return <small className="muted text-sm" data-dynamic-profile-hint="">
     {L('Use the matching public profile or review archive. Zero is a value. Unavailable sections use the fallback.',
