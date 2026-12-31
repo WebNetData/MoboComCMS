@@ -46,6 +46,13 @@
   margin: 0;
 }
 
+.bld-canvas-text select.select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  text-overflow: ellipsis;
+}
+
 .bld-canvas-text textarea.input {
   box-sizing: border-box;
   inline-size: 100%;
@@ -85,7 +92,7 @@
   background: color-mix(in srgb, var(--text) 8%, var(--panel, var(--card)));
 }
 
-.bld-canvas-text :is(textarea, button):focus-visible {
+.bld-canvas-text :is(textarea, select, button):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }

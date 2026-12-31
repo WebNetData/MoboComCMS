@@ -559,6 +559,29 @@ URLs remain in their own editors. Use the inspector to add missing copy,
 or when the layer is hidden. If the preview changes during an edit,
 reopen the dialog after synchronization.
 
+### Edit multiple rows together
+
+Open **Edit text** or double-click an existing label. **Row** starts
+on the selected entry and shows the original position alongside its text.
+Choose another row to keep editing the same field when available. An
+asterisk marks pending changes. Choose **Block heading** to include the
+heading in the same edit. Apply once to keep a single undo step.
+
+| Block | Text available on the canvas |
+| --- | --- |
+| Cards, FAQ | Card title and body, question and answer. A closed FAQ still offers its answer. |
+| Stats, counters, progress | Labels. Values stay in settings. |
+| Testimonials | Quote, name and role. Names are shared across languages. |
+| Pricing | Plan title and button label. Prices, features and links stay in settings. |
+| Steps, timeline | Title and body, plus the date for timeline entries. |
+| Team, accordion | Team name, role and description, accordion title. |
+
+Steps, timeline, team and accordion entries use the same copy across
+languages. A single row field allows 600 UTF-16 units. If the list or
+page grows beyond its storage limit, shorten the pending edits. If the
+list changes while the dialog is open, reopen it to review the new order.
+The inspector still handles empty fields, row insertion and reordering.
+
 ## Name and find a layer
 
 Select a section, column or widget and type a **نام لایه** in its

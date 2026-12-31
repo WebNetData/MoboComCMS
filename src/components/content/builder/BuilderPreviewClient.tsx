@@ -122,7 +122,8 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const photo = node.closest('.bri-collection > .bri-choice > button[type="button"], .bri-collection .bri-photo[type="button"], .bri-collection dialog.bri-lightbox button[type="button"]')
       const film = node.closest('.br-section > button.br-film-toggle[type="button"], .br-section > .br-show-nav > button[type="button"]')
       const menu = node.closest('.br-w-nav [data-builder-menu] button[type="button"][aria-expanded], .br-w-nav [data-mega-section] button[type="button"][aria-expanded]')
-      if ((!tab && !point && !pager && !more && !photo && !film && !menu) || node.closest('a, form')) {
+      const summary = node.closest('.br-faq > details > summary, .br-acc > details > summary')
+      if ((!tab && !point && !pager && !more && !photo && !film && !menu && !summary) || node.closest('a, form')) {
         event.preventDefault()
         event.stopPropagation()
       }

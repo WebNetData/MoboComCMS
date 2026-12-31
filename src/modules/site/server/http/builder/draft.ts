@@ -6,9 +6,8 @@ import { requirePerm } from '@/modules/identity/server/access'
 import {
   BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, currentBuilderRevision, introducesScripts, permFor, sanitizeBuilderDoc, saveBuilderDraft,
 } from '@/modules/site/server/builder'
-import { parseBuilderDoc } from '@/modules/site/domain/builder'
+import { BUILDER_DOC_LIMIT, parseBuilderDoc } from '@/modules/site/domain/builder'
 
-const MAX_BODY = 600_000
 
 function readPageId(value: unknown): string | null {
   const id = String(value || '').trim()
@@ -23,7 +22,7 @@ export async function PUT(req: NextRequest) {
   if (!pageId) return err('Invalid page ID')
   const admin = await requirePerm(req, permFor(pageId))
   if (!admin) return err('forbidden', 403)
-  if (JSON.stringify(body?.doc ?? null).length > MAX_BODY) return err('Builder document too large', 413)
+  if (JSON.stringify(body?.doc ?? null).length > BUILDER_DOC_LIMIT) return err('Builder document too large', 413)
   let doc
   try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc, 'submission')) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   if (await introducesScripts(pageId, doc) && !await requirePerm(req, SCRIPT_PERMISSION)) {

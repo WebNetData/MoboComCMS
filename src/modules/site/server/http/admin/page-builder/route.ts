@@ -6,7 +6,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import {
   activePagePermissions, readBuilderState, BUILDER_PAGE_ID, SCRIPT_PERMISSION, clearBuilderDraft, docUsesScripts, introducesScripts, getBuilderDoc, getBuilderDraft, permFor, sanitizeBuilderDoc, saveBuilderDoc,
 } from '@/modules/site/server/builder'
-import { emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
+import { BUILDER_DOC_LIMIT, emptyDoc, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { THEME_TYPE_LABELS, templateTypeOf } from '@/modules/site/domain/theme-templates'
 import { isDetailTemplate, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isScopedBrowse } from '@/modules/site/domain/builder-surfaces'
@@ -15,7 +15,6 @@ import { getThemeTemplate } from '@/modules/site/server/theme-templates'
 import { RevisionError } from '@/modules/content/server/revisions'
 import { moduleGuard } from '@/extensions/server/modules'
 
-const MAX_BODY = 600_000
 
 function readPageId(value: unknown): string | null {
   const id = String(value || '').trim()
@@ -83,7 +82,7 @@ export async function PUT(req: NextRequest) {
   if (!pageId) return err('Invalid page ID')
   const admin = await requirePerm(req, permFor(pageId))
   if (!admin) return err('forbidden', 403)
-  if (JSON.stringify(body?.doc ?? null).length > MAX_BODY) return err('Builder document too large', 413)
+  if (JSON.stringify(body?.doc ?? null).length > BUILDER_DOC_LIMIT) return err('Builder document too large', 413)
   let doc
   try { doc = sanitizeBuilderDoc(parseBuilderDoc(body?.doc, 'submission')) } catch (e) { return err(e instanceof Error ? e.message : 'Invalid document') }
   const draftDoc = doc
