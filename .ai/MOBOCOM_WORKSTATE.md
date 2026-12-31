@@ -1,13 +1,58 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — primary landing assignments
+### Next — scheduled template activation and withdrawal
 
-In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`node var/studio-public-landings.cjs`. Check overrides on unassigned
-landings, related filtered pages or unrelated routes, then restoration.
-Receipt var/studio-public-landings.json. Independent fallback is review of
-scheduled publication. Active 62b5847937291856efdbce6a3ff26b19c598e6cfcdedd590d1635b0748fbc12b.
-No pending source.
+In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 inspect
+`rg -n "pickTemplate|resolvePlacedPage|pageDeadline|nextDisplayChange" src/modules/site src/modules/performance/server/pagecache.ts`.
+Cover the owner fallback before and after the window and deadline-aware
+cached pages even when a scheduled template does not render yet.
+Expected receipt var/studio-template-window.json. Pending source none.
+Active 448166c0c9c2ec4c1cea1020fee2eee06c7a0b687efbf46759e0c5d33c9639d7.
+Independent fallback is covering missing Club UI links. The second
+independent review of the final member diff hit a usage limit.
+
+### History — isolated club and VIP regression
+
+On 448166c0 the fixture supplies and removes a missing storefront opt-in
+in the isolated database. vip-memberships passed in 4.9 seconds. See
+var/studio-vip-plans-pg.log. Runtime parity differed only in generated
+tsconfig.json.
+
+
+### History — VIP link verification
+
+All 10 observations passed on a7cfffd3 with a real catalog link and
+no purchase. See var/studio-public-vip-selection-after.json. No horizontal
+overflow, temporary assignments removed. The initial desktop test reused
+a fragment and needed reload. Corrected the locale prop in ClubRedemption.
+TypeScript, architecture and site-identity-homepages passed. React Doctor
+completed all ten files with five warnings and no errors.
+
+
+### History — VIP route before correction
+
+On a6342b04 a public plan link showed the custom landing without #plans.
+See var/studio-public-vip-selection-before.json. Two routing tests passed.
+
+
+### History — native member fallback
+
+12 browser checks on a6342b04 verified dashboard and account with two
+independent member sessions, unavailable panels and withdrawal. Guest
+access denied and private responses isolated. The earlier helper used
+the wrong tab for its second login. Corrected and removed both fixtures.
+TypeScript and architecture passed. React Doctor completed six files,
+three warnings. PostgreSQL site-identity-homepages passed on 92b77ae6,
+before the collector extraction. Two targeted rendering checks passed.
+
+
+### History — primary landings
+
+All nine landings passed 45 observations on 62b58479. The Home create
+request was interrupted by a Next auto-restart. Cleanup and resumption
+of that landing succeeded. See var/studio-public-landings.json.
+PR #769 includes cross-listing copy through 73fba0d3.
+
 
 ### History — scoped listing rules
 

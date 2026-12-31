@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
+import { membershipPlansPath } from '@/modules/membership/domain/presentation'
 import { latinDigits } from '@/shared/text/digits'
 import { newIdempotencyKey } from '@/shared/security/idempotency'
 
@@ -79,7 +80,7 @@ function RedemptionResult({ notice, uncertain, membership, fa }: { notice?: Noti
     {done && <div className="lc-redemption-links">
       <Link href="/dashboard/wallet">{fa ? 'کیف پول' : 'Wallet'}</Link>
       <Link href={fa ? '/products' : '/en/products'}>{fa ? 'خرید کالا' : 'Shop products'}</Link>
-      {membership && <Link href={fa ? '/vip' : '/en/vip#plans'}>{fa ? 'خرید اشتراک ویژه' : 'Shop VIP memberships'}</Link>}
+      {membership && <Link href={membershipPlansPath(fa ? 'fa' : 'en')}>{fa ? 'خرید اشتراک ویژه' : 'Shop VIP memberships'}</Link>}
     </div>}
   </>
 }

@@ -1,3 +1,27 @@
+## VIP links and member design recovery — 2026-12-31
+
+On a6342b04 the custom landing swallowed a real public plan selection.
+The membership guard still runs before presentation. On a7cfffd3 the
+public pricing route reads the plan ID or explicit plans request before
+rendering a placed page. Pricing, gateway choices, permissions, rewards
+and settlement stay with their existing owners. A fragment alone cannot
+signal pricing to the server. Use `/vip?plans=1#plans` on custom CTAs.
+
+Local browser evidence covers guest pricing (10 observations), account
+isolation and unavailable panels (12 observations on a6342b04). See the
+[studio handoff](VISUAL_SITE_STUDIO.md). No live payment or checkout
+was attempted. The isolated vip-memberships regression initially failed
+at its club product checkout with STORE_DISABLED. The fixture now creates
+a missing storefront opt-in and removes only its own seeded value. It
+does not replace an existing switch. Rerun passed on 448166c0, including
+synthetic wallet, rewards, membership and refund checks. No production
+data changes. Two VIP route tests and two dashboard rendering tests passed.
+The quality lead reviewed the owner boundaries and plan selection flow
+independently. Its additional final diff review reached the usage limit
+and remains pending. Club UI, another selectable price and live gateways
+were not tested. Reverting the link and route changes together restores
+the previous landing precedence. No schema or money changes.
+
 ## Studio field presentation — 2026-12-31
 
 Per-placement width, caption and control classes end at FieldFrame.

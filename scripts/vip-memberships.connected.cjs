@@ -8,6 +8,7 @@ const ts = require('typescript-api'), { PrismaClient } = require('@prisma/client
 const db = new PrismaClient(), prefix = `vip-${Date.now()}`, fault = process.env.VIP_FAULT || '', cache = new Map()
 const owned = { users: [], tiers: [], plans: [], promos: [], groups: [], categories: [], terms: [], posts: [], products: [] }
 const mails = []
+let seededStorefront = false
 let viewerId = 0
 
 function load(file) {
@@ -177,6 +178,12 @@ async function main() {
   } finally {
     if (previousLoyalty) await db.setting.update({ where: { key: loyaltyKey }, data: { value: previousLoyalty.value } })
     else await db.setting.deleteMany({ where: { key: loyaltyKey } })
+  }
+  // The club fixture buys a catalog product as well as a membership.
+  // An empty test database has no storefront opt-in. Never replace a configured switch.
+  if (!await db.setting.findUnique({ where: { key: 'storeEnabled' } })) {
+    await db.setting.create({ data: { key: 'storeEnabled', value: 'true' } })
+    seededStorefront = true
   }
   const clubProduct = await db.product.create({ data: {
     slug: `${prefix}-club-product`, name: 'Synthetic club product', kind: 'VIRTUAL', digitalMode: 'MANUAL',
@@ -550,6 +557,7 @@ async function main() {
 
 main().catch((error) => { console.error(error.stack); process.exitCode = 1 }).finally(async () => {
   try {
+    if (seededStorefront) await db.setting.deleteMany({ where: { key: 'storeEnabled', value: 'true' } })
     const ids = owned.users
     const orders = (await db.order.findMany({ where: { userId: { in: ids } }, select: { id: true } })).map((row) => row.id)
     const notices = (await db.userNotification.findMany({ where: { userId: { in: ids } }, select: { id: true } })).map((row) => row.id)

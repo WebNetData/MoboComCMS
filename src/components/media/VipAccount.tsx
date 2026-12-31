@@ -5,7 +5,7 @@ import Link from '@/components/AppLink'
 import { isLifetime } from '@/modules/membership/domain/plans'
 import type { memberOverview } from '@/modules/membership/server/lifecycle'
 import type { Locale } from '@/i18n/dictionaries'
-import { membershipAccountPath, membershipEnglishError } from '@/modules/membership/domain/presentation'
+import { membershipAccountPath, membershipEnglishError, membershipPlansPath } from '@/modules/membership/domain/presentation'
 
 type Overview = Awaited<ReturnType<typeof memberOverview>>
 const sourceLabels = {
@@ -48,7 +48,7 @@ export default function VipAccount({ initial, giftCode = '', teamCode = '', orig
         {data.endsAt && <p>{data.lifetime ? L('اشتراک مادام‌العمر', 'Lifetime membership') : <>{L('تا', 'Until')} {date(data.endsAt)}</>}</p>}
       </div>
       {active && !data.lifetime && <div className="va-days"><b>{left.toLocaleString(loc)}</b><span>{L('روز مانده', 'days left')}</span></div>}
-      <div className="va-links"><Link href={L('/vip#plans', '/en/vip#plans')} className="btn vip-btn">{active ? L('تمدید یا ارتقا', 'Renew or upgrade') : L('انتخاب پلن', 'Choose a plan')}</Link></div>
+      <div className="va-links"><Link href={membershipPlansPath(locale)} className="btn vip-btn">{active ? L('تمدید یا ارتقا', 'Renew or upgrade') : L('انتخاب پلن', 'Choose a plan')}</Link></div>
     </section>
 
     {data.pending > 0 && <p className="va-pending" role="status">{L('درخواست عضویت شما در انتظار تأیید تیم است.', 'Your membership is awaiting approval.')}</p>}

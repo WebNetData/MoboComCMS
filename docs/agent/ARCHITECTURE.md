@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Member design recovery (2026-12-31). Site selects a single account slot
+after resolving styles and display rules. Dashboard designs identify
+usable owner panels for mobile and desktop. Only the member's overview
+provider knows which panels actually exist. It chooses the original
+overview if either device would have none. Only panel names cross that
+boundary. No member data is stored in templates or shared across members.
+
 Cross-listing drafts (2026-12-31) use the existing homepage settings
 owner. The private summary binds the source design revision, template
 index, source ID and destination. A same-origin POST creates a new

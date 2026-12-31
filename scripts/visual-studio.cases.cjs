@@ -149,9 +149,21 @@ test('AI designs stay proposals in canonical visual schema without code or arbit
   assert.equal(ai.designStillCurrent(JSON.stringify(d),d),true); assert.equal(ai.designStillCurrent(JSON.stringify(d),doc()),false)
 })
 test('dashboard composition only collects owner-marked nodes, never interprets model props as data', () => {
-  const {collectDashboardParts}=load('src/app/dashboard/design-parts.tsx')
+  const {collectDashboardParts}=load('src/app/dashboard/collect-dashboard-parts.ts')
   const mine=React.createElement('div',{'data-dashboard-part':'profile'},'current member')
   const privateNode=React.createElement('div',{'data-dashboard-part':'other-user'},'ignored')
   const nodes=React.createElement('main',null,mine,privateNode),parts=collectDashboardParts(nodes)
   assert.equal(parts.profile,mine); assert.equal(parts['other-user'],undefined); assert.equal(parts.all,nodes)
+})
+test('a dashboard with no available member panel on either device falls back to one native overview', () => {
+  const {renderToStaticMarkup}=require('react-dom/server')
+  const {DashboardGuard,DashboardDesignProvider}=load('src/app/dashboard/design-parts.tsx')
+  const native=React.createElement('main',{'data-dashboard-part':'profile'},'current member')
+  const render=choices=>renderToStaticMarkup(React.createElement(DashboardDesignProvider,{original:native},
+    React.createElement(DashboardGuard,{choices},'custom design')))
+  assert.equal(render([['profile'],['profile','services']]),'custom design')
+  assert.equal(render([['all'],['all']]),'custom design')
+  for(const choices of [[['services'],['profile']],[['profile'],['services']],[['services'],['services']]]){
+    assert.equal(render(choices),renderToStaticMarkup(native))
+  }
 })

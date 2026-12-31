@@ -1,5 +1,56 @@
 # Visual site studio — 2026-11-07
 
+## VIP pricing and a designed landing
+
+An active custom VIP landing intercepted a plan link from the local
+catalog on a6342b04. The browser saw the custom marker and no pricing
+section. On a7cfffd3 a valid plan request or `?plans=1` opens the native
+catalog after the existing membership guard. An unknown positive plan ID
+uses the catalog's own fallback. The ordinary URL, a malformed ID and
+repeated plan keys retain the custom landing. Club and renewal links
+now carry a server-readable query. An old URL containing only a fragment
+does not send a selection request to the server.
+
+See var/studio-public-vip-selection-{before,after}.json. The final 10
+guest Chromium observations included 390 and 1440 px plan selection,
+the guest sign-in return link, no overflow and withdrawal of the test
+layout. The second width initially reused a fragment navigation with no
+HTTP response. The revised helper reloads for the second observation.
+The catalog exposed a working plan link. A different nondefault plan,
+the Club pages, translated visits and live checkout remain unverified.
+
+## Member panel recovery
+
+The renderer chooses the account slot after display and style resolution.
+Hidden and duplicate placements cannot displace a usable account form.
+The dashboard checks which panels the signed-in member actually has.
+If either mobile or desktop would be empty, both use the original overview.
+Whole-overview and individual-panel placements stay mutually exclusive.
+Withdrawing either layout in the picker restores the corresponding owner.
+
+On a6342b04 Chromium completed 12 observations, including two separate
+customer sessions at 390 and 1440 px. Each saw their own name and profile
+field once. The correct panel appeared and the overview returned when
+the requested panel was unavailable. Both templates were withdrawn.
+A guest was redirected to login and received HTTP 401 from the overview.
+Foreign user ID queries left each response private, no-store and specific
+to the current session. No horizontal overflow. See var/studio-public-members.json.
+The initial helper targeted the wrong login tab. It was corrected for the
+two sessions and both runs cleaned up. The isolated site-identity-homepages
+suite passed on 92b77ae6 before extracting the panel collector. Both focused
+dashboard rendering tests passed after extraction.
+
+## Primary landing assignments
+
+On 62b58479, the guest browser on mobocom-app:3000 observed each landing
+before assignment, with a unique heading at 1440 and 390 px, and after
+withdrawal. The marker stayed off Journal and Store filters, media listing
+pages, the older Forum pagination link and unrelated search pages for Home
+and VIP. No horizontal overflow across 45 observations. The Next development
+server restarted before the Home template creation returned. Cleanup ran
+and a separate run rechecked assignment state and completed Home.
+See var/studio-public-landings.json. Both fixtures were removed.
+
 ## Copy a saved layout to a different listing
 
 In the destination picker open «کپی چیدمان از یک فهرست دیگر». Choose a

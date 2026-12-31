@@ -158,6 +158,61 @@ test('surface defaults are isolated from landing slugs and keep one usable owner
  body.widgets[1].style.hideOn='desktop'
  assert(hasDashboardContent(account))
 })
+test('dashboard owner blocks require safe wrappers without displacing usable parts',()=>{
+ const {dashboardSurfaceDoc,hasDashboardContent,dashboardPartChoices}=load('src/modules/site/domain/builder-surfaces.ts')
+ const single=type=>{
+  const section=builder.createSection(1),column=section.columns[0],widget=builder.createWidget(type)
+  column.widgets.push(widget)
+  return {section,column,widget}
+ }
+ const unsafe=[
+  {opacity:0},{hiddenT:true},{widthVisibility:{mode:'only',ranges:[{min:400,max:620}]}},
+  {customCss:'display:none'},{scrollFx:'fade'},{motionPath:{trigger:'view',points:[[0,0],[120,0]],range:[0,100],duration:800,delay:0}},
+ ]
+ for(const adv of unsafe)for(const layer of ['section','column','widget']){
+  const slot=single('surface-content'),part=single('dashboard-part')
+  slot[layer].adv=adv
+  const design=builder.emptyDoc()
+  design.sections.push(slot.section)
+  assert(!hasDashboardContent(design))
+  assert(!builder.docHasSlotWidget(dashboardSurfaceDoc(design),'surface-content'))
+  design.sections.push(part.section)
+  const original=structuredClone(design)
+  const projected=dashboardSurfaceDoc(design)
+  assert(hasDashboardContent(design))
+  assert.deepEqual(dashboardPartChoices(design),[['profile'],['profile']])
+  assert.deepEqual(projected.sections[0].columns[0].widgets,[])
+  assert.deepEqual(projected.sections[1].columns[0].widgets,[part.widget])
+  assert.deepEqual(design,original)
+  part[layer].adv=adv
+  assert(!hasDashboardContent(design))
+ }
+ const doc=builder.emptyDoc(),slot=single('surface-content'),part=single('dashboard-part')
+ doc.sections.push(slot.section,part.section)
+ slot.widget.containerId='nested'
+ part.widget.containerId='nested'
+ assert(!hasDashboardContent(doc))
+ assert(!builder.docHasSlotWidget(dashboardSurfaceDoc(doc),'surface-content'))
+ delete part.widget.containerId
+ part.widget.props={part:'favorites'}
+ assert(hasDashboardContent(doc))
+ const mobile=single('dashboard-part')
+ mobile.widget.props={part:'orders'}
+ part.section.style.hideOn='mobile'
+ mobile.widget.style.hideOn='desktop'
+ doc.sections.push(mobile.section)
+ const original=structuredClone(doc)
+ assert(hasDashboardContent(doc))
+ assert.deepEqual(dashboardPartChoices(doc),[['orders'],['favorites']])
+ assert.deepEqual(dashboardSurfaceDoc(doc).sections.slice(1),doc.sections.slice(1))
+ assert.deepEqual(doc,original)
+ mobile.column.adv={hiddenT:true}
+ assert(!hasDashboardContent(doc))
+ assert.deepEqual(dashboardPartChoices(doc),[[],['favorites']])
+ delete slot.widget.containerId
+ assert.deepEqual(dashboardPartChoices(doc),[['all'],['all']])
+ assert.deepEqual(dashboardSurfaceDoc(doc).sections[1].columns[0].widgets,[])
+})
 test('site identity keeps legacy icons and rejects executable, credentialed or malformed icon settings',()=>{
  assert.deepEqual(identity.siteIcons().icon,'/favicon.svg');assert.equal(identity.appIcons().length,3)
  for(const value of ['javascript:alert(1)','data:image/svg+xml,abc','//evil.test/a.png','https://u:p@evil.test/a.png','#icon','/a\\b.png','https://evil.test/\nicon'])assert.equal(identity.validSiteIdentity({favicon:value}),false)

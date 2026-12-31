@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from '@/components/AppLink'
 import { useI18n } from '@/i18n/LocaleProvider'
+import { membershipPlansPath } from '@/modules/membership/domain/presentation'
 
 export type ClubCoupon = { name: string; code: string; scope: 'STORE' | 'MEMBERSHIP'; toman: number; endsAt: string; status: 'AVAILABLE' | 'RESERVED' | 'USED' | 'UNAVAILABLE' }
 const dateOptions = { timeZone: 'Asia/Tehran', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' } as const
@@ -40,7 +41,7 @@ export default function ClubCoupons({ coupons }: { coupons: ClubCoupon[] }) {
         const membership = coupon.scope === 'MEMBERSHIP'
         const scopeLabel = membership ? (fa ? 'اشتراک ویژه' : 'VIP membership') : (fa ? 'کالای فروشگاه' : 'Store products')
         const destination = membership ? (fa ? 'مشاهدهٔ اشتراک‌ها' : 'View memberships') : (fa ? 'رفتن به سبد خرید' : 'Go to cart')
-        const href = membership ? (fa ? '/vip' : '/en/vip#plans') : (fa ? '/cart' : '/cart?locale=en')
+        const href = membership ? membershipPlansPath(locale) : (fa ? '/cart' : '/cart?locale=en')
         const expires = date.format(new Date(coupon.endsAt))
         return <li key={coupon.code}>
           <strong dir="auto">{coupon.name}</strong>
