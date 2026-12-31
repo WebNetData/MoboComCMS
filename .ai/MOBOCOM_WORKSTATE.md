@@ -1,13 +1,25 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — public framed sections
+### Next — fixed media browse and directory designs
 
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`rg -n 'frame: true|resolvePlacedPage|PlacedPage' src/modules/site/domain/page-destinations.ts src/app/feed src/app/people src/app/businesses src/app/prompts src/app/celebrities src/app/studios`.
-Verify local reversible custom frames, filtered views and recovery on the six
-framed directories. Keep assignments off existing defaults. Expected local
-receipt var/studio-public-directories.json. Independent fallback is scheduled
+`rg -n "BROWSE_PAGES|isScopedBrowse|isBrowseSurface" src/modules/site/domain/builder-surfaces.ts src/modules/site/domain/page-destinations.ts`.
+Use the existing directory fixture and homepage selector to verify each
+unassigned media listing with its real controls, including a nonmatch and
+withdrawal. Preserve all pre-existing assignments. Expected receipt
+var/studio-public-media-directories.json. Independent fallback is scheduled
 template publication. No pending runtime changes.
+
+### History — protected directory and theme frames
+
+Active 56d0bacec806c60a23e1f3a76d2fd2520beb3e39098cca6a74d36e5fe94fedcf.
+Backup /tmp/widthvis1748-X7kqNP. Parity found only Next's tsconfig.
+On 1e9146e2 the six directories passed 48 checks, then a hidden mobile
+slot removed the People form. The fix passed eight before/after scenario
+checks and 17 search and 404 observations. PostgreSQL, TypeScript,
+architecture and React Doctor passed for the frame change. See
+docs/agent/handoffs/VISUAL_SITE_STUDIO.md and var/studio-protected-*.json.
+
 
 ### History — state-specific search and 404 recovery
 

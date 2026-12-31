@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Section and theme frames (2026-12-31) use the renderer's existing
+`preserveListing` path when embedding a native tool in a visual layout.
+The renderer resolves linked styles before evaluating the slot. If the
+only location would hide the tool, the native content follows the design.
+The saved design stays intact. A section with repeated slots keeps the
+native tool outside the design. Code layouts retain their previous fallback.
+
 Search layouts (2026-12-31) use the same state as the native SearchView.
 Only search templates accept `search-start`, `search-results` and
 `search-empty`. An exact state outranks `all`. If a document is unavailable,

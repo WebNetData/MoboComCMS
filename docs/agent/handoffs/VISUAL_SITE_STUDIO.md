@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Keep directory and theme tools visible
+
+Guest Chromium on mobocom-app:3000 at 390 and 1440 px checked the feed,
+people, businesses, prompts, celebrities and studios. On 1e9146e2 all 48
+baseline, assigned, filtered and restored observations passed. Each design
+wrapped its native control or heading once. See var/studio-public-directories.json.
+
+A separate regression showed that setting the only owner widget to hide
+on mobile removed the people search form at 390 px. SectionFrame counted
+slots without checking their final visibility. ThemeFrame also selected a
+slot before shared styles could resolve. Both now use the existing listing
+guard in BuilderRenderer for visual slots. It keeps the native tool outside
+an unusable placement. Authored sections retain their own spacing. No
+stored designs or permissions change.
+
+On 56d0bace the people form stayed visible in all eight observations.
+Another 17 public checks covered fully transparent slots for search and
+404, native controls, status, filters and withdrawal. No horizontal overflow.
+See var/studio-protected-tool-{before,after}.json and var/studio-protected-search.json.
+All temporary layouts and actors were removed. Isolated PostgreSQL
+site-identity-homepages, TypeScript and architecture passed. React Doctor
+reported no errors, warnings or skipped checks in either frame. The archive
+uses the same theme frame. The transparent placement scenario was exercised
+on search and 404 only. To roll back, revert the frame changes and keep
+native content in a single visible slot.
+
 ## Search states and 404 recovery
 
 SearchView uses the native results, empty and suggestions branches for

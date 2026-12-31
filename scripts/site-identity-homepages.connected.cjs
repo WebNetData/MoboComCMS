@@ -92,7 +92,17 @@ try{
  await builder.saveBuilderDoc(first.id,slotDoc,actor)
  const embedded=await frame(props)
  assert.equal(embedded.props.children[0].props.slots['surface-content'],'native-tool')
+ assert.equal(embedded.props.children[0].props.preserveListing,true,'the renderer must recheck the slot after linked styles resolve')
  assert.equal(embedded.props.children[1],false)
+ const hiddenSlot=structuredClone(slotDoc)
+ hiddenSlot.sections[0].columns[0].widgets[0].style.hideOn='mobile'
+ await builder.saveBuilderDoc(first.id,hiddenSlot,actor)
+ const renderer=(await frame(props)).props.children[0].props
+ const {ownerSurfaceDoc}=load('src/modules/site/domain/builder-surfaces')
+ assert.equal(renderer.slots['surface-content'],'native-tool')
+ assert.equal(load('src/modules/site/domain/builder').docHasSlotWidget(ownerSurfaceDoc(renderer.doc,renderer.preserveListing?'listing':false),'surface-content'),false)
+ assert.equal(renderer.doc.sections[0].columns[0].widgets[0].style.hideOn,'mobile')
+ await builder.saveBuilderDoc(first.id,slotDoc,actor)
  await db.setting.create({data:{key:'extension.page-builder.state.v1',value:'{"enabled":false,"settings":{}}'}})
  assert.equal(await frame(props),'native-tool')
  await db.setting.delete({where:{key:'extension.page-builder.state.v1'}})
