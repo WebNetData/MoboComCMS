@@ -151,8 +151,14 @@ export function readContainers(value: unknown): LayoutContainer[] {
   return groups
 }
 
+export function protectedWidget(type: string) {
+  return type === 'dashboard-part' || type === 'surface-content' || type === 'content' || type.startsWith('post-') || type.startsWith('product-')
+}
+
+export const hasOwner = (column: BuilderColumn) => column.widgets.some(widget => protectedWidget(widget.type))
+
 export function canNest(type: string) {
-  return type !== 'dashboard-part' && type !== 'surface-content' && type !== 'content' && !type.startsWith('post-') && !type.startsWith('product-')
+  return !protectedWidget(type)
 }
 
 export type LayoutItem = { widget: BuilderWidget } | { group: LayoutContainer; children: LayoutItem[] }

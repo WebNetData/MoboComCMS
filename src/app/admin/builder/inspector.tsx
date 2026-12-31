@@ -11,7 +11,7 @@ import {
   addColumn, applyWidgetStyle, equalizeColumns, getSection, getWidget, nudgeSection, nudgeWidget,
   patchColumn, patchSection, patchSectionStyle, patchWidget, removeColumn, type Sel, type WidgetRef, patchAdvanced } from './state'
 import LayoutInspector, { ColumnTracks } from './LayoutInspector'
-import { DEFAULT_LAYOUT } from '@/modules/site/domain/builder-layout'
+import { DEFAULT_LAYOUT, hasOwner, protectedWidget } from '@/modules/site/domain/builder-layout'
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
@@ -1258,6 +1258,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
         </div>
         <DisplayRules key={'display-' + section.id} value={section.display} L={L} onChange={display => onChange(patchSection(doc, section.id, { display }), sel, true)} />
         <AdvancedStyleFields key={section.id} section value={section.adv} L={L}
+          protectedContent={section.columns.some(hasOwner)}
           clearBackground={section.style.bg || section.style.bgImage
             ? () => onChange(patchSectionStyle(doc, section.id, { bg: '', bgImage: '' }), sel, true)
             : undefined}
@@ -1303,6 +1304,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
       })()}
       <DisplayRules key={'display-' + column.id} value={column.display} L={L} onChange={display => onChange(patchColumn(doc, section.id, column.id, { display }), sel, true)} />
       <AdvancedStyleFields key={column.id} section value={column.adv} L={L}
+        protectedContent={hasOwner(column)}
         motionContext={{ sectionId: section.id, sections: doc.sections }}
         onChange={(adv, history) => onChange(patchColumn(doc, section.id, column.id, { adv }), sel, !!history)} />
       <div className="bld-actions">
@@ -1396,6 +1398,7 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
       </details>
       <DisplayRules key={'display-' + widget.id} value={widget.display} L={L} onChange={display => onChange(patchWidget(doc, ref, { display }), sel, true)} />
       <AdvancedStyleFields key={widget.id} value={widget.adv} L={L}
+        protectedContent={protectedWidget(widget.type)}
         motionContext={{ sectionId: ref.sectionId, sections: doc.sections }}
         onChange={(adv, history) => onChange(patchAdvanced(doc, ref, adv), sel, !!history)} />
     </div>

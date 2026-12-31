@@ -14,13 +14,17 @@ test('widget, column and section rules are evaluated before feeds and descriptio
   source.sections[0].columns[0].display = {locale:'fa'}
   source.sections[0].columns[0].widgets[0].display = {startsAt:start,endsAt:end}
   source.sections[1].display = {module:'store'}
-  source.sections[1].adv={hiddenT:true}
-  source.sections[1].columns[0].widgets[0].adv={hiddenT:true}
+  const widthVisibility={mode:'only',ranges:[{min:500,max:600}]}
+  source.sections[1].adv={hiddenT:true,widthVisibility}
+  source.sections[1].columns[0].adv={widthVisibility}
+  source.sections[1].columns[0].widgets[0].adv={hiddenT:true,widthVisibility}
   const design=validateBuilderDoc(source)
   const protectedSection=visibleDesign(design,'en',{}).sections[0]
   assert.equal(protectedSection.adv.hiddenT,undefined)
   assert.equal(protectedSection.columns[0].widgets.length,1)
   assert.equal(protectedSection.columns[0].widgets[0].adv.hiddenT,undefined)
+  assert.doesNotMatch(JSON.stringify(protectedSection),/widthVisibility/)
+  assert.deepEqual(design.sections[1].adv.widthVisibility,widthVisibility)
   const count=(locale,modules,now)=>visibleDesign(design,locale,modules,Date.parse(now)).sections.length
   assert.equal(count('fa',{music:true},start),2)
   assert.equal(count('en',{music:true},start),1)
@@ -601,6 +605,7 @@ test('loop templates allow a visible linked title but never execute embedded wid
   for(const injected of [w('dynamic-value',{field:'url'}),w('posts',{}),w('component',{}),w('html',{}),w('form',{}),w('hotspots',{srcSource:'cover'})])
     assert.equal(isLoopTemplate(saved([title,injected])),false)
   assert.equal(isLoopTemplate(saved([{...title,adv:{hiddenT:true}}])),false)
+  assert.equal(isLoopTemplate(saved([{...title,adv:{widthVisibility:{mode:'hide',ranges:[{min:241,max:540}]}}}])),false)
   assert.equal(createWidget('posts').props.paging,'local')
   const options = saved([w('posts',{columnsD:'5',columnsT:'2',columnsM:'9',cardGap:'0'})]).sections[0].columns[0].widgets[0].props
   assert.deepEqual([options.columnsD,options.columnsT,options.columnsM,options.cardGap],['5','2','','0'])

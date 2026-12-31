@@ -6,6 +6,7 @@ import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
 import StyleBreakpoints from './StyleBreakpoints'
 import StyleRanges from './StyleRanges'
+import WidthVisibility from './WidthVisibility'
 import ResponsiveLayout from './ResponsiveLayout'
 import LinkedStyleFields from './LinkedStyleFields'
 import LookRecipes from './LookRecipes'
@@ -104,8 +105,9 @@ export function Colour({ label, value, onChange, L, clearable = true }: {
   </div>
 }
 
-export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext, clearBackground }: {
+export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext, clearBackground, protectedContent }: {
   value: AdvancedStyle | undefined
+  protectedContent?: boolean
   clearBackground?: () => void
   onChange: (next: AdvancedStyle | undefined, history?: boolean) => void
   L: L
@@ -145,6 +147,11 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       change={styleBreakpoints => patch({ styleBreakpoints, kitBreakpoints: undefined }, true)} />
     <StyleRanges value={adv.styleRanges} container={section} L={L}
       change={styleRanges => patch({ styleRanges }, true)} />
+    {protectedContent
+      ? <p className="muted">{L('Width rules are inactive here to keep essential content visible. Set them on individual decorative blocks.',
+        'برای نمایش محتوای ضروری، قواعد عرض در این لایه غیرفعال است. می‌توانید آن‌ها را روی بلوک‌های تزئینی تنظیم کنید.')}</p>
+      : <WidthVisibility value={adv.widthVisibility} L={L}
+          onChange={widthVisibility => patch({ widthVisibility }, true)} />}
     <div className="bld-adv-clip">
       <button type="button" className="btn btn-ghost btn-sm" onClick={copyStyle} disabled={!set}>{L('Copy style', 'کپی استایل')}</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={pasteStyle}>{L('Paste style', 'چسباندن استایل')}</button>

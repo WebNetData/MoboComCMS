@@ -120,7 +120,7 @@ export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'list
       ...column, widgets: column.widgets.filter(widget => {
         if (widget.type !== 'surface-content') return true
         if (placed || doc.mode !== 'builder' || section.style.hideOn !== 'none' || widget.style.hideOn !== 'none') return false
-        if (protectedOwner === 'listing' && (widget.containerId || [section.adv, column.adv, widget.adv].some(adv => adv?.hiddenT))) return false
+        if (protectedOwner === 'listing' && (widget.containerId || [section.adv, column.adv, widget.adv].some(adv => adv?.hiddenT || adv?.widthVisibility))) return false
         // Keep protected actions outside any custom or fading wrapper. Do not edit the saved layout.
         if (protectedOwner && [section.adv, column.adv, widget.adv].some(adv =>
           adv && (adv.customCss || adv.scrollFx || adv.motionPath || adv.opacity === 0))) return false

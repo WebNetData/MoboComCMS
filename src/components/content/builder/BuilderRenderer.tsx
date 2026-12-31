@@ -52,6 +52,7 @@ import Slider from '@/components/site/Slider'
 import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
 import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates } from '@/modules/site/domain/builder-content'
 import { sectionClocks } from '@/modules/site/domain/builder-scroll-source'
+import { widthVisibilityRule } from '@/modules/site/domain/builder-style-ranges'
 import { advancedCss, pointerClass, styleClass, type AdvancedStyle } from '@/modules/site/domain/builder-style'
 import Icon from '@/components/site/Icon'
 import { BuilderCountdown, BuilderCounter, BuilderTabs } from '@/components/content/builder/BuilderInteractive'
@@ -158,8 +159,8 @@ const SOCIAL_PATH: Record<string, string> = {
 }
 
 /** The element's own rules (advanced style), written next to it. The CSS is made of bounded numbers, listed choices and hex colours only. */
-const styleTag = (id: string, adv: AdvancedStyle | undefined) => { const css = advancedCss(id, adv, true); return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null }
-const advClass = (id: string, adv: AdvancedStyle | undefined) => (adv ? ` ${[styleClass(id), pointerClass(adv), ...(adv.classes || [])].filter(Boolean).join(' ')}` : '')
+const styleTag = (id: string, adv: AdvancedStyle | undefined, clockSource = false) => { const css = advancedCss(id, adv, true, clockSource); return css ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null }
+const advClass = (id: string, adv: AdvancedStyle | undefined) => (adv ? ` ${[styleClass(id), widthVisibilityRule(adv.widthVisibility)?.marker, pointerClass(adv), ...(adv.classes || [])].filter(Boolean).join(' ')}` : '')
 
 function frame(widget: BuilderWidget, ctx: Ctx, node: ReactNode, frameClass = '') {
   const style = widget.style
@@ -721,7 +722,7 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
   // Nested (template) sections keep their markup but drop the ids used by the editor,
   // so clicks select the template block instead of sections that are not in this doc.
   return <section id={nested ? undefined : section.anchor || undefined} className={classes.join(' ')} style={style} data-sid={nested ? undefined : section.id} key={key}>
-    {styleTag(section.id, section.adv)}
+    {styleTag(section.id, section.adv, !!clock)}
     {section.style.layers?.length ? <SectionBackgrounds layers={section.style.layers} locale={ctx.locale} /> : null}
     {section.style.edges?.top && <EdgeDecoration edge={section.style.edges.top} side="top" />}
     {section.style.edges?.bottom && <EdgeDecoration edge={section.style.edges.bottom} side="bottom" />}
