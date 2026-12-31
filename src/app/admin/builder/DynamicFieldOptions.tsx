@@ -5,6 +5,7 @@ type L = (en: string, fa: string) => string
 const sourceNames: Record<DynamicField, string> = {
   title: 'Entry title', excerpt: 'Short description', cover: 'Featured image', url: 'Entry address',
   author: 'Author or creator', date: 'Date', price: 'Public price', kind: 'Content type', category: 'Category',
+  categoryPath: 'Category path', categoryUrl: 'Category link',
   genre: 'Genre', duration: 'Duration', year: 'Year', originalTitle: 'Original title',
   director: 'Director', producer: 'Producer', country: 'Country', language: 'Language',
   artist: 'Artist', album: 'Album', trackCount: 'Number of tracks', developer: 'Developer',
@@ -17,6 +18,7 @@ const sourceNames: Record<DynamicField, string> = {
 }
 
 const fieldGroups: { title: [string, string]; fields: readonly DynamicField[] }[] = [
+  { title: ['Journal and store', 'مجله و فروشگاه'], fields: ['categoryPath', 'categoryUrl'] },
   { title: ['Journal', 'مجله'], fields: ['tags', 'readingTime'] },
   { title: ['Store', 'فروشگاه'], fields: ['brand', 'productSpec'] },
   { title: ['Media', 'رسانه'], fields: ['genre', 'duration', 'year', 'language'] },
@@ -30,6 +32,10 @@ const mediaFields = new Set<string>(MEDIA_DYNAMIC_FIELDS)
 const profileFields = new Set<string>(PROFILE_DYNAMIC_FIELDS)
 
 export function DynamicMediaHint({ source, manual, L }: { source: string; manual?: boolean; L: L }) {
+  if (source === 'categoryPath' || source === 'categoryUrl') return <small className="muted text-sm" data-dynamic-category-hint="">
+    {L('Uses the category shown in the article or product breadcrumbs. Set a fallback for uncategorized entries.',
+      'از دستهٔ نمایش‌داده‌شده در مسیر راهنمای مقاله یا محصول استفاده می‌شود. برای موارد بدون دسته، مقدار جایگزین تعیین کنید.')}
+  </small>
   if (profileFields.has(source)) return <small className="muted text-sm" data-dynamic-profile-hint="">
     {L('Use the matching public profile or review archive. Zero is a value. Unavailable sections use the fallback.',
       'پروفایل یا بایگانی دیدگاه‌های مربوط را انتخاب کنید. صفر یک مقدار است. برای بخش غیرفعال متن جایگزین نمایش داده می‌شود.')}

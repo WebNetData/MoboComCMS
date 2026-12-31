@@ -211,8 +211,12 @@ export const PROFILE_DYNAMIC_FIELDS = [
   'profileTitles', 'profileAlbums', 'profileSongs', 'gamesDeveloped', 'gamesPublished',
   'softwareDeveloped', 'softwarePublished', 'studioReviews',
 ] as const
-export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec'] as const
+export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec', 'categoryPath', 'categoryUrl'] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
+export const LINK_FIELDS = ['url', 'categoryUrl'] as const satisfies readonly DynamicField[]
+export function isLinkField(field: DynamicField) {
+  return LINK_FIELDS.some(key => key === field)
+}
 export type BuilderValues = Partial<Record<Exclude<DynamicField, 'productSpec'>, string>> & {
   specifications?: Readonly<Record<string, string>>
 }
@@ -236,6 +240,7 @@ export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان
   gamesDeveloped: 'تعداد بازی‌های ساخته‌شده', gamesPublished: 'تعداد بازی‌های منتشرشده',
   softwareDeveloped: 'تعداد نرم‌افزارهای ساخته‌شده', softwarePublished: 'تعداد نرم‌افزارهای منتشرشده',
   studioReviews: 'تعداد دیدگاه‌های تأییدشدهٔ محصولات',
+  categoryPath: 'مسیر دسته‌بندی', categoryUrl: 'پیوند دسته‌بندی',
 }
 
 export function surfaceCondition(target: string) { return target === 'all' || /^entry:[1-9]\d{0,8}$/.test(target) }

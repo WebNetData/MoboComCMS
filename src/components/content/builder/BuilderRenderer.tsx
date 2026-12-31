@@ -19,7 +19,7 @@ import { builderAudience, builderDisplayTime } from '@/modules/site/server/build
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, entryText, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
+import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, entryText, isLinkField, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
 import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
@@ -261,7 +261,10 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         return frame(widget, ctx, ctx.inCard ? <CardCover key={source} source={source} {...imageProps} />
           : <img src={source} alt={ctx.values?.title || ''} {...imageProps} />)
       }
-      if (field === 'url') return frame(widget, ctx, <Link href={safeHref(text)}>{props.label || 'مشاهدهٔ محتوا'}</Link>)
+      if (isLinkField(field)) {
+        const categoryLabel = locale === 'fa' ? 'مشاهدهٔ دسته‌بندی' : 'View category'
+        return frame(widget, ctx, <Link href={safeHref(text)}>{props.label || (field === 'categoryUrl' ? categoryLabel : 'مشاهدهٔ محتوا')}</Link>)
+      }
       const Tag = props.as === 'h1' ? 'h1' : props.as === 'h3' ? 'h3' : props.as === 'p' ? 'p' : 'h2'
       return frame(widget, ctx, <Tag>{text}</Tag>)
     }

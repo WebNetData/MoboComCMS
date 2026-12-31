@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Category links and item template precedence
+
+The existing picker offers Category path as text and Category link as
+an address for articles and products. Both reuse the breadcrumb owner.
+The standalone dynamic block also accepts the link. Missing categories
+use the authored fallback. Keep both fields out of reusable loop cards.
+
+Candidate 1d3cfd0c passed TypeScript, architecture boundaries and 59
+interactive tests. React Doctor completed five files with no errors
+and eight warnings for component complexity, size and sequential reads.
+Authenticated Chromium verified both selections in the saved button
+inspector. The scoped axe check had no violations. The first screenshot
+lost its element during a development reload. The completed run captured
+the inspector on the page and exercised both destinations.
+
+In var/studio-public-item-category.json, 36 guest observations cover two
+owners, two widths (390 and 1440 px) and nine states. The native page
+showed its title and content. A category rule applied to a fresh child
+category. An exact rule superseded it. A second item stayed native until
+assigned a separate design and then showed the manual label and URLs.
+A manual selection on the first item superseded the exact rule. Clearing
+the selection restored that rule. Withdrawing the exact design revealed
+the category design. Withdrawing the category design restored the native
+view. Each applicable state preserved the path and both link destinations.
+All public pages had one visible native heading, no editor markers and no
+horizontal overflow. The run used PostgreSQL on mobocom-app:3000, removed
+its login, sample records, categories and layouts, and kept the defaults.
+It checked href values, without testing the archive results or purchases.
+
+Withdraw the projections, field definitions and editor changes together.
+Manual button values remain in the document. No migration is needed.
+
 ## Public profile statistics
 
 Eight text-only choices join dynamic values, text bindings and display

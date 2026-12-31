@@ -1,5 +1,5 @@
 import type { BuilderWidget, JsonItem } from './builder'
-import { DYNAMIC_FIELDS, entryText, validSpecKey, type BuilderValues, type DynamicField } from './builder-surfaces'
+import { DYNAMIC_FIELDS, LINK_FIELDS, entryText, isLinkField, validSpecKey, type BuilderValues, type DynamicField } from './builder-surfaces'
 
 const TARGETS = {
   hero: ['eyebrow', 'title', 'text', 'src', 'alt', 'label', 'href', 'secondaryLabel', 'secondaryHref'],
@@ -12,7 +12,7 @@ const TARGETS = {
 } as const
 export type BindingOwner = Pick<BuilderWidget, 'type' | 'props'> | { type: 'hotspot-point'; props: JsonItem }
 export type BindingTarget = typeof TARGETS[keyof typeof TARGETS][number]
-const TEXT_FIELDS = DYNAMIC_FIELDS.filter(field => field !== 'cover' && field !== 'url')
+const TEXT_FIELDS = DYNAMIC_FIELDS.filter(field => field !== 'cover' && !isLinkField(field))
 
 export function bindingTargets(type: BindingOwner['type']): readonly BindingTarget[] {
   if (type === 'hero' || type === 'cta') return TARGETS[type]
@@ -22,7 +22,7 @@ export function bindingTargets(type: BindingOwner['type']): readonly BindingTarg
 
 export function bindingSources(target: BindingTarget): readonly DynamicField[] {
   if (target === 'src') return ['cover']
-  if (target === 'href' || target === 'secondaryHref') return ['url']
+  if (target === 'href' || target === 'secondaryHref') return LINK_FIELDS
   return TEXT_FIELDS
 }
 
@@ -41,7 +41,7 @@ export function readBindings(type: BindingOwner['type'], input: Record<string, u
     props[target + 'Source'] = field
     const key = input[target + 'SpecKey']
     if (field === 'productSpec' && validSpecKey(key)) props[target + 'SpecKey'] = key
-    if (field === 'cover' || field === 'url') continue
+    if (field === 'cover' || isLinkField(field)) continue
     for (const suffix of ['Before', 'After']) {
       const value = input[target + suffix]
       if (typeof value === 'string' && value) props[target + suffix] = value.slice(0, 80)
@@ -67,7 +67,7 @@ export function setBinding(widget: BindingOwner, target: BindingTarget, source: 
   if (field) next[target + 'Source'] = field
   else delete next[target + 'Source']
   if (field !== 'productSpec') delete next[target + 'SpecKey']
-  if (!field || field === 'cover' || field === 'url') {
+  if (!field || field === 'cover' || isLinkField(field)) {
     delete next[target + 'Before']
     delete next[target + 'After']
   }
@@ -97,7 +97,7 @@ export function resolveBindings(widget: BindingOwner, values: BuilderValues | un
     if (!field) continue
     const value = entryText(values, field, props[target + 'SpecKey'])?.trim()
     if (!value) continue
-    const address = field === 'cover' || field === 'url'
+    const address = field === 'cover' || isLinkField(field)
     const result = address ? entryAddress(value, safeSrc) : (props[target + 'Before'] || '') + value + (props[target + 'After'] || '')
     if (!result) continue
     projected ??= { ...props }

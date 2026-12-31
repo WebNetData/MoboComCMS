@@ -1,14 +1,33 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — check publication precedence for article and product templates
+### Next — independent styling of individual form fields
 
-In .mobocom/perf-platform-1748 on test/studio-profile-destinations-1748
-run `rg -n "single-post|single-product|post:|product:" src/modules/site/domain/theme-templates.ts scripts/visual-studio.connected.cjs`.
-Use only synthetic records and exact rules. Verify the current item title and
-native content before and after assignment, a nonmatching record, and restoration
-on port 3000. Expected var/studio-public-item-precedence.json. Independent
-fallback is the remaining custom profile or taxonomy fields in the matrix.
-No pending source. Keep comparative and add-on acceptance open.
+In .mobocom/perf-platform-1748 on feat/studio-category-links-1748 run
+`rg -n "FormAppearance|formAppearance|field.id|field.key" src/modules/site/domain/builder-form.ts src/components/site/PublicForm.tsx src/app/admin/builder/FormAppearance.tsx`.
+Use existing Forms field identities and bounded appearance values only.
+Keep branching, validation and submission with Forms. Verify responsive
+field overrides and their reset in the same editor and preview. Expected
+var/studio-form-fields.json. Independent fallback is archive rule precedence.
+Current source 1d3cfd0c. No pending candidate. Keep the broad goal open.
+
+### History — category paths and links
+
+1d3cfd0c6a36f081a76950f31cf0282935955f00174fd22393c444ea88610ac3
+on mobocom-app, backup /tmp/widthvis1748-zJ7hy5. TypeScript, architecture
+and 59 interactive tests passed. React Doctor completed five files with
+zero errors and eight warnings. `node var/studio-public-item-category.cjs post product`
+verified the picker, scoped axe, 36 guest observations and cleanup.
+See var/studio-public-item-category.json, var/studio-category-fields.png.
+
+
+### History — item precedence
+
+053d65d4 passed all 24 guest browser cases. See var/studio-public-item-precedence.json.
+Both widths, post and product, manual over exact, automatic restoration, nonmatch,
+native content and withdrawal. Fixture removed. Local parity covered 6521 files,
+except Next-managed tsconfig.json. Two aligned checks backed up under
+/tmp/studio-parity-MSpzaU. All 54 builder tests passed again.
+
 
 ### History — public profile values
 
