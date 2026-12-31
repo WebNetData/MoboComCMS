@@ -59,7 +59,32 @@ test('canvas pictures preserve filtered indices, repeated images, links, caption
   const gallery=w('gallery',{items:JSON.stringify(many)})
   assert.ok(canvasImage(gallery,0))
   assert.equal(replaceCanvasImage(gallery,gallery,replacement,'"'.repeat(600),0),undefined)
-  assert.deepEqual(canvasImages(w('slides',{items:JSON.stringify(rows)})),[])
+  assert.deepEqual(canvasImages(w('team',{items:JSON.stringify(rows)})),[])
+})
+
+test('slide and filtered gallery edits retain original positions and only change the requested locale or image',()=>{
+  const {canvasImages,replaceCanvasImage}=load('src/modules/site/domain/builder-canvas-image')
+  const {readCanvasItems,canvasItemKey}=load('src/modules/site/domain/builder-canvas-items')
+  const {canvasEdit}=load('src/modules/site/domain/builder-canvas-text')
+  const src='/images/one.webp',url='/images/two.webp'
+  const rows=[{src:''},{titleEn:'Only text'},{src,title:'عکس',group:'A'},
+    {src,title:'عکس',group:'B',label2:'دوم',href2:'/other',alt:'original',maskUse:'circle'}]
+  for(const type of ['slides','filter-gallery']){
+    const widget=w(type,{items:JSON.stringify(rows),shape:'portrait'})
+    const slides=type==='slides'
+    assert.deepEqual(canvasImages(widget).map(x=>x.row.index),slides?[1,2,3]:[2,3])
+    assert.equal(canvasItemKey(type,'en',3,'href2'),undefined)
+    assert.equal(canvasItemKey(type,'fa',3,'group'),undefined)
+    const key=slides?'items.3.label2En':'items.3.titleEn'
+    const {byKey}=readCanvasItems(widget)
+    const props=canvasEdit(widget,[byKey.get(key)],{[key]:'Updated'}).props
+    assert.deepEqual(JSON.parse(props.items),[...rows.slice(0,3),{...rows[3],[key.split('.')[2]]:'Updated'}])
+    const change=(i,alt)=>replaceCanvasImage(widget,widget,url,alt,i,'top')
+    assert.equal(change(0),undefined)
+    assert.equal(!!change(1),slides)
+    assert.equal(!!change(3,'new alt'),!slides)
+    assert.deepEqual(JSON.parse(change(3).items),[...rows.slice(0,3),{...rows[3],src:url,photoFocus:'top'}])
+  }
 })
 
 test('canvas copy edits stay within the selected literal fields, active locale and parser limits',()=>{

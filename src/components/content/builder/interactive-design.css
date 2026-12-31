@@ -32,6 +32,8 @@
   margin-block-end:12px;
 }
 .bri-lightbox-head .bri-close{position:static;margin:0}
+.bri-lightbox-head [data-gallery-edit]{display:none}
+.br-w-filter-gallery[draggable=true] .bri-lightbox-head [data-gallery-edit]{display:inline-flex}
 .bri-lightbox-head button,.bri-lightbox .bri-caption button{min-block-size:44px;min-inline-size:44px}
 .bri-lightbox-head button[aria-pressed=true]{
   color:var(--bg);

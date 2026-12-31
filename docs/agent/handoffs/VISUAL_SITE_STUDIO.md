@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Active slide and filtered photo editing
+
+BuilderSlides retains the raw row for the active slide in the editor.
+The embedded preview starts paused, accepts arrows, dots and playback
+controls, and pauses when opening an editor. When a title-only slide
+loses its last title, the active position stays inside the visible list.
+PhotoCollection retains original positions across filters and opens
+PhotoViewer immediately. Only the outer draggable editor block exposes
+the viewer's editing actions. CanvasText checks the current marker and
+visible fields again on apply. CanvasImage compares the full source,
+including for resized thumbnails. The existing asset check and document
+history handle the change. Reverting removes the controls and leaves the
+ordinary row fields readable. No migration or public defaults changed.
+
+Local candidate 9289016f passed 55 interactive tests, two focused slider
+and showcase tests, architecture, container TypeScript and isolated
+PostgreSQL visual-studio checks. React Doctor covered eight TSX files
+without skips or errors, with five warnings on complexity and a list key.
+Authenticated Chromium on mobocom-app:3000 verified standalone playback
+and hidden editor actions, active slide navigation, two labels in one
+edit, stale slide rejection, adding a background, clearing the last
+text-only slide, adding and changing titles, filtered duplicate images,
+crop focus, keyboard entry, undo, redo and exact draft/save parity.
+The kit stayed unchanged. Scoped axe found no violations on the viewer
+toolbar and image panel. The panel fit RTL at 390, 820 and 1440 px.
+The temporary account and template were removed. See the local receipt
+var/studio-canvasslides-browser.json. Physical devices and other engines
+remain unverified for these interactions.
+
 ## Indexed gallery and carousel pictures
 
 BuilderRenderer preserves raw positions for preview markers while the

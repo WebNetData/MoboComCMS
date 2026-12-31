@@ -1,15 +1,26 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — edit the active slideshow and filtered gallery on the canvas
+### Next — edit button destinations from the visible canvas
 
-Work in .mobocom/perf-platform-1748 after feat/studio-canvas-gallery-1748.
-Run trs raw -- rg -n "PhotoCollection|data-gallery-photo|BuilderSlides|br-sld-bg|filter-gallery" src/components/content/builder
-and inspect original item positions, active controls, hidden slides and
-the gallery viewer before extending the existing CanvasImage and CanvasText.
-Keep public autoplay, keyboard, reduced motion and viewer controls working.
-Independent fallback is a focused test for filtered positions, localized
-headings and hidden rows. Public default evidence across the outstanding
-destinations and measured comparative acceptance remain open.
+Work in .mobocom/perf-platform-1748 on feat/studio-canvas-slides-1748.
+Check the PR state and main before branching. Preserve the existing link
+and binding validation. Start with trs raw -- rg -n -e 'safeHref|hrefSource|secondaryHref' src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain.
+The fallback is reviewing unverified public placements in PRO_CAPABILITY_MATRIX.md
+without changing site defaults.
+
+### Active slides and filterable gallery editing — verified candidate
+
+Active 9289016f8e82cf893eb34735f2286964139ad5e50679e629448d7db1bfc25596.
+No pending digest. See var/studio-widthvis-synced.json and
+var/studio-canvasslides-browser.json. Rerun with
+trs raw -- node var/studio-canvasslides-browser.cjs.
+Wait for the actual image marker after a refresh, as the old placeholder
+can persist after the draft status changes. Chromium passed including
+standalone playback and removing the last text-only slide. Temporary
+fixtures removed. Container TypeScript, architecture, connected PostgreSQL
+visual-studio and 55 interactive tests passed. React Doctor checked eight
+TSX files with five warnings and no errors or skips. Based on PR #752.
+
 
 ### Gallery and carousel canvas editing — verified candidate
 

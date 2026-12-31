@@ -575,12 +575,14 @@ heading in the same edit. Apply once to keep a single undo step.
 | Pricing | Plan title and button label. Prices, features and links stay in settings. |
 | Steps, timeline | Title and body, plus the date for timeline entries. |
 | Team, accordion | Team name, role and description, accordion title. |
+| Slides | Active slide only. Eyebrow, title, description and both button labels. |
+| Filterable gallery | Titles within the selected group, including untitled photos. |
 
 Steps, timeline, team and accordion entries use the same copy across
 languages. A single row field allows 600 UTF-16 units. If the list or
 page grows beyond its storage limit, shorten the pending edits. If the
 list changes while the dialog is open, reopen it to review the new order.
-The inspector still handles empty fields, row insertion and reordering.
+The inspector handles other empty fields, row insertion and reordering.
 
 ### Choose an image on the canvas
 
@@ -617,7 +619,20 @@ An edit preserves the other rows, localized slide titles, links and
 mask settings. A gallery link continues to open the full-size version
 of the selected image. Each row string, including a file address, must
 fit 600 UTF-16 units. Use settings to add pictures or change their order.
-Filterable galleries and hero slides still use their own controls.
+
+### Edit a slide or a filtered gallery photo
+
+Use the arrows or dots in the embedded preview. Slides start paused in
+the editor. Double-click the active slide's eyebrow, heading, description
+or either button label to edit the visible text. Pick **Current slide image**
+or double-click the background to add or replace a decorative photo.
+The crop preview follows the visible slide dimensions.
+
+In a filterable gallery, select a group, open a photo and use **Replace
+image**, **Add title** or **Edit title** in the viewer. **Choose gallery photo** opens the
+first visible image. Navigate within the chosen group before editing.
+The original row survives filtering, repeated URLs and resized thumbnails.
+Use the block settings for group names and link destinations.
 
 ## Name and find a layer
 
