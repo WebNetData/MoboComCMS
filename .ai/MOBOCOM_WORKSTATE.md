@@ -1,9 +1,41 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — audit the remaining Elementor-like open capabilities
+### Next — review annotations on individual layers
 
-Work in .mobocom/perf-platform-1748 on feat/studio-entry-starters-1748.
-Public destination parity is now verified by var/studio-destinations-browser.cjs.
+Use .mobocom/perf-platform-1748. Current branch feat/studio-form-composition-1748,
+PR #762 to main. Run `git status -sb` and
+`rg -n "PreviewReview|annotation|reviewNote|reviewComment" src/app/admin/builder src/modules/site`.
+Inspect existing revision and permission paths before choosing persistence.
+Keep private notes out of public designs, exports, reusable blocks and visitor caches.
+Expected next proof is var/studio-review-notes.json. Fallback is the outstanding
+owner-specific public route evidence in PRO_CAPABILITY_MATRIX.md.
+No unsynced source candidate. The full comparison is still open.
+
+### History — independent form controls and motion
+
+c9bda55618b44a366141ed41ffb236bdbf2a5d89ba815b3c093ea4e4b07d2694
+verified on mobocom-app, backup /tmp/widthvis1748-P6YEel. TypeScript,
+architecture, 89 builder and Forms tests passed. Four React files, zero errors,
+eight existing warnings. QA reviewed malformed input filtering and form scope.
+`node var/studio-form-appearance.cjs` passed after filtering dev reload events
+and keeping the handshake. See var/studio-form-appearance.json and the handoff.
+Two paid placements, next/back and reduced motion, saved reset, no calls to Forms
+or payments, no scoped axe issues or horizontal overflow. Temporary records removed.
+
+
+### History — draft creation and nested form preview
+
+e29ef78e8f728069a738043b37d0d9f756bc87583801b3c2c924cb15798426d1
+passed container sync, TypeScript, architecture, 35 Forms tests, scoped
+React Doctor (0 errors, 22 warnings) and authenticated Chromium after
+filtering development reloads. Isolated form-picker passed for the same
+backend. See var/studio-form-picker.json and the Studio handoff. All
+fixtures removed. No public layout or form was published.
+
+
+### History — starter samples and archive fallback
+
+
 The corrected harness accepts either a real rendered archive slot or the
 fallback preview note. It passed archive, search, not-found, account,
 dashboard, media destinations, isolation and no public writes. Fixtures

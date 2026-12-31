@@ -65,6 +65,44 @@ test('form definitions: safe ids, unique fields, choices need options, limits', 
   assert.throws(() => f.normalizeForm(form([field('a', 'number', { min: 10, max: 5 })])), /کمینه/)
 })
 
+test('builder preview disables quotes and saved answers for nested forms without changing the public page', () => {
+  const { createElement: h } = require('react')
+  const { renderToStaticMarkup } = require('react-dom/server')
+  const calls = []
+  const loadSource = require('./connected-source-loader.cjs')({
+    '@/app/formbuilder.css': {}, '@/app/forms-pro.css': {},
+    '@/extensions/client/ExtensionProvider': { useModuleEnabled: () => true },
+    '@/components/forms/DeviceLockInput': {}, '@/modules/checkout/domain/surface': {},
+    '@/components/CheckoutError': {}, '@/modules/checkout/ui/client': {},
+    '@/components/site/FormFieldsPro': {}, '@/components/AppLink': {},
+    '@/components/HumanCheck': { useHumanCheck: () => ({ ready: true, widget: 'human-check' }) },
+    '@/i18n/LocaleProvider': { useI18n: () => ({ locale: 'fa' }) },
+    './form-request': {
+      useFormDraft(_slug, _fields, enabled) { calls.push(['draft', enabled]); return { answers: {} } },
+      useFormQuote(_slug, _fields, _answers, enabled) { calls.push(['quote', enabled]) },
+    },
+  })
+  const Layout = loadSource('src/app/builder-preview/layout.tsx').default
+  const PublicForm = loadSource('src/components/site/PublicForm.tsx').default
+  const settings = { ...f.DEFAULT_SETTINGS, saveDraft: true, payment: { ...f.DEFAULT_SETTINGS.payment, enabled: true } }
+  const nested = h('section', null, h(PublicForm, { form: form([field('name', 'text')], { settings }), preview: false }))
+  assert.doesNotMatch(renderToStaticMarkup(h(Layout, null, nested)), /human-check/)
+  assert.match(renderToStaticMarkup(nested), /human-check/)
+  assert.deepEqual(calls, [['draft', false], ['quote', false], ['draft', true], ['quote', true]])
+})
+
+test('the visual editor starts with distinct steps and preserves surviving identifiers', () => {
+  const { appendFormStep } = require('./connected-source-loader.cjs')()('src/app/admin/forms/shared.ts')
+  const initial = appendFormStep([])
+  assert.deepEqual(f.normalizeSettings({ steps: initial }).steps.map(step => step.id), ['step1', 'step2'])
+  const third = appendFormStep(initial)[2]
+  let steps = appendFormStep([initial[0], third])
+  assert.deepEqual(steps.map(step => step.id), ['step1', 'step3', 'step4'])
+  for (let i = 0; i < 6; i++) steps = appendFormStep(steps)
+  assert.equal(steps.length, 8)
+  assert.deepEqual(f.normalizeSettings({ steps }).steps, steps)
+})
+
 test('steps: fields belong to a step and stay in step order', () => {
   const settings = { steps: [{ id: 's1', title: 'One' }, { id: 's2', title: 'Two' }] }
   const ok = f.normalizeForm(form([field('a', 'text', { step: 's1' }), field('b', 'text', { step: 's2' }), field('c', 'text', { step: 'nope' })].slice(0, 2), { settings }))

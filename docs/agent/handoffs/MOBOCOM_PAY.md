@@ -1,3 +1,31 @@
+## Studio form preview isolation — 2026-12-31
+
+In a standalone draft preview, a paid form made two attempted Forms
+requests during a local browser probe. Both were intercepted. The old
+iframe submit listener did not protect standalone previews or quote effects.
+The builder-preview layout now wraps its entire subtree in FormPreviewScope.
+PublicForm applies its existing preview mode even for nested designs and
+CMS attachments in this scope. Public pages retain their normal mode.
+QA independently reviewed the scope and the separate draft-only endpoint.
+
+The local Chromium replay covered a paid form and a single-step appointment
+form. No public Forms, checkout or payment request was attempted after the
+change. Submitting the appointment preview showed the preview-only message.
+The render regression checks both the preview and the regular page paths
+for answer storage, quotes and the human check. Isolated PostgreSQL checked
+that the new endpoint discarded payment settings, denied unrelated roles
+and left published forms unchanged. No money, gateway or settlement test ran.
+The change adds no financial state, migration or new checkout permission.
+
+The placement check on c9bda556 duplicated a paid form, changed the second
+appearance, entered an amount in preview and navigated forward and back.
+Chromium observed zero public Forms, checkout or payment requests and the
+reset restored the shared appearance. Independent review found a malformed
+accent could throw. Filtering non-string inputs before normalization and a
+builder regression address this case. Follow-up review confirmed that
+receipts and payment screens fall outside the open-form control selectors.
+This checks preview isolation only. No charge or gateway was exercised.
+
 ## Account design wrapper — 2026-12-28
 
 The design manager can select an account frame around existing dashboard routes,

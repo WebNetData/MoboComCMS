@@ -44,6 +44,36 @@ test('BBCode decorations are allowlisted, nested, code-safe, sanitized and idemp
 })
 
 const domain = () => load('src/modules/site/domain/builder.ts')
+test('a form block can override its own appearance without touching the shared form or its behavior', () => {
+  const { validateBuilderDoc, createSection, createWidget, emptyDoc } = domain()
+  const { formPlacement } = load('src/modules/site/domain/builder-form.ts')
+  const placedForm = (form, value) => formPlacement(form, value).form
+  const { DEFAULT_SETTINGS, THEMES } = load('src/modules/forms/domain/forms.ts')
+  const shared = { slug: 'same-form', fields: [], settings: { ...DEFAULT_SETTINGS, style: { ...DEFAULT_SETTINGS.style, radius: 'round' } } }
+  const section = createSection(1)
+  const first = createWidget('form'), second = createWidget('form')
+  first.props.slug = second.props.slug = shared.slug
+  section.columns[0].widgets = [first, second]
+  for (const theme of THEMES) {
+    first.props.formAppearance = JSON.stringify({ theme, accent: '#AB12CD', progress: 'dots', density: 'compact',
+      radius: 'invalid', width: 'wide', payment: { enabled: true }, handlers: [1], redirectUrl: '/ignored' })
+    const [a,b] = validateBuilderDoc({ ...emptyDoc(), sections: [section] }).sections[0].columns[0].widgets
+    assert.deepEqual(JSON.parse(a.props.formAppearance), { theme, accent: '#ab12cd', density: 'compact', width: 'wide', progress: 'dots' })
+    const styled = placedForm(shared, a.props.formAppearance)
+    assert.deepEqual(styled.settings.style, { ...shared.settings.style, ...JSON.parse(a.props.formAppearance) })
+    assert.equal(styled.settings.payment, shared.settings.payment)
+    assert.equal(styled.fields, shared.fields)
+    assert.equal(placedForm(shared, b.props.formAppearance), shared)
+    assert.equal(shared.settings.style.accent, '')
+  }
+  for (const bad of ['{}', '{', '[]', '{"accent":"url(x)"}', '{"accent":{"toString":null}}', 'x'.repeat(321)]) assert.equal(placedForm(shared, bad), shared)
+  first.props.formAppearance = JSON.stringify({ inputs: 'line', labels: 'large', buttons: 'pill', actions: 'stretch', transition: 'rise', accent: { toString: null } })
+  const [saved] = validateBuilderDoc({ ...emptyDoc(), sections: [section] }).sections[0].columns[0].widgets
+  const placement = formPlacement(shared, saved.props.formAppearance)
+  assert.equal(placement.form, shared)
+  assert.equal(placement.frameClass, 'br-form-inputs-line br-form-labels-large br-form-buttons-pill br-form-actions-stretch br-form-transition-rise')
+  assert.equal(formPlacement(shared, '{"inputs":"line other","transition":"url(x)"}').frameClass, '')
+})
 test('editorial shortcodes are bounded, escaped, idempotent and inert inside code examples',()=>{
   const media=load('src/shared/media/editorial.ts'),sanitize=load('src/shared/content/sanitize.ts')
   const input={kind:'audio',src:'/files/a.mp3?x=1&y=2',title:'صدای "من" <script>alert(1)</script>',caption:'توضیح & نمونه',audioKind:'podcast'}

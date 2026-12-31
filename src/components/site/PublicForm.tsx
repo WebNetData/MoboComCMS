@@ -3,6 +3,7 @@ import '@/app/formbuilder.css'
 import '@/app/forms-pro.css'
 import { useModuleEnabled } from '@/extensions/client/ExtensionProvider'
 import DeviceLockInput from '@/components/forms/DeviceLockInput'
+import { useFormPreview } from '@/components/forms/PreviewScope'
 import { checkoutDestination, checkoutPath, type CheckoutSurface } from '@/modules/checkout/domain/surface'
 
 import { useHumanCheck } from '@/components/HumanCheck'
@@ -49,7 +50,8 @@ const NO_STEPS: NonNullable<FormDefinition['settings']>['steps'] = []
  */
 export default function PublicForm(props: Parameters<typeof ActivePublicForm>[0]) {
   const enabled = useModuleEnabled('forms')
-  return enabled ? <ActivePublicForm key={props.form.slug} {...props} /> : null
+  const preview = useFormPreview() || !!props.preview
+  return enabled ? <ActivePublicForm key={props.form.slug} {...props} preview={preview} /> : null
 }
 
 type PublicFormProps = { surface?: CheckoutSurface; form: FormDefinition; state?: FormState; preview?: boolean; headingLevel?: 1 | 2; translatedCopy?: Record<string, string>; translationLocale?: TranslationLocale; counter?: { formId: number; storeWarrantyDeviceId?: number; onSaved: (saved: { id: number; pickupCode: string; receiptToken: string; smsQueued?: boolean }) => void } }
@@ -126,7 +128,15 @@ function useFormSession({ form, state = 'open', preview = false, counter, transl
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!last) { if (!validate(current)) { setStep(at + 1); if (!conversational) root.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) } ; return }
+    if (!last) {
+      if (!validate(current)) {
+        setStep(at + 1)
+        if (!conversational) root.current?.scrollIntoView({
+          block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+        })
+      }
+      return
+    }
     if (preview) { setMessage('پیش‌نمایش: در این نما فرم ارسال نمی‌شود.'); return }
     const bad = validate(shown)
     if (bad) {
@@ -194,7 +204,7 @@ function OpenForm({ props, session, head }: { props: PublicFormProps; session: R
     {restored && <p className="pf-draft" role="status">پیش‌نویس قبلی شما بازیابی شد. <button type="button" className="text-link" onClick={restartForm}>از نو شروع کن</button></p>}
     <FormProgress conversational={conversational} at={at} step={step} pageCount={pages.length} steps={steps} />
     <div className="form-honeypot" aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-    <div className="pf-grid" key={conversational ? at : 'all'}>
+    <div className="pf-grid" data-step-parity={pages.length > 1 ? at % 2 : undefined} key={conversational ? at : 'all'}>
       {current.map((field) => <PublicFormField key={field.id} f={field} uid={uid} errors={errors} answers={answers}
         slug={form.slug} preview={preview} locale={locale} translatedCopy={translatedCopy} bill={quote?.bill ?? null}
         note={quote?.note || ''} updates={fieldUpdates} conversational={conversational} uploads={uploads} uploading={uploading} />)}

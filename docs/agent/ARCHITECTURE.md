@@ -4,6 +4,16 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio form blocks (2026-12-31) store a form slug, optional block
+headings and optional appearance overrides. The document validator strips
+unknown settings. Rendering merges the permitted style keys into a copy
+and restricts control styles to the open form in this block.
+Forms owns field composition, validation, drafts, publication
+and submissions. The private Studio picker requires cms.pages and can only
+create an unpublished form. The builder-preview layout disables PublicForm
+side effects across its subtree. See the
+[Studio handoff](handoffs/VISUAL_SITE_STUDIO.md#compose-a-form-in-a-design).
+
 Visual Studio display schedules (2026-12-31) use the request-local preview
 sample after page authorization. Only the layer projection reads the sample
 clock. Public design roots advertise the next display change as an absolute

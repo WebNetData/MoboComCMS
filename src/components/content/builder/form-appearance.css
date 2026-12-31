@@ -1,0 +1,40 @@
+/* Restrict overrides to the open form. Receipts and payment actions keep their own styles. */
+.br-form-inputs-square > form.pf .pf-field .input { border-radius: 0; }
+.br-form-inputs-rounded > form.pf .pf-field .input { border-radius: 1rem; }
+.br-form-inputs-line > form.pf .pf-field .input {
+  border-radius: 0;
+  border-width: 0 0 2px;
+  border-bottom-style: solid;
+}
+.br-form-inputs-line > form.pf .pf-field .input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.br-form-labels-small > form.pf .pf-field .pf-label { font-size: .875rem; }
+.br-form-labels-medium > form.pf .pf-field .pf-label { font-size: 1rem; }
+.br-form-labels-large > form.pf .pf-field .pf-label { font-size: 1.25rem; }
+.br-form-buttons-square > form.pf .pf-actions .btn { border-radius: 0; }
+.br-form-buttons-rounded > form.pf .pf-actions .btn { border-radius: .875rem; }
+.br-form-buttons-pill > form.pf .pf-actions .btn { border-radius: 999px; }
+.br-form-actions-start > form.pf .pf-actions { justify-content: flex-start; }
+.br-form-actions-center > form.pf .pf-actions { justify-content: center; }
+.br-form-actions-end > form.pf .pf-actions { justify-content: flex-end; }
+.br-w-form:is(.br-form-actions-start, .br-form-actions-center, .br-form-actions-end) > form.pf .pf-actions .btn { flex: 0 1 auto; }
+.br-w-form.br-form-actions-stretch > form.pf .pf-actions .btn { flex: 1 1 9rem; }
+
+/* A step change alternates animation names so a classic grid can stay mounted. */
+.br-w-form[class*="br-form-transition-"] > form.pf > .pf-grid,
+.br-w-form[class*="br-form-transition-"] > form.pf > .pf-grid > * { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .br-form-transition-rise { --br-form-start: translateY(.625rem); }
+  .br-form-transition-slide { --br-form-start: translateX(.625rem); }
+  .br-form-transition-slide:dir(rtl) { --br-form-start: translateX(-.625rem); }
+  .br-w-form:is(.br-form-transition-fade, .br-form-transition-rise, .br-form-transition-slide) > form.pf > .pf-grid[data-step-parity] {
+    animation: br-form-even 180ms ease-out;
+  }
+  .br-w-form:is(.br-form-transition-fade, .br-form-transition-rise, .br-form-transition-slide) > form.pf > .pf-grid[data-step-parity="1"] {
+    animation-name: br-form-odd;
+  }
+}
+@keyframes br-form-even { from { opacity: 0; transform: var(--br-form-start, none); } }
+@keyframes br-form-odd { from { opacity: 0; transform: var(--br-form-start, none); } }
