@@ -30,7 +30,7 @@ const docWith = (html, script = '') => {
 }
 const save = async (doc) => (await builderRoute.PUT(req('/api/admin/page-builder', 'PUT', { pageId, doc }))).status
 const versions = async () => (await (await history.GET_history(req(`/api/admin/history?type=${encodeURIComponent(type)}&id=1`))).json()).versions || []
-const restore = async (version) => history.POST_history(req('/api/admin/history', 'POST', { type, id: 1, version }))
+const restore = async (version, expectedRevision) => history.POST_history(req('/api/admin/history', 'POST', { type, id: 1, version, expectedRevision }))
 const liveHtml = async () => (await builder.getBuilderDoc(pageId))?.sections[0]?.columns[0]?.widgets[0]?.props.html
 
 async function main() {
@@ -43,6 +43,7 @@ async function main() {
   const first = docWith('<p>A</p>')
   assert.equal(await save(first), 200)
   assert.equal(await save(structuredClone(first)), 200)
+  const compared = await builder.currentBuilderRevision(pageId)
   assert.equal(await save(docWith('<p>B</p>')), 200)
   let list = await versions()
   assert.deepEqual(list.map((v) => v.version), [2, 1], 'two versions, the repeated save added none')
@@ -52,9 +53,19 @@ async function main() {
 
   // ---- putting version 1 back: the live design is A again, the stale draft is gone, the restore is a version
   await builder.saveBuilderDraft(pageId, docWith('<p>draft</p>'))
-  let response = await restore(1)
+  const current = await builder.currentBuilderRevision(pageId)
+  const privateVersion = await builder.saveBuilderDraft(pageId, docWith('<p>private</p>'), editor.id, current)
+  const audits = () => prisma.auditLog.count({ where: { targetType: type } })
+  const before = await audits()
+  assert.equal((await restore(1, 'invalid')).status, 400)
+  assert.equal((await restore(1, compared)).status, 409)
+  assert.deepEqual([await liveHtml(), (await versions()).length, await audits()], ['<p>B</p>', 2, before])
+  assert.equal((await builder.getBuilderDraft(pageId)).present, true)
+  let response = await restore(1, current)
   assert.equal(response.status, 200, await response.text())
   assert.equal(await liveHtml(), '<p>A</p>')
+  assert.equal((await builder.getBuilderDraft(pageId, editor.id)).version, privateVersion)
+  assert.equal(await audits(), before + 1)
   assert.equal((await builder.getBuilderDraft(pageId)).present, false, 'the unsaved draft of the replaced design is cleared')
   list = await versions()
   assert.deepEqual([list[0].version, list[0].source], [3, 'restore'])
@@ -92,7 +103,8 @@ async function main() {
 }
 main().catch((error) => { console.error(error); process.exitCode = 1 }).finally(async () => {
   try {
-    await prisma.setting.deleteMany({ where: { key: { in: [builder.builderKey(pageId), builder.draftKey(pageId)] } } })
+    const editor = await prisma.user.findUnique({ where: { email: `${stamp}-editor@example.invalid` } })
+    await prisma.setting.deleteMany({ where: { key: { in: [builder.builderKey(pageId), builder.draftKey(pageId), builder.draftKey(pageId, editor?.id)] } } })
     await prisma.contentRevision.deleteMany({ where: { entityType: type } })
     await prisma.auditLog.deleteMany({ where: { OR: [{ targetType: type }, { targetId: pageId }, { actorEmail: { startsWith: stamp } }] } })
     await prisma.user.deleteMany({ where: { email: { startsWith: stamp } } })

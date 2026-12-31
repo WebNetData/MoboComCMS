@@ -4,6 +4,12 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+The builder comparison dialog sends the reviewed saved revision with
+the selected version to the existing content history route. The Site
+owner checks that revision inside the serializable restore transaction.
+Other history clients may omit it for backward compatibility. Personal
+drafts keep their own base revision for conflict recovery.
+
 Weekly layer display (2026-12-31). The site display rule stores selected
 start weekdays, minutes and a fixed UTC offset. The intersection with
 absolute dates is calculated once per evaluation by builder-weekly.

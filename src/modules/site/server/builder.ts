@@ -248,7 +248,7 @@ export function builderVersionDoc(snapshot: Snapshot): BuilderDoc {
  * Who may read and put back a builder document's versions: whoever may edit it. Putting back a version that
  * adds advanced (script-running) code also needs the script permission, as saving it would.
  */
-export function builderHistoryOwner(pageId: string) {
+export function builderHistoryOwner(pageId: string, expectedRevision?: string) {
   return {
     perms: [permFor(pageId)] as readonly string[],
     module: 'page-builder',
@@ -266,6 +266,8 @@ export function builderHistoryOwner(pageId: string) {
       return db.$transaction(async (tx) => {
         await assertTabTemplates(doc, tx)
         const previous = await tx.setting.findUnique({ where: { key }, select: { value: true } })
+        if (expectedRevision !== undefined && expectedRevision !== builderRevision(previous?.value))
+          throw new RevisionError('طرح ذخیره‌شده تغییر کرده است. نسخهٔ تازه را دوباره مقایسه کنید.', 409)
         const before = builderSnapshot(previous ? parseMeaningful(previous.value) : null) ?? {}
         await tx.setting.upsert({ where: { key }, create: { key, value: JSON.stringify(doc) }, update: { value: JSON.stringify(doc) } })
         // Legacy drafts lack a base revision. Personal drafts retain their base for explicit recovery.

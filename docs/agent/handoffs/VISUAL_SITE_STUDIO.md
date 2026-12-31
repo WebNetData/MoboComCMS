@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Restore the reviewed design — 2026-12-31
+
+PreviewComparison offers a version-specific confirmation once both
+frames are ready. Changing versions discards that confirmation. Dirty,
+conflicted or uploading editors cannot restore. The existing history
+route passes the saved digest to builderHistoryOwner. The same transaction
+checks it, rechecks permissions, records history and audits the restore.
+A successful restore reopens the saved document through the normal load
+path, including personal draft recovery. Legacy unowned drafts still clear.
+Linked styles and dynamic data retain their current values.
+
+TypeScript, architecture and the isolated builder-history PostgreSQL
+scenario passed, including stale rejection with unchanged audit and history,
+personal draft retention, script permissions and rollback on audit failure.
+React Doctor completed all three components with zero errors and 18 warnings
+on complexity, effects, locale formatting and preview frames.
+Authenticated Chromium on mobocom-app:3000 compared titles, cancelled,
+changed versions, confirmed the reviewed digest and verified the restored
+heading in storage and on the canvas. Both 390 and 1440 px passed scoped
+axe and overflow checks. See var/studio-history-restore-smoke.json.
+Development reloads and a collapsed layer panel interrupted earlier checks.
+The final run filtered development reload messages and checked the rendered
+canvas. Fixtures removed. Restore the preceding version to undo. Revert
+the UI before reverting the optional digest guard. No migration.
+
 ## Weekly display conditions
 
 Repeat weekly in Display conditions applies to a section, column or block.

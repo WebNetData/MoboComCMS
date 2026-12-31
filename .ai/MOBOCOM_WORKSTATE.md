@@ -1,15 +1,27 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — commit stable multi-interval weekly display
-In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 check
-`Get-Content var/studio-weekly-clean.log -Tail 14`. If interrupted retry
-`node var/studio-weekly.cjs` on the existing mobocom-app:3000 after cleanup.
-Active a995d3381b18bcfdd98d6159dfe7d6cea638af50e5e6173864fb2732a4ddb62c. No pending source.
-The first run passed with var/studio-weekly.json. A screenshot changed
-the menu search caret during hydration. The first retest selected an
-unrelated hidden cart heading. The next hit a Next dev memory restart
-and HMR during weekday selection. Both cleaned up. Recheck with normal
-caret and filtered HMR. Independent fallback is the media transfer review. The clean one-interval browser run passed. The focused multi-interval browser run saved two intervals, passed axe and overflow at 390 and 1440, and removed fixtures. The final domain suite has 63 passes and React Doctor has zero warnings after stable-key cleanup. A DST named-zone browser check saved America/New_York with two intervals and removed fixtures.
+### Next — personal controls for design discussions
+In .mobocom/perf-platform-1748 on feat/studio-weekly-multi-1748 run
+`rg -n 'STUDIO_REVIEW|userNotificationMute' src/modules/site/server src/modules/notifications/server scripts/builder-reviews.connected.cjs`.
+Review the existing notification preferences before extending the private
+inbox. Expected var/studio-review-preferences.json. Independent fallback
+is the media import review. Active 5e7c4d7805e21d25420d832728a9fc07a7c32425e0df805cf2dd1df2f25be8fe.
+No pending source.
+
+### History — historical layout restore
+
+Authenticated Chromium saved and displayed version 2, verified cancel,
+selection changes and axe/overflow at 1440 and 390. Fixture removed.
+See var/studio-history-restore-smoke.json. PostgreSQL builder-history,
+TypeScript and architecture passed. React Doctor reported 18 warnings
+and no errors. See the Visual Studio handoff.
+
+
+### History — weekly scheduling on PR #770
+
+Through 7c9729f6, TypeScript, architecture, 63 domain tests and scoped
+React Doctor passed. One and two intervals, named zones, mobile and desktop
+were verified. See var/studio-weekly-zone.json and var/studio-weekly-final-browser.log.
 
 
 ### History — heading colour and direct gradient controls

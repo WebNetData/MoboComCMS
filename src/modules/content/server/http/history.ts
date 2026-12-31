@@ -15,10 +15,10 @@ import { RevisionError, listRevisions, recordRevision, revisionDetail, revisionS
 /** `extraPerms`: what putting back a particular version also needs (a builder version that adds script code). */
 type Owner = { requiredPerms?: readonly string[]; perms: readonly string[]; module: string | null; extraPerms?: (snapshot: Snapshot, tx?: Parameters<RestoreCommit>[0], before?: Record<string, unknown>) => Promise<string[]>; current: (id: number) => Promise<Record<string, unknown> | null>; restore: (id: number, snapshot: Snapshot, commit: RestoreCommit) => Promise<{ before: Record<string, unknown>; after: Record<string, unknown> }> }
 
-async function ownerOf(type: string): Promise<Owner | null> {
+async function ownerOf(type: string, expectedRevision?: string): Promise<Owner | null> {
   const { pageIdOfHistoryType, builderHistoryOwner } = await import('@/modules/site/server/builder')
   const builderPage = pageIdOfHistoryType(type)
-  if (builderPage) return builderHistoryOwner(builderPage)
+  if (builderPage) return builderHistoryOwner(builderPage, expectedRevision)
   if (type === 'settings-content-pdf') {
     const { pdfSettingsState, restorePdfSettings } = await import('@/modules/content/server/pdf')
     return { perms: ['content-pdf.manage', 'settings.manage'], module: 'content-pdf', current: pdfSettingsState, restore: restorePdfSettings }
@@ -183,7 +183,10 @@ export async function POST_history(req: NextRequest) {
   let body: Record<string, unknown>
   try { body = await readJsonObject(req, 8192) } catch { return err('درخواست معتبر نیست', 422) }
   const type = String(body.type || ''), id = idOf(body.id), version = idOf(body.version)
-  const owner = await ownerOf(type)
+  const expected = body.expectedRevision
+  if (expected !== undefined && (!type.startsWith('builder:') || typeof expected !== 'string' || !/^[a-f0-9]{64}$/.test(expected)))
+    return err('نسخهٔ طرح معتبر نیست', 400)
+  const owner = await ownerOf(type, expected)
   if (!owner || !id || !version) return err('درخواست معتبر نیست', 400)
   const g = await adminGuard(req, owner.module, owner.perms)
   if ('response' in g) return g.response
