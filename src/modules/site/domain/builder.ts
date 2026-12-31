@@ -341,6 +341,15 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
 
 export type JsonItem = Record<string, string>
 
+// UTF-16 lengths of serialized document, serialized list and each string.
+export const BUILDER_DOC_LIMIT = 600_000
+export const BUILDER_ITEMS_LIMIT = 40_000
+export const BUILDER_ITEM_TEXT_LIMIT = 600
+
+export function widgetItemLimit(type: WidgetType) {
+  return WIDGET_PROPS[type]?.items?.json
+}
+
 /** Keep canvas text limits identical to the document parser. */
 export function widgetTextLimit(type: WidgetType, key: string) {
   const rule = WIDGET_PROPS[type]?.[key]
@@ -357,7 +366,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     const out: JsonItem = {}
     for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
       if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
-      if (typeof value === 'string') out[key] = value.slice(0, 600)
+      if (typeof value === 'string') out[key] = value.slice(0, BUILDER_ITEM_TEXT_LIMIT)
     }
     if (type === 'tabs') {
       if (!slideEffect(out.slideEffect)) delete out.slideEffect
@@ -384,7 +393,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   for (const [key, rule] of Object.entries(spec)) {
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
-    else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, 40000), type) }
+    else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type) }
     else if (rule.url) {
       try { props[key] = safeUrl(raw, rule.max || 2048) }
       catch (error) {

@@ -1,5 +1,46 @@
 # Visual site studio — 2026-11-07
 
+## Structured text on the canvas
+
+BuilderRenderer retains the raw array position before filtering invalid or
+empty entries. React keys still use the original entry and its occurrence.
+Only a top-level editor preview gets row markers. The allowlist in
+builder-canvas-items.ts covers eleven widget types. Language selection
+mirrors each renderer. The parent resolves marker keys against the current
+document and checks rendered text, layer ownership and the preview frame.
+FAQ and accordion summaries can toggle in preview. An answer belonging to
+a visible FAQ question can be selected even while collapsed.
+
+CanvasText groups the fields by row and marks pending edits. A single
+patchWidget writes all accepted changes. Any stale list, missed field or
+over-limit edit rejects the entire patch. The maximum lengths come from
+the same domain module used by draft and page submission. No IDs, markup,
+schema migration or public assignment are added. Reverting this slice
+leaves ordinary items and headings editable in the inspector.
+
+Local candidate 358063a5 on mobocom-app:3000 passed 104 tests from
+builder-interactive and builder, container TypeScript, architecture and
+the isolated PostgreSQL visual-studio check. The original style assertion
+had drifted from the section clock argument and now checks it explicitly.
+React Doctor checked all three changed TSX files without skips or errors.
+Its existing BuilderRenderer complexity warning remains. The local
+var/studio-canvasrows-browser.json run used a disposable private template.
+It checked duplicate card headings, combined heading and row changes,
+undo, redo, FAQ keyboard and mouse controls, fallback, cancellation,
+filtered accordion indices, actual draft and save, and unchanged kit.
+The RTL dialog had no measured overflow or scoped axe violations at
+390, 820 and 1440 CSS pixels. Physical touch and assistive technology
+remain unverified.
+
+The extended var/studio-canvasrows-full-browser.json run on the same
+candidate changed at least one field in each of the eleven types and
+compared the saved document with the draft. It passed after warming
+the draft route and allowing the Next development handshake and updates.
+Earlier retries encountered a dev-server memory restart, a client reload,
+and stalled hydration or frame refresh when suppressing dev messages.
+Each run cleaned its own fixture. The local app retained the same
+database, storage, settings and public assignments.
+
 ## Edit literal text from the canvas
 
 The existing preview bridge sends a widget ID and a field key on double

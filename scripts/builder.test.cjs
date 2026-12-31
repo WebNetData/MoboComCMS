@@ -644,7 +644,7 @@ test('advanced style: only bounded values are stored, and the CSS written from t
   // The renderer writes the rules beside the element and the inspector edits them through the same validation.
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
   assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /styleTag\(widget\.id, widget\.adv\)\}\{renderWidget\(widget, ctx\)\}/)
-  assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /\{styleTag\(section\.id, section\.adv\)\}/)
+  assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /\{styleTag\(section\.id, section\.adv, !!clock\)\}/)
   assert.match(read('src/app/admin/builder/advanced-style.tsx'), /onChange\(patchLinkedStyle\(value, linked \|\| undefined, change\), history\)/)
   const { patchLinkedStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles.ts')
   const unsafePatch = { fontSize: 4000, color: 'url(unsafe)', shadow: 'unknown', linkedStyle: 'bad{}' }

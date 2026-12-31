@@ -1,14 +1,29 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — expand canvas authoring to structured list entries
+### Next criterion — replace an image from the canvas
 
-Work in .mobocom/perf-platform-1748 after feat/studio-canvas-text-1748.
-Run trs raw -- rg -n "validateItems|itemsOf|keyedItems|changedItems" src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-merge-items.ts
-and inspect list identities and text fields before adding item markers.
-Preserve order, links, styles and other languages. Refuse ambiguous stale
-rows or use the inspector. Independent fallback is a focused domain test
-with reordered and duplicate entries. Public default coverage still needs
-isolated browser evidence across the remaining destinations.
+Work in .mobocom/perf-platform-1748 after feat/studio-canvas-rows-1748.
+Run trs raw -- rg -n "LibraryDialog|srcSource|editablePreviewRoot|CanvasText" src/app/admin/builder src/modules/site/domain/builder-bindings.ts
+and reuse the existing media dialog and preview snapshot. Keep bound
+sources and nested templates intact. Preserve masks, links and alt text
+unless explicitly edited. Check undo and save with a local image using
+the picking scenario from var/studio-imagefile-browser.cjs.
+Independent fallback is a domain test for stale selections, alt bindings
+and URL limits. Published-default evidence for remaining routes and
+the comparative benchmark are still open.
+
+### Structured canvas rows — verified candidate
+
+Active 358063a540d186b94585f39c51fc125a70170e9110d4a6aa59d6ae21104a0fba
+in var/studio-widthvis-synced.json. No pending source digest.
+PostgreSQL visual-studio, container TypeScript, architecture and 104
+builder tests passed. React Doctor found one existing renderer complexity
+warning and no skips. Run trs raw -- node var/studio-canvasrows-full-browser.cjs
+for var/studio-canvasrows-full-browser.json. All eleven types passed
+preview and persistence, with grouped undo and RTL axe at three widths.
+Use the warmed draft route after Next dev memory reloads. Keep the dev
+handshake. All local fixtures removed. Public defaults unchanged.
+
 
 ### Published CMS page rule — verified candidate
 

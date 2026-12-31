@@ -1,8 +1,9 @@
 'use client'
 
 import { useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
-import type { BuilderDoc } from '@/modules/site/domain/builder'
-import { canvasTextField, changedCanvasProps, hasCanvasText, type CanvasField } from '@/modules/site/domain/builder-canvas-text'
+import { BUILDER_DOC_LIMIT, type BuilderDoc } from '@/modules/site/domain/builder'
+import { canvasTextField, canvasEdit, hasCanvasText, type CanvasField } from '@/modules/site/domain/builder-canvas-text'
+import { readCanvasItems } from '@/modules/site/domain/builder-canvas-items'
 import { getWidget, locateWidget, patchWidget, type Sel, type WidgetRef } from './state'
 import './canvas-text.css'
 
@@ -26,7 +27,13 @@ function name(field: CanvasField, L: L) {
   switch (field.field) {
     case 'title': return L('Title', 'عنوان')
     case 'eyebrow': return L('Overline', 'روتیتر')
-    case 'label': return L('Button label', 'متن دکمه')
+    case 'q': return L('Question', 'پرسش')
+    case 'a': return L('Answer', 'پاسخ')
+    case 'name': return L('Name', 'نام')
+    case 'role': return L('Role', 'سمت')
+    case 'date': return L('Date', 'تاریخ')
+    case 'quote': return L('Quote', 'نقل‌قول')
+    case 'label': return field.row ? L('Label', 'برچسب') : L('Button label', 'متن دکمه')
     case 'secondaryLabel': return L('Second button label', 'متن دکمهٔ دوم')
     default: return L('Text', 'متن')
   }
@@ -36,14 +43,19 @@ function findTarget(doc: BuilderDoc, id: string, root: HTMLElement, key?: string
   const ref = locateWidget(doc, id)
   const widget = ref && getWidget(doc, ref)
   if (!ref || !widget) return
+  const items = readCanvasItems(widget)
   const fields: CanvasField[] = []
   let anchor: HTMLElement | undefined
   for (const el of root.querySelectorAll<HTMLElement>('[data-bld-copy]')) {
-    if (el.closest('[data-bid]') !== root || !el.getClientRects().length) continue
-    const item = canvasTextField(widget, el.dataset.bldCopy ?? '')
+    if (el.closest('[data-bid]') !== root) continue
+    const closedAnswer = widget.type === 'faq' && el.matches('.br-faq > details:not([open]) > p')
+      && el.parentElement?.querySelector('summary')?.getClientRects().length
+    if (!closedAnswer && !el.getClientRects().length) continue
+    const marker = el.dataset.bldCopy ?? ''
+    const item = items?.byKey.get(marker) ?? canvasTextField(widget, marker)
     if (!item || el.textContent !== (item.value || item.fallback) || fields.some(f => f.key === item.key)) continue
     fields.push(item)
-    if (!anchor && (key === undefined || key === item.key)) anchor = el
+    if (!closedAnswer && !anchor && (key === undefined || key === item.key)) anchor = el
   }
   if (anchor) return { ref, root, anchor, fields, key: key ?? fields[0].key }
 }
@@ -65,8 +77,47 @@ function place(dialog: HTMLDialogElement, anchor: HTMLElement) {
   dialog.style.top = Math.max(12, Math.min(top, window.innerHeight - dialog.offsetHeight - 12)) + 'px'
 }
 
+function FieldPicker({ fields, field, dirty, setKey, L }: {
+  fields: CanvasField[]; field: CanvasField; dirty: Set<CanvasField>; setKey: (key: string) => void; L: L
+}) {
+  const row = field.row?.index ?? -1
+  const groups = new Map<number, CanvasField[]>()
+  for (const item of fields) {
+    const index = item.row?.index ?? -1
+    if (!groups.has(index)) groups.set(index, [])
+    groups.get(index)!.push(item)
+  }
+  const visible = groups.get(row)!
+  function chooseRow(index: number) {
+    const group = groups.get(index)!
+    setKey((group.find(item => item.field === field.field) ?? group[0]).key)
+  }
+
+  return <>
+    {(row !== -1 || groups.size > 1) && <label>
+      {L('Row', 'ردیف')}
+      <select className="select" data-canvas-row="" value={row} onChange={e => chooseRow(Number(e.currentTarget.value))}>
+        {Array.from(groups, ([index, group]) => {
+          const title = group[0].value || group[0].fallback
+          const label = index === -1 ? L('Block heading', 'عنوان بلوک')
+            : (index + 1).toLocaleString(L('en-US', 'fa-IR')) + ' · ' + (title.length > 32 ? title.slice(0, 32) + '…' : title)
+          return <option key={index} value={index}>{label}{group.some(item => dirty.has(item)) ? ' *' : ''}</option>
+        })}
+      </select>
+    </label>}
+    {visible.length > 1 && <label>
+      {L('Field', 'فیلد')}
+      <select className="select" data-canvas-field="" value={field.key} onChange={e => setKey(e.currentTarget.value)}>
+        {visible.map(item => <option key={item.key} value={item.key}>{name(item, L)}{dirty.has(item) ? ' *' : ''}</option>)}
+      </select>
+    </label>}
+  </>
+}
+
+type Problem = 'length' | 'stale' | undefined
+
 function CopyDialog({ target, commit, cancel, L }: {
-  target: Target; commit: (changes: Record<string, string>) => boolean; cancel: () => void; L: L
+  target: Target; commit: (changes: Record<string, string>) => Problem; cancel: () => void; L: L
 }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -74,10 +125,10 @@ function CopyDialog({ target, commit, cancel, L }: {
   const [chosen, setKey] = useState<string>()
   const key = chosen ?? target.key
   const [changes, setChanges] = useState<Record<string, string>>({})
-  const [stale, setStale] = useState(false)
+  const [problem, setProblem] = useState<Problem>()
   const field = target.fields.find(item => item.key === key)!
   const value = changes[key] ?? field.value
-  const dirty = target.fields.some(item => changes[item.key] !== undefined && changes[item.key].trim() !== item.value)
+  const dirty = new Set(target.fields.filter(item => changes[item.key] !== undefined && changes[item.key].trim() !== item.value))
 
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -96,7 +147,7 @@ function CopyDialog({ target, commit, cancel, L }: {
   }, [target])
 
   function apply() {
-    if (dirty && !stale && !commit(changes)) setStale(true)
+    if (dirty.size && !problem) setProblem(commit(changes))
   }
 
   return <dialog ref={dialog} data-canvas-dialog="" className="bld-canvas-text" aria-labelledby={id}
@@ -106,23 +157,25 @@ function CopyDialog({ target, commit, cancel, L }: {
       if (e.key === 'Enter' || e.key.toLowerCase() === 's') { e.preventDefault(); apply() }
     }}>
     <h2 id={id}>{L('Edit text on canvas', 'ویرایش متن روی بوم')}</h2>
-    {target.fields.length > 1 && <label>
-      {L('Field', 'فیلد')}
-      <select className="select" data-canvas-field="" value={key} onChange={e => setKey(e.currentTarget.value)}>
-        {target.fields.map(item => <option key={item.key} value={item.key}>{name(item, L)}</option>)}
-      </select>
-    </label>}
+    <FieldPicker fields={target.fields} field={field} dirty={dirty} setKey={setKey} L={L} />
     <label>{name(field, L)}
       <textarea ref={input} data-canvas-input={key} className="input" dir="auto" rows={3} value={value} maxLength={field.limit}
-        aria-describedby={id + '-hint'} placeholder={field.fallback} onChange={e => setChanges({ ...changes, [key]: e.currentTarget.value })} />
+        aria-describedby={id + '-hint'} placeholder={field.fallback} onChange={e => {
+          if (problem === 'length') setProblem(undefined)
+          setChanges({ ...changes, [key]: e.currentTarget.value })
+        }} />
     </label>
     <p className="bld-canvas-meta" id={id + '-hint'}>
       <bdi>{value.length} / {field.limit}</bdi> · {L('Ctrl + Enter to apply', 'اعمال با Ctrl + Enter')}
       {!value.trim() && field.fallback && <span> · {L('The other language supplies the placeholder.', 'متن راهنما از زبان دیگر است.')}</span>}
     </p>
-    {stale && <p role="alert">{L('The preview changed. Reopen this field before applying.', 'پیش‌نمایش تغییر کرده است. فیلد را دوباره باز کنید.')}</p>}
+    {dirty.size > 1 && <p className="bld-canvas-meta" role="status">
+      {dirty.size.toLocaleString(L('en-US', 'fa-IR'))} {L('fields will change together.', 'فیلد با هم تغییر می‌کنند.')}
+    </p>}
+    {problem === 'length' && <p role="alert">{L('The list or page is too large. Shorten your edits.', 'حجم فهرست یا صفحه زیاد است. متن را کوتاه‌تر کنید.')}</p>}
+    {problem === 'stale' && <p role="alert">{L('The preview changed. Reopen this field before applying.', 'پیش‌نمایش تغییر کرده است. فیلد را دوباره باز کنید.')}</p>}
     <div className="bld-canvas-actions">
-      <button type="button" className="btn btn-primary" disabled={!dirty || stale} data-canvas-apply="" onClick={apply}>{L('Apply', 'اعمال')}</button>
+      <button type="button" className="btn btn-primary" disabled={!dirty.size || !!problem} data-canvas-apply="" onClick={apply}>{L('Apply', 'اعمال')}</button>
       <button type="button" className="btn btn-ghost" onClick={cancel}>{L('Cancel', 'انصراف')}</button>
     </div>
   </dialog>
@@ -140,14 +193,16 @@ export default function CanvasText({ ref, doc, selection, blocked, rootFor, onCh
   }
   useImperativeHandle(ref, () => ({ open }))
 
-  function commit(changes: Record<string, string>) {
-    if (!target || blocked || rootFor(target.ref.widgetId) !== target.root) return false
+  function commit(changes: Record<string, string>): Problem {
+    if (!target || blocked || !target.anchor.isConnected || rootFor(target.ref.widgetId) !== target.root) return 'stale'
     const widget = getWidget(doc, target.ref)
-    const props = widget && changedCanvasProps(widget, target.fields, changes)
-    if (!props) return false
-    onChange(patchWidget(doc, target.ref, { props }), { kind: 'widget', ...target.ref })
+    if (!widget) return 'stale'
+    const result = canvasEdit(widget, target.fields, changes)
+    if (!result.props) return result.error === 'length' ? 'length' : 'stale'
+    const next = patchWidget(doc, target.ref, { props: result.props })
+    if (JSON.stringify(next).length > BUILDER_DOC_LIMIT) return 'length'
+    onChange(next, { kind: 'widget', ...target.ref })
     setTarget(undefined)
-    return true
   }
 
   return <>

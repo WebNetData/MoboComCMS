@@ -32,6 +32,47 @@ test('canvas copy edits stay within the selected literal fields, active locale a
   assert.equal(validateBuilderDoc(doc([sec([col([{...heading,props:escaped}])])])).sections[0].columns[0].widgets[0].props.text,'<b>plain</b>')
 })
 
+test('canvas rows keep duplicate identities, language fallbacks and non-text data in one atomic edit', () => {
+  const {readCanvasItems,canvasItemKey}=load('src/modules/site/domain/builder-canvas-items')
+  const {canvasEdit,canvasTextField}=load('src/modules/site/domain/builder-canvas-text')
+  const rows=[{title:'همسان',href:'/one',icon:'*'},{title:'همسان',href:'/two',text:'دوم'}]
+  const card=w('list',{title:'کارت',items:JSON.stringify(rows)})
+  const {byKey}=readCanvasItems(card)
+  const heading=canvasTextField(card,'titleEn')
+  const selected=[heading,byKey.get('items.0.titleEn'),byKey.get('items.1.titleEn')]
+  assert.equal(selected[1].fallback,'همسان')
+  const changes={titleEn:'Cards','items.1.titleEn':' Second ','items.0.titleEn':'First'}
+  const {props}=canvasEdit(card,selected,changes)
+  const parsed=validateBuilderDoc(doc([sec([col([{...card,props}])])])).sections[0].columns[0].widgets[0]
+  assert.equal(parsed.props.titleEn,'Cards')
+  assert.deepEqual(JSON.parse(parsed.props.items),[{...rows[0],titleEn:'First'},{...rows[1],titleEn:'Second'}])
+  assert.deepEqual(JSON.parse(card.props.items),rows)
+  const reordered=w('list',{...card.props,items:JSON.stringify([...rows].reverse())})
+  assert.equal(canvasEdit(reordered,selected,changes).error,'stale')
+  for(const key of ['items.0.title','items.0.href','items.1.textEn','items.0.__proto__','items.01.titleEn']){
+    assert.equal(canvasEdit(card,selected,{...changes,[key]:'no'}).error,'stale')
+  }
+  assert.equal(canvasItemKey('testimonials','en',0,'name'),'items.0.name')
+  assert.equal(canvasItemKey('team','en',0,'roleEn'),undefined)
+  assert.equal(canvasItemKey('pricing','fa',0,'price'),undefined)
+  assert.equal(canvasItemKey('pricing','fa',6,'title'),undefined)
+  assert.equal(canvasItemKey('faq','en',3,'a'),'items.3.aEn')
+  assert.equal(readCanvasItems(w('list',{items:'[null]'})),undefined)
+})
+
+test('canvas edits reject overflow after JSON escaping, without truncating other rows', () => {
+  const {readCanvasItems}=load('src/modules/site/domain/builder-canvas-items')
+  const {canvasEdit}=load('src/modules/site/domain/builder-canvas-text')
+  const rows=Array.from({length:12},()=>Object.fromEntries(['title','titleEn','text','textEn','href','icon'].map(k=>[k,'z'.repeat(537)])))
+  const card=w('list',{items:JSON.stringify(rows)})
+  const selected=[readCanvasItems(card).byKey.get('items.0.title')]
+  assert.equal(canvasEdit(card,selected,{'items.0.title':'x'.repeat(600)}).props.items.length,card.props.items.length+63)
+  for(const value of ['x'.repeat(601),'"'.repeat(600)]){
+    assert.equal(canvasEdit(card,selected,{'items.0.title':value}).error,'length')
+  }
+  assert.deepEqual(JSON.parse(card.props.items),rows)
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()
