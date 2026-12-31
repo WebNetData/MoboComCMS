@@ -2,6 +2,7 @@
 
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import TemplateProbe from './TemplateProbe'
+import { TemplateWindowFields, WindowSummary } from './TemplateWindow'
 import ForumScopePicker from './ForumScopePicker'
 import { recordLabel, surfaceName } from './surface-labels'
 
@@ -12,7 +13,7 @@ import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
 import {
-  THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
+  THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, SEARCH_STATES, SEARCH_STATE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
 } from '@/modules/site/domain/theme-templates'
 
@@ -38,7 +39,7 @@ const RULE_KINDS: Record<Exclude<ThemeTemplateType, 'page'>, string[]> = {
   'single-post': ['posts', 'post-category', 'post-id'],
   'single-product': ['products', 'product-kind', 'product-category', 'product-id'],
   archive: ['all', 'blog', 'shop', 'post-category', 'post-category-only', 'product-category', 'product-category-only'],
-  search: ['all'],
+  search: ['all', ...SEARCH_STATES],
   'not-found': ['all'],
 }
 
@@ -141,7 +142,7 @@ export default function ThemeBuilderPage() {
   const shown = filter === 'all' ? found : found.filter((entry) => entry.type === filter)
   const count = (value: number) => value.toLocaleString(fa ? 'fa-IR' : 'en-US')
   const published = (type: ThemeTemplateType) => templates.filter((entry) => entry.type === type && entry.status === 'published')
-  const placed = (kind: Placement['kind']) => templates.find((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === kind)
+  const placed = (kind: Placement['kind']) => templates.find((entry) => entry.type === 'page' && !entry.campaign && entry.status === 'published' && entry.placement.kind === kind)
 
   const overview: { label: string; value: string; href?: string; empty: boolean }[] = [
     { label: L('Header', 'هدر'), value: published('header').map((e) => L(e.nameEn || e.name, e.name)).join('، ') || L('Theme default', 'پیش‌فرض قالب'), empty: !published('header').length },
@@ -211,7 +212,7 @@ export default function ThemeBuilderPage() {
               <span className="tb-type">{L(label.en, label.fa)}</span>
               <label className="tb-switch" title={live ? L('Published — click to unpublish', 'منتشرشده — برای غیرفعال‌کردن کلیک کنید') : L('Draft — click to publish', 'پیش‌نویس — برای انتشار کلیک کنید')}>
                 <input type="checkbox" checked={live} disabled={busy === meta.id} onChange={(event) => void patch(meta.id, { status: event.target.checked ? 'published' : 'draft' })} />
-                <span>{live ? L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
+                <span>{live ? meta.window ? L('Published', 'منتشرشده') : L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
               </label>
             </div>
             <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{surfaceName(meta.surface, L)}</p>}
@@ -222,6 +223,8 @@ export default function ThemeBuilderPage() {
                   ? meta.conditions.map((rule) => <span className={`tb-chip${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={rule.mode + rule.target}>{rule.mode === 'exclude' ? '− ' : ''}{targetName(meta, rule.target)}</span>)
                   : <span className="tb-chip is-muted">{L('No display rules — never shown automatically', 'بدون شرط — خودکار نمایش داده نمی‌شود')}</span>}
               {meta.sticky && <span className="tb-chip">{L('Sticky', 'چسبان')}</span>}
+              {meta.campaign && <span className="tb-chip">{L('Temporary override', 'نمایش موقت')}</span>}
+              <WindowSummary fa={fa} value={meta.window} />
             </div>
             <footer>
               <small>{L('Updated', 'ویرایش')} {fmtDate(meta.updatedAt, fa)}</small>
@@ -343,10 +346,20 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
+  const [schedule, setSchedule] = useState(meta.window)
+  const invalidSchedule = !!(schedule?.startsAt && schedule.endsAt && schedule.endsAt <= schedule.startsAt)
+  const missingBounds = !!meta.campaign && (!schedule?.startsAt || !schedule.endsAt)
   const [saving, setSaving] = useState(false)
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
+  if (meta.type === 'search') {
+    labels.all = L('All search states', 'همهٔ حالت‌های جست‌وجو')
+    for (const state of SEARCH_STATES) {
+      const [en, faLabel] = SEARCH_STATE_LABELS[state]
+      labels[state] = L(en, faLabel)
+    }
+  }
   if (meta.type === 'archive') {
     labels.all = L('Both archives', 'هر دو بایگانی')
     labels.blog = L('Journal archive', 'بایگانی مجله')
@@ -373,8 +386,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const save = async () => {
     setSaving(true)
     try {
-      if (meta.type === 'page') await onSave({ placement })
-      else await onSave({ conditions: rules.map(fromDraft).filter(Boolean), priority, sticky })
+      const timing = schedule === meta.window ? {} : { window: schedule ?? null, expectedUpdatedAt: meta.updatedAt }
+      if (meta.type === 'page') await onSave({ placement, ...timing })
+      else await onSave({ conditions: rules.map(fromDraft).filter(Boolean), priority, sticky, ...timing })
     } finally { setSaving(false) }
   }
 
@@ -418,7 +432,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={L('Close', 'بستن')}>✕</button>
       </header>
 
-      {meta.type === 'page' ? <div className="tb-placement">
+      {meta.campaign ? <p>{L('This temporary design keeps the base layout. To move it, cancel the campaign in Page defaults.',
+        'این طرح موقت، پیش‌فرض را حفظ می‌کند. برای تغییر جایگاه، نمایش موقت را در صفحه‌های پیش‌فرض لغو کنید.')}</p>
+      : meta.type === 'page' ? <div className="tb-placement">
         {([
           ['none', L('Not placed (draft area)', 'بدون جایگاه'), L('Only reachable from the builder.', 'فقط از صفحه‌ساز قابل دسترسی است.')],
           ['home', L('Home page', 'صفحه اصلی سایت'), L('Replaces the home page at /', 'جایگزین صفحه اصلی در آدرس /')],
@@ -451,7 +467,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           </label>
           <p className="muted text-sm">{L('“Posts” and “Products” blocks set to “This section” show items from these categories.', 'بلوک‌های «مجله» و «محصولات» با فیلتر «همین بخش» مطالب و محصولات همین دسته‌ها را نشان می‌دهند.')}</p>
         </div>}
-        {meta.status !== 'published' && <p className="tb-note">{L('The placement takes effect once the template is published.', 'جایگاه پس از انتشار قالب اعمال می‌شود.')}</p>}
+        {meta.status !== 'published' && <p className="text-sm">{L('The placement takes effect once the template is published.', 'جایگاه پس از انتشار قالب اعمال می‌شود.')}</p>}
       </div> : <>
         <div className="tb-rule-list">
           {rules.map((rule, index) => <div className={`tb-rule${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={index}>
@@ -472,7 +488,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{meta.type === 'archive'
+        <p className="muted text-sm">{meta.type === 'search'
+          ? L('The current results determine the layout. A short or blank query shows the starting page. Exclusions win within this template.',
+            'نتایج پس از اعمال فیلترها تعیین می‌کنند کدام قالب نمایش داده شود. عبارت خالی یا کوتاه صفحهٔ شروع را نشان می‌دهد. شرط «به‌جز» اولویت دارد.')
+          : meta.type === 'archive'
           ? L('A category-only rule wins over a rule that includes children. Exclusions always win within this template.',
             '«فقط همین دسته» بر شرط دسته و زیردسته‌ها اولویت دارد. شرط «به‌جز» همیشه این قالب را از موارد انتخاب‌شده کنار می‌گذارد.')
           : (scope && !isSampleScope(scope)) || meta.type === 'single-post' || meta.type === 'single-product'
@@ -504,9 +523,11 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
       </>}
 
+      <TemplateWindowFields fa={fa} value={schedule} invalid={invalidSchedule} onChange={setSchedule} />
+      {missingBounds && <p role="alert">{L('A campaign needs both start and end times.', 'زمان شروع و پایان طرح موقت لازم است.')}</p>}
       <footer className="tb-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose}>{L('Cancel', 'انصراف')}</button>
-        <button type="button" className="btn btn-primary" disabled={saving || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || missingBounds || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
       </footer>
     </div>
   </div>

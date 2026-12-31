@@ -16,7 +16,7 @@ import { toPublicPath } from '@/platform/routing/aliases'
 import JsonLd from '@/components/site/JsonLd'
 import { siteBase } from '@/modules/site/server/seo'
 import { publicationAlternates } from '@/modules/content/domain/publication-locales'
-import { membershipAccountPath, membershipPlanSelection } from '@/modules/membership/domain/presentation'
+import { membershipAccountPath, membershipPricingRequest } from '@/modules/membership/domain/presentation'
 import { vipLandingFaq } from '@/modules/membership/domain/landing-faq'
 import { authEntryHref } from '@/modules/identity/domain/continuation'
 
@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return withSectionSeo('membership', { title: fa ? 'اشتراک ویژه VIP' : 'VIP membership', description: fa ? 'با اشتراک ویژه به همه فیلم‌ها، سریال‌ها، آهنگ‌ها و بازی‌های ویژه، کیفیت بالاتر و قیمت مخصوص اعضا دسترسی داشته باشید.' : 'Unlock every members-only film, series, song and game, higher quality and member prices.', alternates: { canonical: publication === 'en' ? english : path, languages: publicationAlternates(path, { en: english }) } })
 }
 
-export default async function VipPage({ searchParams }: { searchParams: Promise<{ plan?: string | string[] }> }) {
+export default async function VipPage({ searchParams }: { searchParams: Promise<{ plan?: string | string[]; plans?: string | string[] }> }) {
   await requireModule('membership')
   const [locale, publication, base] = await Promise.all([getServerLocale(), getPublicationLocale(), siteBase()])
   const fa = locale === 'fa'
@@ -39,12 +39,12 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
     '@context': 'https://schema.org', '@type': 'WebPage',
     name: fa ? 'اشتراک ویژه VIP' : 'VIP membership', url: new URL(canonical, base).href, inLanguage: publication === 'en' ? 'en' : 'fa',
   }} />
-  const landing = await sectionLanding('vip')
+  const { selectedPlanId, showPricing } = membershipPricingRequest(await searchParams)
+  const landing = showPricing ? null : await sectionLanding('vip')
   if (landing) return <>{markup}{landing}</>
   const viewer = await getViewer()
   const [catalog, music, cinema, games, store, journal] = await Promise.all([vipCatalog(viewer.userId), isModuleEnabled('music'), isModuleEnabled('cinema'), isModuleEnabled('games'), isModuleEnabled('store'), isModuleEnabled('journal')])
   const pricingPath = (fa ? '' : '/en') + toPublicPath('/vip')
-  const selectedPlanId = membershipPlanSelection((await searchParams).plan)
   const plans = catalog.groups.flatMap((group) => group.plans)
   const currencies = [...new Set(plans.map((plan) => plan.currency))]
   const gatewayLists = await Promise.all(currencies.map((currency) => checkoutGatewayOptions(currency).catch(() => [])))
@@ -59,7 +59,7 @@ export default async function VipPage({ searchParams }: { searchParams: Promise<
       <div className="container md-body">
         <section className="vip-section" id="plans">
           <header className="vip-section-head"><h2>{viewer.member ? (fa ? 'تمدید اشتراک' : 'Extend your membership') : (fa ? 'پلن خود را انتخاب کنید' : 'Choose your plan')}</h2></header>
-          <VipPricing groups={catalog.groups} gateways={gateways} rank={catalog.rank} signedIn={!!viewer.userId} locale={locale} pricingPath={pricingPath} selectedPlanId={selectedPlanId} />
+          <VipPricing key={selectedPlanId ?? 'default'} groups={catalog.groups} gateways={gateways} rank={catalog.rank} signedIn={!!viewer.userId} locale={locale} pricingPath={pricingPath} selectedPlanId={selectedPlanId} />
         </section>
         <section className="vip-section">
           <header className="vip-section-head"><h2>{fa ? 'با VIP چه چیزهایی باز می‌شود؟' : 'What VIP unlocks'}</h2></header>

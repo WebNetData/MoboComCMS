@@ -1,8 +1,9 @@
 'use client'
 
-import { useId, useRef, type ComponentType, type CSSProperties } from 'react'
+import { useId, useRef, type ComponentType } from 'react'
 import type { KitColor } from '@/modules/site/domain/builder-kit'
-import { gradientCss, type Gradient } from '@/modules/site/domain/builder-gradient'
+import type { Gradient } from '@/modules/site/domain/builder-gradient'
+import GradientCanvas from './GradientCanvas'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import './gradient-fields.css'
 
@@ -70,10 +71,6 @@ export default function GradientFields({ bg, bg2, angle = 135, gradient = defaul
   const editor = useRef<HTMLElement>(null)
   const { kind, x, y, stops } = gradient
   const update = (change: Partial<Gradient>, history = false) => patch({ gradient: { ...gradient, ...change } }, history)
-  const swatch = { backgroundImage: gradientCss(bg, bg2, angle, gradient) } as CSSProperties
-  for (const entry of colors ?? []) {
-    if (entry.hex) Object.assign(swatch, { ['--bk-' + entry.id]: entry.hex })
-  }
 
   function focusStop(index: number) {
     requestAnimationFrame(() => {
@@ -110,7 +107,7 @@ export default function GradientFields({ bg, bg2, angle = 135, gradient = defaul
 
   return <section className="bld-gradient-fields" data-gradient-editor="" aria-labelledby={title} ref={editor}>
     <h4 id={title}>{L('Gradient', 'گرادیان')}</h4>
-    <div className="bld-gradient-swatch" data-gradient-swatch="" style={swatch} aria-hidden="true" />
+    <GradientCanvas key={kind} bg={bg} bg2={bg2} angle={angle} gradient={gradient} colors={colors} patch={patch} L={L} />
     <label className="bld-field"><span>{L('Gradient type', 'نوع گرادیان')}</span>
       <select className="select" value={kind} data-gradient-kind="" onChange={event => {
         const next = event.currentTarget.value

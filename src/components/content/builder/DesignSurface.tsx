@@ -15,10 +15,10 @@ export default async function DesignSurface({ design, children, locale, slots }:
   const template = await resolveSurfaceTemplate(design.surface, design.entryId, design.preview)
   if (!template) return children
   const browse = isBrowseSurface(design.surface)
-  const preserveOwner = browse || isProfileSurface(design.surface)
+  const preserveOwner = browse || isProfileSurface(design.surface) || design.surface === 'account'
   const currentMedia = currentMediaOf(design.surface, design.entryId)
   const doc = preserveOwner ? template.doc : ownerSurfaceDoc(template.doc,
-    currentMedia ? 'detail' : design.surface === 'account' || design.surface === 'content-page')
+    currentMedia ? 'detail' : design.surface === 'content-page')
   return <div className={`br-surface br-surface-${design.surface}`}>
     <BuilderRenderer doc={doc} preserveListing={preserveOwner} locale={locale} preview={!!design.preview} values={design.values}
       entryValues={design.entryId > 0 && !browse ? design.values : undefined}

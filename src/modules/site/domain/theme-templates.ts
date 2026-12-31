@@ -1,4 +1,5 @@
 import { archiveCategoryTarget, PAGE_DESTINATIONS, surfaceDefaultScope } from './page-destinations'
+import { inTemplateWindow, readTemplateWindow, type TemplateWindow } from './template-window'
 /**
  * Theme builder (Elementor Pro "Theme Builder" style).
  *
@@ -68,15 +69,24 @@ export type ConditionRule = { mode: 'include' | 'exclude'; target: string }
 
 const TARGET = /^(all|home|blog|shop|pages|sections|posts|products|section:[a-z0-9-]{1,40}|post-category:\d{1,9}|product-category:\d{1,9}|product-kind:(VIRTUAL|PHYSICAL)|post-id:[1-9]\d{0,8}|product-id:[1-9]\d{0,8})$/
 
+export const SEARCH_STATES = ['search-start', 'search-results', 'search-empty'] as const
+export type SearchState = typeof SEARCH_STATES[number]
+export const SEARCH_STATE_LABELS = {
+  'search-start': ['Before a valid search', 'پیش از جست‌وجوی معتبر'],
+  'search-results': ['With results', 'دارای نتیجه'],
+  'search-empty': ['No results', 'بدون نتیجه'],
+} as const satisfies Record<SearchState, readonly [string, string]>
+
 /** Which targets make sense for which template type. */
 export function targetAllowed(type: ThemeTemplateType, target: string): boolean {
   if (type === 'surface') return surfaceCondition(target)
+  if (type === 'search') return target === 'all' || SEARCH_STATES.some(state => state === target)
   if (type === 'archive') return target === 'all' || target === 'blog' || target === 'shop' || !!archiveCategoryTarget(target)
   if (!TARGET.test(target)) return false
   if (type === 'single-post') return target === 'all' || target === 'posts' || target.startsWith('post-category:') || target.startsWith('post-id:')
   if (type === 'single-product') return target === 'all' || target === 'products' || target.startsWith('product-category:') || target.startsWith('product-kind:') || target.startsWith('product-id:')
   if (type === 'page') return false
-  if (type === 'search' || type === 'not-found') return target === 'all'
+  if (type === 'not-found') return target === 'all'
   return true
 }
 
@@ -86,6 +96,7 @@ export type RenderContext = {
   /** The current archive category comes first, followed by its ancestors. */
   archiveOf?: 'posts' | 'products'
   archiveCategoryIds?: number[]
+  searchState?: SearchState
   surface?: BuilderSurface
   entryId?: number
   postId?: number
@@ -110,7 +121,8 @@ export function targetScore(target: string, ctx: RenderContext): number {
     if (category.exact) return ctx.archiveCategoryIds?.[0] === category.id ? 5 : 0
     return ctx.archiveCategoryIds?.includes(category.id) ? 4 : 0
   }
-  if (ctx.route === 'search' || ctx.route === 'not-found') return target === 'all' ? 1 : 0
+  if (ctx.route === 'search') return target === 'all' ? 1 : target === ctx.searchState ? 4 : 0
+  if (ctx.route === 'not-found') return target === 'all' ? 1 : 0
   if (target.startsWith('post-id:')) return ctx.route === 'post' && ctx.postId === Number(target.slice(8)) ? 7 : 0
   if (target.startsWith('product-id:')) return ctx.route === 'product' && ctx.productId === Number(target.slice(11)) ? 7 : 0
   if (target === 'all') return 1
@@ -175,6 +187,9 @@ export type ThemeTemplateMeta = {
   name: string
   nameEn: string
   status: 'draft' | 'published'
+  window?: TemplateWindow
+  /** A finite override on a built-in landing. Managed by the destination picker. */
+  campaign?: true
   conditions: ConditionRule[]
   /** Only for type `page`. */
   placement: Placement
@@ -239,9 +254,21 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
   const now = new Date().toISOString()
   const name = text(m.name ?? existing?.name, 80)
   if (!name) throw new Error('نام قالب لازم است / Template name is required')
+  const window = readTemplateWindow(m.window === undefined ? existing?.window : m.window)
+  const placement = type === 'page' ? validatePlacement(m.placement ?? existing?.placement) : emptyPlacement()
+  const campaign = existing ? existing.campaign : m.campaign === true
+  if (campaign && (type !== 'page' || !window?.startsAt || !window.endsAt ||
+    !PAGE_DESTINATIONS.some(item => !item.frame && item.id === (placement.kind === 'section' ? placement.slug : placement.kind)))) {
+    throw new Error('برای نمایش موقت، یک صفحهٔ اصلی و زمان شروع و پایان لازم است')
+  }
+  if (campaign && existing && (existing.placement.kind !== placement.kind || existing.placement.slug !== placement.slug)) {
+    throw new Error('برای تغییر جایگاه، ابتدا نمایش موقت را لغو کنید')
+  }
   return {
     id,
     type,
+    ...(window && { window }),
+    ...(campaign && { campaign: true as const }),
     ...(type === 'surface' ? { surface: surface as BuilderSurface } : {}),
     ...((existing ? existing.generation : m.generation) === 1 ? { generation: 1 as const } : {}),
     name,
@@ -249,7 +276,7 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
     ...(['hosting', 'journal', 'store', 'music', 'cinema', 'software', 'games'].includes(String(m.solution ?? existing?.solution)) ? { solution: String(m.solution ?? existing?.solution) } : {}),
     status: (m.status ?? existing?.status) === 'published' ? 'published' : 'draft',
     conditions,
-    placement: type === 'page' ? validatePlacement(m.placement ?? existing?.placement) : emptyPlacement(),
+    placement,
     priority: Math.max(-100, Math.min(100, Math.round(Number(m.priority ?? existing?.priority ?? 0)) || 0)),
     sticky: type === 'header' ? Boolean(m.sticky ?? existing?.sticky ?? false) : false,
     createdAt: existing?.createdAt || text(m.createdAt, 40) || now,
@@ -275,7 +302,7 @@ export function parseTemplateIndex(raw: string | null | undefined): ThemeTemplat
   return out
 }
 
-/** A placement must be unique among published page templates. */
+/** Each page placement has one base design. Finite campaigns may touch but never overlap. */
 export function placementConflict(list: ThemeTemplateMeta[], meta: ThemeTemplateMeta): ThemeTemplateMeta | null {
   if (meta.status !== 'published') return null
   const scope = surfaceDefaultScope(meta)
@@ -289,14 +316,28 @@ export function placementConflict(list: ThemeTemplateMeta[], meta: ThemeTemplate
   if (meta.type !== 'page' || meta.placement.kind === 'none') return null
   return list.find((other) => other.id !== meta.id && other.type === 'page' && other.status === 'published'
     && other.placement.kind === meta.placement.kind
+    && !!other.campaign === !!meta.campaign
+    && (!meta.campaign || windowsOverlap(meta, other))
     && (meta.placement.kind !== 'section' || other.placement.slug === meta.placement.slug)) || null
 }
 
+function windowsOverlap(a: ThemeTemplateMeta, b: ThemeTemplateMeta) {
+  const x = a.window, y = b.window
+  if (!x?.startsAt || !x.endsAt || !y?.startsAt || !y.endsAt) return true
+  return x.startsAt < y.endsAt && y.startsAt < x.endsAt
+}
+
+export function placedDesigns(list: ThemeTemplateMeta[], kind: string, slug: string, now: number) {
+  return list.filter(entry => entry.type === 'page' && entry.status === 'published'
+    && entry.placement.kind === kind && (kind !== 'section' || entry.placement.slug === slug)
+    && inTemplateWindow(entry, now)).sort((a, b) => Number(!!b.campaign) - Number(!!a.campaign))
+}
+
 /** Best published template of a type for a render context (most specific, then priority, then newest). */
-export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType, ctx: RenderContext): ThemeTemplateMeta | null {
+export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType, ctx: RenderContext, now = Date.now()): ThemeTemplateMeta | null {
   let best: { meta: ThemeTemplateMeta; score: number } | null = null
   for (const meta of list) {
-    if (meta.type !== type || meta.status !== 'published') continue
+    if (meta.type !== type || meta.status !== 'published' || !inTemplateWindow(meta, now)) continue
     const score = conditionsScore(meta.conditions, ctx)
     if (!score) continue
     if (!best || score > best.score || (score === best.score && (meta.priority > best.meta.priority || (meta.priority === best.meta.priority && meta.updatedAt > best.meta.updatedAt)))) {
@@ -307,6 +348,8 @@ export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType,
 }
 
 export function describeTarget(target: string, fa: boolean, names: { post: Map<number, string>; product: Map<number, string> }): string {
+  const state = SEARCH_STATES.find(key => target === key)
+  if (state) return SEARCH_STATE_LABELS[state][fa ? 1 : 0]
   const L = (en: string, persian: string) => (fa ? persian : en)
   switch (target) {
     case 'all': return L('Entire site', 'کل سایت')

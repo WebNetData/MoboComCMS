@@ -207,6 +207,44 @@ test('canvas edits reject overflow after JSON escaping, without truncating other
   assert.deepEqual(JSON.parse(card.props.items),rows)
 })
 
+test('weekly overnight runs respect a fixed offset, outer dates, linked deadlines and protected slots', () => {
+  const { displayBoundaries } = load('src/app/admin/builder/preview-time')
+  const weekly = { days:[4], from:22*60, until:2*60, offset:210 }
+  const start = Date.parse('2026-12-31T18:30:00Z'), end = Date.parse('2026-12-31T22:30:00Z')
+  const week = 7*86400000
+  const source = doc([sec([col([w('heading', { text:'Night' })])])])
+  source.sections[0].display = { weekly }
+  const design = validateBuilderDoc(source)
+  const shown = time => visibleDesign(design, 'fa', {}, time).sections.length
+  assert.deepEqual([start-1,start,end-1,end,start+week].map(shown), [0,1,1,0,1])
+  const root = doc([sec([col([w('template',{templateId:'timed'})])])])
+  const deadline = now => nextDisplayChange(root, new Map([['timed',design]]), now)
+  assert.deepEqual([start-1,start,end].map(deadline), [start,end,start+week])
+  assert.deepEqual(displayBoundaries(design, start-1).map(([time])=>time), [start,end])
+  design.sections[0].display.startsAt = new Date(start+60000).toISOString()
+  design.sections[0].display.endsAt = new Date(end-60000).toISOString()
+  assert.deepEqual([start,start+60000,end-60000].map(deadline), [start+60000,end-60000,undefined])
+  assert.deepEqual([start,start+60000,end-60000].map(shown), [0,1,0])
+  assert.deepEqual(displayBoundaries(design,start).map(([time])=>time), [start+60000,end-60000])
+  const owner = w('surface-content',{})
+  design.sections[0].columns[0].widgets.push(owner)
+  assert.deepEqual(visibleDesign(design,'fa',{},end).sections[0].columns[0].widgets, [owner])
+  for (const bad of [{days:[]},{days:[0,0]},{days:[-1]},{days:[7]},{from:1440},{until:1.2},{offset:30.5},{offset:900},{offset:14}]) {
+    source.sections[0].display = { weekly:{...weekly,...bad} }
+    assert.throws(()=>validateBuilderDoc(source))
+  }
+})
+
+test('weekly display supports consecutive full days, negative offsets and the exact end of a week', () => {
+  const item = w('heading',{text:'Weekend'})
+  item.display = { weekly:{days:[6,0],from:0,until:0,offset:-240} }
+  const design = validateBuilderDoc(doc([sec([col([item])])]))
+  const start = Date.parse('2027-01-02T04:00:00Z'), day = 86400000
+  const shown = time => visibleDesign(design,'en',{},time).sections.length
+  assert.deepEqual([start-1,start,start+day,start+day*2-1,start+day*2,start+day*7].map(shown), [0,1,1,1,0,1])
+  assert.equal(nextDisplayChange(design,null,start+day*2), start+day*7)
+})
+
 test('public display deadlines include hidden layers, nested templates and loop cards only on the referenced path', () => {
   const now = Date.UTC(2026, 11, 31)
   const at = ms => new Date(now + ms).toISOString()

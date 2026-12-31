@@ -1,6 +1,7 @@
 import { linkedTemplates, tabResolver, tabRows } from './builder-embeds'
 import type { BuilderValues } from './builder-surfaces'
 import { visibleDesign } from './builder-visibility'
+import { displayWindow } from './builder-weekly'
 import type { DisplayRule } from './builder-visibility'
 import { loopCardIds } from './builder-loop'
 import type { BuilderDoc, BuilderWidget } from './builder'
@@ -18,10 +19,11 @@ export { linkedTemplates }
 export function nextDisplayChange(doc: BuilderDoc, registry: ReadonlyMap<string, BuilderDoc> | null, now: number) {
   let deadline: number | undefined
   function consider(rule?: DisplayRule) {
-    if (!rule?.startsAt && !rule?.endsAt) return
-    const start = rule.startsAt ? Date.parse(rule.startsAt) : 0
-    const edge = start > now ? start : rule.endsAt ? Date.parse(rule.endsAt) : 0
-    if (edge > now && (deadline === undefined || edge < deadline)) deadline = edge
+    if (!rule?.startsAt && !rule?.endsAt && !rule?.weekly) return
+    const { start, end } = displayWindow(rule, now)
+    if (start >= end || end <= now) return
+    const edge = start > now ? start : end
+    if (Number.isFinite(edge) && (deadline === undefined || edge < deadline)) deadline = edge
   }
   const seen = new Set([doc])
   const queue = [{ design: doc, depth: 0 }]

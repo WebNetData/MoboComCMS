@@ -4,6 +4,66 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Weekly layer display (2026-12-31). The site display rule stores selected
+start weekdays, minutes and a fixed UTC offset. The intersection with
+absolute dates is calculated once per evaluation by builder-weekly.
+Visibility, preview and guest cache expiry use the same interval. The
+existing protected-slot, audience and module rules still apply. No user
+zone, scheduled job or per-visitor state is needed.
+
+Temporary landing overrides (2026-12-31). A built-in full-page destination
+has one base placement and may have finite non-overlapping campaigns.
+The picker explicitly publishes an unassigned design as a campaign in the
+same claimed theme index. Placement permissions apply to both records.
+Time edits recheck overlaps. Campaigns take precedence in their window.
+An unavailable campaign falls through to the current base without writing
+to it. Withdrawal detaches the campaign and retains its draft, dates and
+document. No shadow copy of the previous default or scheduled job is needed.
+
+Template display windows (2026-12-31). Site stores optional UTC start
+and end timestamps in the existing theme index. A window restricts an
+already published template. It never publishes a draft or frees an
+assignment. Public resolution checks the start inclusively and end
+exclusively before ranking, including explicitly chosen template IDs.
+Authenticated template editing retains direct access. The root layout
+advertises the next published boundary to the HTML cache, including
+when only native content renders. The deadline and resolution share a
+request-scoped clock and index read. A deadline may expire unrelated
+pages earlier to avoid reusing a stale winner. No scheduler writes or
+new schema are involved.
+
+Member design recovery (2026-12-31). Site selects a single account slot
+after resolving styles and display rules. Dashboard designs identify
+usable owner panels for mobile and desktop. Only the member's overview
+provider knows which panels actually exist. It chooses the original
+overview if either device would have none. Only panel names cross that
+boundary. No member data is stored in templates or shared across members.
+
+Cross-listing drafts (2026-12-31) use the existing homepage settings
+owner. The private summary binds the source design revision, template
+index, source ID and destination. A same-origin POST creates a new
+unassigned visual draft. A serializable transaction rechecks both section
+permissions and availability, source revisions and nested design references
+and records the initial version and audit event. The shared transfer check
+permits the native content placeholder only at the root of a listing copy.
+Clipboard and embedded layouts retain their original restrictions.
+
+Section and theme frames (2026-12-31) use the renderer's existing
+`preserveListing` path when embedding a native tool in a visual layout.
+The renderer resolves linked styles before evaluating the slot. If the
+only location would hide the tool, the native content follows the design.
+The saved design stays intact. A section with repeated slots keeps the
+native tool outside the design. Code layouts retain their previous fallback.
+
+Search layouts (2026-12-31) use the same state as the native SearchView.
+Only search templates accept `search-start`, `search-results` and
+`search-empty`. An exact state outranks `all`. If a document is unavailable,
+the resolver tries the remaining eligible designs. Search owns filtering,
+visibility, count bounds and query normalization. The frame projects
+`searchQuery` and `searchCount` for text bindings. Neither changes entry
+visibility. A preview uses a separate initial-state choice and runs with
+search logging disabled. There is no new data store or public query switch.
+
 Archive rules (2026-12-31) preserve category branch semantics and add
 archive-only targets `post-category-only:<id>` and `product-category-only:<id>`.
 The current category is first in the lineage used by the owner and preview.
@@ -40,7 +100,11 @@ additional permissions required by a published placement. It stores a separate
 versioned discussion per design under `studio.review.v1.<pageId>`. General
 settings reads exclude these keys. Each thread anchors to a saved layer and
 design revision. Notes stay out of BuilderDoc, personal drafts and transfers.
-The write and metadata-only audit share a serializable transaction.
+The write, metadata-only audit and in-app review notice share a serializable
+transaction. Site resolves one other participant with current design permissions.
+The shared inbox deduplicates by discussion version and stores a generic title
+and thread link. There is no external delivery. Opening the link requires a
+fresh authorized discussion read.
 See the [Studio handoff](handoffs/VISUAL_SITE_STUDIO.md#team-notes).
 
 Visual Studio form blocks (2026-12-31) store a form slug, optional block

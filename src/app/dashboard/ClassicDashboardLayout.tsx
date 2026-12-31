@@ -4,7 +4,7 @@ import { Fragment, type ReactNode } from 'react'
 import {
   dashboardLayoutDefaults, type DashboardLayout, type DashboardWidget,
 } from '@/modules/account/domain/dashboard-layout'
-import { collectDashboardParts } from './design-parts'
+import { collectDashboardParts } from './collect-dashboard-parts'
 import DashboardLayoutEditor from './DashboardLayoutEditor'
 
 export default function ClassicDashboardLayout({ original, layout, onLayout }: {

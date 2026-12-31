@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { templateDeadline } from '@/modules/site/server/theme-index'
 import type { Metadata, Viewport } from 'next'
 import { readableInk, textShade } from '@/shared/color/contrast'
 import { LowDataProvider } from '@/components/site/LowDataProvider'
@@ -170,7 +171,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={documentLanguage} {...documentAttributes(page)} suppressHydrationWarning>
       <head>{documentHead(page, requestHeaders)}</head>
-      <body>
+      <body data-mc-page-until={page.templateUntil}>
         <MaintenanceNotices page={page} />
         <script
           type="application/ld+json"
@@ -203,10 +204,10 @@ async function layoutData(requestHeaders: Awaited<ReturnType<typeof headers>>) {
   const previewed = requestHeaders.get('x-maintenance-preview')
   const siteClosed = requestHeaders.get('x-site-maintenance') === '1'
   const previewSection = isMaintenanceSection(previewed) ? MAINTENANCE_SECTIONS.find((item) => item.id === previewed) : null
-  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy, entryHosts, siteCode, sectionNames, cookieStore] = await Promise.all([
+  const [jsonLd, siteConfig, extensions, packages, routing, forwarderPolicy, entryHosts, siteCode, sectionNames, cookieStore, templateUntil] = await Promise.all([
     organizationJsonLd(locale), getPublicSiteConfig(), getPublicExtensionRuntime(), getRenderPackageRuntime(locale),
     loadRoutingState(), getAutomaticForwarderPolicy(), loadSectionHosts().catch(() => null),
-    studioPreview ? [] : siteCodeForRender(), getSectionNames().catch(() => ({})), cookies(),
+    studioPreview ? [] : siteCodeForRender(), getSectionNames().catch(() => ({})), cookies(), templateDeadline(),
   ])
   const lowDataEnabled = cookieStore.get('mobocom-low-data')?.value === '1'
   const routeAliases = publicRouteAliases(routing.aliases)
@@ -261,7 +262,7 @@ async function layoutData(requestHeaders: Awaited<ReturnType<typeof headers>>) {
   return { documentLanguage, scope, direction, translated, locale, theme, designId, extensions, lowDataEnabled,
     studioPreview, studioTheme, tokens, fonts, locales, nonce, packages, site, siteClosed, previewSection,
     jsonLd, forwarderPolicy, entries, routeAliases, routing, sectionNames, target, storedLanguage, languageLinks,
-    editionsConfig, musicOn, siteCode }
+    editionsConfig, musicOn, siteCode, templateUntil }
 }
 
 type LayoutData = Awaited<ReturnType<typeof layoutData>>

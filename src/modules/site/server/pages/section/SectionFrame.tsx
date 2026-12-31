@@ -17,7 +17,8 @@ export default async function SectionFrame({ slug, enabled, children }: {
   const slots = doc.sections.flatMap(s => s.columns.flatMap(c => c.widgets.filter(w => w.type === 'surface-content')))
   const embedded = doc.mode === 'builder' && slots.length === 1
   return <div className="br-surface" data-section-frame={slug} data-solution={placed.meta.solution}>
-    <BuilderRenderer doc={doc} locale={await getServerLocale()} slots={embedded ? { 'surface-content': children } : undefined} />
+    <BuilderRenderer doc={doc} locale={await getServerLocale()} preserveListing={embedded}
+      slots={embedded ? { 'surface-content': children } : undefined} />
     {!embedded && children}
   </div>
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { DETAIL_SAMPLE_LABELS, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
+import { DETAIL_SAMPLE_LABELS, SEARCH_START_SAMPLE, searchSampleText, searchSampleValue, type ArchiveOption, type DetailOption } from '@/modules/site/domain/preview-samples'
 import './preview-sample.css'
 
 const labels = {
@@ -26,12 +26,15 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
   const [draft, setDraft] = useState<{ value: string; text: string } | null>(null)
   const id = useId()
   const search = type === 'search' || type === 'browse'
-  const text = draft?.value === value ? draft.text : value
+  const start = type === 'search' && value === SEARCH_START_SAMPLE
+  const text = draft?.value === value ? draft.text : type === 'search' ? searchSampleText(value) : value
+  const next = type === 'search' ? searchSampleValue(text) : text.trim()
+  const unchanged = next === value || (start && !next)
   const active = options.some(option => option.key === value) ? value : ''
   const [en, fa] = labels[type]
   const apply = () => {
     setDraft(null)
-    if (text.trim() !== value) onChange(text.trim())
+    if (!unchanged) onChange(next)
   }
   const reset = () => {
     setDraft(null)
@@ -50,7 +53,7 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
         </optgroup>
       })}
     </select> : <input id={id} className="input bld-sample-field" type="search" dir="auto" maxLength={80}
-      value={text} placeholder={type === 'browse' ? L('All results', 'همهٔ نتایج') : L('Automatic · موبوکام', 'خودکار · موبوکام')}
+      value={text} placeholder={start ? L('Before searching', 'پیش از جست‌وجو') : type === 'browse' ? L('All results', 'همهٔ نتایج') : L('Automatic · موبوکام', 'خودکار · موبوکام')}
       onChange={event => setDraft({ value, text: event.currentTarget.value })}
       onKeyDown={event => {
         if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -60,7 +63,11 @@ export default function PreviewSampleFields({ type, options, value, onChange, L 
       }} />}
     <div className="bld-sample-actions">
       {search && <button className="btn btn-ghost btn-sm" type="button" data-sample-apply
-        disabled={text.trim() === value} onClick={apply}>{L('Apply', 'اعمال')}</button>}
+        disabled={unchanged} onClick={apply}>{L('Apply', 'اعمال')}</button>}
+      {type === 'search' && <button className="btn btn-ghost btn-sm" type="button" data-sample-start
+        aria-pressed={start} disabled={start && !text} onClick={() => { setDraft(null); onChange(SEARCH_START_SAMPLE) }}>
+        {L('Before searching', 'پیش از جست‌وجو')}
+      </button>}
       <button className="btn btn-ghost btn-sm" type="button" data-sample-reset
         disabled={!value && (!search || !text)} onClick={reset}>{L('Reset sample', 'بازنشانی نمونه')}</button>
     </div>

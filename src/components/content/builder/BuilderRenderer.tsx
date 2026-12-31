@@ -19,14 +19,14 @@ import { builderAudience, builderDisplayTime } from '@/modules/site/server/build
 import { renderInteractiveBlock } from './InteractiveBlock'
 import { keyedItems } from '@/shared/keyed-items'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, entryText, isLinkField, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
+import { dashboardSurfaceDoc, dashboardPartChoices, ownerSurfaceDoc, DASHBOARD_PARTS, DYNAMIC_FIELDS, entryText, isLinkField, type BuilderValues, type DashboardPart } from '@/modules/site/domain/builder-surfaces'
 import { resolveBindings } from '@/modules/site/domain/builder-bindings'
 import BuilderHosting from './BuilderHosting'
 import './specialist-homes.css'
 import './form-appearance.css'
 import Link from '@/components/AppLink'
 import SiteImage from '@/components/media/SiteImage'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
 import { getBuilderLandingData, type BuilderLanding } from '@/modules/site/server/homepage'
 import { withCanonicalContentLinks } from '@/modules/site/server/routes'
@@ -824,7 +824,7 @@ function renderCode(code: BuilderCode): ReactNode {
  * `editable={false}` renders a document that is not the one being edited (e.g. a
  * post layout template) without editor ids, so preview clicks cannot select it.
  */
-export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, entryValues, values = entryValues, preview, preserveListing, editable = true, context = {} }: {
+export default async function BuilderRenderer({ doc: storedDoc, locale, data, slots, entryValues, values = entryValues, preview, preserveListing, dashboardGuard: DashboardGuard, editable = true, context = {} }: {
   doc: BuilderDoc
   locale: BuilderLocale
   data?: LandingData
@@ -834,6 +834,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   /** Only a detail owner that resolved an actual entry supplies these public fields. */
   entryValues?: BuilderValues
   preserveListing?: boolean
+  dashboardGuard?: ComponentType<{ choices: (DashboardPart | 'all')[][]; children: ReactNode }>
   editable?: boolean
   context?: BuilderContext
 }) {
@@ -851,8 +852,9 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
   const visible = (design: BuilderDoc) => resolveQueries(resolveStyles(visibleDesign(design, locale, modules, now, entryValues, audience)))
   // Resolve linked styles before choosing a slot. A hidden or missing slot must not swallow native results.
   const resolved = visible(canonical)
-  if (preserveListing && resolved.mode !== 'builder') return slots?.['surface-content']
-  const doc = preserveListing ? ownerSurfaceDoc(resolved, 'listing') : resolved
+  if ((preserveListing || DashboardGuard) && resolved.mode !== 'builder') return slots?.['surface-content']
+  // Decide between the whole overview and its parts only after applying audience rules and linked styles.
+  const doc = DashboardGuard ? dashboardSurfaceDoc(resolved) : preserveListing ? ownerSurfaceDoc(resolved, 'listing') : resolved
   const kit = kitCss(settings)
   if (doc.mode === 'code') return <>{kit && <style>{kit}</style>}{renderCode(doc.code)}</>
 
@@ -880,6 +882,7 @@ export default async function BuilderRenderer({ doc: storedDoc, locale, data, sl
     {doc.sections.map((section, index) => renderSection(section, ctx, section.id || String(index), false, clocks?.sources.get(section.id)))}
     {pointer && <PointerEffects />}
   </div>
+  if (DashboardGuard && !preview) return <DashboardGuard choices={dashboardPartChoices(doc)}>{rendered}</DashboardGuard>
   return preserveListing && !docHasSlotWidget(doc, 'surface-content')
     ? <>{rendered}{slots?.['surface-content']}</> : rendered
 }

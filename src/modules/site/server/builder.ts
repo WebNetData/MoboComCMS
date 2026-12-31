@@ -362,8 +362,8 @@ async function readTemplatesRow(tx?: Prisma.TransactionClient): Promise<UserTemp
   }
 }
 
-export async function listUserTemplates(): Promise<UserTemplate[]> {
-  return readTemplatesRow()
+export async function listUserTemplates(tx?: Prisma.TransactionClient): Promise<UserTemplate[]> {
+  return readTemplatesRow(tx)
 }
 
 export async function addUserTemplate(input: { name: string; nameEn?: string; doc: BuilderDoc; kind?: TemplateKind }): Promise<{ saved: boolean; count: number }> {

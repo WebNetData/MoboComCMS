@@ -1,4 +1,5 @@
 import type { BuilderDoc } from './builder'
+import type { AdvancedStyle } from './builder-style'
 import type { Taxonomy } from '@/modules/taxonomy/domain/taxonomy'
 
 export const BROWSE_PAGES = {
@@ -111,6 +112,14 @@ export function surfacePreset(surface: BuilderSurface) {
   return 'surface-entry'
 }
 
+function unsafeOwnerLayer(adv: AdvancedStyle | undefined, scope: true | 'listing' | 'detail' = 'listing') {
+  if (!adv) return false
+  if (adv.opacity === 0) return true
+  // Visible media details retain their authored effects.
+  if (scope === 'detail') return false
+  return !!(adv.customCss || adv.scrollFx || adv.motionPath || (scope === 'listing' && (adv.hiddenT || adv.widthVisibility)))
+}
+
 /** Place the actual page once. Device-hidden or duplicate placeholders must not hide or repeat account forms.
  * The owner falls back to its normal body when no usable placement remains. Stored designs stay intact. */
 export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'listing' | 'detail' = false): BuilderDoc {
@@ -121,13 +130,8 @@ export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'list
         if (widget.type !== 'surface-content') return true
         if (placed || doc.mode !== 'builder' || section.style.hideOn !== 'none' || widget.style.hideOn !== 'none') return false
         const layers = [section.adv, column.adv, widget.adv]
-        if (protectedOwner === 'listing' && (widget.containerId || layers.some(adv => adv?.hiddenT || adv?.widthVisibility))) return false
-        // A transparent wrapper must not consume the detail slot. Preserve
-        // authored motion on visible media cards and their surrounding layout.
-        if (protectedOwner && layers.some(adv => adv?.opacity === 0)) return false
-        // Keep protected actions outside any custom or fading wrapper. Do not edit the saved layout.
-        if (protectedOwner && protectedOwner !== 'detail' && layers.some(adv =>
-          adv && (adv.customCss || adv.scrollFx || adv.motionPath))) return false
+        if (protectedOwner === 'listing' && widget.containerId) return false
+        if (protectedOwner && layers.some(adv => unsafeOwnerLayer(adv, protectedOwner))) return false
         placed = true
         return true
       }),
@@ -135,17 +139,36 @@ export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'list
   })) }
 }
 
+/** Mobile then desktop. A usable whole slot takes precedence on both devices. */
+export function dashboardPartChoices(doc: BuilderDoc): Array<Array<DashboardPart | 'all'>> {
+  if (doc.mode !== 'builder') return [[], []]
+  const mobile = new Set<DashboardPart>(), desktop = new Set<DashboardPart>()
+  for (const section of doc.sections) {
+    if (unsafeOwnerLayer(section.adv)) continue
+    for (const column of section.columns) {
+      if (unsafeOwnerLayer(column.adv)) continue
+      for (const widget of column.widgets) {
+        if (widget.containerId || unsafeOwnerLayer(widget.adv)) continue
+        const outer = section.style.hideOn, inner = widget.style.hideOn
+        if (widget.type === 'surface-content' && outer === 'none' && inner === 'none') return [['all'], ['all']]
+        if (widget.type !== 'dashboard-part') continue
+        const part = DASHBOARD_PARTS.find(key => key === widget.props.part) || 'profile'
+        if (outer !== 'mobile' && inner !== 'mobile') mobile.add(part)
+        if (outer !== 'desktop' && inner !== 'desktop') desktop.add(part)
+      }
+    }
+  }
+  return [[...mobile], [...desktop]]
+}
+
 /** Require at least one usable owner block on each device, including split desktop/mobile designs. */
 export function hasDashboardContent(doc: BuilderDoc) {
-  return doc.mode === 'builder' && ['mobile', 'desktop'].every(device =>
-    doc.sections.some(s => s.style.hideOn !== device && s.columns.some(c =>
-      c.widgets.some(w => w.style.hideOn !== device && (w.type === 'dashboard-part'
-        || (w.type === 'surface-content' && s.style.hideOn === 'none' && w.style.hideOn === 'none'))))))
+  return dashboardPartChoices(doc).every(parts => parts.length > 0)
 }
 
 /** The whole dashboard already contains all individual parts. */
 export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
-  const design = ownerSurfaceDoc(doc)
+  const design = ownerSurfaceDoc(doc, 'listing')
   const all = design.sections.some(s => s.columns.some(c => c.widgets.some(w => w.type === 'surface-content')))
   if (!all) return design
   return { ...design, sections: design.sections.map(section => ({
@@ -211,7 +234,9 @@ export const PROFILE_DYNAMIC_FIELDS = [
   'profileTitles', 'profileAlbums', 'profileSongs', 'gamesDeveloped', 'gamesPublished',
   'softwareDeveloped', 'softwarePublished', 'studioReviews',
 ] as const
-export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec', 'categoryPath', 'categoryUrl'] as const
+export const ENTRY_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec', 'categoryPath', 'categoryUrl'] as const
+// Search frames supply text bindings without an individual entry for visibility rules.
+export const DYNAMIC_FIELDS = [...ENTRY_FIELDS, 'searchQuery', 'searchCount'] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
 export const LINK_FIELDS = ['url', 'categoryUrl'] as const satisfies readonly DynamicField[]
 export function isLinkField(field: DynamicField) {
@@ -241,6 +266,7 @@ export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان
   softwareDeveloped: 'تعداد نرم‌افزارهای ساخته‌شده', softwarePublished: 'تعداد نرم‌افزارهای منتشرشده',
   studioReviews: 'تعداد دیدگاه‌های تأییدشدهٔ محصولات',
   categoryPath: 'مسیر دسته‌بندی', categoryUrl: 'پیوند دسته‌بندی',
+  searchQuery: 'عبارت جست‌وجو', searchCount: 'تعداد نتایج فیلترشده',
 }
 
 export function surfaceCondition(target: string) { return target === 'all' || /^entry:[1-9]\d{0,8}$/.test(target) }

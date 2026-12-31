@@ -4,6 +4,8 @@ import { useSearchParams } from 'next/navigation'
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, hasDestinationSamples, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import PublicSamples from './PublicSamples'
+import BrowseCopy from './BrowseCopy'
+import { WindowSummary } from '../theme-builder/TemplateWindow'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
 import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
@@ -189,7 +191,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         setNotice(key === 'entry-draft' || key === 'entry-copy'
           ? 'پیش‌نویس اختصاصی ساخته شد. پس از ویرایش و پیش‌نمایش، از «مدیریت شرط‌های نمایش» آن را برای همین مورد منتشر کنید. طرح پیش‌فرض تغییر نکرد.'
           : 'پیش‌نویس ساخته شد. آن را ویرایش و ذخیره کنید و پیش از انتشار، پیش‌نمایش را ببینید.')
-      } else setNotice(method === 'PUT' ? `طرح پیش‌فرض «${target.name}» تغییر کرد. نسخهٔ قبلی محفوظ است.` : 'فهرست تازه شد')
+      } else if (key === 'campaign') setNotice('نمایش موقت ثبت شد. طرح پیش‌فرض حفظ شد.')
+      else if (key === 'cancel-campaign') setNotice('نمایش موقت لغو شد. طرح در پیش‌نویس‌ها باقی ماند.')
+      else setNotice(method === 'PUT' ? `طرح پیش‌فرض «${target.name}» تغییر کرد. نسخهٔ قبلی محفوظ است.` : 'فهرست تازه شد')
       if (method !== 'GET') requestAnimationFrame(() => owned.current?.focus())
     } catch (e) {
       setFailed(true)
@@ -216,7 +220,15 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     void action(template?.id || 'default', 'PUT', { destination: target.id, revision: data.revision, templateId: template?.id ?? null })
   }
   const selected = isThemeDefault ? choices.find(t => t.id === access?.selectedId)
-    : choices.find(t => t.status === 'published' && atDestination(t, target) && (!target.frame || t.placement.frame))
+    : choices.find(t => !t.campaign && t.status === 'published' && atDestination(t, target) && (!target.frame || t.placement.frame))
+  const campaigns = choices.filter(t => t.campaign && atDestination(t, target))
+    .sort((a, b) => (a.window?.startsAt ?? '').localeCompare(b.window?.startsAt ?? ''))
+  function campaign(template: ThemeTemplateMeta) {
+    const key = template.campaign ? 'cancel-campaign' : 'campaign'
+    if (!data || !window.confirm(template.campaign ? `نمایش موقت «${template.name}» لغو و طرح به پیش‌نویس برگردد؟`
+      : `«${template.name}» فقط در بازهٔ تعیین‌شده روی «${target.name}» منتشر شود؟ پیش‌فرض فعلی حفظ می‌شود.`)) return
+    void action(key, 'PUT', { action: key, destination: target.id, revision: data.revision, templateId: template.id })
+  }
   const fallback = !!selected?.solution && data?.modules[selected.solution] === false
   const presets = isThemeDefault ? [] : [...(data?.presets || [])].sort((a,b) => Number(target.modules.includes(b.module)) - Number(target.modules.includes(a.module)))
   const designs = choices.filter(t => t.name.toLowerCase().includes(filter.trim().toLowerCase()))
@@ -258,6 +270,17 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     {data && access && <>
       <section className={`card ${styles.current}`} aria-labelledby="hp-current" data-default-conflict={hasConflict || undefined}>
         <div><span className="badge">پیش‌فرض {target.name}</span><h2 id="hp-current">{hasConflict ? 'قواعد نمایش نیازمند بررسی است' : selected?.name || native}</h2>
+          <WindowSummary fa value={selected?.window} />
+          {campaigns.length > 0 && <div className={styles.campaigns} data-campaigns="">
+            <strong>طرح‌های موقت این صفحه</strong>
+            <p>بیرون بازه‌های زیر، پیش‌فرض همین صفحه اعمال می‌شود. تغییر پیش‌فرض، زمان‌بندی را لغو نمی‌کند.</p>
+            {campaigns.map(item => <div key={item.id}>
+              <span>{item.name}</span>
+              <WindowSummary fa value={item.window} />
+              <button className="btn btn-ghost btn-sm" type="button" disabled={!!busy}
+                aria-label={`لغو نمایش موقت ${item.name}`} onClick={() => campaign(item)}>لغو نمایش موقت</button>
+            </div>)}
+          </div>}
           {hasConflict && <p className={styles.conflict} role="alert">این مقصد چند قالب عمومی یا یک قالب با قواعد ترکیبی نمایش و استثنا دارد. برای انتخاب یا بازنشانی پیش‌فرض، ابتدا قواعد را در سازندهٔ قالب‌ها بررسی کنید.</p>}
           {!access.enabled ? <p role="status">این بخش غیرفعال یا در حال نگهداری است. می‌توانید پیش‌نویس آماده کنید.</p>
             : fallback ? <p role="status">{scopedArchive
@@ -301,6 +324,9 @@ function DefaultDesign({ target }: { target: PageDestination }) {
         <button className="btn btn-primary" type="submit" data-design-create disabled={!!busy}>{isThemeDefault ? 'ساخت پیش‌نویس' : 'ساخت صفحهٔ خالی'}</button>
         {!isThemeDefault && <a className="btn btn-ghost" href="#hp-library">شروع با طرح آماده</a>}
       </form>
+      {access.enabled && isBrowseSurface(target.surface) &&
+        <BrowseCopy target={target} templates={data.templates} destinations={data.destinations} busy={busy} revision={data.revision}
+          copy={(sourceId, copyRevision) => void action('browse-copy', 'POST', { action: 'browse-copy', destination: target.id, sourceId, revision: data.revision, copyRevision })} />}
       <section ref={owned} tabIndex={-1} aria-labelledby="hp-owned" className={styles.owned}>
         <h2 id="hp-owned">نسخه‌های شما</h2>
         {notice && <p className={`xm-notice${failed ? ' is-error' : ''}`} role={failed ? 'alert' : 'status'}>{notice}</p>}
@@ -315,14 +341,19 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           return <article className={`card ${styles.card}`} key={template.id} data-created={data.createdId === template.id || undefined}
             data-design-template={template.id} data-design-conditional={conditional || undefined}>
             <div><span className="badge">{active ? 'پیش‌فرض فعلی' : conditional ? (template.conditions.length ? 'دارای شرط اختصاصی' : 'بدون شرط نمایش') : elsewhere ? 'دارای جایگاه دیگر' : template.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</span>
-              <h3>{template.name}</h3><small>{new Date(template.updatedAt).toLocaleDateString('fa-IR')}</small></div>
+              <h3>{template.name}</h3><WindowSummary fa value={template.window} /><small>{new Date(template.updatedAt).toLocaleDateString('fa-IR')}</small></div>
             <div className={styles.actions}>
               {!elsewhere && <Link className="btn btn-ghost" href={`/admin/builder/${template.id}`} target="_blank" rel="noreferrer">{active ? 'ویرایش مستقیم طرح فعال' : 'ویرایش'}</Link>}
               <Link className="btn btn-ghost" href={`/admin/builder/preview/${template.id}`} target="_blank" rel="noreferrer">پیش‌نمایش</Link>
             </div>
-            {conditional ? <Link className="btn btn-ghost" href="/admin/theme-builder">مدیریت شرط‌های نمایش</Link>
+            {template.campaign && !elsewhere ? <Link className="btn btn-ghost" href="/admin/theme-builder">ویرایش زمان نمایش موقت</Link>
+              : conditional ? <Link className="btn btn-ghost" href="/admin/theme-builder">مدیریت شرط‌های نمایش</Link>
               : elsewhere ? <button className="btn btn-ghost" type="button" disabled={!!busy} onClick={() => void action('copy-' + template.id, 'POST', { action: 'duplicate', id: template.id })}>کپی برای {target.name}</button>
               : !active && <button className="btn btn-primary" type="button" data-design-publish disabled={!!busy || !access.enabled || hasConflict || (!!template.solution && !data.modules[template.solution])} onClick={() => publish(template)}>انتشار و انتخاب برای {target.name}</button>}
+            {!isThemeDefault && !target.frame && template.placement.kind === 'none' && template.window?.startsAt && template.window.endsAt &&
+              <button className="btn btn-ghost" type="button" data-design-campaign
+                disabled={!!busy || !access.enabled || (!!template.solution && !data.modules[template.solution])}
+                onClick={() => campaign(template)}>نمایش موقت با حفظ پیش‌فرض</button>}
           </article>
         })}</div>
         {!designs.length && <p className="muted">{filter ? 'طرح موردنظر پیدا نشد.' : isThemeDefault ? 'برای این مقصد هنوز قالبی ندارید. یک پیش‌نویس بسازید و آن را در صفحه‌ساز ویرایش کنید.' : 'هنوز طرحی نساخته‌اید. با صفحهٔ خالی یا یکی از طرح‌های زیر شروع کنید.'}</p>}

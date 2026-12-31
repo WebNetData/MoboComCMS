@@ -655,6 +655,17 @@ test('English checkout displays numeric delivery slots without rewriting custom 
   assert.equal(deliveryCalendar.en.full.format(deliveryDate('2026-12-16')), 'Wednesday, December 16')
 })
 
+test('VIP landing reserves pricing requests for the membership catalog', () => {
+  const { membershipPlansPath, membershipPricingRequest } = loadSource('src/modules/membership/domain/presentation.ts')
+  assert.equal(membershipPlansPath('fa'), '/vip?plans=1#plans')
+  assert.equal(membershipPlansPath('en'), '/en/vip?plans=1#plans')
+  assert.deepEqual(membershipPricingRequest({ plan: '17' }), { selectedPlanId: 17, showPricing: true })
+  assert.deepEqual(membershipPricingRequest({ plans: '1' }), { selectedPlanId: null, showPricing: true })
+  for (const query of [{}, { plans: ['1'] }, { plans: '0' }, { plan: '017' }, { plan: ['17', '18'] }]) {
+    assert.deepEqual(membershipPricingRequest(query), { selectedPlanId: null, showPricing: false })
+  }
+})
+
 test('English VIP entry preserves the selected public plan and keeps private paths closed', () => {
   const { membershipPlanSelection, membershipAccountPath, membershipEnglishError } = loadSource('src/modules/membership/domain/presentation.ts')
   assert.equal(editionLink('en', {}, '/vip', '/membership?plan=17#plans'), '/en/membership?plan=17#plans')

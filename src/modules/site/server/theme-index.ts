@@ -3,12 +3,21 @@ import { cache } from 'react'
 import { db } from '@/platform/database/prisma'
 import { parseTemplateIndex, type ThemeTemplateMeta } from '../domain/theme-templates'
 import { createHash } from 'node:crypto'
+import { nextTemplateChange } from '../domain/template-window'
 
 export const THEME_INDEX_KEY = 'theme.templates.v1'
 export class ThemeIndexError extends Error { constructor(message: string, public status = 409) { super(message) } }
 export const themeIndexRevision = (raw: string | undefined) => createHash('sha256').update(raw || '[]').digest('hex')
 /** The stored index row, read once per server render; a claimed transaction always reads its own. */
 export const themeIndexRowForRequest = cache(() => db.setting.findUnique({ where: { key: THEME_INDEX_KEY } }))
+export const templateRenderTime = cache(() => Date.now())
+
+export async function templateDeadline() {
+  const now = templateRenderTime()
+  const row = await themeIndexRowForRequest().catch(() => null)
+  if (!row?.value.includes('"window"')) return
+  return nextTemplateChange(parseTemplateIndex(row.value), now)
+}
 export async function readThemeIndex(reader: Pick<Prisma.TransactionClient, 'setting'> = db) {
   const row = reader === db ? await themeIndexRowForRequest() : await reader.setting.findUnique({ where: { key: THEME_INDEX_KEY } })
   let raw: unknown

@@ -7,6 +7,16 @@ export function membershipAccountPath(locale: Locale, query = new URLSearchParam
   return search ? '/vip/account?' + search : '/vip/account'
 }
 
+/** A fragment alone cannot route a visitor past a custom VIP landing on the server. */
+export function membershipPlansPath(locale: Locale) {
+  return (locale === 'en' ? '/en/vip' : '/vip') + '?plans=1#plans'
+}
+
+export function membershipPricingRequest(params: { plan?: unknown; plans?: unknown }) {
+  const selectedPlanId = membershipPlanSelection(params.plan)
+  return { selectedPlanId, showPricing: selectedPlanId !== null || params.plans === '1' }
+}
+
 export function membershipPlanSelection(value: unknown) {
   if (typeof value !== 'string' || !/^[1-9]\d{0,9}$/.test(value)) return null
   const id = Number(value)

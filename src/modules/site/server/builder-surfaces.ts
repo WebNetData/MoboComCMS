@@ -5,6 +5,7 @@ import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
 import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
+import { templateRenderTime } from './theme-index'
 import { BROWSE_PAGES, isBrowseSurface, isProfileSurface, isStudioSurface, type ProfileSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import { studioSources } from '@/modules/studios/server/visibility'
 import type { BuilderPreview } from './builder-preview'
@@ -17,7 +18,7 @@ export function browseDesign(surface: BrowseSurface, title: string, preview?: Bu
 export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: number, preview?: BuilderPreview): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
   const templates = (await listThemeTemplates()).filter(meta => meta.type === 'surface' && meta.surface === surface)
-  const meta = preview?.template?.type === 'surface' ? templates.find(t => t.id === preview.template!.id) : pickTemplate(templates, 'surface', { route: 'surface', surface, entryId })
+  const meta = preview?.template?.type === 'surface' ? templates.find(t => t.id === preview.template!.id) : pickTemplate(templates, 'surface', { route: 'surface', surface, entryId }, templateRenderTime())
   if (!meta) return null
   const doc = preview?.template?.id === meta.id ? preview.template.doc : await getBuilderDoc(meta.id)
   if (preview?.template?.id === meta.id) return doc ? { meta, doc } : null
@@ -25,7 +26,7 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   // An unavailable exact-entry design should not erase a valid general design.
   if (!entryId || !meta.conditions.some(rule => rule.mode === 'include' && rule.target === 'entry:' + entryId)) return null
   const fallback = pickTemplate(templates.filter(t => t.id !== meta.id && t.conditions.some(rule =>
-    rule.mode === 'include' && rule.target === 'all')), 'surface', { route: 'surface', surface, entryId })
+    rule.mode === 'include' && rule.target === 'all')), 'surface', { route: 'surface', surface, entryId }, templateRenderTime())
   if (!fallback) return null
   const general = await getBuilderDoc(fallback.id)
   return general ? { meta: fallback, doc: general } : null

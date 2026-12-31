@@ -6,6 +6,7 @@ const sourceNames: Record<DynamicField, string> = {
   title: 'Entry title', excerpt: 'Short description', cover: 'Featured image', url: 'Entry address',
   author: 'Author or creator', date: 'Date', price: 'Public price', kind: 'Content type', category: 'Category',
   categoryPath: 'Category path', categoryUrl: 'Category link',
+  searchQuery: 'Search query', searchCount: 'Filtered result count',
   genre: 'Genre', duration: 'Duration', year: 'Year', originalTitle: 'Original title',
   director: 'Director', producer: 'Producer', country: 'Country', language: 'Language',
   artist: 'Artist', album: 'Album', trackCount: 'Number of tracks', developer: 'Developer',
@@ -18,6 +19,7 @@ const sourceNames: Record<DynamicField, string> = {
 }
 
 const fieldGroups: { title: [string, string]; fields: readonly DynamicField[] }[] = [
+  { title: ['Search', 'جست‌وجو'], fields: ['searchQuery', 'searchCount'] },
   { title: ['Journal and store', 'مجله و فروشگاه'], fields: ['categoryPath', 'categoryUrl'] },
   { title: ['Journal', 'مجله'], fields: ['tags', 'readingTime'] },
   { title: ['Store', 'فروشگاه'], fields: ['brand', 'productSpec'] },
@@ -32,6 +34,10 @@ const mediaFields = new Set<string>(MEDIA_DYNAMIC_FIELDS)
 const profileFields = new Set<string>(PROFILE_DYNAMIC_FIELDS)
 
 export function DynamicMediaHint({ source, manual, L }: { source: string; manual?: boolean; L: L }) {
+  if (source === 'searchQuery' || source === 'searchCount') return <small className="muted text-sm">
+    {L('Available in search templates. A plus means the result count is a lower bound.',
+      'در قالب جست‌وجو استفاده می‌شود. علامت مثبت کنار تعداد یعنی دست‌کم این تعداد نتیجه پیدا شده است.')}
+  </small>
   if (source === 'categoryPath' || source === 'categoryUrl') return <small className="muted text-sm" data-dynamic-category-hint="">
     {L('Uses the current journal or shop category on an entry or archive. Set a fallback for pages without a category.',
       'در مجله و فروشگاه از دستهٔ مقاله، محصول یا بایگانی فعلی استفاده می‌شود. برای صفحه‌های بدون دسته مقدار جایگزین تعیین کنید.')}

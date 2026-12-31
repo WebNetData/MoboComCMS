@@ -17,6 +17,65 @@ try{
  let state=await home.homepageSettings(req);const first=state.templates.find(t=>t.id===drafts[0].createdId),second=state.templates.find(t=>t.id===drafts[1].createdId);await db.setting.create({data:{key:'extension.hosting.state.v1',value:'{"enabled":true,"settings":{}}'}})
  state=await home.selectHomepage(req,{revision:state.revision,templateId:first.id});assert.equal(state.selectedId,first.id);assert.equal((await templates.resolvePlacedPage('home')).meta.id,first.id);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  await assert.rejects(home.selectHomepage(req,{revision:'old',templateId:second.id}),e=>e.status===409)
+ {
+  const api=load('src/modules/site/server/http/theme/templates.ts')
+  const {templateDeadline}=load('src/modules/site/server/theme-index.ts')
+  const update=async(body,status=200)=>{
+   const response=await api.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+    headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({id:first.id,...body})}))
+   assert.equal(response.status,status,await response.clone().text())
+   return (await response.json()).template
+  }
+  const startsAt=new Date(Date.now()+3600000).toISOString(),endsAt=new Date(Date.now()-3600000).toISOString()
+  const initial=await templates.getThemeTemplate(first.id)
+  await update({window:{startsAt}},400)
+  await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt,endsAt}},400)
+  perms.delete('settings.manage')
+  await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt}},403)
+  perms.add('settings.manage')
+  const future=await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt}})
+  assert.equal(await templates.resolvePlacedPage('home'),null)
+  assert.equal(await templateDeadline(),Date.parse(startsAt))
+  assert.equal((await home.homepageSettings(req)).selectedId,first.id)
+  await update({expectedUpdatedAt:initial.updatedAt,window:null},409)
+  const past=await update({expectedUpdatedAt:future.updatedAt,window:{endsAt}})
+  assert.equal(await templates.resolvePlacedPage('home'),null)
+  assert.equal(await templateDeadline(),undefined)
+  const restored=await update({expectedUpdatedAt:past.updatedAt,window:null})
+  assert.equal(restored.window,undefined)
+  assert.equal((await templates.resolvePlacedPage('home')).meta.id,first.id)
+  const liveWindow={startsAt:endsAt,endsAt:startsAt}
+  const campaign=async(id,action='campaign',destination='home')=>home.selectHomepage(req,{
+   destination,templateId:id,action,revision:(await home.homepageSettings(req)).revision})
+  const backup=await templates.duplicateThemeTemplate(first.id,actor)
+  createdKeys.add(builder.builderKey(backup.id))
+  await assert.rejects(campaign(backup.id),e=>e.status===400)
+  await templates.updateThemeTemplate(backup.id,{window:liveWindow})
+  await assert.rejects(campaign(backup.id,'campaign','blog'),e=>e.status===403)
+  await assert.rejects(campaign(backup.id,'campaign','feed'),e=>e.status===400)
+  const scheduled=await campaign(backup.id)
+  assert.equal(scheduled.selectedId,first.id)
+  assert.equal((await templates.resolvePlacedPage('home')).meta.id,backup.id)
+  await assert.rejects(templates.updateThemeTemplate(backup.id,{window:null}))
+  await assert.rejects(templates.updateThemeTemplate(backup.id,{placement:{kind:'shop'}}))
+  await templates.updateThemeTemplate(second.id,{window:liveWindow})
+  await assert.rejects(campaign(second.id),e=>e.status===409)
+  assert.equal((await templates.getThemeTemplate(second.id)).status,'draft')
+  const between={startsAt,endsAt:new Date(Date.parse(startsAt)+3600000).toISOString()}
+  await templates.updateThemeTemplate(second.id,{window:between})
+  await campaign(second.id)
+  await assert.rejects(templates.updateThemeTemplate(second.id,{window:liveWindow}),e=>e.status===409)
+  assert.equal((await templates.resolvePlacedPage('home')).meta.id,backup.id)
+  await campaign(backup.id,'cancel-campaign')
+  assert.equal((await templates.resolvePlacedPage('home')).meta.id,first.id)
+  assert.equal((await templates.getThemeTemplate(backup.id)).status,'draft')
+  assert.equal((await templates.getThemeTemplate(backup.id)).placement.kind,'none')
+  await templates.updateThemeTemplate(second.id,{status:'draft'})
+  assert.equal((await templates.getThemeTemplate(second.id)).campaign,undefined)
+  await templates.updateThemeTemplate(second.id,{window:null})
+  await templates.deleteThemeTemplate(backup.id)
+  state=await home.homepageSettings(req)
+ }
  const stale=state;await templates.updateThemeTemplate(second.id,{name:'نام تازه'});await assert.rejects(home.selectHomepage(req,{revision:stale.revision,templateId:second.id}),e=>e.status===409)
  state=await home.homepageSettings(req);await Promise.all([templates.updateThemeTemplate(second.id,{name:'تغییر هم‌زمان محفوظ'}),home.selectHomepage(req,{revision:state.revision,templateId:null}).catch(e=>{assert.equal(e.status,409)})]);assert.equal((await templates.getThemeTemplate(second.id)).name,'تغییر هم‌زمان محفوظ')
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:second.id});assert.equal(state.selectedId,second.id);assert.equal((await templates.getThemeTemplate(first.id)).placement.kind,'none');assert(await builder.getBuilderDoc(first.id))
@@ -92,7 +151,17 @@ try{
  await builder.saveBuilderDoc(first.id,slotDoc,actor)
  const embedded=await frame(props)
  assert.equal(embedded.props.children[0].props.slots['surface-content'],'native-tool')
+ assert.equal(embedded.props.children[0].props.preserveListing,true,'the renderer must recheck the slot after linked styles resolve')
  assert.equal(embedded.props.children[1],false)
+ const hiddenSlot=structuredClone(slotDoc)
+ hiddenSlot.sections[0].columns[0].widgets[0].style.hideOn='mobile'
+ await builder.saveBuilderDoc(first.id,hiddenSlot,actor)
+ const renderer=(await frame(props)).props.children[0].props
+ const {ownerSurfaceDoc}=load('src/modules/site/domain/builder-surfaces')
+ assert.equal(renderer.slots['surface-content'],'native-tool')
+ assert.equal(load('src/modules/site/domain/builder').docHasSlotWidget(ownerSurfaceDoc(renderer.doc,renderer.preserveListing?'listing':false),'surface-content'),false)
+ assert.equal(renderer.doc.sections[0].columns[0].widgets[0].style.hideOn,'mobile')
+ await builder.saveBuilderDoc(first.id,slotDoc,actor)
  await db.setting.create({data:{key:'extension.page-builder.state.v1',value:'{"enabled":false,"settings":{}}'}})
  assert.equal(await frame(props),'native-tool')
  await db.setting.delete({where:{key:'extension.page-builder.state.v1'}})
@@ -460,6 +529,12 @@ try{
  await select('browse-forum-users',forumDraft,403)
  perms.add('forum.moderate')
  await select('browse-forum-search',forumDraft,404)
+ await require('./studio-browse-copy.cases.cjs')({
+  db,req,api,faultHome,actor,perms,templates,builder,load,surfaceDraft,select,createdKeys,resolveSurfaceTemplate,
+  closedDuringCopy: id => loadSource({ ...mocks, './maintenance': {
+   closedSectionPlugins: async tx => new Set(tx ? [id] : []),
+  } })('src/modules/site/server/homepage-settings.ts'),
+ })
  for(const surface of BUILDER_SURFACES){
   const id=surface==='browse-forum-users'?forumDraft:scopedDrafts.get(surface)??await surfaceDraft(surface)
   if(surface==='browse-movie'){
@@ -648,6 +723,19 @@ try{
  await setFrame('search',search)
  await setFrame('not-found',missing)
  const match=async(type,extra={})=>(await templates.resolveThemeTemplate(type,{route:type,...extra}))?.meta.id
+ const emptySearch=await frameDraft('search')
+ await templates.updateThemeTemplate(emptySearch,{status:'published',conditions:[{mode:'include',target:'search-empty'}]})
+ assert.equal(await match('search',{searchState:'search-empty'}),emptySearch)
+ assert.equal(await match('search',{searchState:'search-start'}),search)
+ assert.equal(await match('search',{searchState:'search-results'}),search)
+ await setFrame('search',emptySearch,409)
+ const emptySearchKey=builder.builderKey(emptySearch)
+ const previousEmpty=await db.setting.findUniqueOrThrow({where:{key:emptySearchKey}})
+ await db.setting.update({where:{key:emptySearchKey},data:{value:'{}'}})
+ assert.equal(await match('search',{searchState:'search-empty'}),search)
+ await db.setting.update({where:{key:emptySearchKey},data:{value:previousEmpty.value}})
+ await templates.updateThemeTemplate(emptySearch,{status:'draft'})
+ assert.equal(await match('search',{searchState:'search-empty'}),search)
  assert.equal(await match('archive',{archiveOf:'posts',archiveCategoryIds:[17]}),category)
  assert.equal(await match('archive',{archiveOf:'products'}),archive)
  const scopedDraft=async(archiveTarget,status=200)=>{

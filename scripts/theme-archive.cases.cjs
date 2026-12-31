@@ -19,4 +19,16 @@ test('theme templates: archive, search and not-found types with their own rules'
   assert.equal(t.conditionsScore([{ mode: 'include', target: 'all' }, { mode: 'exclude', target: 'post-category:7' }], posts), 0)
   assert.equal(t.targetScore('all', { route: 'search' }), 1); assert.equal(t.targetScore('home', { route: 'not-found' }), 0)
   assert.equal(t.targetScore('blog', { route: 'blog' }), 5, 'header/footer rules are unchanged')
+  for (const state of ['search-start','search-results','search-empty']) {
+    assert.equal(t.targetAllowed('search',state),true)
+    for (const type of ['header','footer','archive','single-post','not-found']) assert.equal(t.targetAllowed(type,state),false)
+    const ctx = {route:'search',searchState:state}
+    const template = target => ({type:'search',status:'published',conditions:[{mode:'include',target}]})
+    const selected = {...template(state), priority:-100}
+    const fallback = {...template('all'), priority:100}
+    assert.equal(t.pickTemplate([fallback,selected], 'search',ctx),selected)
+    assert.equal(t.pickTemplate([fallback,selected], 'search',{route:'search'}),fallback)
+    assert.equal(t.conditionsScore([...fallback.conditions,{mode:'exclude',target:state}],ctx),0)
+  }
+  assert.equal(t.targetAllowed('search','search-custom'),false)
 })

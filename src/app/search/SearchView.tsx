@@ -19,6 +19,7 @@ import SearchQueryForm from '@/components/search/SearchQueryForm'
 import { getViewer } from '@/modules/membership/server/membership'
 import Icon from '@/components/site/Icon'
 import ThemeFrame from '@/components/content/builder/ThemeFrame'
+import type { SearchState } from '@/modules/site/domain/theme-templates'
 import ContentRequest from '@/components/site/ContentRequest'
 import styles from '@/components/search/SearchPage.module.css'
 
@@ -89,12 +90,17 @@ export default async function SearchView({ searchParams, preview }: Props & { pr
   const totalAll = Object.values(data.counts).reduce((sum, count) => sum + (count || 0), 0)
   // A search stops reading at its cap: the counts are then a lower bound.
   const more = data.capped ? '+' : ''
+  const searchState: SearchState = data.hits.length > 0 ? 'search-results'
+    : q && data.tokens.length > 0 && (!editionMode || locale) ? 'search-empty' : 'search-start'
   const counts: Partial<Record<SearchType, number>> = data.counts
   const types = (Object.keys(counts) as (SearchType | 'page')[]).sort((a, b) => (counts[b] || 0) - (counts[a] || 0))
 
   return (
     <MediaShell section="search">
-      <ThemeFrame preview={preview} type="search" locale="fa" context={{ route: 'search' }} values={{ title: q ? `نتایج جست‌وجو برای «${q}»` : 'جست‌وجو', excerpt: q ? `${num(totalAll)}${more} نتیجه` : '', url: href(data.type) }}>
+      <ThemeFrame preview={preview} type="search" locale="fa" context={{ route: 'search', searchState }} values={{
+        title: q ? `نتایج جست‌وجو برای «${q}»` : 'جست‌وجو', excerpt: q ? `${num(totalAll)}${more} نتیجه` : '', url: href(data.type),
+        searchQuery: q, searchCount: searchState === 'search-start' ? '' : num(data.total) + more,
+      }}>
       <div className={`container ${styles.page}`}>
         <header className={`${styles.hero} ${q ? styles.compactHero : ''}`}>
           <div className={styles.intro}>
@@ -135,7 +141,7 @@ export default async function SearchView({ searchParams, preview }: Props & { pr
 
         {data.capped && <p className={styles.notice} role="status">{locale ? 'جست‌وجو به سقف بررسی این زبان رسید.' : `بیش از ${num(MAX_SCANNED_MATCHES)} نتیجه پیدا شد و تازه‌ترین‌های آن‌ها نشان داده می‌شوند.`} برای نتیجهٔ دقیق‌تر، واژهٔ دیگری اضافه کنید.</p>}
         {data.cursorReset && <p className={styles.notice} role="status">نتایج جست‌وجو به‌روز شده‌اند یا لینک صفحه معتبر نیست؛ نتایج از صفحهٔ اول نمایش داده شدند.</p>}
-        {data.hits.length > 0 ? (
+        {searchState === 'search-results' ? (
           <section aria-labelledby="search-results-heading">
             <div className={styles.sectionHeading}><h2 id="search-results-heading">آنچه پیدا کردیم</h2><p>{num(data.total)}{more} نتیجه <span>· صفحهٔ {num(data.page)}</span></p></div>
             <ol className={styles.results}>
@@ -153,7 +159,7 @@ export default async function SearchView({ searchParams, preview }: Props & { pr
             ))}
             </ol>
           </section>
-        ) : q && data.tokens.length > 0 && (!editionMode || locale) ? (
+        ) : searchState === 'search-empty' ? (
           <section className={styles.empty} aria-label="بدون نتیجه">
             <span className={styles.emptyIcon}><Icon name="search" size={32} /></span>
             {!preview && !locale && <ContentRequest compact query={q} section={({ product: 'store', title: 'cinema', game: 'games', software: 'software', track: 'music', album: 'music', post: 'magazine', thread: 'forum' } as Record<string, string>)[data.type]} />}

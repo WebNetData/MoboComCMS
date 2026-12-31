@@ -105,6 +105,10 @@ async function main() {
     const first = firstWrites.find(result => result.status === 200).body
     assert.equal(first.notes.length, 1)
     const [root] = first.notes
+    const notices = () => db.userNotification.findMany({ where: {
+      kind: 'STUDIO_REVIEW', userId: { in: [owner.id, peer.id, settings.id] },
+    }, orderBy: { id: 'asc' } })
+    assert.equal((await notices()).length, 0)
     assert.deepEqual(root, {
       id: root.id, layerId: layer.id, revision, body: initial.body.trim(), authorId: owner.id, authorName: owner.name,
       createdAt: root.createdAt, resolvedAt: null, parentId: null,
@@ -128,6 +132,14 @@ async function main() {
     const reply = replied.body.notes.find(note => note.parentId === root.id)
     assert.equal(reply.revision, revision)
     assert.equal(reply.authorName, '')
+    const alerts = await notices()
+    assert.equal(alerts.length, 1)
+    assert.equal(alerts[0].userId, owner.id)
+    assert.equal(alerts[0].deliveryChannels, '-')
+    assert.equal(alerts[0].href, '/admin/builder/' + pageId + '?review=' + root.id)
+    assert.equal(alerts[0].bodyFa + alerts[0].bodyEn, '')
+    assert.equal(JSON.stringify(alerts).includes(reply.body), false)
+    assert.equal(JSON.stringify(alerts).includes(root.body), false)
     assert.equal((await request(pageId, peer, { ...replyEdit, version: replied.body.version, parentId: reply.id })).status, 422)
     assert.equal((await request(pageId, peer, { ...replyEdit, version: replied.body.version, layerId: working.sections[0].id })).status, 422)
     assert.equal((await request(pageId, peer, { version: replied.body.version, action: 'resolve', id: reply.id })).status, 422)
@@ -136,6 +148,8 @@ async function main() {
     const resolved = await request(pageId, peer, { version: replied.body.version, action: 'resolve', id: root.id })
     assert.equal(resolved.status, 200)
     assert.ok(resolved.body.notes.find(note => note.id === root.id).resolvedAt)
+    assert.equal((await request(pageId, peer, {version:resolved.body.version,action:'resolve',id:root.id})).status,200)
+    assert.deepEqual((await notices()).map(n=>n.userId),[owner.id,owner.id])
     assert.equal((await request(pageId, owner, { ...replyEdit, version: resolved.body.version })).status, 422)
     assert.equal((await request(pageId, owner, { action: 'reopen', id: root.id, version: first.version })).status, 409)
     await saveBuilderDoc(pageId, doc([]))
@@ -148,6 +162,7 @@ async function main() {
     assert.equal(withoutReply.status, 200)
     const empty = await request(pageId, owner, { action: 'remove', id: root.id, version: withoutReply.body.version })
     assert.deepEqual(empty.body.notes, [])
+    assert.deepEqual((await notices()).map(n=>n.userId),[owner.id,owner.id,peer.id])
     assert.notEqual(empty.body.version, '0', 'deletion never restores the initial CAS token')
     const audit = await db.auditLog.findMany({ where: { targetId: pageId, action: { startsWith: 'studio.review.' } } })
     assert.equal(audit.length, 6)
@@ -167,6 +182,18 @@ async function main() {
     assert.equal((await request(template.id, settings, templateEdit)).status, 403)
     const note = await request(template.id, owner, templateEdit)
     assert.equal(note.status, 200)
+    const same = await request(template.id, owner, { ...templateEdit, version: note.body.version, parentId: note.body.notes[0].id })
+    assert.equal(same.status, 200)
+    assert.equal((await notices()).length, 3, 'no notification for a self-reply')
+    await updateThemeTemplate(template.id, { status: 'draft' })
+    const limited = await request(template.id, settings, { ...templateEdit, version: same.body.version })
+    assert.equal(limited.status, 200)
+    await updateThemeTemplate(template.id, { status: 'published' })
+    const protectedReply = await request(template.id, owner, {
+      ...templateEdit, version: limited.body.version, parentId: limited.body.notes.at(-1).id,
+    })
+    assert.equal(protectedReply.status, 200)
+    assert.equal((await notices()).length, 3, 'publication added an owner permission that the starter lacks')
     const full = {
       version: note.body.version,
       notes: Array.from({ length: MAX_REVIEW_NOTES }, () => ({ ...note.body.notes[0], id: randomUUID() })),
@@ -189,6 +216,7 @@ async function main() {
       await db.setting.deleteMany({ where: { OR: [{ key: builderKey(id) }, { key: builderReviewKey(id) }, ...allBuilderDrafts(id)] } })
     }
     await db.page.deleteMany({ where: { id: { in: pages.map(Number) } } })
+    await db.userNotification.deleteMany({ where: { kind: 'STUDIO_REVIEW', user: { email: { startsWith: stamp, endsWith: '@example.invalid' } } } })
     await db.user.deleteMany({ where: { email: { startsWith: stamp, endsWith: '@example.invalid' } } })
     await db.role.deleteMany({ where: { name: { startsWith: stamp } } })
     if (originalModule) await db.setting.update({ where: { key: moduleKey }, data: { value: originalModule.value } })

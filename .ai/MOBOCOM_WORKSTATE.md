@@ -1,13 +1,135 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — search and missing page design
+### Next — confirm clean weekly preview capture and record this batch
+In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 check
+`Get-Content var/studio-weekly-clean.log -Tail 14`. If interrupted retry
+`node var/studio-weekly.cjs` on the existing mobocom-app:3000 after cleanup.
+Active a995d3381b18bcfdd98d6159dfe7d6cea638af50e5e6173864fb2732a4ddb62c. No pending source.
+The first run passed with var/studio-weekly.json. A screenshot changed
+the menu search caret during hydration. The first retest selected an
+unrelated hidden cart heading. The next hit a Next dev memory restart
+and HMR during weekday selection. Both cleaned up. Recheck with normal
+caret and filtered HMR. Independent fallback is the media transfer review.
 
-In .mobocom/perf-platform-1748 on feat/studio-exact-archives-1748 run
-`rg -n "ThemeFrame|totalAll|not-found|previewQuery" src/app/search/SearchView.tsx src/app/NotFoundView.tsx src/modules/site/domain/preview-samples.ts`.
-Check query, results and empty states, a custom 404, recovery links,
-native content and HTTP status in var/studio-search-recovery.json.
-Keep assignments scoped or use a dedicated fixture. Independent fallback
-is design scheduling. No pending source.
+
+### History — heading colour and direct gradient controls
+
+Two authenticated Chromium drafts passed. See var/studio-gradient-direct.json
+and var/studio-heading-fill.json. Chromium, Firefox and WebKit reproduced and
+then passed the outline fix. TypeScript, architecture and 75 tests passed.
+Three scoped React Doctor warnings remain. Fixtures removed.
+
+
+### History — team note alerts
+
+The isolated PostgreSQL builder-reviews suite, TypeScript, architecture and
+scoped React Doctor (two warnings) ran. Two authenticated editors on
+mobocom-app:3000 verified inbox privacy, open and resolved deep links and
+mobile reopen. See var/studio-review-alerts.json. Fixtures removed.
+
+
+### History — temporary campaigns
+
+On 00febd9d all nine browser observations passed. The current default
+survived future, active, expired and cancelled campaigns. See
+var/studio-campaign-override.json. The isolated site-identity-homepages
+suite verified overlaps, permissions, boundary adjacency and cancellation.
+TypeScript and architecture passed. React Doctor completed five files with
+14 warnings. PR #769 through 70bcad72 includes display windows.
+
+
+### History — template display windows
+
+On b46d3598 the window editor passed the eight browser observations in
+var/studio-template-window.json including axe, overflow, UTC persistence,
+exact simulation instants, public states, cache markers and recovery.
+TypeScript and architecture passed. React Doctor completed five files.
+Isolated site-identity-homepages passed on df48732d before the contrast and
+simulator updates. Two focused tests verified time boundaries and cache expiry.
+PR #769 through 37e856ed contains prior member and VIP work.
+
+
+### History — isolated club and VIP regression
+
+On 448166c0 the fixture provided and removed a missing storefront opt-in
+in the isolated database. vip-memberships passed in 4.9 seconds.
+See var/studio-vip-plans-pg.log. The follow-up member diff review
+hit a usage limit. The prior independent workflow reviews completed.
+
+
+### History — VIP link verification
+
+All 10 observations passed on a7cfffd3 with a real catalog link and
+no purchase. See var/studio-public-vip-selection-after.json. No horizontal
+overflow, temporary assignments removed. The initial desktop test reused
+a fragment and needed reload. Corrected the locale prop in ClubRedemption.
+TypeScript, architecture and site-identity-homepages passed. React Doctor
+completed all ten files with five warnings and no errors.
+
+
+### History — VIP route before correction
+
+On a6342b04 a public plan link showed the custom landing without #plans.
+See var/studio-public-vip-selection-before.json. Two routing tests passed.
+
+
+### History — native member fallback
+
+12 browser checks on a6342b04 verified dashboard and account with two
+independent member sessions, unavailable panels and withdrawal. Guest
+access denied and private responses isolated. The earlier helper used
+the wrong tab for its second login. Corrected and removed both fixtures.
+TypeScript and architecture passed. React Doctor completed six files,
+three warnings. PostgreSQL site-identity-homepages passed on 92b77ae6,
+before the collector extraction. Two targeted rendering checks passed.
+
+
+### History — primary landings
+
+All nine landings passed 45 observations on 62b58479. The Home create
+request was interrupted by a Next auto-restart. Cleanup and resumption
+of that landing succeeded. See var/studio-public-landings.json.
+PR #769 includes cross-listing copy through 73fba0d3.
+
+
+### History — scoped listing rules
+
+All nine scoped listings passed 63 observations in var/studio-public-scopes.json
+on 62b58479 with exact matching, exclusions, nonmatches and restoration.
+The fixture removed its records after verification.
+
+
+### History — copy between listings
+
+All 15 fixed media listings passed 84 checks on 56d0bace and all 13 fixed Forum
+listings passed 67 checks on 9b6d18d5. The copy editor on 62b58479 passed the
+MOVIE to SERIES checks, including unchanged public views. Corrected the
+maintenance test double and passed isolated site-identity-homepages.
+React Doctor had two warnings in the existing page. Architecture and
+TypeScript passed. See var/studio-browse-copy.json and var/studio-browse-copy-pg.log.
+
+
+### History — protected directory and theme frames
+
+Active 56d0bacec806c60a23e1f3a76d2fd2520beb3e39098cca6a74d36e5fe94fedcf.
+Backup /tmp/widthvis1748-X7kqNP. Parity found only Next's tsconfig.
+On 1e9146e2 the six directories passed 48 checks, then a hidden mobile
+slot removed the People form. The fix passed eight before/after scenario
+checks and 17 search and 404 observations. PostgreSQL, TypeScript,
+architecture and React Doctor passed for the frame change. See
+docs/agent/handoffs/VISUAL_SITE_STUDIO.md and var/studio-protected-*.json.
+
+
+### History — state-specific search and 404 recovery
+
+Active 1e9146e2aaa6da77dd06c1fc53aa8225c2c1146376543e113c64cd4c3975b5f5.
+Guarded backup /tmp/widthvis1748-UmNqQy. Parity found only Next's tsconfig
+among 6523 files. Focused tests, site-identity-homepages, architecture and
+TypeScript passed. React Doctor reported 15 warnings and no errors.
+See var/studio-search-guest.json for 17 public checks and rule saves on ddb5c60b,
+var/studio-search-editor.json for private samples on 1e9146e2, and
+docs/agent/handoffs/VISUAL_SITE_STUDIO.md for diagnostics and rollback.
+
 
 ### History — exact category archives
 

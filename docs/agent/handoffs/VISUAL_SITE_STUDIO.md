@@ -1,5 +1,300 @@
 # Visual site studio — 2026-11-07
 
+## Weekly display conditions
+
+Repeat weekly in Display conditions applies to a section, column or block.
+Select one or more starting weekdays, one interval in minutes and a fixed
+UTC offset in quarter hours from −12 to +14 hours. An earlier end crosses
+midnight. Equal times cover 24 hours. Start is inclusive and end exclusive.
+Absolute dates clip the runs. Preview time lists the current or next run
+relative to the chosen instant. Site visibility, linked and loop-card guest
+cache deadlines and the preview share displayWindow. Essential slots stay
+visible. This does not schedule template publication, change permissions or
+update an already opened page. No migration. Before downgrading, remove or
+detach any published design that relies on weekly hiding. An older reader
+ignores this condition.
+
+On a995d338 TypeScript, architecture and 61 interactive tests passed.
+Cases include invalid fields, fixed offsets in both directions, the year
+boundary, consecutive full days, a clipped run, linked cache expiry and
+owner-slot retention. React Doctor completed three files with two warnings
+for the preview submit handler and a bounded weekday lookup. An authenticated
+Chromium draft on mobocom-app:3000 checked Thursday 22:00 to Friday 02:00 at
+UTC+03:30. Four headings appeared at the start, disappeared at the end and
+returned next Thursday. Preview jumps left the draft version unchanged.
+Scoped axe and overflow checks passed at 390 and 1440. See var/studio-weekly.json.
+Physical devices and deployed cache rollover remain open.
+
+## Direct gradient controls and heading paint
+
+GradientCanvas edits angle and centre on the existing gradient swatch for
+ordinary fills and background layers. A pointer preview stays local until
+release. Escape cancels. The existing sliders remain usable. Keyboard and
+touch share the same physical direction even in RTL. Under gradient and
+shimmer only, AdvancedStyle accepts an independent validated headingFill.
+It uses the existing gradient reader, bounded angle and kit/hex colours.
+Keep the text colour available to the outline and clear only the glyph
+interior. Screen paint is conditional on CSS support and normal colours.
+
+On 2f2ffee1 Chromium on mobocom-app:3000 verified direction, Escape, one
+undo, radial and conic adjustments, keyboard and emulated touch input,
+live preview and a private draft. See var/studio-gradient-direct.json.
+Before the fix, Chromium, WebKit and Firefox all computed a transparent
+stroke. Afterward all three retained the specified stroke and printable
+text on a local CSS fixture. See var/studio-outline-{before,after}.log.
+On 05f0525f a second authenticated Chromium draft verified heading paint
+independent of the section, custom stops, shimmer, reduced motion and preset
+recovery. See var/studio-heading-fill.json. Both scoped axe and overflow
+checks passed at 390 and 1440. Both drafts and users were removed.
+TypeScript, architecture and 75 builder and motion tests passed. React
+Doctor reviewed three files with three warnings for complexity and index
+keys. No physical touch test. Rollback keeps ordinary fills and falls
+back to preset heading effects. Older readers discard headingFill on save,
+so keep a revision before editing with an older build.
+
+## Team note alerts
+
+The site review writer calls builder-review-notices after a successful
+claim. Replies and state changes notify the starter, or the last different
+reply author if the starter acts. A participant who fails current access
+checks receives nothing. STUDIO_REVIEW is in the content category, with
+external channels disabled. A link opens the authorized thread, selects
+the appropriate tab and focuses the discussion. Older links can outlive
+the note. A missing discussion gives an unavailable message.
+
+The isolated builder-reviews check on 348028c3 covered concurrent replies,
+no duplicates, permission loss, no self notice and no body leakage.
+With the category added, c8ae6971 passed TypeScript and a local Chromium
+run on mobocom-app:3000 with two synthetic staff sessions. The content
+inbox API returned two notices for the starter, none for the peer and
+one for the peer after mobile reopening. Navigation to the returned link
+showed the resolved and active thread. Dialog axe and overflow checks
+were clear at 390 and 1440. The draft and both accounts were removed.
+See var/studio-review-alerts.json. React Doctor reported two warnings
+in LayerReviews (complexity and loading reset) and no errors. Architecture
+passed. To roll back, remove the new writer call, category entry and
+deep-link handling. Retain existing inbox records and review protections.
+
+## Temporary landing designs
+
+Publish an unassigned page with both dates from the destination picker
+using «نمایش موقت با حفظ پیش‌فرض». The ordinary selection button still
+replaces the base. Nine full-page targets accept campaigns. Each uses
+the same section checks, revision claim and strict audit. Conflicting
+intervals fail at publication and edit. Adjacent intervals are valid.
+The base can be changed independently. Cancellation returns the temporary
+design to drafts. Cancel all campaigns before downgrading to a reader
+that only understands one placement.
+
+On 00febd9d, site-identity-homepages checked destination permissions,
+overlap rejection, touching intervals, cancellation, an attempted move,
+draft recovery and the unmodified base. Two focused tests verified
+boundary precedence and order independence. In Chromium on mobocom-app:3000
+the Admin published and cancelled a temporary Home design. Guests saw the
+saved base before and after the window and after cancellation. They saw
+only the temporary heading in the active interval at both widths. Removing
+the base restored native Home. The two panel sizes passed scoped axe and
+overflow checks. The test changed windows around the current time. It did
+not wait for a multi-day transition. Fixture removed. See
+var/studio-campaign-override.json. TypeScript and architecture passed.
+React Doctor completed five files with zero errors and 14 warnings in
+the existing picker, theme list and rule tester. Source parity differed
+only in generated tsconfig.json.
+
+## Template display windows
+
+In Theme Builder open Placement or Display rules, enter a local start or end
+and save. The form requires the current template version. Published entries
+participate from the start until just before the end. A draft stays private.
+Manual links to a timed template respect its window. An inactive placement
+still reserves the destination. The next eligible rule or native view can
+render outside it. To remove the restriction, clear the window. To remove
+the override, withdraw the template. Clear schedules before reverting the
+feature because older readers do not enforce the metadata.
+
+Two focused node tests covered boundary ranking, malformed dates and
+guest HTML expiry under slow or failed refresh. Isolated PostgreSQL on
+df48732d checked actual writes, permission denial, missing and stale versions,
+deadline calculation, the unchanged assignment and recovery. The first
+browser pass exposed a contrast issue on the help text.
+
+On b46d3598, the corrected panel had no scoped axe violations or horizontal
+overflow at 390 and 1440 px. Authenticated Chromium saved Tehran local time,
+verified UTC round-trip and invalid ordering, and tested the exact start
+and end instants in the simulator. Guest Home changed as expected before,
+during and after a campaign. The body advertised both upcoming deadlines.
+Clearing the schedule and withdrawing the assignment worked. Fixture removed.
+See var/studio-template-window.json. TypeScript and architecture passed.
+React Doctor completed five files with zero errors and 14 warnings on the
+existing homepage, template list and rule tester. No warning on the new
+fields. The development server served these checks. Production cache
+transitions, direct timed links on all owners and other engines remain open.
+
+## VIP pricing and a designed landing
+
+An active custom VIP landing intercepted a plan link from the local
+catalog on a6342b04. The browser saw the custom marker and no pricing
+section. On a7cfffd3 a valid plan request or `?plans=1` opens the native
+catalog after the existing membership guard. An unknown positive plan ID
+uses the catalog's own fallback. The ordinary URL, a malformed ID and
+repeated plan keys retain the custom landing. Club and renewal links
+now carry a server-readable query. An old URL containing only a fragment
+does not send a selection request to the server.
+
+See var/studio-public-vip-selection-{before,after}.json. The final 10
+guest Chromium observations included 390 and 1440 px plan selection,
+the guest sign-in return link, no overflow and withdrawal of the test
+layout. The second width initially reused a fragment navigation with no
+HTTP response. The revised helper reloads for the second observation.
+The catalog exposed a working plan link. A different nondefault plan,
+the Club pages, translated visits and live checkout remain unverified.
+
+## Member panel recovery
+
+The renderer chooses the account slot after display and style resolution.
+Hidden and duplicate placements cannot displace a usable account form.
+The dashboard checks which panels the signed-in member actually has.
+If either mobile or desktop would be empty, both use the original overview.
+Whole-overview and individual-panel placements stay mutually exclusive.
+Withdrawing either layout in the picker restores the corresponding owner.
+
+On a6342b04 Chromium completed 12 observations, including two separate
+customer sessions at 390 and 1440 px. Each saw their own name and profile
+field once. The correct panel appeared and the overview returned when
+the requested panel was unavailable. Both templates were withdrawn.
+A guest was redirected to login and received HTTP 401 from the overview.
+Foreign user ID queries left each response private, no-store and specific
+to the current session. No horizontal overflow. See var/studio-public-members.json.
+The initial helper targeted the wrong login tab. It was corrected for the
+two sessions and both runs cleaned up. The isolated site-identity-homepages
+suite passed on 92b77ae6 before extracting the panel collector. Both focused
+dashboard rendering tests passed after extraction.
+
+## Primary landing assignments
+
+On 62b58479, the guest browser on mobocom-app:3000 observed each landing
+before assignment, with a unique heading at 1440 and 390 px, and after
+withdrawal. The marker stayed off Journal and Store filters, media listing
+pages, the older Forum pagination link and unrelated search pages for Home
+and VIP. No horizontal overflow across 45 observations. The Next development
+server restarted before the Home template creation returned. Cleanup ran
+and a separate run rechecked assignment state and completed Home.
+See var/studio-public-landings.json. Both fixtures were removed.
+
+## Copy a saved layout to a different listing
+
+In the destination picker open «کپی چیدمان از یک فهرست دیگر». Choose a
+general design on another enabled listing. The summary counts saved sections
+and widgets. Preview opens the saved version. The server creates a separate
+draft with the new owner's content slot and a fresh general rule. Review
+static text and links before making the draft the default. Reusable resources
+remain linked. A later change to shared styles can still affect both layouts.
+
+The homepage endpoint verifies settings, CMS and both sections' permissions.
+Summary and copy share the saved source lookup. A copy uses the current
+index and document revisions, repeats permission and availability checks
+inside the transaction and writes a strict audit event. Personal autosaves,
+page code, chrome, publication and conditional targeting stay behind.
+The shared transfer validator resolves nested embeds and cards. Only this
+whole-listing transfer may carry its own native slot.
+
+On mobocom-app:3000 the guest browser checked 15 fixed media listings
+(84 observations on 56d0bace) and 13 fixed Forum listings (67 observations
+on 9b6d18d5). A distinct marker appeared with one native heading at 390
+and 1440 px. An unrelated route and the restored view lacked the marker.
+Searchable listings also received a query. No horizontal overflow.
+The first media run lost a connection on Next development server restart.
+The complete rerun verified the observed assignments before retrying.
+Receipts are var/studio-public-{media,forum}-directories.json.
+
+The nine scoped listings passed 63 guest observations on 62b58479. A pair
+of synthetic records per listing distinguished an exact rule, a nonmatch,
+an excluded record and a still-matching record. The original page returned
+on withdrawal. No horizontal overflow was detected and fixture cleanup
+completed. See var/studio-public-scopes.json.
+
+On 62b58479 authenticated Chromium copied a saved movie listing to series.
+Source and copy previews kept their own MOVIE and SERIES filters and
+the same layout. Both guest pages stayed unchanged. No scoped axe findings
+or overflow at 390 and 1440 px. Temporary actors and designs were removed.
+See var/studio-browse-copy.json. Isolated site-identity-homepages verified
+origin, both permissions, maintenance during commit, source and index
+changes, private draft isolation, unsafe references, clipboard restrictions
+and audit failure rollback. The maintenance fixture initially mocked the
+wrong import path. The corrected check passed. TypeScript and architecture
+passed. React Doctor completed two files with no errors and two warnings
+in DefaultDesign for complexity and the existing fetch effect.
+
+Rollback by withdrawing a published copy in the destination picker.
+Generated drafts use existing documents and have no schema dependency.
+
+## Keep directory and theme tools visible
+
+Guest Chromium on mobocom-app:3000 at 390 and 1440 px checked the feed,
+people, businesses, prompts, celebrities and studios. On 1e9146e2 all 48
+baseline, assigned, filtered and restored observations passed. Each design
+wrapped its native control or heading once. See var/studio-public-directories.json.
+
+A separate regression showed that setting the only owner widget to hide
+on mobile removed the people search form at 390 px. SectionFrame counted
+slots without checking their final visibility. ThemeFrame also selected a
+slot before shared styles could resolve. Both now use the existing listing
+guard in BuilderRenderer for visual slots. It keeps the native tool outside
+an unusable placement. Authored sections retain their own spacing. No
+stored designs or permissions change.
+
+On 56d0bace the people form stayed visible in all eight observations.
+Another 17 public checks covered fully transparent slots for search and
+404, native controls, status, filters and withdrawal. No horizontal overflow.
+See var/studio-protected-tool-{before,after}.json and var/studio-protected-search.json.
+All temporary layouts and actors were removed. Isolated PostgreSQL
+site-identity-homepages, TypeScript and architecture passed. React Doctor
+reported no errors, warnings or skipped checks in either frame. The archive
+uses the same theme frame. The transparent placement scenario was exercised
+on search and 404 only. To roll back, revert the frame changes and keep
+native content in a single visible slot.
+
+## Search states and 404 recovery
+
+SearchView uses the native results, empty and suggestions branches for
+template selection. The three state targets work only in search rules.
+The general picker continues to require an unconditional default. The
+rule probe simulates metadata. At render time a missing document also
+falls through to the next eligible layout. The query and filtered count
+are text projections. They cannot be selected as single-entry display
+conditions. The live sample distinguishes a blank initial view from
+resetting to the automatic term. Typed reserved strings round-trip.
+
+On ddb5c60b, authenticated Chromium saved and reopened all three rules
+on mobocom-app:3000. Guest checks covered the original missing route,
+a temporary 404 design, recovery controls, a nonmatching search page,
+withdrawal, three published search states and filtering one synthetic
+article down to zero. Both widths preserved the 404 status and all three
+states matched the rule tester. A 19 px mobile overflow on an unbroken
+query was fixed by wrapping the bound text. Withdrawing the search
+templates restored native rendering. No previous search or missing page
+template was active. No production data or external services were used.
+
+On 1e9146e2 the binding list was separated from entry visibility. Two
+focused Node tests, site-identity-homepages on isolated PostgreSQL,
+TypeScript and architecture passed. React Doctor analyzed all seven
+React files with zero errors and 15 warnings, including complexity,
+dialog semantics, response handling and index keys.
+
+The 17 guest observations, three rule checks and private 404 preview
+are recorded in var/studio-search-guest.json from the completed stages
+of the local browser log. The next editor action timed out on a hidden
+tab. The separate authenticated editor run used the live preview that
+was already open and checked initial, populated, empty and reset samples.
+See var/studio-search-editor.json. Scoped axe found no violations in the
+rule dialog or sample controls. No overflow at 390 and 1440 px. Two
+interrupted session fetches and a hydration warning about a transparent
+caret during screenshot capture were observed in the development browser.
+Temporary actors, article, search document and layouts were removed.
+
+Withdraw scoped designs or replace the new conditions and bindings before
+downgrading. No schema change. A previous reader cannot use these targets.
+
 ## Exact category archive rules
 
 In the Theme Builder display rules, choose either one category or its

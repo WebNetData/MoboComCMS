@@ -111,7 +111,14 @@ test('archive preview obeys section and ancestor rules and never broadens an inv
 })
 
 test('search previews use a bounded single term and preserve the automatic example', () => {
-  const { previewQuery } = load('src/modules/site/domain/preview-samples')
+  const { previewQuery, searchPreviewQuery, searchSampleValue, SEARCH_START_SAMPLE } = load('src/modules/site/domain/preview-samples')
+  assert.equal(searchPreviewQuery(SEARCH_START_SAMPLE),'')
+  const { displayFields } = load('src/modules/site/domain/builder-visibility')
+  for (const field of ['searchQuery','searchCount']) {
+    assert.throws(() => displayFields({entry:{field,test:'present'}}), /Invalid entry condition/)
+  }
+  assert.equal(searchPreviewQuery(''),'موبوکام')
+  for (const query of ['search:start','search:query:test','آموزش برنامه']) assert.equal(searchPreviewQuery(searchSampleValue(query)),query)
   assert.equal(previewQuery('  راهنمای\nخرید  '),'راهنمای خرید')
   assert.equal(previewQuery('x'.repeat(130)).length,80)
   for (const raw of [undefined, ' ', ['term'], { q:'term' }]) assert.equal(previewQuery(raw),'موبوکام')
@@ -141,10 +148,59 @@ test('AI designs stay proposals in canonical visual schema without code or arbit
   assert.throws(()=>ai.proposedDesign({...doc(),sections:Array(9).fill(doc().sections[0])}))
   assert.equal(ai.designStillCurrent(JSON.stringify(d),d),true); assert.equal(ai.designStillCurrent(JSON.stringify(d),doc()),false)
 })
+test('template windows keep a published fallback before start and from the first instant of expiry', () => {
+  const {nextTemplateChange}=load('src/modules/site/domain/template-window.ts')
+  const startsAt='2027-03-01T06:00:00.000Z', endsAt='2027-03-01T07:00:00.000Z'
+  const start=Date.parse(startsAt), end=Date.parse(endsAt)
+  const general=themes.validateTemplateMeta({id:themes.newTemplateId('search'),name:'default',status:'published',conditions:[{mode:'include',target:'all'}]})
+  const exact=themes.validateTemplateMeta({id:themes.newTemplateId('search'),name:'campaign',status:'published',
+    window:{startsAt,endsAt},conditions:[{mode:'include',target:'search-results'}]})
+  const list=[general,exact], pick=at=>themes.pickTemplate(list,'search',{route:'search',searchState:'search-results'},at)
+  assert.equal(pick(start-1),general)
+  assert.equal(pick(start),exact)
+  assert.equal(pick(end-1),exact)
+  assert.equal(pick(end),general)
+  assert.equal(nextTemplateChange(list,start-1),start)
+  assert.equal(nextTemplateChange(list,start),end)
+  assert.equal(nextTemplateChange(list,end),undefined)
+  const updated=themes.validateTemplateMeta({name:'renamed'},exact)
+  assert.deepEqual(updated.window,exact.window)
+  for(const window of [{startsAt,endsAt:startsAt},{startsAt:'2027-02-30T00:00:00.000Z'},{endsAt:'2027-03-01'},{start:startsAt},{}]){
+    assert.throws(()=>themes.validateTemplateMeta({window},exact))
+  }
+  exact.status='draft'
+  assert.equal(pick(start),general)
+  assert.equal(nextTemplateChange(list,start-1),undefined)
+})
+test('temporary campaigns win only inside their window and never replace the base assignment', () => {
+  const base=themes.validateTemplateMeta({id:themes.newTemplateId('page'),name:'base',status:'published',placement:{kind:'home'}})
+  const startsAt='2027-03-01T06:00:00.000Z',endsAt='2027-03-01T07:00:00.000Z'
+  const promo=themes.validateTemplateMeta({...base,id:themes.newTemplateId('page'),campaign:true,window:{startsAt,endsAt}})
+  for(const list of [[base,promo],[promo,base]]){
+    const winner=time=>themes.placedDesigns(list,'home','',time).map(t=>t.id)
+    assert.deepEqual(winner(Date.parse(startsAt)-1),[base.id])
+    assert.deepEqual(winner(Date.parse(startsAt)),[promo.id,base.id])
+    assert.deepEqual(winner(Date.parse(endsAt)),[base.id])
+    assert.equal(themes.placementConflict(list,promo),null)
+    assert.equal(themes.placementConflict(list,base),null)
+  }
+})
 test('dashboard composition only collects owner-marked nodes, never interprets model props as data', () => {
-  const {collectDashboardParts}=load('src/app/dashboard/design-parts.tsx')
+  const {collectDashboardParts}=load('src/app/dashboard/collect-dashboard-parts.ts')
   const mine=React.createElement('div',{'data-dashboard-part':'profile'},'current member')
   const privateNode=React.createElement('div',{'data-dashboard-part':'other-user'},'ignored')
   const nodes=React.createElement('main',null,mine,privateNode),parts=collectDashboardParts(nodes)
   assert.equal(parts.profile,mine); assert.equal(parts['other-user'],undefined); assert.equal(parts.all,nodes)
+})
+test('a dashboard with no available member panel on either device falls back to one native overview', () => {
+  const {renderToStaticMarkup}=require('react-dom/server')
+  const {DashboardGuard,DashboardDesignProvider}=load('src/app/dashboard/design-parts.tsx')
+  const native=React.createElement('main',{'data-dashboard-part':'profile'},'current member')
+  const render=choices=>renderToStaticMarkup(React.createElement(DashboardDesignProvider,{original:native},
+    React.createElement(DashboardGuard,{choices},'custom design')))
+  assert.equal(render([['profile'],['profile','services']]),'custom design')
+  assert.equal(render([['all'],['all']]),'custom design')
+  for(const choices of [[['services'],['profile']],[['profile'],['services']],[['services'],['services']]]){
+    assert.equal(render(choices),renderToStaticMarkup(native))
+  }
 })

@@ -23,6 +23,33 @@ import { BORDER_STYLES, FONT_WEIGHTS, HOVERS, LOOPS, MOBILE_ALIGNS, MOTIONS, POI
 
 type L = (en: string, fa: string) => string
 
+function HeadingFill({ value, patch, L }: {
+  value: AdvancedStyle['headingFill']
+  patch: (change: Partial<AdvancedStyle>, history?: boolean) => void
+  L: L
+}) {
+  const kit = useKit()
+  const update = (change: Partial<AdvancedStyle>, history = false) => {
+    if (value) patch({ headingFill: { ...value, ...change } }, history)
+  }
+  return <div className="bld-heading-fill" data-heading-fill="">
+    <label className="bld-check">
+      <input type="checkbox" checked={!!value} onChange={event => patch({
+        headingFill: event.currentTarget.checked ? { bg: 'kit:c1', bg2: '#8b5cf6', bgAngle: 120 } : undefined,
+      }, true)} />
+      {L('Custom heading gradient', 'گرادیان اختصاصی تیتر')}
+    </label>
+    {value && <>
+      <Colour label={L('Heading start colour', 'رنگ آغاز تیتر')} L={L} value={value.bg} clearable={false}
+        onChange={bg => { if (bg) update({ bg }) }} />
+      <Colour label={L('Heading end colour', 'رنگ پایان تیتر')} L={L} value={value.bg2} clearable={false}
+        onChange={bg2 => { if (bg2) update({ bg2 }) }} />
+      <GradientFields bg={value.bg} bg2={value.bg2} angle={value.bgAngle} gradient={value.gradient}
+        colors={kit?.colors} Colour={Colour} patch={update} L={L} />
+    </>}
+  </div>
+}
+
 /** The element's own CSS; typed freely and stored on leaving the field, so undo history gets one step. */
 function CustomCssField({ value, L, onCommit }: { value: string; L: L; onCommit: (css: string) => void }) {
   const [draft, setDraft] = useState(value)
@@ -221,6 +248,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       <h4>{L('Effects', 'افکت‌ها')}</h4>
       {choice('surface', L('Surface', 'سطح و پس‌زمینهٔ ویژه'), SURFACES, { glass: L('Frosted glass', 'شیشهٔ مات'), aurora: L('Moving aurora', 'شفق متحرک'), mesh: L('Mesh of soft lights', 'مش نورهای ملایم'), grid: L('Fine grid', 'شبکهٔ ظریف'), dots: L('Dots', 'نقطه‌ها'), beam: L('Beam round the edge', 'نور چرخان دور لبه') })}
       {choice('textFx', L('Headings', 'افکت تیتر'), TEXT_EFFECTS, { gradient: L('Gradient', 'گرادیان'), shimmer: L('Shimmer', 'براق متحرک'), glow: L('Glow', 'درخشان'), outline: L('Outline', 'دورخط') })}
+      {(adv.textFx === 'gradient' || adv.textFx === 'shimmer') && <HeadingFill value={adv.headingFill} patch={patch} L={L} />}
       {choice('hover', L('On hover', 'هنگام رفتن نشانگر روی آن'), HOVERS, { lift: L('Lift', 'بالا آمدن'), zoom: L('Zoom', 'بزرگ‌شدن'), glow: L('Glow', 'درخشش'), dim: L('Dim', 'تیره‌شدن'), tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), shine: L('Shine', 'برق‌زدن'), ring: L('Ring', 'حلقهٔ نوری'), float: L('Float', 'شناورشدن'), press: L('Press', 'فشرده‌شدن'), colorize: L('Grey to colour', 'خاکستری به رنگی') })}
       {choice('motion', L('Entrance motion', 'حرکت هنگام دیده‌شدن'), MOTIONS, { fade: L('Fade in', 'محوشدن'), up: L('From below', 'از پایین'), down: L('From above', 'از بالا'), start: L('From the start side', 'از ابتدا'), end: L('From the end side', 'از انتها'), zoom: L('Zoom in', 'بزرگ‌نمایی'), flip: L('Flip', 'چرخش کارتی'), blur: L('From blur', 'از تاری'), rotate: L('Rotate in', 'چرخش'), pop: L('Pop', 'جهش') })}
       {choice('loop', L('Continuous motion', 'حرکت پیوسته'), LOOPS, { float: L('Float', 'شناوری'), pulse: L('Pulse', 'تپش'), breathe: L('Breathing glow', 'درخشش نفس‌وار'), spin: L('Slow spin', 'چرخش آرام'), wiggle: L('Wiggle', 'لرزش'), gradient: L('Moving gradient', 'گرادیان متحرک') })}

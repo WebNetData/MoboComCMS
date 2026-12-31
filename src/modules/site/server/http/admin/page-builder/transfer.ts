@@ -1,4 +1,3 @@
-import { retiredTemplates, tabResolver, type TabResolver } from '@/modules/site/domain/builder-embeds'
 import type { NextRequest } from 'next/server'
 import { moduleGuard } from '@/extensions/server/modules'
 import { err } from '@/platform/http/response'
@@ -11,14 +10,11 @@ import { canvasImageUrl } from '@/modules/site/domain/builder-canvas-image'
 import { libraryActor, selectedLibraryImages } from '@/modules/media/server/library'
 import { LibraryError } from '@/modules/media/domain/library'
 import { requirePerm } from '@/modules/identity/server/access'
-import type { BuilderDoc } from '@/modules/site/domain/builder'
-import { linkedTemplates } from '@/modules/site/domain/builder-content'
-import { isLoopTemplate, loopCardIds } from '@/modules/site/domain/builder-loop'
-import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
-import { portableWidget, readReference, readSelection, transferFragment } from '@/modules/site/domain/builder-transfer'
+import { safeTransferLinks } from '@/modules/site/server/builder-transfer'
+import { readReference, readSelection, transferFragment } from '@/modules/site/domain/builder-transfer'
 import {
-  activePagePermissions, BUILDER_PAGE_ID, builderRevision, docUsesScripts, getBuilderDraft,
-  listUserTemplates, permFor, readBuilderState, sanitizeBuilderDoc,
+  activePagePermissions, BUILDER_PAGE_ID, builderRevision, getBuilderDraft,
+  permFor, readBuilderState, sanitizeBuilderDoc,
 } from '@/modules/site/server/builder'
 
 const respond = (value: unknown) => Response.json(value, { headers: { 'cache-control': 'private, no-store' } })
@@ -30,37 +26,6 @@ async function editor(req: NextRequest, pageId: string) {
     if (!await requirePerm(req, permission)) return null
   }
   return admin
-}
-
-// Resolve the same embedded designs as BuilderRenderer. Never transfer their contents inline.
-async function safeLinks(doc: BuilderDoc, target: string) {
-  const pending = [doc]
-  const seen = new Set<string>()
-  let templates: Map<string, BuilderDoc> | undefined
-  let resolveTab: TabResolver | undefined
-  for (const design of pending) {
-    if (design.mode !== 'builder' || docUsesScripts(design)) return false
-    for (const section of design.sections) for (const column of section.columns) for (const widget of column.widgets) {
-      if (!portableWidget(widget, target)) return false
-      const cards = loopCardIds(widget)
-      const links = cards.length ? cards : linkedTemplates(widget)
-      for (const id of links) {
-        if (!templates) {
-          const saved = await listUserTemplates()
-          templates = new Map([...BUNDLED_TEMPLATES, ...saved].map(item => [item.id, item.doc]))
-          resolveTab = tabResolver(templates, retiredTemplates(saved))
-        }
-        if ((widget.type === 'tabs' || widget.type === 'nav') && !resolveTab?.(id, 0, widget.type === 'nav')) return false
-        // A template already seen as a normal embed may still be unsafe inside a link.
-        const child = templates.get(id)
-        if (!child || (cards.length && !isLoopTemplate(child, widget.type === 'media'))) return false
-        if (seen.has(id)) continue
-        seen.add(id)
-        pending.push(child)
-      }
-    }
-  }
-  return true
 }
 
 /** Clipboard references stay account-bound. Explicit file exports are independent
@@ -144,7 +109,7 @@ export async function POST(req: NextRequest) {
     }
     const tag = builderRevision(JSON.stringify([admin.id, sourceId, selection, fragment]))
     if (!copy && tag !== reference?.tag) continue
-    if (!await safeLinks(fragment, pageId)) return err('protected', 422)
+    if (!await safeTransferLinks(fragment, pageId)) return err('protected', 422)
     if (copy) return respond({ reference: { sourceId, selection, tag } })
     return respond({ fragment })
   }

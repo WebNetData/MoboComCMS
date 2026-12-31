@@ -1,15 +1,17 @@
 import type { BuilderDoc } from '@/modules/site/domain/builder'
 import type { DisplayRule } from '@/modules/site/domain/builder-visibility'
+import { displayWindow } from '@/modules/site/domain/builder-weekly'
 
-export function displayBoundaries(doc: BuilderDoc) {
+export function displayBoundaries(doc: BuilderDoc, now = Date.now()) {
   const times = new Map<number, { starts: number; ends: number }>()
   function collect(rule?: DisplayRule) {
     if (!rule) return
-    for (const stamp of ['startsAt', 'endsAt'] as const) {
-      const time = Date.parse(rule[stamp] ?? '')
-      if (!Number.isFinite(time)) continue
+    const { start, end } = displayWindow(rule, now)
+    if (start >= end) return
+    for (const time of [start, end]) {
+      if (!Number.isFinite(time) || Math.abs(time) > 8.64e15) continue
       const counts = times.get(time) ?? { starts: 0, ends: 0 }
-      if (stamp === 'startsAt') counts.starts++
+      if (time === start) counts.starts++
       else counts.ends++
       times.set(time, counts)
     }
