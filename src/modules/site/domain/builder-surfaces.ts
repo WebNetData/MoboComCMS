@@ -113,17 +113,21 @@ export function surfacePreset(surface: BuilderSurface) {
 
 /** Place the actual page once. Device-hidden or duplicate placeholders must not hide or repeat account forms.
  * The owner falls back to its normal body when no usable placement remains. Stored designs stay intact. */
-export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'listing' = false): BuilderDoc {
+export function ownerSurfaceDoc(doc: BuilderDoc, protectedOwner: boolean | 'listing' | 'detail' = false): BuilderDoc {
   let placed = false
   return { ...doc, sections: doc.sections.map(section => ({
     ...section, columns: section.columns.map(column => ({
       ...column, widgets: column.widgets.filter(widget => {
         if (widget.type !== 'surface-content') return true
         if (placed || doc.mode !== 'builder' || section.style.hideOn !== 'none' || widget.style.hideOn !== 'none') return false
-        if (protectedOwner === 'listing' && (widget.containerId || [section.adv, column.adv, widget.adv].some(adv => adv?.hiddenT || adv?.widthVisibility))) return false
+        const layers = [section.adv, column.adv, widget.adv]
+        if (protectedOwner === 'listing' && (widget.containerId || layers.some(adv => adv?.hiddenT || adv?.widthVisibility))) return false
+        // A transparent wrapper must not consume the detail slot. Preserve
+        // authored motion on visible media cards and their surrounding layout.
+        if (protectedOwner && layers.some(adv => adv?.opacity === 0)) return false
         // Keep protected actions outside any custom or fading wrapper. Do not edit the saved layout.
-        if (protectedOwner && [section.adv, column.adv, widget.adv].some(adv =>
-          adv && (adv.customCss || adv.scrollFx || adv.motionPath || adv.opacity === 0))) return false
+        if (protectedOwner && protectedOwner !== 'detail' && layers.some(adv =>
+          adv && (adv.customCss || adv.scrollFx || adv.motionPath))) return false
         placed = true
         return true
       }),

@@ -1,14 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — surface defaults and item rules on media detail pages
+### Next — create an exact draft from a public example
 
-Work in .mobocom/perf-platform-1748 on test/studio-cms-precedence-1748.
-Check PR state and origin/main, then run trs raw -- rg -n -e 'surfaceDraft|resolveSurfaceTemplate|movie' scripts/site-identity-homepages.connected.cjs src/modules/site/server/builder-surfaces.ts.
-Exercise an exact rule on two disposable public media entries and confirm
-the owner content, nonmatch and restoration. Expected local evidence
-var/studio-public-media-precedence.json. Keep pre-existing entries and
-settings unchanged. Fallback is checking preview samples and additional
-media frames in the existing isolated PostgreSQL fixture.
+Work in .mobocom/perf-platform-1748 after feat/studio-media-details-1748.
+Check main and PR status. Inspect src/app/admin/homepage/PublicSamples.tsx
+and src/modules/site/server/http/theme/templates.ts. Derive one include
+condition from a currently public sample and check destination permissions
+again at commit. Verify that the default stays in place, stale targets
+fail and the saved draft appears in the builder. Expected browser receipt
+var/studio-exactdraft-browser.json. Fallback is the existing isolated
+site-identity-homepages fixture.
+
+### Media detail slots — verified candidate
+
+Active 1a5d31f43d379cb1f23fb833e84d1a5ed68794f84b728129440eb3b6d7966791. No pending digest.
+Run trs raw -- node var/studio-public-media-precedence.cjs movie series album game software track.
+See var/studio-public-media-precedence.json. Chromium passed 36 views
+including the movie opacity regression reproduced on 10f1e969.
+Temporary media, actor and templates removed. TypeScript, architecture,
+React Doctor, six cases and isolated PostgreSQL passed.
 
 ### CMS precedence — verified candidate
 

@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Media detail visibility and exact rules
+
+On 10f1e969 guest Chromium reproduced a movie page with an invisible
+native heading when its owner slot sat in a zero-opacity section. See
+var/studio-public-media-repro.json. DesignSurface now selects the detail
+policy for a current media entry. ownerSurfaceDoc skips a fully
+transparent section, column or block before selecting the first suitable
+owner slot. Without one, the normal body renders below the design.
+Visible motion effects and stored styles survive. Reverting restores the
+old placement behavior without a data migration.
+
+Candidate 1a5d31f4 passed six site-identity-homepages cases, its isolated
+PostgreSQL suite, container TypeScript and architecture. React Doctor
+checked DesignSurface without skips or findings. Guest Chromium on
+localhost:3000 verified 36 views across movie, series, track, album,
+game and software. The exact and nonmatching pages were checked at
+390 and 1440 px. Each included the native heading once. Only the target
+showed the design and bound title. Baseline and removal used 1440 and
+390 px respectively. The movie and track had transparent sections, the
+album had two slots and the game had none. No horizontal overflow or
+editor markers were observed. The temporary records were removed.
+See var/studio-public-media-precedence.json. This exercise changed no
+defaults. Real touch devices and additional engines remain unchecked.
+
 ## CMS public template precedence
 
 On application revision 795c0b45 the local authenticated template API
