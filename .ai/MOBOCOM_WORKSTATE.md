@@ -1,14 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — prove published rules for a custom CMS page
+### Next criterion — expand canvas authoring to structured list entries
 
-Continue in .mobocom/perf-platform-1748 after feat/studio-canvas-text-1748.
-Run trs raw -- rg -n "content-page|DesignSurface|builderDoc|preview" "src/modules/site/server/pages/p/[slug]/page.tsx" src/modules/site/server/builder-surfaces.ts
-and compare with scripts/visual-studio.connected.cjs plus var/studio-time-browser.cjs.
-Check published entry selection on a disposable page and a nonmatch, owner
-content, restoration and public absence of canvas markers. Preserve existing
-assignments, avoid changing the site-wide default. Independent fallback is
-the isolated PostgreSQL selection and precedence scenario.
+Work in .mobocom/perf-platform-1748 after feat/studio-canvas-text-1748.
+Run trs raw -- rg -n "validateItems|itemsOf|keyedItems|changedItems" src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-merge-items.ts
+and inspect list identities and text fields before adding item markers.
+Preserve order, links, styles and other languages. Refuse ambiguous stale
+rows or use the inspector. Independent fallback is a focused domain test
+with reordered and duplicate entries. Public default coverage still needs
+isolated browser evidence across the remaining destinations.
+
+### Published CMS page rule — verified candidate
+
+On 3b5d3a14 the synchronized source hash is
+eba318560f9f642be483a0d882e15cca6bd9b3025219f7b13781060f3d292c83.
+var/studio-public-cms.json records six guest observations using two local
+pages, an exact rule, native content and restoration. All synthetic data
+was cleaned. The container site-identity-homepages PostgreSQL check also
+passed on the same source. No site-wide assignment was changed.
+
 
 ### Canvas text editing — verified candidate
 

@@ -34,8 +34,21 @@ unchanged. The synthetic user and template were removed. React Doctor
 checked four files with 12 warnings, zero errors and no skipped files.
 The 50 interactive tests, architecture and isolated visual-studio PostgreSQL
 passed on 506960c1 before a local state initialization cleanup. Review
-confirmed the guard and language behavior. Public marker absence was
-reviewed in source. Browser coverage does not extend to every widget.
+confirmed the guard and language behavior. Browser coverage does not
+extend to every widget.
+
+The same eba31856 source passed a public CMS page check in Chromium on
+mobocom-app:3000. Two synthetic local pages had distinct native content.
+The authenticated builder saved a content-page design with a heading and
+an owner slot. Before publication the first page had no wrapper. With
+the template published for that page ID, it had one unique heading and
+one wrapper at 1440 and 390 px. The second page had neither. Both retained
+their own content once, with no horizontal overflow or editor markers.
+Returning the template to draft restored the first page's prior view.
+The pages, scoped template, actor and role were removed. The site default
+was untouched. The isolated site-identity-homepages PostgreSQL scenario
+separately verified default and exact selection. Their combination has
+not been observed on public routes in a browser.
 
 ## Preview a shared style restore at independent widths
 
