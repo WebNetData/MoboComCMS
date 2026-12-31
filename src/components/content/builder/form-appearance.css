@@ -1,18 +1,25 @@
 /* Restrict overrides to the open form. Receipts and payment actions keep their own styles. */
 .br-form-inputs-square > form.pf .pf-field .input { border-radius: 0; }
 .br-form-inputs-rounded > form.pf .pf-field .input { border-radius: 1rem; }
-.br-form-inputs-line > form.pf .pf-field .input {
+.br-form-inputs-line > form.pf .pf-field:where(:not(.br-field-inputs-square, .br-field-inputs-rounded)) .input,
+.br-w-form > form.pf .pf-field.br-field-inputs-line :is(.input, .pf-choice) {
   border-radius: 0;
   border-width: 0 0 2px;
   border-bottom-style: solid;
 }
-.br-form-inputs-line > form.pf .pf-field .input:focus-visible {
+.br-form-inputs-line > form.pf .pf-field:where(:not(.br-field-inputs-square, .br-field-inputs-rounded)) .input:focus-visible,
+.br-w-form > form.pf .pf-field.br-field-inputs-line .input:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 .br-form-labels-small > form.pf .pf-field .pf-label { font-size: .875rem; }
 .br-form-labels-medium > form.pf .pf-field .pf-label { font-size: 1rem; }
 .br-form-labels-large > form.pf .pf-field .pf-label { font-size: 1.25rem; }
+.br-w-form > form.pf .pf-field.br-field-inputs-square :is(.input, .pf-choice) { border-radius: 0; }
+.br-w-form > form.pf .pf-field.br-field-inputs-rounded :is(.input, .pf-choice) { border-radius: 1rem; }
+.br-w-form > form.pf .pf-field.br-field-labels-small > :is(.pf-label, .pf-choice) { font-size: .875rem; }
+.br-w-form > form.pf .pf-field.br-field-labels-medium > :is(.pf-label, .pf-choice) { font-size: 1rem; }
+.br-w-form > form.pf .pf-field.br-field-labels-large > :is(.pf-label, .pf-choice) { font-size: 1.25rem; }
 .br-form-buttons-square > form.pf .pf-actions .btn { border-radius: 0; }
 .br-form-buttons-rounded > form.pf .pf-actions .btn { border-radius: .875rem; }
 .br-form-buttons-pill > form.pf .pf-actions .btn { border-radius: 999px; }

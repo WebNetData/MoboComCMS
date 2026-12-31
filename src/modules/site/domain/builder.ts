@@ -1,5 +1,5 @@
 import { deckFields, slideEffect } from './builder-deck'
-import { formAppearanceValue } from './builder-form'
+import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
 import type { VisualMask } from './builder-mask'
 import { artworkFields, hasImageSequence, photoOptions, type MaskPattern } from './builder-artwork'
@@ -426,6 +426,8 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   if (type === 'form') {
     const appearance = formAppearanceValue(source.formAppearance)
     if (appearance) props.formAppearance = appearance
+    const fields = fieldAppearanceValue(source.formFields, props.slug)
+    if (fields) props.formFields = fields
   }
   if (type === 'posts') {
     props.authors = authorSelection(source.authors)

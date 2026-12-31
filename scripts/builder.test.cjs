@@ -74,6 +74,28 @@ test('a form block can override its own appearance without touching the shared f
   assert.equal(placement.frameClass, 'br-form-inputs-line br-form-labels-large br-form-buttons-pill br-form-actions-stretch br-form-transition-rise')
   assert.equal(formPlacement(shared, '{"inputs":"line other","transition":"url(x)"}').frameClass, '')
 })
+test('field styles stay scoped to the chosen form and never carry settings or untrusted classes', () => {
+  const { validateBuilderDoc, createSection, createWidget, emptyDoc } = domain()
+  const { fieldPresentation } = load('src/modules/site/domain/builder-form.ts')
+  const section = createSection(1)
+  const form = createWidget('form')
+  section.columns[0].widgets = [form]
+  function save(slug, fields) {
+    form.props.slug = slug
+    form.props.formFields = JSON.stringify({ slug:'contact', fields })
+    return validateBuilderDoc({ ...emptyDoc(), sections:[section] }).sections[0].columns[0].widgets[0].props.formFields
+  }
+  const rows = { email:{width:'half',inputs:'rounded',labels:'large',required:false,value:'no'},
+    website:{width:'full'}, constructor:{width:'full'}, amount:{inputs:'line bad',width:'zero',amount:5}, invalid:null }
+  const saved = save('contact', rows)
+  assert.deepEqual(JSON.parse(saved).fields, {email:{width:'half',inputs:'rounded',labels:'large'}})
+  assert.deepEqual(fieldPresentation(saved,'contact'), {email:{width:'half',className:'br-field-inputs-rounded br-field-labels-large'}})
+  assert.equal(fieldPresentation(saved,'other'), undefined)
+  assert.equal(save('other', rows), undefined)
+  assert.equal(save('', rows), undefined)
+  assert.equal(save('contact', {}), undefined)
+  assert.equal(save('contact', Object.fromEntries(Array.from({length:61},(_,i)=>['field'+i,{width:'third'}]))), undefined)
+})
 test('editorial shortcodes are bounded, escaped, idempotent and inert inside code examples',()=>{
   const media=load('src/shared/media/editorial.ts'),sanitize=load('src/shared/content/sanitize.ts')
   const input={kind:'audio',src:'/files/a.mp3?x=1&y=2',title:'صدای "من" <script>alert(1)</script>',caption:'توضیح & نمونه',audioKind:'podcast'}

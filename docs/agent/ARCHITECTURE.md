@@ -4,6 +4,14 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio per-field presentation (2026-12-31) uses the selected form
+slug and canonical field IDs within a single form widget. Only its selected
+picker row adds input labels and IDs. Forms owns field identity, validation,
+visibility, answers, pricing and submission. FieldFrame consumes optional
+width and allowlisted class names for presentation only. The shared form
+definition stays unchanged. Mobile and conversational layouts retain their
+full-width controls.
+
 Visual Studio category bindings (2026-12-31) reuse the current article
 or product's breadcrumb data. The owner supplies a text path and an
 encoded local category link. Only link targets accept the address.

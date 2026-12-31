@@ -58,7 +58,13 @@ async function main() {
     ]
     const fields = [
       { id: 'contact', type: 'email', label: 'Email', required: true, options: [], step: 'contact' },
+      { id: 'internal', type: 'hidden', label: 'Internal', value: 'fixture-private-value', required: false, options: [], step: 'contact' },
+      { id: 'heading', type: 'heading', label: 'Details', required: false, options: [], step: 'details' },
+      { id: 'info', type: 'paragraph', label: 'Info', help: 'More information', required: false, options: [], step: 'details' },
       { id: 'message', type: 'textarea', label: 'Message', required: false, options: [], step: 'details' },
+      { id: 'topic', type: 'select', label: 'Topic', required: false, options: ['fixture-private-option'], step: 'details' },
+      { id: 'fee', type: 'price', label: 'Fee', amount: 1000, required: false, options: [], step: 'details' },
+      { id: 'total', type: 'total', label: 'Total', required: false, options: [], step: 'details' },
     ]
     const form = {
       slug: stamp + '-draft', title: 'Draft form', description: 'Fill both steps',
@@ -107,9 +113,13 @@ async function main() {
       draft, { id: published.id, slug: published.slug, title: published.title, published: true },
     ])
 
-    const search = async q => (await (await request(manager, undefined, '?picker=1&q=' + q + '&selected=' + published.slug)).json()).options
+    const search = async (q, selected = published.slug) =>
+      (await (await request(manager, undefined, '?picker=1&' + new URLSearchParams({ q, selected }))).json()).options
+    const fieldOptions = [{ id: 'contact', label: 'Email' }, { id: 'message', label: 'Message' }, { id: 'topic', label: 'Topic' }]
+    assert.deepEqual(await search(stamp, form.slug), [{ ...draft, fields: fieldOptions }, data.options.find(row => row.slug === published.slug)])
+    assert.deepEqual(await search(stamp + '-missing', form.slug), [{ ...draft, fields: fieldOptions }])
+    assert.deepEqual(await search(stamp + '-missing'), [{ ...data.options.find(row => row.slug === published.slug), fields: [] }])
     assert.deepEqual((await search(form.slug.toUpperCase())).map(row => row.slug), [form.slug, published.slug])
-    assert.deepEqual((await search(stamp + '-missing')).map(row => row.slug), [published.slug])
     await db.siteForm.createMany({ data: Array.from({ length: 42 }, (_, i) => ({ title: stamp, slug: stamp + '-extra-' + i })) })
     assert.equal((await search(stamp)).length, 41)
     await db.siteForm.deleteMany({ where: { slug: { startsWith: stamp + '-extra-' } } })
@@ -117,7 +127,7 @@ async function main() {
     assert.equal((await request(manager)).status, 404)
     assert.equal((await request(manager, { ...form, slug: stamp + '-off' })).status, 404)
     assert.equal(await db.siteForm.count({ where: { slug: { startsWith: stamp } } }), 2)
-    console.log('PASS Studio form picker: permission, private projection, draft creation, module guard and audit')
+    console.log('PASS Studio form picker: permission, selected field projection, draft creation, module guard and audit')
   } finally {
     const users = { email: { startsWith: stamp, endsWith: '@example.invalid' } }
     await db.auditLog.deleteMany({ where: { actorEmail: users.email } })

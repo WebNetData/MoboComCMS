@@ -1,23 +1,12 @@
 'use client'
 
 import { THEMES, THEME_LABEL } from '@/modules/forms/domain/forms'
+import { controls } from './formAppearanceOptions'
 import { formAppearanceValue, formOverrides, type FormAppearance as Appearance } from '@/modules/site/domain/builder-form'
 
-type Props = { value?: string; L: (en: string, fa: string) => string; onChange: (value: string) => void }
-const controls = [
-  ['layout', 'Layout', 'چیدمان', [['classic', 'Classic', 'کلاسیک'], ['conversational', 'One question at a time', 'هر بار یک پرسش']]],
-  ['width', 'Width', 'عرض فرم', [['narrow', 'Narrow', 'باریک'], ['normal', 'Normal', 'معمولی'], ['wide', 'Wide', 'عریض']]],
-  ['radius', 'Corners', 'گوشه‌ها', [['sharp', 'Sharp', 'تیز'], ['soft', 'Soft', 'نرم'], ['round', 'Round', 'گرد']]],
-  ['density', 'Spacing', 'فاصله‌ها', [['comfortable', 'Comfortable', 'راحت'], ['compact', 'Compact', 'فشرده']]],
-  ['progress', 'Progress', 'نمایش مراحل', [['steps', 'Steps', 'شماره و عنوان'], ['bar', 'Bar', 'نوار پیشرفت'], ['dots', 'Dots', 'نقطه‌ها']]],
-  ['transition', 'Step transition', 'حرکت بین مراحل', [['none', 'None', 'بدون حرکت'], ['fade', 'Fade', 'محو'], ['rise', 'Rise', 'از پایین'], ['slide', 'Slide in', 'از کنار']]],
-  ['inputs', 'Input style', 'کادر ورودی', [['square', 'Square', 'چهارگوش'], ['rounded', 'Rounded', 'گرد'], ['line', 'Underline', 'خط زیرین']]],
-  ['labels', 'Label size', 'اندازهٔ برچسب', [['small', 'Small', 'کوچک'], ['medium', 'Medium', 'متوسط'], ['large', 'Large', 'بزرگ']]],
-  ['buttons', 'Button shape', 'شکل دکمه‌ها', [['square', 'Square', 'چهارگوش'], ['rounded', 'Rounded', 'گرد'], ['pill', 'Pill', 'کپسولی']]],
-  ['actions', 'Button alignment', 'چینش دکمه‌ها', [['start', 'Start', 'ابتدا'], ['center', 'Center', 'وسط'], ['end', 'End', 'انتها'], ['stretch', 'Fill row', 'تمام عرض']]],
-] as const
+type Props = { value?: string; hasFields: boolean; L: (en: string, fa: string) => string; onChange: (value: string, reset?: boolean) => void }
 
-export default function FormAppearance({ value, L, onChange }: Props) {
+export default function FormAppearance({ value, hasFields, L, onChange }: Props) {
   const look = formOverrides(value)
   const inherited = L('Use form setting', 'از تنظیمات فرم')
   function change(field: keyof Appearance, next: string) {
@@ -50,7 +39,7 @@ export default function FormAppearance({ value, L, onChange }: Props) {
           {options.map(([key, english, persian]) => <option key={key} value={key}>{L(english, persian)}</option>)}
         </select>
       </label>)}
-      <button type="button" disabled={!value} className="btn btn-ghost btn-sm" onClick={() => onChange('')}>
+      <button type="button" disabled={!value && !hasFields} className="btn btn-ghost btn-sm" onClick={() => onChange('', true)}>
         {L('Restore shared appearance', 'بازگشت به ظاهر اصلی فرم')}
       </button>
     </div>

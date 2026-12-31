@@ -1,14 +1,26 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — independent styling of individual form fields
+### Next — verify archive design precedence
 
-In .mobocom/perf-platform-1748 on feat/studio-category-links-1748 run
-`rg -n "FormAppearance|formAppearance|field.id|field.key" src/modules/site/domain/builder-form.ts src/components/site/PublicForm.tsx src/app/admin/builder/FormAppearance.tsx`.
-Use existing Forms field identities and bounded appearance values only.
-Keep branching, validation and submission with Forms. Verify responsive
-field overrides and their reset in the same editor and preview. Expected
-var/studio-form-fields.json. Independent fallback is archive rule precedence.
-Current source 1d3cfd0c. No pending candidate. Keep the broad goal open.
+In .mobocom/perf-platform-1748 on feat/studio-form-fields-1748 run
+`rg -n "archive|pickTemplate|conditions" src/modules/site/server/theme-templates.ts src/modules/site/domain/theme-templates.ts scripts/visual-studio.connected.cjs`.
+Use existing archive fixtures. Exercise specific over shared rules for
+Journal and Shop in isolated PostgreSQL and safe scoped guest examples
+on port 3000. Keep the owner's active defaults unchanged. Expected
+var/studio-archive-precedence.json. Independent fallback is scheduled
+template activation and expiry. No pending source.
+
+### History — field appearance
+
+a3bf59068088638940595a376b632d19f6ce09a7679703270f599b633095e226
+on mobocom-app, backup /tmp/widthvis1748-EAcH3l. Backend and parser passed
+90 tests and isolated form-picker on de416fe9. Fixed the empty key left by
+c8619700 on reset. Final type and architecture checks passed, six React
+files, eight warnings and zero errors. `node var/studio-form-fields.cjs`
+verified two copies, desktop/mobile, individual and whole-block resets,
+step retention, reduced motion and zero payment attempts. Scoped axe passed.
+See var/studio-form-fields.json. Temporary fixture removed.
+
 
 ### History — category paths and links
 
