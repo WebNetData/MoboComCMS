@@ -12,7 +12,7 @@ import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
 import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
 import {
-  THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, describeTarget,
+  THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, SEARCH_STATES, SEARCH_STATE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
 } from '@/modules/site/domain/theme-templates'
 
@@ -38,7 +38,7 @@ const RULE_KINDS: Record<Exclude<ThemeTemplateType, 'page'>, string[]> = {
   'single-post': ['posts', 'post-category', 'post-id'],
   'single-product': ['products', 'product-kind', 'product-category', 'product-id'],
   archive: ['all', 'blog', 'shop', 'post-category', 'post-category-only', 'product-category', 'product-category-only'],
-  search: ['all'],
+  search: ['all', ...SEARCH_STATES],
   'not-found': ['all'],
 }
 
@@ -347,6 +347,13 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
+  if (meta.type === 'search') {
+    labels.all = L('All search states', 'همهٔ حالت‌های جست‌وجو')
+    for (const state of SEARCH_STATES) {
+      const [en, faLabel] = SEARCH_STATE_LABELS[state]
+      labels[state] = L(en, faLabel)
+    }
+  }
   if (meta.type === 'archive') {
     labels.all = L('Both archives', 'هر دو بایگانی')
     labels.blog = L('Journal archive', 'بایگانی مجله')
@@ -472,7 +479,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           <label><span>{L('Priority (when two templates match equally)', 'اولویت (وقتی دو قالب هم‌سطح منطبق باشند)')}</span><input className="input" type="number" min={-100} max={100} value={priority} onChange={(event) => setPriority(Number(event.target.value) || 0)} /></label>
           {meta.type === 'header' && <label className="tb-check"><input type="checkbox" checked={sticky} onChange={(event) => setSticky(event.target.checked)} /><span>{L('Sticky header (stays on top while scrolling)', 'هدر چسبان (هنگام اسکرول بالای صفحه می‌ماند)')}</span></label>}
         </div>
-        <p className="muted text-sm">{meta.type === 'archive'
+        <p className="muted text-sm">{meta.type === 'search'
+          ? L('The current results determine the layout. A short or blank query shows the starting page. Exclusions win within this template.',
+            'نتایج پس از اعمال فیلترها تعیین می‌کنند کدام قالب نمایش داده شود. عبارت خالی یا کوتاه صفحهٔ شروع را نشان می‌دهد. شرط «به‌جز» اولویت دارد.')
+          : meta.type === 'archive'
           ? L('A category-only rule wins over a rule that includes children. Exclusions always win within this template.',
             '«فقط همین دسته» بر شرط دسته و زیردسته‌ها اولویت دارد. شرط «به‌جز» همیشه این قالب را از موارد انتخاب‌شده کنار می‌گذارد.')
           : (scope && !isSampleScope(scope)) || meta.type === 'single-post' || meta.type === 'single-product'

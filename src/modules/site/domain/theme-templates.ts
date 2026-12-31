@@ -68,15 +68,24 @@ export type ConditionRule = { mode: 'include' | 'exclude'; target: string }
 
 const TARGET = /^(all|home|blog|shop|pages|sections|posts|products|section:[a-z0-9-]{1,40}|post-category:\d{1,9}|product-category:\d{1,9}|product-kind:(VIRTUAL|PHYSICAL)|post-id:[1-9]\d{0,8}|product-id:[1-9]\d{0,8})$/
 
+export const SEARCH_STATES = ['search-start', 'search-results', 'search-empty'] as const
+export type SearchState = typeof SEARCH_STATES[number]
+export const SEARCH_STATE_LABELS = {
+  'search-start': ['Before a valid search', 'پیش از جست‌وجوی معتبر'],
+  'search-results': ['With results', 'دارای نتیجه'],
+  'search-empty': ['No results', 'بدون نتیجه'],
+} as const satisfies Record<SearchState, readonly [string, string]>
+
 /** Which targets make sense for which template type. */
 export function targetAllowed(type: ThemeTemplateType, target: string): boolean {
   if (type === 'surface') return surfaceCondition(target)
+  if (type === 'search') return target === 'all' || SEARCH_STATES.some(state => state === target)
   if (type === 'archive') return target === 'all' || target === 'blog' || target === 'shop' || !!archiveCategoryTarget(target)
   if (!TARGET.test(target)) return false
   if (type === 'single-post') return target === 'all' || target === 'posts' || target.startsWith('post-category:') || target.startsWith('post-id:')
   if (type === 'single-product') return target === 'all' || target === 'products' || target.startsWith('product-category:') || target.startsWith('product-kind:') || target.startsWith('product-id:')
   if (type === 'page') return false
-  if (type === 'search' || type === 'not-found') return target === 'all'
+  if (type === 'not-found') return target === 'all'
   return true
 }
 
@@ -86,6 +95,7 @@ export type RenderContext = {
   /** The current archive category comes first, followed by its ancestors. */
   archiveOf?: 'posts' | 'products'
   archiveCategoryIds?: number[]
+  searchState?: SearchState
   surface?: BuilderSurface
   entryId?: number
   postId?: number
@@ -110,7 +120,8 @@ export function targetScore(target: string, ctx: RenderContext): number {
     if (category.exact) return ctx.archiveCategoryIds?.[0] === category.id ? 5 : 0
     return ctx.archiveCategoryIds?.includes(category.id) ? 4 : 0
   }
-  if (ctx.route === 'search' || ctx.route === 'not-found') return target === 'all' ? 1 : 0
+  if (ctx.route === 'search') return target === 'all' ? 1 : target === ctx.searchState ? 4 : 0
+  if (ctx.route === 'not-found') return target === 'all' ? 1 : 0
   if (target.startsWith('post-id:')) return ctx.route === 'post' && ctx.postId === Number(target.slice(8)) ? 7 : 0
   if (target.startsWith('product-id:')) return ctx.route === 'product' && ctx.productId === Number(target.slice(11)) ? 7 : 0
   if (target === 'all') return 1
@@ -307,6 +318,8 @@ export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType,
 }
 
 export function describeTarget(target: string, fa: boolean, names: { post: Map<number, string>; product: Map<number, string> }): string {
+  const state = SEARCH_STATES.find(key => target === key)
+  if (state) return SEARCH_STATE_LABELS[state][fa ? 1 : 0]
   const L = (en: string, persian: string) => (fa ? persian : en)
   switch (target) {
     case 'all': return L('Entire site', 'کل سایت')

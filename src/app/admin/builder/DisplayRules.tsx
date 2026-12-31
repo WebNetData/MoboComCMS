@@ -1,5 +1,5 @@
 import { DISPLAY_AUDIENCES, DISPLAY_MODULES, type DisplayRule } from '@/modules/site/domain/builder-visibility'
-import { DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
+import { ENTRY_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import DynamicFieldOptions from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
 
@@ -42,11 +42,11 @@ export default function DisplayRules({ value = {}, onChange, L }: { value?: Disp
     </label>
     <label className="bld-field"><span>{L('Content field', 'فیلد محتوا')}</span>
       <select className="select" data-entry-field="" value={entry?.field ?? ''} onChange={event => {
-        const field = DYNAMIC_FIELDS.find(id => id === event.currentTarget.value)
+        const field = ENTRY_FIELDS.find(id => id === event.currentTarget.value)
         onChange({ ...value, entry: field ? { field, test: entry?.test ?? 'present' } : undefined })
       }}>
         <option value="">{L('No content field condition', 'بدون شرط فیلد محتوا')}</option>
-        <DynamicFieldOptions choices={DYNAMIC_FIELDS} L={L} />
+        <DynamicFieldOptions choices={ENTRY_FIELDS} L={L} />
       </select>
     </label>
     {entry && <>

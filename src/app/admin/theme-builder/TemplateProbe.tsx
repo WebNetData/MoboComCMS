@@ -7,6 +7,7 @@ import { BUILDER_SURFACES, hasSurfaceSamples, surfaceCondition, SURFACE_LABELS, 
 import { useState } from 'react'
 import {
   conditionsScore,
+  SEARCH_STATES, SEARCH_STATE_LABELS, type SearchState,
   pickTemplate,
   THEME_TYPE_LABELS,
   type RenderContext,
@@ -48,6 +49,7 @@ const bodies: Partial<Record<RenderContext['route'], ThemeTemplateType>> = {
 
 export default function TemplateProbe({ templates, editableTypes, productPresets, postCategories, productCategories, fa }: Props) {
   const [route, setRoute] = useState<keyof typeof routes>('home')
+  const [searchState, setSearchState] = useState<SearchState>('search-start')
   const [category, setCategory] = useState('')
   const [entry, setEntry] = useState('')
   const [productKind, setProductKind] = useState('')
@@ -74,6 +76,7 @@ export default function TemplateProbe({ templates, editableTypes, productPresets
   }
   const ctx: RenderContext = {
     route,
+    ...(route === 'search' ? { searchState } : {}),
     ...(route==="archive"?{archiveOf,archiveCategoryIds:[...ancestors]}:route==="section"?{sectionSlug}:route==="surface"?{surface,entryId:surfaceHasEntry ? entryId : undefined}:{}),
     ...(route === 'post'
       ? { postId: entryId, postCategoryIds: [...ancestors] }
@@ -120,6 +123,11 @@ export default function TemplateProbe({ templates, editableTypes, productPresets
         {route==='surface' && <label>{labels('محل نمایش','Surface')}
           <select value={surface} onChange={e=>{setSurface(e.target.value as BuilderSurface);setEntry('')}}>
             {BUILDER_SURFACES.map(id=><option key={id} value={id}>{fa ? SURFACE_LABELS[id] : englishSurfaceName(id, id)}</option>)}
+          </select>
+        </label>}
+        {route === 'search' && <label>{labels('وضعیت جست‌وجو', 'Search state')}
+          <select data-search-probe="" value={searchState} onChange={e => setSearchState(e.target.value as SearchState)}>
+            {SEARCH_STATES.map(state => <option key={state} value={state}>{SEARCH_STATE_LABELS[state][fa ? 1 : 0]}</option>)}
           </select>
         </label>}
         {route==='archive' && <label>{labels('نوع آرشیو','Archive type')}

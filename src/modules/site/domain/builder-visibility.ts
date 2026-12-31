@@ -1,6 +1,6 @@
 import type { BuilderDoc } from './builder'
 import { hasOwner, protectedWidget } from './builder-layout'
-import { DYNAMIC_FIELDS, entryText, validSpecKey, type BuilderValues, type DynamicField } from './builder-surfaces'
+import { ENTRY_FIELDS, entryText, validSpecKey, type BuilderValues } from './builder-surfaces'
 
 export const DISPLAY_MODULES = ['journal','store','music','cinema','games','software','forum','community','membership','businesses','prompt-master'] as const
 export const DISPLAY_AUDIENCES = ['guests','logged-in','members'] as const
@@ -11,7 +11,7 @@ export type DisplayRule = {
   locale?: 'fa' | 'en'
   module?: typeof DISPLAY_MODULES[number]
   audience?: DisplayAudienceRule
-  entry?: { field: DynamicField; test: 'present' | 'missing'; specKey?: string }
+  entry?: { field: typeof ENTRY_FIELDS[number]; test: 'present' | 'missing'; specKey?: string }
   startsAt?: string
   endsAt?: string
 }
@@ -23,7 +23,7 @@ export function displayFields(raw: unknown): { display?: DisplayRule } {
   if (value.entry !== undefined) {
     if (!value.entry || typeof value.entry !== 'object' || Array.isArray(value.entry)) throw new Error('Invalid entry condition')
     const entry = value.entry as Record<string, unknown>
-    const field = DYNAMIC_FIELDS.find(key => key === entry.field)
+    const field = ENTRY_FIELDS.find(key => key === entry.field)
     if (!field || (entry.test !== 'present' && entry.test !== 'missing')) throw new Error('Invalid entry condition')
     display.entry = { field, test: entry.test }
     if (field === 'productSpec' && entry.specKey !== undefined && entry.specKey !== '') {

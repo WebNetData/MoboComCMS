@@ -36,7 +36,7 @@ import NotFoundView from '@/app/NotFoundView'
 import SearchView from '@/app/search/SearchView'
 import ProductsPage from '@/modules/catalog/server/pages/products/page'
 import { availableArchives } from '@/modules/site/server/preview-samples'
-import { isDetailTemplate, previewQuery, selectArchive } from '@/modules/site/domain/preview-samples'
+import { isDetailTemplate, previewQuery, searchPreviewQuery, selectArchive } from '@/modules/site/domain/preview-samples'
 import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import BlogPage from '@/modules/site/server/pages/blog/page'
@@ -161,7 +161,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
   const none = (fa: string, en: string) => <div className="bp-note">{fa}<br />{en}</div>
   if (meta.type === 'not-found') return <NotFoundView preview={withTemplate} />
   if (meta.type === 'search' && !(await closedSectionPlugins()).has('search') && await isModuleEnabled('search')) {
-    return <SearchView preview={withTemplate} searchParams={Promise.resolve({ q: previewQuery(choice) })} />
+    return <SearchView preview={withTemplate} searchParams={Promise.resolve({ q: searchPreviewQuery(choice) })} />
   }
   if (meta.type === 'archive') {
     const current = selectArchive(await availableArchives(meta), choice)

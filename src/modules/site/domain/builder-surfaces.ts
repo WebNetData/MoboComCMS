@@ -211,7 +211,9 @@ export const PROFILE_DYNAMIC_FIELDS = [
   'profileTitles', 'profileAlbums', 'profileSongs', 'gamesDeveloped', 'gamesPublished',
   'softwareDeveloped', 'softwarePublished', 'studioReviews',
 ] as const
-export const DYNAMIC_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec', 'categoryPath', 'categoryUrl'] as const
+export const ENTRY_FIELDS = [...BASE_DYNAMIC_FIELDS, ...MEDIA_DYNAMIC_FIELDS, ...PROFILE_DYNAMIC_FIELDS, 'brand', 'tags', 'readingTime', 'productSpec', 'categoryPath', 'categoryUrl'] as const
+// Search frames supply text bindings without an individual entry for visibility rules.
+export const DYNAMIC_FIELDS = [...ENTRY_FIELDS, 'searchQuery', 'searchCount'] as const
 export type DynamicField = typeof DYNAMIC_FIELDS[number]
 export const LINK_FIELDS = ['url', 'categoryUrl'] as const satisfies readonly DynamicField[]
 export function isLinkField(field: DynamicField) {
@@ -241,6 +243,7 @@ export const DYNAMIC_LABELS: Record<DynamicField, string> = { title: 'عنوان
   softwareDeveloped: 'تعداد نرم‌افزارهای ساخته‌شده', softwarePublished: 'تعداد نرم‌افزارهای منتشرشده',
   studioReviews: 'تعداد دیدگاه‌های تأییدشدهٔ محصولات',
   categoryPath: 'مسیر دسته‌بندی', categoryUrl: 'پیوند دسته‌بندی',
+  searchQuery: 'عبارت جست‌وجو', searchCount: 'تعداد نتایج فیلترشده',
 }
 
 export function surfaceCondition(target: string) { return target === 'all' || /^entry:[1-9]\d{0,8}$/.test(target) }

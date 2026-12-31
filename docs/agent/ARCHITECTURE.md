@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Search layouts (2026-12-31) use the same state as the native SearchView.
+Only search templates accept `search-start`, `search-results` and
+`search-empty`. An exact state outranks `all`. If a document is unavailable,
+the resolver tries the remaining eligible designs. Search owns filtering,
+visibility, count bounds and query normalization. The frame projects
+`searchQuery` and `searchCount` for text bindings. Neither changes entry
+visibility. A preview uses a separate initial-state choice and runs with
+search logging disabled. There is no new data store or public query switch.
+
 Archive rules (2026-12-31) preserve category branch semantics and add
 archive-only targets `post-category-only:<id>` and `product-category-only:<id>`.
 The current category is first in the lineage used by the owner and preview.

@@ -111,7 +111,14 @@ test('archive preview obeys section and ancestor rules and never broadens an inv
 })
 
 test('search previews use a bounded single term and preserve the automatic example', () => {
-  const { previewQuery } = load('src/modules/site/domain/preview-samples')
+  const { previewQuery, searchPreviewQuery, searchSampleValue, SEARCH_START_SAMPLE } = load('src/modules/site/domain/preview-samples')
+  assert.equal(searchPreviewQuery(SEARCH_START_SAMPLE),'')
+  const { displayFields } = load('src/modules/site/domain/builder-visibility')
+  for (const field of ['searchQuery','searchCount']) {
+    assert.throws(() => displayFields({entry:{field,test:'present'}}), /Invalid entry condition/)
+  }
+  assert.equal(searchPreviewQuery(''),'موبوکام')
+  for (const query of ['search:start','search:query:test','آموزش برنامه']) assert.equal(searchPreviewQuery(searchSampleValue(query)),query)
   assert.equal(previewQuery('  راهنمای\nخرید  '),'راهنمای خرید')
   assert.equal(previewQuery('x'.repeat(130)).length,80)
   for (const raw of [undefined, ' ', ['term'], { q:'term' }]) assert.equal(previewQuery(raw),'موبوکام')

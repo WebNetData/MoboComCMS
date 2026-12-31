@@ -130,8 +130,8 @@ export async function resolveThemeTemplate(type: ThemeTemplateType, ctx: RenderC
     const chosen = list.find((entry) => entry.id === choice && entry.type === type)
     if (chosen) return withDoc(chosen)
   }
-  if (type !== 'archive') return withDoc(pickTemplate(list, type, ctx))
-  // Retry only when an archive rule won but its design is unavailable. Reuse
+  if (type !== 'archive' && type !== 'search') return withDoc(pickTemplate(list, type, ctx))
+  // Retry only when a listing rule won but its design is unavailable. Reuse
   // the same ranking so exclusions and category priorities still apply.
   let candidates = list
   while (candidates.length) {

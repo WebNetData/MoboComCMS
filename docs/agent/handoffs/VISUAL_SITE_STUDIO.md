@@ -1,5 +1,46 @@
 # Visual site studio — 2026-11-07
 
+## Search states and 404 recovery
+
+SearchView uses the native results, empty and suggestions branches for
+template selection. The three state targets work only in search rules.
+The general picker continues to require an unconditional default. The
+rule probe simulates metadata. At render time a missing document also
+falls through to the next eligible layout. The query and filtered count
+are text projections. They cannot be selected as single-entry display
+conditions. The live sample distinguishes a blank initial view from
+resetting to the automatic term. Typed reserved strings round-trip.
+
+On ddb5c60b, authenticated Chromium saved and reopened all three rules
+on mobocom-app:3000. Guest checks covered the original missing route,
+a temporary 404 design, recovery controls, a nonmatching search page,
+withdrawal, three published search states and filtering one synthetic
+article down to zero. Both widths preserved the 404 status and all three
+states matched the rule tester. A 19 px mobile overflow on an unbroken
+query was fixed by wrapping the bound text. Withdrawing the search
+templates restored native rendering. No previous search or missing page
+template was active. No production data or external services were used.
+
+On 1e9146e2 the binding list was separated from entry visibility. Two
+focused Node tests, site-identity-homepages on isolated PostgreSQL,
+TypeScript and architecture passed. React Doctor analyzed all seven
+React files with zero errors and 15 warnings, including complexity,
+dialog semantics, response handling and index keys.
+
+The 17 guest observations, three rule checks and private 404 preview
+are recorded in var/studio-search-guest.json from the completed stages
+of the local browser log. The next editor action timed out on a hidden
+tab. The separate authenticated editor run used the live preview that
+was already open and checked initial, populated, empty and reset samples.
+See var/studio-search-editor.json. Scoped axe found no violations in the
+rule dialog or sample controls. No overflow at 390 and 1440 px. Two
+interrupted session fetches and a hydration warning about a transparent
+caret during screenshot capture were observed in the development browser.
+Temporary actors, article, search document and layouts were removed.
+
+Withdraw scoped designs or replace the new conditions and bindings before
+downgrading. No schema change. A previous reader cannot use these targets.
+
 ## Exact category archive rules
 
 In the Theme Builder display rules, choose either one category or its

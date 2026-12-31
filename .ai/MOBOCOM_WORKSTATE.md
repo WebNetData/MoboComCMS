@@ -1,13 +1,24 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — search and missing page design
+### Next — public framed sections
 
-In .mobocom/perf-platform-1748 on feat/studio-exact-archives-1748 run
-`rg -n "ThemeFrame|totalAll|not-found|previewQuery" src/app/search/SearchView.tsx src/app/NotFoundView.tsx src/modules/site/domain/preview-samples.ts`.
-Check query, results and empty states, a custom 404, recovery links,
-native content and HTTP status in var/studio-search-recovery.json.
-Keep assignments scoped or use a dedicated fixture. Independent fallback
-is design scheduling. No pending source.
+In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
+`rg -n 'frame: true|resolvePlacedPage|PlacedPage' src/modules/site/domain/page-destinations.ts src/app/feed src/app/people src/app/businesses src/app/prompts src/app/celebrities src/app/studios`.
+Verify local reversible custom frames, filtered views and recovery on the six
+framed directories. Keep assignments off existing defaults. Expected local
+receipt var/studio-public-directories.json. Independent fallback is scheduled
+template publication. No pending runtime changes.
+
+### History — state-specific search and 404 recovery
+
+Active 1e9146e2aaa6da77dd06c1fc53aa8225c2c1146376543e113c64cd4c3975b5f5.
+Guarded backup /tmp/widthvis1748-UmNqQy. Parity found only Next's tsconfig
+among 6523 files. Focused tests, site-identity-homepages, architecture and
+TypeScript passed. React Doctor reported 15 warnings and no errors.
+See var/studio-search-guest.json for 17 public checks and rule saves on ddb5c60b,
+var/studio-search-editor.json for private samples on 1e9146e2, and
+docs/agent/handoffs/VISUAL_SITE_STUDIO.md for diagnostics and rollback.
+
 
 ### History — exact category archives
 
