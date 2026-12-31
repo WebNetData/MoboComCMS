@@ -213,6 +213,13 @@ again. A changed source requires refreshing the inspector. A native view,
 direct design or manually assigned draft has no published source to copy.
 Manual and direct overrides keep their priority after later publication.
 
+Opening the active template carries the selected entry key into the editor.
+The owner lookup checks visibility and template conditions again. An
+eligible record outside the first window is appended so the automatic
+example remains first. Reset returns to that example. An unavailable
+selection triggers a notice and automatic preview. This choice has no
+effect on publication, saved rules or assignments.
+
 For long surface lists in the editor, the same search supports media details
 and CMS pages as well as profiles and scoped directories. The selected ID is
 checked again against the template and owner before preview. The public

@@ -1,12 +1,25 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — preserve the selected example on opening a shared design
+### Next — published article and product layout precedence
 
-Work from .mobocom/perf-platform-1748 after feat/studio-item-copy-1748.
-Run trs raw -- rg -n sampleChoice src/app/admin/builder/editor.tsx
-and check preview authorization and owner selection before passing a
-record to the shared editor. A missing or restricted sample must not leak.
-Independent fallback is node --test scripts/site-identity-homepages.cases.cjs.
+Use .mobocom/perf-platform-1748 after feat/studio-editor-example-1748.
+Run trs raw -- rg -n 'single-post|single-product|forItem' scripts/site-identity-homepages.connected.cjs
+and inspect var/studio-singlelookup-browser.cjs. Use owned fixtures with
+rules restricted to temporary IDs on mobocom-app:3000. Check a shared
+winner, exact override, withdrawal and guest restoration. Expected
+receipt var/studio-public-entry-precedence.json. Keep payment and order
+flows outside the fixture. Fallback is the connected entry probe using
+trs raw -- node var/studio-runtime.cjs check node scripts/run-pg-checks.cjs site-identity-homepages.
+
+### Shared editor example — verified candidate
+
+Active 0d4ed640761fcc7b6dcc4832a516ca5e3ced682b314073855affafcb3acf09ed. No pending digest.
+Run trs raw -- node var/studio-editor-example-browser.cjs for
+var/studio-editor-example-browser.json. CMS second sample, iframe, reset,
+scoped axe and guest restoration passed. All fixtures removed. TypeScript,
+architecture and isolated site-identity-homepages passed. React Doctor
+reported zero errors and 11 warnings in BuilderEditor.
+
 
 ### Item copy — verified candidate
 

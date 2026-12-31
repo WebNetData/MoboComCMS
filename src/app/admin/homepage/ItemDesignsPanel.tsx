@@ -12,13 +12,15 @@ const origin = {
   manual: 'انتخاب دستی', direct: 'طراحی مستقیم روی صفحه',
 }
 
-function DesignRow({ design, active = false }: { design: ItemDesign; active?: boolean }) {
+function DesignRow({ design, example }: { design: ItemDesign; example?: string }) {
+  const active = !!example
+  const href = '/admin/builder/' + design.id + (example ? '?' + new URLSearchParams({ sample: example }) : '')
   return <li className={styles.designRow} data-item-template={design.id}>
     <div>
       <small>{active ? 'قالب فعال' : design.status === 'draft' ? 'پیش‌نویس اختصاصی' : 'منتشرشده، غیرفعال برای این مورد'}</small>
       <strong dir="auto">{design.name}</strong>
     </div>
-    <Link className="btn btn-ghost" href={'/admin/builder/' + design.id} target="_blank" rel="noreferrer"
+    <Link className="btn btn-ghost" href={href} target="_blank" rel="noreferrer"
       aria-label={(active ? 'ویرایش قالب فعال ' : 'ویرایش ') + design.name + ' در زبانهٔ جدید'}>
       {active ? 'ویرایش قالب فعال' : 'ویرایش'}
     </Link>
@@ -46,7 +48,7 @@ function Results({ destination, sample, busy, create }: PanelProps) {
     </div>
     {result && <>
       {(result.active || result.specific.length > 0) && <ul>
-        {result.active && <DesignRow active design={result.active} />}
+        {result.active && <DesignRow example={sample.key} design={result.active} />}
         {result.specific.map(design => <DesignRow key={design.id} design={design} />)}
       </ul>}
       {!result.active && !result.specific.length && <p>قالب جداگانه‌ای برای ویرایش در این فهرست وجود ندارد.</p>}

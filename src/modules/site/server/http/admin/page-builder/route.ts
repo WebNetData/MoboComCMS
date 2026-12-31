@@ -21,19 +21,26 @@ function readPageId(value: unknown): string | null {
   return BUILDER_PAGE_ID.test(id) ? id : null
 }
 
-async function locate(pageId: string): Promise<{ title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }> {
+async function locate(pageId: string, sample: string | null): Promise<{ title: string; titleEn: string; path: string; status?: string; archiveOptions?: ArchiveOption[]; browse?: boolean; sampleLookup?: boolean; detailOptions?: DetailOption[] }> {
   if (templateTypeOf(pageId)) {
     const meta = await getThemeTemplate(pageId)
     if (!meta) return { title: pageId, titleEn: pageId, path: '' }
     const p = meta.placement
     const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) ? BROWSE_PAGES[meta.surface] : null
+    const options = (!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'
+      ? await detailOptions(meta) : undefined
+    // A link from the inspector can point past the first window. Keep the
+    // automatic sample first and recheck owner visibility and template rules.
+    if (options && sample && !options.some(item => item.key === sample)) {
+      const selected = (await detailOptions(meta, undefined, sample)).find(item => item.key === sample)
+      if (selected) options.push(selected)
+    }
     const path = isScopedBrowse(meta.surface) ? '' : browse ? browse.href : meta.type !== 'page' ? '' : p.kind === 'home' ? '/' : p.kind === 'blog' ? '/blog' : p.kind === 'shop' ? '/products' : p.kind === 'section' ? `/${p.slug}` : ''
     return { ...(meta.type === 'archive' && { archiveOptions: await archiveOptions(meta) }),
       ...(browse?.searchable && { browse: true }),
       ...(meta.type === 'surface' && { surface: meta.surface }),
       ...((hasSurfaceSamples(meta.surface) || meta.type === 'single-product' || meta.type === 'single-post') && { sampleLookup: true }),
-      ...((!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account' &&
-        { detailOptions: await detailOptions(meta) }),
+      ...(options && { detailOptions: options }),
       title: `${THEME_TYPE_LABELS[meta.type].fa}: ${meta.name}`, titleEn: `${THEME_TYPE_LABELS[meta.type].en}: ${meta.nameEn || meta.name}`, path: meta.status === 'published' ? path : '', status: meta.status === 'published' ? 'PUBLISHED' : 'DRAFT' }
   }
   if (pageId === 'home') return { title: 'صفحه اصلی', titleEn: 'Home', path: '/' }
@@ -71,7 +78,8 @@ export async function GET(req: NextRequest) {
   }
   const [snapshot, draft] = await Promise.all([readBuilderState(pageId), getBuilderDraft(pageId, admin.id)])
   const visible = draft.present && (!draft.legacy || await requirePerm(req, SCRIPT_PERMISSION))
-  return ok({ revision: snapshot.revision, pageId, templateType: templateTypeOf(pageId), meta: await locate(pageId), doc: snapshot.doc || emptyDoc(), draft: visible ? { doc: draft.doc, version: draft.version, baseRevision: draft.baseRevision ?? null } : null })
+  const meta = await locate(pageId, req.nextUrl.searchParams.get('sample'))
+  return ok({ revision: snapshot.revision, pageId, templateType: templateTypeOf(pageId), meta, doc: snapshot.doc || emptyDoc(), draft: visible ? { doc: draft.doc, version: draft.version, baseRevision: draft.baseRevision ?? null } : null })
 }
 
 export async function PUT(req: NextRequest) {
