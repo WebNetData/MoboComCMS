@@ -34,7 +34,7 @@ function name(field: CanvasField, L: L) {
     case 'date': return L('Date', 'تاریخ')
     case 'quote': return L('Quote', 'نقل‌قول')
     case 'label': return field.row ? L('Label', 'برچسب') : L('Button label', 'متن دکمه')
-    case 'secondaryLabel': return L('Second button label', 'متن دکمهٔ دوم')
+    case 'label2': case 'secondaryLabel': return L('Second button label', 'متن دکمهٔ دوم')
     default: return L('Text', 'متن')
   }
 }
@@ -47,13 +47,15 @@ function findTarget(doc: BuilderDoc, id: string, root: HTMLElement, key?: string
   const fields: CanvasField[] = []
   let anchor: HTMLElement | undefined
   for (const el of root.querySelectorAll<HTMLElement>('[data-bld-copy]')) {
-    if (el.closest('[data-bid]') !== root) continue
+    if (el.closest('[data-bid]') !== root || el.closest('[inert],[aria-hidden="true"]')) continue
     const closedAnswer = widget.type === 'faq' && el.matches('.br-faq > details:not([open]) > p')
       && el.parentElement?.querySelector('summary')?.getClientRects().length
     if (!closedAnswer && !el.getClientRects().length) continue
     const marker = el.dataset.bldCopy ?? ''
     const item = items?.byKey.get(marker) ?? canvasTextField(widget, marker)
-    if (!item || el.textContent !== (item.value || item.fallback) || fields.some(f => f.key === item.key)) continue
+    if (!item || fields.some(f => f.key === item.key)) continue
+    const source = item.value || item.fallback
+    if (el.textContent !== (widget.type === 'filter-gallery' ? source.trim() : source)) continue
     fields.push(item)
     if (!closedAnswer && !anchor && (key === undefined || key === item.key)) anchor = el
   }
@@ -98,7 +100,7 @@ function FieldPicker({ fields, field, dirty, setKey, L }: {
       {L('Row', 'ردیف')}
       <select className="select" data-canvas-row="" value={row} onChange={e => chooseRow(Number(e.currentTarget.value))}>
         {Array.from(groups, ([index, group]) => {
-          const title = group[0].value || group[0].fallback
+          const title = group[0].value || group[0].fallback || L('Untitled', 'بدون عنوان')
           const label = index === -1 ? L('Block heading', 'عنوان بلوک')
             : (index + 1).toLocaleString(L('en-US', 'fa-IR')) + ' · ' + (title.length > 32 ? title.slice(0, 32) + '…' : title)
           return <option key={index} value={index}>{label}{group.some(item => dirty.has(item)) ? ' *' : ''}</option>
@@ -188,7 +190,10 @@ export default function CanvasText({ ref, doc, selection, blocked, rootFor, onCh
     if (blocked || target || document.querySelector('dialog[open]')) return
     const root = rootFor(id)
     const next = root && findTarget(doc, id, root, key)
-    if (next) setTarget(next)
+    if (next) {
+      next.anchor.closest('.br-slides')?.dispatchEvent(new Event('bld-pause-edit'))
+      setTarget(next)
+    }
     else notice(L('Wait for the preview to sync or edit the block in settings.', 'منتظر همگام‌سازی پیش‌نمایش بمانید یا بلوک را از تنظیمات ویرایش کنید.'))
   }
   useImperativeHandle(ref, () => ({ open }))
@@ -197,6 +202,11 @@ export default function CanvasText({ ref, doc, selection, blocked, rootFor, onCh
     if (!target || blocked || !target.anchor.isConnected || rootFor(target.ref.widgetId) !== target.root) return 'stale'
     const widget = getWidget(doc, target.ref)
     if (!widget) return 'stale'
+    if (widget.type === 'slides' || widget.type === 'filter-gallery') {
+      const visible = findTarget(doc, target.ref.widgetId, target.root, target.key)
+      if (!visible || visible.anchor !== target.anchor ||
+        Object.keys(changes).some(key => !visible.fields.some(field => field.key === key))) return 'stale'
+    }
     const result = canvasEdit(widget, target.fields, changes)
     if (!result.props) return result.error === 'length' ? 'length' : 'stale'
     const next = patchWidget(doc, target.ref, { props: result.props })

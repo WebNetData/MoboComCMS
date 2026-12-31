@@ -9,6 +9,8 @@ type Rules = { localized?: readonly string[]; shared?: readonly string[] }
 const labels: Rules = { localized: ['label'] }
 const fields: Partial<Record<WidgetType, Rules>> = {
   list: { localized: ['title', 'text'] },
+  slides: { localized: ['eyebrow', 'title', 'text', 'label', 'label2'] },
+  'filter-gallery': { localized: ['title'] },
   faq: { localized: ['q', 'a'] },
   stats: labels, counters: labels, progress: labels,
   testimonials: { localized: ['quote', 'role'], shared: ['name'] },
@@ -59,7 +61,8 @@ export function readCanvasItems(widget: BuilderWidget) {
       const property = english ? field + 'En' : field
       const value = row[property] || ''
       const fallback = localized ? row[english ? field : field + 'En'] || '' : ''
-      if (key && (value || fallback)) byKey.set(key, {
+      const blankPhotoTitle = widget.type === 'filter-gallery' && field === 'title' && !!row.src
+      if (key && (value || fallback || blankPhotoTitle)) byKey.set(key, {
         key, field, english, value, fallback, limit: BUILDER_ITEM_TEXT_LIMIT,
         row: { index, property, source },
       })
@@ -71,5 +74,6 @@ export function readCanvasItems(widget: BuilderWidget) {
 }
 
 export function hasCanvasItems(widget: BuilderWidget) {
+  if (widget.type === 'slides' || widget.type === 'filter-gallery') return !!readCanvasItems(widget)?.byKey.size
   return !!fields[widget.type] && !!widget.props.items && widget.props.items !== '[]'
 }

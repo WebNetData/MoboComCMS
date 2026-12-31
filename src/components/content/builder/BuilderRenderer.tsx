@@ -245,7 +245,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         return renderNestedSections(design.sections, child)
       }
       const node = renderInteractiveBlock({ type: widget.type, props, fa: locale === 'fa', preview: !!ctx.preview,
-        artwork, images: itemsOf(props.items), values: ctx.values, safeHref, safeSrc, embedded })
+        artwork, images: indexedItemsOf(props.items), editRows: !!ctx.preview && !ctx.nested,
+        values: ctx.values, safeHref, safeSrc, embedded })
       if (node) return frame(widget, ctx, node)
       return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'از پنل تنظیمات، تصویر یا قالب را انتخاب کنید' : 'Choose images or templates in the inspector'}</div>) : null
     }
@@ -497,9 +498,18 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       </div>)
     }
     case 'slides': {
-      const slides = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), eyebrow: pick(locale, item.eyebrow, item.eyebrowEn), title: pick(locale, item.title, item.titleEn), text: pick(locale, item.text, item.textEn), label: pick(locale, item.label, item.labelEn), href: safeHref(item.href), label2: pick(locale, item.label2, item.label2En), href2: safeHref(item.href2) })).filter((slide) => slide.src || slide.title)
+      const editing = !!ctx.preview && !ctx.nested
+      const slides = indexedItemsOf(props.items).map(({ item, at }) => ({
+        ...photoOptions(item), src: safeSrc(item.src),
+        eyebrow: pick(locale, item.eyebrow, item.eyebrowEn), title: pick(locale, item.title, item.titleEn),
+        text: pick(locale, item.text, item.textEn), label: pick(locale, item.label, item.labelEn), href: safeHref(item.href),
+        label2: pick(locale, item.label2, item.label2En), href2: safeHref(item.href2),
+        ...(editing && { sourceIndex: at }),
+      })).filter(slide => slide.src || slide.title)
       if (!slides.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
-      return frame(widget, ctx, <BuilderSlides artwork={artwork} slides={slides} effect={props.effect || 'slide'} autoplay={Number(props.autoplay) || 0} height={props.height || 'md'} overlay={props.overlay || 'soft'} align={props.align || 'start'} fa={locale === 'fa'} />, 'br-slides-frame')
+      return frame(widget, ctx, <BuilderSlides artwork={artwork} slides={slides} editing={editing} effect={props.effect || 'slide'}
+        autoplay={Number(props.autoplay) || 0} height={props.height || 'md'}
+        overlay={props.overlay || 'soft'} align={props.align || 'start'} fa={locale === 'fa'} />, 'br-slides-frame')
     }
     case 'carousel': {
       const slides = indexedItemsOf(props.items).map(({ item, at }) => ({

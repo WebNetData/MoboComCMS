@@ -4,7 +4,7 @@ import { useRef, useState, type RefObject } from 'react'
 import SiteImage from '@/components/media/SiteImage'
 import { useHorizontalSwipe } from './use-horizontal-swipe'
 
-export type GalleryPhoto = { src: string; alt: string; title: string; group: string }
+export type GalleryPhoto = { src: string; alt: string; title: string; group: string; canvasIndex?: number }
 
 type Props = {
   dialog: RefObject<HTMLDialogElement | null>
@@ -79,6 +79,14 @@ export default function PhotoViewer({ dialog, photos, index, onSelect, onClose, 
         onClick={() => dialog.current?.close()}>×</button>
       {current && <button className="btn btn-ghost" type="button" data-gallery-zoom="" aria-pressed={zoomed}
         onClick={() => setZoomed(value => !value)}>{zoomLabel}</button>}
+      {current?.canvasIndex !== undefined && <>
+        <button type="button" className="btn btn-ghost" data-gallery-edit="image" data-gallery-row={current.canvasIndex}>
+          {fa ? 'تغییر تصویر' : 'Replace image'}
+        </button>
+        <button type="button" className="btn btn-ghost" data-gallery-edit="title" data-gallery-row={current.canvasIndex}>
+          {current.title ? (fa ? 'ویرایش عنوان' : 'Edit title') : (fa ? 'افزودن عنوان' : 'Add title')}
+        </button>
+      </>}
     </div>
     {current && <>
       <div key={active + ':' + current.src} ref={stage} className="bri-lightbox-stage"

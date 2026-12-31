@@ -28,6 +28,9 @@ body:has(.builder-workspace) .mcl-dialog .btn.btn-primary {
 
 .bld-canvas-image img[data-canvas-crop="gallery"] {
   aspect-ratio: 1;
+}
+
+.bld-canvas-image img:is([data-canvas-crop="gallery"], [data-canvas-crop="filter-gallery"]) {
   max-inline-size: 220px;
   justify-self: center;
 }

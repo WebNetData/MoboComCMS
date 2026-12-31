@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { artworkClass, cropStyle, type ArtworkMask, type PhotoOptions } from '@/modules/site/domain/builder-artwork'
+import { canvasItemKey } from '@/modules/site/domain/builder-canvas-items'
 import SiteImage from '@/components/media/SiteImage'
 import PhotoViewer, { type GalleryPhoto } from './PhotoViewer'
 import './interactive-design.css'
@@ -56,9 +57,13 @@ export function PhotoCollection({
     </div>}
     <div className="bri-grid" data-shape={shape} style={style}>
       {shown.map((photo, i) => <button key={photo.src + i} type="button" className="bri-photo" data-gallery-photo={i}
+        data-bld-copy={photo.canvasIndex === undefined ? undefined : canvasItemKey('filter-gallery', fa ? 'fa' : 'en', photo.canvasIndex, 'title')}
         aria-haspopup="dialog" aria-label={photo.title || photo.alt || (fa ? 'نمایش تصویر ' : 'View photo ') + (i + 1)}
         onClick={event => openPhoto(i, event.currentTarget)}>
-        <SiteImage className={artworkClass(artwork, i, photo.maskUse)} style={cropStyle(photo, artwork)} source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async" />
+        <SiteImage className={artworkClass(artwork, i, photo.maskUse)} style={cropStyle(photo, artwork)}
+          source={photo.src} requestWidth={640} alt={photo.alt} loading="lazy" decoding="async"
+          data-bld-image={photo.canvasIndex === undefined ? undefined : String(photo.canvasIndex)}
+          data-bld-original={photo.canvasIndex === undefined ? undefined : photo.src} />
         {photo.title && <span>{photo.title}</span>}
       </button>)}
     </div>

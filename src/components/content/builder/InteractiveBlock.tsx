@@ -8,13 +8,14 @@ import { PhotoCollection, TemplatePanel, TemplateSwitch } from './InteractiveDes
 import { PageContents, ReaderButton, ReadingProgress } from './ReadingTools'
 import { markerFor, percentage } from '@/modules/site/domain/builder-hotspots'
 
-export function renderInteractiveBlock({ type, props, fa, preview, images, values, safeHref, safeSrc, embedded, artwork }: {
+export function renderInteractiveBlock({ type, props, fa, preview, images, editRows, values, safeHref, safeSrc, embedded, artwork }: {
   artwork?: ArtworkMask
   type: 'hotspots' | 'filter-gallery' | 'toc' | 'reading-progress' | 'share-tools' | 'back-top' | 'panel' | 'content-switch'
   props: JsonItem
   fa: boolean
   preview: boolean
-  images: JsonItem[]
+  images: { item: JsonItem; at: number }[]
+  editRows: boolean
   values?: BuilderValues
   safeHref: (value: string) => string
   safeSrc: (value: string) => string
@@ -25,7 +26,7 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, value
   switch (type) {
     case 'hotspots': {
       const src = safeSrc(props.src)
-      const points = images.map((item, i) => {
+      const points = images.map(({ item }, i) => {
         const row = resolveBindings({ type: 'hotspot-point', props: item }, values, safeSrc)
         return {
           ...markerFor(row, BOX_ICONS, fa),
@@ -37,7 +38,10 @@ export function renderInteractiveBlock({ type, props, fa, preview, images, value
         previewCover={preview && props.srcSource === 'cover' && src === values?.cover?.trim()} /> : null
     }
     case 'filter-gallery': {
-      const photos = images.map(row => ({ ...photoOptions(row), src: safeSrc(row.src), alt: row.alt || '', title: pick(row, 'title'), group: pick(row, 'group') })).filter(row => row.src)
+      const photos = images.map(({ item, at }) => ({
+        ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '', title: pick(item, 'title'), group: pick(item, 'group'),
+        ...(editRows && { canvasIndex: at }),
+      })).filter(row => row.src)
       return photos.length ? <PhotoCollection artwork={artwork} photos={photos} columns={Number(props.columns)} shape={props.shape} fa={fa}
         compact={Number(props.compact) || 2} narrow={Number(props.narrow) || 1}
         gap={props.galleryGap && props.galleryGap !== 'auto' ? Number(props.galleryGap) : undefined}

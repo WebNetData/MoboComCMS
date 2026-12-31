@@ -26,17 +26,30 @@ type Props = {
 function pickTarget(doc: BuilderDoc, id: string, root?: HTMLElement, index?: number): Target | undefined {
   const ref = locateWidget(doc, id)
   const widget = ref && getWidget(doc, ref)
+  if (widget?.type === 'slides' && index === undefined) {
+    const raw = root?.querySelector<HTMLElement>('.br-sld.is-on[data-bld-image], .br-sld.is-on > img[data-bld-image]')?.dataset.bldImage
+    if (!raw || !/^(0|[1-9]\d?)$/.test(raw)) return
+    index = Number(raw)
+  }
   const image = canvasImage(widget, index)
   if (!root || !ref || !widget || !image) return
   const markers = root.querySelectorAll<HTMLElement>('[data-bld-image="' + (index ?? '') + '"]')
   const marker = markers[0]
   if (markers.length !== 1 || marker.closest('[data-bid]') !== root || !marker.getClientRects().length) return
+  if (marker.closest('[inert],[aria-hidden="true"]')) return
+  if (image.row?.type === 'slides') {
+    const slide = marker.closest('.br-sld.is-on')
+    if (!slide) return
+    const { width, height } = slide.getBoundingClientRect()
+    if (width && height) image.row.ratio = width + ' / ' + height
+  }
   if (image.src) {
-    // The gallery thumbnail can use a resized derivative. Its link points to the original.
-    const original = widget.type === 'gallery' ? marker.closest('.br-gallery > a')?.getAttribute('href') : marker.getAttribute('src')
+    // Library thumbnails can use a resized derivative.
+    const original = widget.type === 'gallery' ? marker.closest('.br-gallery > a')?.getAttribute('href')
+      : widget.type === 'filter-gallery' ? marker.dataset.bldOriginal : marker.getAttribute('src')
     if (!marker.matches('img') || original !== image.src) return
     if (image.altLimit && marker.getAttribute('alt') !== image.alt) return
-  } else if (!marker.matches(widget.type === 'hero' ? '.br-hero' : '.br-img-ph')) return
+  } else if (!marker.matches(widget.type === 'hero' ? '.br-hero' : widget.type === 'slides' ? '.br-sld.is-on' : '.br-img-ph')) return
   return { ref, widget, image, root, marker }
 }
 
@@ -116,7 +129,7 @@ function PictureEditor({ asset, image, pageId, commit, L }: SelectionProps) {
     className="bld-canvas-image" data-canvas-image-selection="">
     {image.row && <span>{L('Picture ', 'تصویر ')}{(image.row.index + 1).toLocaleString(L('en-US', 'fa-IR'))}</span>}
     <SiteImage source={asset.url} requestWidth={480} alt={asset.alt}
-      data-canvas-crop={image.row?.type} style={image.row ? { objectPosition: focus || 'center' } : undefined} />
+      data-canvas-crop={image.row?.type} style={image.row ? { objectPosition: focus || 'center', aspectRatio: image.row.ratio } : undefined} />
     {image.row && <PhotoFocusField value={focus ?? ''} onChange={setFocus} disabled={busy} L={L} />}
     <strong><bdi>{asset.name}</bdi></strong>
     {image.altLimit ? <>
@@ -128,7 +141,9 @@ function PictureEditor({ asset, image, pageId, commit, L }: SelectionProps) {
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setAlt(asset.alt)}>
           {L('Use library alt text', 'استفاده از متن جایگزین کتابخانه')}
         </button>}
-    </> : <p>{L('Alt text stays linked to the current entry.', 'متن جایگزین از محتوای پویا خوانده می‌شود.')}</p>}
+    </> : <p>{image.row?.type === 'slides'
+      ? L('The slide background is decorative.', 'تصویر پس‌زمینهٔ اسلاید تزئینی است.')
+      : L('Alt text stays linked to the current entry.', 'متن جایگزین از محتوای پویا خوانده می‌شود.')}</p>}
     <button className="btn btn-primary" data-canvas-image-apply="" type="button" disabled={!changed || busy} onClick={apply}>
       {busy ? L('Checking file…', 'در حال بررسی فایل…') : L('Apply to this block', 'اعمال روی این بلوک')}
     </button>
@@ -148,6 +163,7 @@ export default function CanvasImage({ ref, pageId, doc, selection, blocked, root
     if (blocked || target || document.querySelector('dialog[open]')) return
     const next = pickTarget(doc, id, rootFor(id), index)
     if (!next) return notice(stale)
+    next.marker.closest('.br-slides')?.dispatchEvent(new Event('bld-pause-edit'))
     if (index !== undefined) setChoice({ widget: next.widget, index })
     setTarget(next)
   }
@@ -162,6 +178,13 @@ export default function CanvasImage({ ref, pageId, doc, selection, blocked, root
     if (reveal) next.marker.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' })
   }
   useImperativeHandle(ref, () => ({ open, choose }))
+
+  function showPhotos(id: string) {
+    const root = rootFor(id)
+    const first = root?.querySelector<HTMLButtonElement>('.bri-grid > button.bri-photo')
+    if (!first || first.closest('[data-bid]') !== root || !first.getClientRects().length) return notice(stale)
+    if (!root?.querySelector('.bri-lightbox[open]')) first.click()
+  }
 
   function commit(url: string, alt?: string, focus?: string) {
     if (!target || blocked || !target.marker.isConnected) return stale
@@ -179,8 +202,10 @@ export default function CanvasImage({ ref, pageId, doc, selection, blocked, root
     setTarget(undefined)
   }
 
+  const slides = current?.row?.type === 'slides'
+  const filtered = current?.row?.type === 'filter-gallery'
   return <>
-    {!blocked && selected && current?.row && <label className="bld-canvas-photo">
+    {!blocked && selected && current?.row && !slides && !filtered && <label className="bld-canvas-photo">
       {L('Picture', 'تصویر')}
       <select className="select" data-canvas-picture="" value={current.row.index}
         onChange={event => choose(selected.widgetId, Number(event.currentTarget.value), true)}>
@@ -191,8 +216,10 @@ export default function CanvasImage({ ref, pageId, doc, selection, blocked, root
     </label>}
     {!blocked && selected && current &&
       <button type="button" className="btn btn-ghost btn-sm" data-canvas-image="" aria-haspopup="dialog"
-        onClick={() => open(selected.widgetId, current.row?.index)}>
-        {current.src ? L('Replace image', 'تغییر تصویر') : L('Choose image', 'انتخاب تصویر')}
+        onClick={() => filtered ? showPhotos(selected.widgetId) : open(selected.widgetId, slides ? undefined : current.row?.index)}>
+        {filtered ? L('Choose gallery photo', 'انتخاب عکس از گالری')
+          : slides ? L('Current slide image', 'تصویر اسلاید فعلی')
+          : current.src ? L('Replace image', 'تغییر تصویر') : L('Choose image', 'انتخاب تصویر')}
       </button>}
     {target && <LibraryDialog kind="image" onClose={() => setTarget(undefined)}
       renderSelection={asset => <Selection key={asset.id + ':' + asset.revision} pageId={pageId}

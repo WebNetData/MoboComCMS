@@ -2,9 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { artworkClass, cropStyle, type ArtworkMask, type PhotoOptions } from '@/modules/site/domain/builder-artwork'
+import { canvasItemKey } from '@/modules/site/domain/builder-canvas-items'
 import Link from '@/components/AppLink'
 
-export type Slide = PhotoOptions & { src: string; eyebrow: string; title: string; text: string; label: string; href: string; label2: string; href2: string }
+export type Slide = PhotoOptions & {
+  src: string; eyebrow: string; title: string; text: string; label: string; href: string; label2: string; href2: string
+  sourceIndex?: number
+}
 
 /**
  * A full-width slider: one slide in view, moved by arrows, dots, a swipe or the arrow keys (which follow the page's
@@ -12,13 +16,16 @@ export type Slide = PhotoOptions & { src: string; eyebrow: string; title: string
  * shows how long until the next slide, and can be paused. Those who ask for less motion get still slides that only
  * change when they say so. Slides out of view are inert, so the keyboard never lands in a hidden one.
  */
-export default function BuilderSlides({ slides, effect, autoplay, height, overlay, align, fa, artwork }: {
+export default function BuilderSlides({ slides, effect, autoplay, height, overlay, align, fa, artwork, editing = false }: {
   artwork?: ArtworkMask
+  editing?: boolean
   slides: Slide[]; effect: string; autoplay: number; height: string; overlay: string; align: string; fa: boolean
 }) {
   const count = slides.length
-  const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [position, setIndex] = useState(0)
+  // Clearing the last title-only slide can shrink the list during a draft refresh.
+  const index = Math.min(position, Math.max(0, count - 1))
+  const [paused, setPaused] = useState(editing)
   const [held, setHeld] = useState(false)
   const [calm, setCalm] = useState(false)
   const [hidden, setHidden] = useState(false)
@@ -34,6 +41,18 @@ export default function BuilderSlides({ slides, effect, autoplay, height, overla
     document.addEventListener('visibilitychange', visible)
     return () => { query.removeEventListener('change', read); document.removeEventListener('visibilitychange', visible) }
   }, [])
+
+  useEffect(() => {
+    const section = editing ? root.current : null
+    if (!section) return
+    if (window.parent === window) {
+      setPaused(false)
+      return
+    }
+    const pause = () => setPaused(true)
+    section.addEventListener('bld-pause-edit', pause)
+    return () => section.removeEventListener('bld-pause-edit', pause)
+  }, [editing])
 
   const playing = autoplay > 0 && count > 1 && !paused && !held && !calm && !hidden
   useEffect(() => {
@@ -79,15 +98,22 @@ export default function BuilderSlides({ slides, effect, autoplay, height, overla
     <div className="br-slides-track">
       {slides.map((slide, at) => {
         const on = at === index
-        return <div key={at} className={`br-sld${on ? ' is-on' : ''}`} role="group" aria-roledescription={L('اسلاید', 'slide')} aria-label={L(`${(at + 1).toLocaleString('fa-IR')} از ${count.toLocaleString('fa-IR')}`, `${at + 1} of ${count}`)} aria-hidden={!on} inert={!on}>
-          {slide.src && <img className={['br-sld-bg', artworkClass(artwork, at, slide.maskUse)].filter(Boolean).join(' ')} style={cropStyle(slide, artwork)} src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" />}
+        const rawIndex = editing && on ? slide.sourceIndex : undefined
+        const imageKey = rawIndex === undefined ? undefined : String(rawIndex)
+        const copyKey = (field: string) => rawIndex === undefined
+          ? undefined : canvasItemKey('slides', fa ? 'fa' : 'en', rawIndex, field)
+        return <div key={at} className={`br-sld${on ? ' is-on' : ''}`} role="group" aria-roledescription={L('اسلاید', 'slide')} aria-label={L(`${(at + 1).toLocaleString('fa-IR')} از ${count.toLocaleString('fa-IR')}`, `${at + 1} of ${count}`)} aria-hidden={!on} inert={!on}
+          data-bld-image={slide.src ? undefined : imageKey}>
+          {slide.src && <img className={['br-sld-bg', artworkClass(artwork, at, slide.maskUse)].filter(Boolean).join(' ')} style={cropStyle(slide, artwork)}
+            src={slide.src} alt="" loading={at ? 'lazy' : 'eager'} decoding="async" data-bld-image={imageKey} />}
           <div className="br-sld-copy">
-            {slide.eyebrow && <span className="br-sld-eyebrow">{slide.eyebrow}</span>}
-            {slide.title && (at === 0 ? <h2>{slide.title}</h2> : <h3 className="br-sld-title">{slide.title}</h3>)}
-            {slide.text && <p>{slide.text}</p>}
+            {slide.eyebrow && <span className="br-sld-eyebrow" data-bld-copy={copyKey('eyebrow')}>{slide.eyebrow}</span>}
+            {slide.title && (at === 0 ? <h2 data-bld-copy={copyKey('title')}>{slide.title}</h2>
+              : <h3 className="br-sld-title" data-bld-copy={copyKey('title')}>{slide.title}</h3>)}
+            {slide.text && <p data-bld-copy={copyKey('text')}>{slide.text}</p>}
             {(slide.label || slide.label2) && <div className="br-sld-actions">
-              {slide.label && <Link className="btn btn-primary" href={slide.href}>{slide.label}</Link>}
-              {slide.label2 && <Link className="btn br-sld-ghost" href={slide.href2}>{slide.label2}</Link>}
+              {slide.label && <Link className="btn btn-primary" href={slide.href} data-bld-copy={copyKey('label')}>{slide.label}</Link>}
+              {slide.label2 && <Link className="btn br-sld-ghost" href={slide.href2} data-bld-copy={copyKey('label2')}>{slide.label2}</Link>}
             </div>}
           </div>
         </div>

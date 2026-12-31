@@ -107,6 +107,11 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
 
     // Use the original row even when a slide caption covers the actual picture.
     function pictureIndex(node: Element) {
+      const slide = node.closest('.br-sld.is-on:not([inert])')
+      if (slide && !node.closest('[data-bld-copy], a, button')) {
+        const value = slide.getAttribute('data-bld-image') ?? slide.querySelector(':scope > img.br-sld-bg')?.getAttribute('data-bld-image')
+        if (value && /^(0|[1-9]\d?)$/.test(value)) return Number(value)
+      }
       const frame = node.closest('.br-gallery > a, .br-carousel > .br-slide')
       const row = frame?.querySelector(':scope > img[data-bld-image]')?.getAttribute('data-bld-image')
       return row && /^(0|[1-9]\d?)$/.test(row) ? Number(row) : undefined
@@ -121,6 +126,21 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const column = node.closest('[data-cid]')
       const section = node.closest('[data-sid]')
       if (!widget && !column && !section) return
+      const edit = node.closest<HTMLElement>('.bri-lightbox[open] button[data-gallery-edit]')
+      if (edit && widget?.matches('.br-w-filter-gallery') && !widget.parentElement?.closest('[data-bid]')) {
+        event.preventDefault()
+        event.stopPropagation()
+        const row = edit.dataset.galleryRow
+        if (!row || !/^(0|[1-9]\d?)$/.test(row)) return
+        const thumbnail = widget.querySelector('.bri-photo > img[data-bld-image="' + row + '"]')
+        if (!thumbnail || thumbnail.closest('[data-bid]') !== widget) return
+        const field = thumbnail.parentElement?.dataset.bldCopy
+        const widgetId = widget.getAttribute('data-bid')
+        edit.closest('dialog')?.close()
+        if (edit.dataset.galleryEdit === 'image') post({ type: 'edit-image', widgetId, index: Number(row) })
+        else if (field) post({ type: 'edit-text', widgetId, field })
+        return
+      }
       // Keep local disclosure controls usable while selecting their owner.
       const tab = node.closest('.br-tabs-list > button[type="button"][role="tab"], .br-fold-item > button[type="button"][aria-expanded], .br-deck-nav > button[type="button"][aria-controls], .br-deck-pager > button[type="button"][aria-controls][data-deck-position]')
       const point = node.closest('.bri-picture > button.bri-pin[type="button"], .bri-detail > button.bri-dismiss[type="button"]')
@@ -130,7 +150,8 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       const film = node.closest('.br-section > button.br-film-toggle[type="button"], .br-section > .br-show-nav > button[type="button"]')
       const menu = node.closest('.br-w-nav [data-builder-menu] button[type="button"][aria-expanded], .br-w-nav [data-mega-section] button[type="button"][aria-expanded]')
       const summary = node.closest('.br-faq > details > summary, .br-acc > details > summary')
-      if ((!tab && !point && !pager && !more && !photo && !film && !menu && !summary) || node.closest('a, form')) {
+      const slideshow = node.closest('.br-slides > button.br-slides-arrow, .br-slides-foot > button.br-slides-pause, .br-slides-dots > button')
+      if ((!tab && !point && !pager && !more && !photo && !film && !menu && !summary && !slideshow) || node.closest('a, form')) {
         event.preventDefault()
         event.stopPropagation()
       }
@@ -146,6 +167,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     // literal values from the current editor document, never from the message.
     const editContent = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return
+      if (event.target.closest('.bri-collection .bri-photo')) return
       const index = pictureIndex(event.target)
       const image = index !== undefined || event.target.matches('img[data-bld-image], .br-img-ph[data-bld-image]')
       const target = image ? event.target : event.target.closest<HTMLElement>('[data-bld-copy]')
@@ -157,7 +179,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
         post({ type: 'edit-text', widgetId: widget.dataset.bid, field: target.getAttribute('data-bld-copy') })
         return
       }
-      if (index !== undefined && widget.matches('.br-w-gallery, .br-w-carousel')) {
+      if (index !== undefined && widget.matches('.br-w-gallery, .br-w-carousel, .br-w-slides')) {
         post({ type: 'edit-image', widgetId: widget.dataset.bid, index })
       } else if (target.getAttribute('data-bld-image') === '' && widget.matches('.br-w-image, .br-w-hero')) {
         post({ type: 'edit-image', widgetId: widget.dataset.bid })

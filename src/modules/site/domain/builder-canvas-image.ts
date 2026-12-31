@@ -5,19 +5,23 @@ import { readCanvasRows } from './builder-canvas-items'
 
 export type CanvasPhoto = {
   src: string; alt: string; altLimit: number
-  row?: { index: number; type: 'gallery' | 'carousel'; focus: string }
+  row?: { index: number; type: 'gallery' | 'carousel' | 'filter-gallery' | 'slides'; focus: string; ratio?: string }
 }
 
 export function canvasImages(widget: BuilderWidget | null): CanvasPhoto[] {
   if (!widget || widget.props.srcSource) return []
   const type = widget.type
-  if (type === 'gallery' || type === 'carousel') {
+  if (type === 'gallery' || type === 'carousel' || type === 'filter-gallery' || type === 'slides') {
     const rows = readCanvasRows(widget)
     if (!rows) return []
-    return rows.flatMap((item, index) => {
+    const ratio = type === 'filter-gallery'
+      ? widget.props.shape === 'square' ? '1' : widget.props.shape === 'portrait' ? '3 / 4' : '4 / 3'
+      : undefined
+    return rows.flatMap<CanvasPhoto>((item, index) => {
       const src = safeSrc(item.src)
-      return src ? [{ src, alt: item.alt ?? '', altLimit: BUILDER_ITEM_TEXT_LIMIT,
-        row: { index, type, focus: photoOptions(item).photoFocus ?? '' } }] : []
+      if (!src && !(type === 'slides' && (item.title || item.titleEn))) return []
+      return [{ src, alt: item.alt ?? '', altLimit: type === 'slides' ? 0 : BUILDER_ITEM_TEXT_LIMIT,
+        row: { index, type, focus: photoOptions(item).photoFocus ?? '', ratio } }]
     })
   }
   if (type !== 'image' && type !== 'hero') return []
