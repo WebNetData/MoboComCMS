@@ -1,11 +1,16 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — recurring visibility for sections, columns and blocks
-In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 run
-`rg -n "nextDisplayChange|displayBoundaries|visibleDesign" src/modules/site/domain src/app/admin/builder scripts/builder-interactive.test.cjs`.
-Keep fixed dates, protected content and linked-template cache expiry.
-Expect var/studio-weekly.json. Independent fallback is validation of overnight windows and expiry.
-Active 05f0525fc264c454496658ff16c922f19d57b585fe839147c882e2fda7d76317. No pending source.
+### Next — confirm clean weekly preview capture and record this batch
+In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 check
+`Get-Content var/studio-weekly-clean.log -Tail 14`. If interrupted retry
+`node var/studio-weekly.cjs` on the existing mobocom-app:3000 after cleanup.
+Active a995d3381b18bcfdd98d6159dfe7d6cea638af50e5e6173864fb2732a4ddb62c. No pending source.
+The first run passed with var/studio-weekly.json. A screenshot changed
+the menu search caret during hydration. The first retest selected an
+unrelated hidden cart heading. The next hit a Next dev memory restart
+and HMR during weekday selection. Both cleaned up. Recheck with normal
+caret and filtered HMR. Independent fallback is the media transfer review.
+
 
 ### History — heading colour and direct gradient controls
 

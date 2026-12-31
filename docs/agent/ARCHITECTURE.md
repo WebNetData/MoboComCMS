@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Weekly layer display (2026-12-31). The site display rule stores selected
+start weekdays, minutes and a fixed UTC offset. The intersection with
+absolute dates is calculated once per evaluation by builder-weekly.
+Visibility, preview and guest cache expiry use the same interval. The
+existing protected-slot, audience and module rules still apply. No user
+zone, scheduled job or per-visitor state is needed.
+
 Temporary landing overrides (2026-12-31). A built-in full-page destination
 has one base placement and may have finite non-overlapping campaigns.
 The picker explicitly publishes an unassigned design as a campaign in the

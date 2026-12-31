@@ -22,7 +22,7 @@ export default function PreviewTime({ doc, value, onChange, L }: Props) {
   const locale = L('en', 'fa-IR')
   const label = (date: Date) => date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'medium' })
   function open() {
-    setTimes(displayBoundaries(doc))
+    setTimes(displayBoundaries(doc, value ? Date.parse(value) : Date.now()))
     setInvalid(false)
     if (input.current) input.current.value = localDisplayTime(value ? new Date(value) : new Date(Math.floor(Date.now() / 60000) * 60000))
     dialog.current?.showModal()

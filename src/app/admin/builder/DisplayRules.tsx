@@ -2,6 +2,7 @@ import { DISPLAY_AUDIENCES, DISPLAY_MODULES, type DisplayRule } from '@/modules/
 import { ENTRY_FIELDS } from '@/modules/site/domain/builder-surfaces'
 import DynamicFieldOptions from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
+import WeeklyDisplayFields from './WeeklyDisplayFields'
 
 type L = (en: string, fa: string) => string
 const names = ['مجله','فروشگاه','موسیقی','فیلم و سریال','بازی','نرم‌افزار','انجمن','جامعه','عضویت ویژه','کسب‌وکارها','پرامپت']
@@ -73,6 +74,7 @@ export default function DisplayRules({ value = {}, onChange, L }: { value?: Disp
         }} />
     </label>)}
     {invalid && <p role="alert">{L('End must follow start.', 'پایان باید پس از شروع باشد.')}</p>}
+    <WeeklyDisplayFields value={value.weekly} L={L} onChange={weekly => onChange({ ...value, weekly })} />
     <button className="btn btn-ghost btn-sm" type="button" onClick={() => onChange()}>{L('Clear conditions', 'پاک‌کردن شرط‌ها')}</button>
   </details>
 }

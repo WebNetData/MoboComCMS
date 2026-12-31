@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Weekly display conditions
+
+Repeat weekly in Display conditions applies to a section, column or block.
+Select one or more starting weekdays, one interval in minutes and a fixed
+UTC offset in quarter hours from −12 to +14 hours. An earlier end crosses
+midnight. Equal times cover 24 hours. Start is inclusive and end exclusive.
+Absolute dates clip the runs. Preview time lists the current or next run
+relative to the chosen instant. Site visibility, linked and loop-card guest
+cache deadlines and the preview share displayWindow. Essential slots stay
+visible. This does not schedule template publication, change permissions or
+update an already opened page. No migration. Before downgrading, remove or
+detach any published design that relies on weekly hiding. An older reader
+ignores this condition.
+
+On a995d338 TypeScript, architecture and 61 interactive tests passed.
+Cases include invalid fields, fixed offsets in both directions, the year
+boundary, consecutive full days, a clipped run, linked cache expiry and
+owner-slot retention. React Doctor completed three files with two warnings
+for the preview submit handler and a bounded weekday lookup. An authenticated
+Chromium draft on mobocom-app:3000 checked Thursday 22:00 to Friday 02:00 at
+UTC+03:30. Four headings appeared at the start, disappeared at the end and
+returned next Thursday. Preview jumps left the draft version unchanged.
+Scoped axe and overflow checks passed at 390 and 1440. See var/studio-weekly.json.
+Physical devices and deployed cache rollover remain open.
+
 ## Direct gradient controls and heading paint
 
 GradientCanvas edits angle and centre on the existing gradient swatch for

@@ -1,4 +1,5 @@
 import type { BuilderDoc } from './builder'
+import { readWeeklyDisplay, displayWindow, type WeeklyDisplay } from './builder-weekly'
 import { hasOwner, protectedWidget } from './builder-layout'
 import { ENTRY_FIELDS, entryText, validSpecKey, type BuilderValues } from './builder-surfaces'
 
@@ -14,12 +15,14 @@ export type DisplayRule = {
   entry?: { field: typeof ENTRY_FIELDS[number]; test: 'present' | 'missing'; specKey?: string }
   startsAt?: string
   endsAt?: string
+  weekly?: WeeklyDisplay
 }
 
 export function displayFields(raw: unknown): { display?: DisplayRule } {
   if (raw == null) return {}
   if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid display rule')
   const value = raw as Record<string, unknown>, display: DisplayRule = {}
+  if (value.weekly !== undefined) display.weekly = readWeeklyDisplay(value.weekly)
   if (value.entry !== undefined) {
     if (!value.entry || typeof value.entry !== 'object' || Array.isArray(value.entry)) throw new Error('Invalid entry condition')
     const entry = value.entry as Record<string, unknown>
@@ -65,10 +68,15 @@ export function visibleDesign(doc: BuilderDoc, locale: 'fa' | 'en', modules: Rec
     || (rule === 'guests' && audience === 'guest')
     || (rule === 'logged-in' && (audience === 'logged-in' || audience === 'member'))
     || (rule === 'members' && audience === 'member')
+  const inTime = (rule: DisplayRule) => {
+    if (!rule.weekly && !rule.startsAt && !rule.endsAt) return true
+    const { start, end } = displayWindow(rule, now)
+    return start <= now && now < end
+  }
   const allows = (rule?: DisplayRule) => !rule || (audienceMatches(rule.audience) && (!rule.locale || rule.locale === locale)
     && (!rule.entry || matches(rule.entry))
     && (!rule.module || modules[rule.module] === true)
-    && (!rule.startsAt || Date.parse(rule.startsAt) <= now) && (!rule.endsAt || now < Date.parse(rule.endsAt)))
+    && inTime(rule))
   const keepVisible = <T extends { adv?: { hiddenT?: boolean; widthVisibility?: unknown } }>(element: T) => {
     if (!element.adv?.hiddenT && !element.adv?.widthVisibility) return element
     const adv = { ...element.adv }
