@@ -600,8 +600,24 @@ the picker if the file changes.
 
 Entry-bound covers remain in settings, including when only a fallback is
 visible. A bound alt field remains linked when replacing a literal image.
-Nested templates and individual gallery or carousel pictures still use
-their own editors.
+Nested templates still use their own editors.
+
+### Replace a single gallery or carousel picture
+
+Select the block and choose a picture by its original row number in
+the preview toolbar. Changing the choice brings that picture into view.
+Or double-click the picture or the caption over a carousel slide.
+Empty rows are omitted. Repeated photos remain separate choices.
+The library previews a square crop for a gallery or a 16:9 crop for a
+carousel. Use **Keep in frame** to change the crop anchor. Choosing the
+same file permits a crop or alt edit without replacing the picture.
+The crop preview shows the frame. Review the mask on the canvas.
+
+An edit preserves the other rows, localized slide titles, links and
+mask settings. A gallery link continues to open the full-size version
+of the selected image. Each row string, including a file address, must
+fit 600 UTF-16 units. Use settings to add pictures or change their order.
+Filterable galleries and hero slides still use their own controls.
 
 ## Name and find a layer
 

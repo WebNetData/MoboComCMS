@@ -1,17 +1,29 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next criterion — replace individual gallery and carousel pictures
+### Next criterion — edit the active slideshow and filtered gallery on the canvas
 
-Work in .mobocom/perf-platform-1748 after feat/studio-canvas-images-1748.
-Run trs raw -- rg -n "case 'gallery'|case 'carousel'|indexedItemsOf|data-bld-image" src/components/content/builder/BuilderRenderer.tsx
-and extend CanvasImage, the existing page-builder asset validation and
-the preview bridge. Preserve original array indices through filtering,
-duplicate photos, captions, links, masks, crop anchors, language and
-all other rows. Account for SiteImage resizing with an original source
-marker. Check direct and keyboard choice of a specific picture.
-Independent fallback is a domain test for duplicate and reordered
-photos, list size and source limits. Broader public defaults and measured
-comparison remain open.
+Work in .mobocom/perf-platform-1748 after feat/studio-canvas-gallery-1748.
+Run trs raw -- rg -n "PhotoCollection|data-gallery-photo|BuilderSlides|br-sld-bg|filter-gallery" src/components/content/builder
+and inspect original item positions, active controls, hidden slides and
+the gallery viewer before extending the existing CanvasImage and CanvasText.
+Keep public autoplay, keyboard, reduced motion and viewer controls working.
+Independent fallback is a focused test for filtered positions, localized
+headings and hidden rows. Public default evidence across the outstanding
+destinations and measured comparative acceptance remain open.
+
+### Gallery and carousel canvas editing — verified candidate
+
+Active 96b6a0635a97b6919637c2bc31345dcd02aff1fbd0cad9793fe62989be0d33ad
+in var/studio-widthvis-synced.json. No pending digest.
+Run trs raw -- node var/studio-canvasgallery-browser.cjs for
+var/studio-canvasgallery-browser.json. The native select opens on the
+first ArrowDown. Commit the keyboard choice with Enter. The run passed
+after a dev restart interrupted the first preview. All fixtures removed.
+54 interactive tests, architecture, container TypeScript and the connected
+PostgreSQL visual-studio check passed. React Doctor covered six TSX files
+without skips or errors, 20 warnings. #750 and #751 are merged and the
+branch base 451576ef matches the tree of origin/main 6ef22780.
+
 
 ### Canvas image selection — verified candidate
 

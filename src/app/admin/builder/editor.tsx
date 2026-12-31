@@ -415,7 +415,9 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
       if (data.type === 'edit-image') {
-        if (typeof data.widgetId === 'string') canvasImage.current?.open(data.widgetId)
+        if (typeof data.widgetId === 'string' && (data.index === undefined || Number.isInteger(data.index))) {
+          canvasImage.current?.open(data.widgetId, data.index)
+        }
         return
       }
       if (data.type === 'edit-text') {
@@ -494,7 +496,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
       const sectionId = typeof data.sectionId === 'string' && data.sectionId ? data.sectionId : null
       const columnId = typeof data.columnId === 'string' && data.columnId ? data.columnId : null
       const widgetId = typeof data.widgetId === 'string' && data.widgetId ? data.widgetId : null
-      if (widgetId && sectionId && columnId) setSel({ kind: 'widget', sectionId, columnId, widgetId })
+      if (widgetId && sectionId && columnId) {
+        if (index !== undefined) canvasImage.current?.choose(widgetId, index)
+        setSel({ kind: 'widget', sectionId, columnId, widgetId })
+      }
       else if (sectionId && columnId) setSel({ kind: 'column', sectionId, columnId })
       else if (sectionId) setSel({ kind: 'section', sectionId })
     }

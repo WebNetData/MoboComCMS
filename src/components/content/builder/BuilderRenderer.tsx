@@ -382,10 +382,17 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
         </div> })}
       </div>)
     case 'gallery': {
-      const pictures = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '' })).filter((item) => item.src)
+      const pictures = indexedItemsOf(props.items).map(({ item, at }) => ({
+        at, picture: { ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '' },
+      })).filter(({ picture }) => picture.src)
       if (!pictures.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
       return frame(widget, ctx, <div className="br-gallery" style={{ ...artwork?.vars, '--br-gallery-cols': ['2', '3', '4', '5'].includes(props.columns) ? props.columns : '3' } as CSSProperties}>
-        {keyedItems(pictures).map(({ value: picture, key }, index) => <a key={key} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}><SiteImage className={artworkClass(artwork, index, picture.maskUse)} style={cropStyle(picture, artwork)} source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async" /></a>)}
+        {keyedItems(pictures, row => row.picture).map(({ value: { picture, at }, key }, index) =>
+          <a key={key} href={picture.src} target="_blank" rel="noopener noreferrer" style={radius}>
+            <SiteImage className={artworkClass(artwork, index, picture.maskUse)} style={cropStyle(picture, artwork)}
+              source={picture.src} requestWidth={640} alt={picture.alt} loading="lazy" decoding="async"
+              data-bld-image={ctx.preview && !ctx.nested ? String(at) : undefined} />
+          </a>)}
       </div>)
     }
     case 'accordion': {
@@ -495,10 +502,21 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, <BuilderSlides artwork={artwork} slides={slides} effect={props.effect || 'slide'} autoplay={Number(props.autoplay) || 0} height={props.height || 'md'} overlay={props.overlay || 'soft'} align={props.align || 'start'} fa={locale === 'fa'} />, 'br-slides-frame')
     }
     case 'carousel': {
-      const slides = itemsOf(props.items).map((item) => ({ ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '', title: pick(locale, item.title, item.titleEn), href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '' })).filter((item) => item.src)
+      const slides = indexedItemsOf(props.items).map(({ item, at }) => ({
+        at, slide: {
+          ...photoOptions(item), src: safeSrc(item.src), alt: item.alt || '',
+          title: pick(locale, item.title, item.titleEn), href: item.href && safeHref(item.href) !== '#' ? safeHref(item.href) : '',
+        },
+      })).filter(({ slide }) => slide.src)
       if (!slides.length) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph" style={radius} />) : null
       return frame(widget, ctx, <div className="br-carousel" style={artwork?.vars as CSSProperties} role="region" aria-roledescription="carousel" aria-label={locale === 'fa' ? 'اسلایدر تصویر' : 'Image carousel'} tabIndex={0}>
-        {keyedItems(slides).map(({ value: slide, key }, index) => { const picture = <><img className={artworkClass(artwork, index, slide.maskUse)} style={cropStyle(slide, artwork)} src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'} />{slide.title && <span>{slide.title}</span>}</>; return slide.href ? <Link key={key} className="br-slide" style={radius} href={slide.href}>{picture}</Link> : <div key={key} className="br-slide" style={radius}>{picture}</div> })}
+        {keyedItems(slides, row => row.slide).map(({ value: { slide, at }, key }, index) => {
+          const picture = <><img className={artworkClass(artwork, index, slide.maskUse)} style={cropStyle(slide, artwork)}
+            src={slide.src} alt={slide.alt} loading={index ? 'lazy' : 'eager'}
+            data-bld-image={ctx.preview && !ctx.nested ? String(at) : undefined} />{slide.title && <span>{slide.title}</span>}</>
+          return slide.href ? <Link key={key} className="br-slide" style={radius} href={slide.href}>{picture}</Link>
+            : <div key={key} className="br-slide" style={radius}>{picture}</div>
+        })}
       </div>)
     }
     case 'pricing': {

@@ -15,7 +15,8 @@ import { DEFAULT_LAYOUT, hasOwner, protectedWidget } from '@/modules/site/domain
 import CoverField from '@/app/admin/cms/CoverField'
 import AdvancedStyleFields from './advanced-style'
 import EdgeInspector from './SectionEdges'
-import { acceptsPattern, hasImageSequence, PHOTO_FOCUS } from '@/modules/site/domain/builder-artwork'
+import { acceptsPattern, hasImageSequence } from '@/modules/site/domain/builder-artwork'
+import PhotoFocusField from './PhotoFocusField'
 import MaskFields from './MaskFields'
 import { MASK_PRESET_NAMES, MASK_PRESETS } from './mask-presets'
 import BackgroundLayers from './BackgroundLayers'
@@ -728,12 +729,6 @@ function MediaRelationField({ field, source, surface, value, L, onChange }: { fi
   </Row>
 }
 
-const focusLabels: Record<typeof PHOTO_FOCUS[number], [string, string]> = {
-  'left top': ['Top left', 'بالا چپ'], top: ['Top', 'بالا'], 'right top': ['Top right', 'بالا راست'],
-  left: ['Left', 'چپ'], right: ['Right', 'راست'],
-  'left bottom': ['Bottom left', 'پایین چپ'], bottom: ['Bottom', 'پایین'], 'right bottom': ['Bottom right', 'پایین راست'],
-}
-
 function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presentation, masked, L }: { masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   const initialGroup = useId()
   let items: Record<string, string>[] = []
@@ -821,14 +816,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, presen
           ? L(`${names.title[0]} (EN)`, `${names.title[1]} (انگلیسی)`)
           : L(key.en, key.fa)}</span><input className="input" dir={key.ltr ? 'ltr' : undefined} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>)}
       {hasImageSequence(widgetType) && <>
-        <label className="bld-item-row">
-          <span>{L('Keep in frame', 'تمرکز کادر')}</span>
-          <select className="select" data-photo-focus="" value={item.photoFocus || ''}
-            onChange={event => setPhoto(index, 'photoFocus', event.target.value)}>
-            <option value="">{L('Centre', 'مرکز')}</option>
-            {PHOTO_FOCUS.map(point => <option key={point} value={point}>{L(...focusLabels[point])}</option>)}
-          </select>
-        </label>
+        <PhotoFocusField className="bld-item-row" value={item.photoFocus || ''} L={L}
+          onChange={option => setPhoto(index, 'photoFocus', option)} />
         <label className="bld-item-row">
           <span>{L('Photo mask', 'ماسک این عکس')}</span>
           <select className="select" data-photo-mask="" value={item.maskUse || ''}

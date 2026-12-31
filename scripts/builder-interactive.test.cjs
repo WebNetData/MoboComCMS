@@ -33,6 +33,35 @@ test('canvas image replacements preserve links, fallback copy and dynamic alt, a
   assert.equal(photo.props.alt,'نمای اول')
 })
 
+test('canvas pictures preserve filtered indices, repeated images, links, captions and masks across a crop change',()=>{
+  const {canvasImages,canvasImage,replaceCanvasImage}=load('src/modules/site/domain/builder-canvas-image')
+  const src='/images/photo.webp',replacement='/files/new.webp'
+  const pic={src,alt:'تکراری',title:'عنوان',titleEn:'English',photoFocus:'top',maskUse:'circle'}
+  const rows=[{src:'',alt:'پنهان'},{...pic,href:'/first'},{...pic,href:'/second'}]
+  for(const type of ['gallery','carousel']){
+    const widget=w(type,{items:JSON.stringify(rows)})
+    assert.deepEqual(canvasImages(widget).map(p=>p.row.index),[1,2])
+    for(const index of [undefined,-1,0,1.2,3,'1'])assert.equal(canvasImage(widget,index),undefined)
+    const update=(url,alt,focus)=>replaceCanvasImage(widget,widget,url,alt,2,focus)
+    assert.equal(update(src,undefined,'top'),undefined)
+    assert.equal(update(replacement,undefined,'no-such-focus'),undefined)
+    assert.equal(update('/'+'a'.repeat(600)),undefined)
+    assert.equal(update(replacement,'z'.repeat(601)),undefined)
+    assert.equal(JSON.parse(update(src,undefined,'').items)[2].photoFocus,undefined)
+    const props=update(replacement,'عکس تازه','right bottom')
+    const expected=[rows[0],rows[1],{...rows[2],src:replacement,alt:'عکس تازه',photoFocus:'right bottom'}]
+    const parsed=validateBuilderDoc(doc([sec([col([{...widget,props}])])])).sections[0].columns[0].widgets[0]
+    assert.deepEqual(JSON.parse(parsed.props.items),expected)
+    assert.deepEqual(JSON.parse(widget.props.items),rows)
+    assert.equal(replaceCanvasImage(w(type,{items:JSON.stringify([...rows].reverse())}),widget,replacement,'',2),undefined)
+  }
+  const many=Array.from({length:24},()=>({...pic,title:'x'.repeat(520),titleEn:'y'.repeat(520),text:'h'.repeat(505)}))
+  const gallery=w('gallery',{items:JSON.stringify(many)})
+  assert.ok(canvasImage(gallery,0))
+  assert.equal(replaceCanvasImage(gallery,gallery,replacement,'"'.repeat(600),0),undefined)
+  assert.deepEqual(canvasImages(w('slides',{items:JSON.stringify(rows)})),[])
+})
+
 test('canvas copy edits stay within the selected literal fields, active locale and parser limits',()=>{
   const {canvasTextField,canvasTextKey,changedCanvasProps,hasCanvasText}=load('src/modules/site/domain/builder-canvas-text')
   const hero=w('hero',{title:'تازه',titleEn:'',text:'درباره',label:'اکنون',href:'/blog',textSource:'title'})
