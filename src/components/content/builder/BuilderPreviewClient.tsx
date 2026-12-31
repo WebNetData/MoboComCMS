@@ -105,6 +105,13 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       }
     }
 
+    // Use the original row even when a slide caption covers the actual picture.
+    function pictureIndex(node: Element) {
+      const frame = node.closest('.br-gallery > a, .br-carousel > .br-slide')
+      const row = frame?.querySelector(':scope > img[data-bld-image]')?.getAttribute('data-bld-image')
+      return row && /^(0|[1-9]\d?)$/.test(row) ? Number(row) : undefined
+    }
+
     // ---- click to select (links never navigate inside the preview) ----
     const onClick = (event: MouseEvent) => {
       const node = event.target as Element | null
@@ -129,6 +136,7 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
       }
       post({
         type: 'select',
+        index: pictureIndex(node),
         sectionId: section?.getAttribute('data-sid') || null,
         columnId: column?.getAttribute('data-cid') || null,
         widgetId: widget?.getAttribute('data-bid') || null,
@@ -138,14 +146,22 @@ export default function BuilderPreviewClient({ pageId, empty }: { pageId: string
     // literal values from the current editor document, never from the message.
     const editContent = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return
-      const image = event.target.matches('img[data-bld-image], .br-img-ph[data-bld-image]')
+      const index = pictureIndex(event.target)
+      const image = index !== undefined || event.target.matches('img[data-bld-image], .br-img-ph[data-bld-image]')
       const target = image ? event.target : event.target.closest<HTMLElement>('[data-bld-copy]')
       const widget = target?.closest<HTMLElement>('[data-bid]')
       if (!target || !widget || widget.parentElement?.closest('[data-bid]')) return
       event.preventDefault()
       event.stopPropagation()
-      if (image) post({ type: 'edit-image', widgetId: widget.dataset.bid })
-      else post({ type: 'edit-text', widgetId: widget.dataset.bid, field: target.getAttribute('data-bld-copy') })
+      if (!image) {
+        post({ type: 'edit-text', widgetId: widget.dataset.bid, field: target.getAttribute('data-bld-copy') })
+        return
+      }
+      if (index !== undefined && widget.matches('.br-w-gallery, .br-w-carousel')) {
+        post({ type: 'edit-image', widgetId: widget.dataset.bid, index })
+      } else if (target.getAttribute('data-bld-image') === '' && widget.matches('.br-w-image, .br-w-hero')) {
+        post({ type: 'edit-image', widgetId: widget.dataset.bid })
+      }
     }
     // Forms inside the preview must never submit.
     const onSubmit = (event: Event) => event.preventDefault()

@@ -32,18 +32,28 @@ export function canvasItemKey(type: WidgetType, locale: 'fa' | 'en', index: numb
   return 'items.' + index + '.' + field + (localized && locale === 'en' ? 'En' : '')
 }
 
-export function readCanvasItems(widget: BuilderWidget) {
-  const rule = fields[widget.type]
+export function readCanvasRows(widget: BuilderWidget) {
   const source = widget.props.items
-  if (!rule || !source || source.length > BUILDER_ITEMS_LIMIT) return
+  if (!source || source.length > BUILDER_ITEMS_LIMIT) return
   let rows: JsonItem[]
   try { rows = JSON.parse(source) } catch { return }
   if (!Array.isArray(rows) || rows.length > (widgetItemLimit(widget.type) ?? 0)) return
-  const byKey = new Map<string, CanvasField>()
-  for (const [index, row] of rows.entries()) {
+  for (const row of rows) {
     if (!row || typeof row !== 'object' || Array.isArray(row) ||
       Object.entries(row).some(([key, value]) => !/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)
         || typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) return
+  }
+  return rows
+}
+
+export function readCanvasItems(widget: BuilderWidget) {
+  const rule = fields[widget.type]
+  if (!rule) return
+  const source = widget.props.items
+  const rows = readCanvasRows(widget)
+  if (!rows) return
+  const byKey = new Map<string, CanvasField>()
+  for (const [index, row] of rows.entries()) {
     function add(field: string, localized: boolean, english: boolean) {
       const key = canvasItemKey(widget.type, english ? 'en' : 'fa', index, field)
       const property = english ? field + 'En' : field

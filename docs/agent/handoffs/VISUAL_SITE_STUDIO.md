@@ -1,5 +1,38 @@
 # Visual site studio — 2026-11-07
 
+## Indexed gallery and carousel pictures
+
+BuilderRenderer preserves raw positions for preview markers while the
+rendered order still controls loading and masks. Gallery thumbnails use
+SiteImage, so the editor checks the enclosing full-size link against the
+document. Carousel pictures use the image source and keep each slide link.
+Clicking the slide caption selects the same row as its picture. The toolbar
+also offers original row numbers and moves the selected image into view.
+Only the preview bridge carries row positions.
+
+CanvasImage applies the existing page-builder file verification to the
+selected row. The immutable widget and preview marker must still match.
+The shared row reader and parser limits reject malformed arrays, long
+addresses and oversized escaped lists. PhotoFocusField is shared with
+the inspector. The library crop sample uses the frame ratio and focus.
+The actual mask stays on the canvas. No migration or public assignment
+is required. Reverting keeps the selected file and focus in ordinary
+row fields. Filterable galleries and the animated slideshow have separate
+interaction models.
+
+Local candidate 96b6a063 passed 54 interactive tests, container TypeScript,
+architecture and the isolated PostgreSQL visual-studio check. React Doctor
+covered all six TSX files with no skips or errors. It reported 20 warnings
+including complexity in PictureEditor. In authenticated Chromium on
+mobocom-app:3000, var/studio-canvasgallery-browser.json records a real
+resized cover, duplicated pictures after an empty row, square and wide
+crops, keyboard selection, caption activation, undo and redo, and matching
+draft and saved data. The crop panel had zero scoped axe violations and
+no horizontal overflow at 390, 820 and 1440 CSS pixels. A dev restart
+interrupted the first load. The successful run checked image decoding
+and completed native keyboard selection with Enter. Fixtures removed.
+Physical touch and screen readers remain unverified.
+
 ## Replace an image in the live preview
 
 CanvasImage and CanvasText use the same currentSnapshot and

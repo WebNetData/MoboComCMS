@@ -19,20 +19,48 @@ body:has(.builder-workspace) .mcl-dialog .btn.btn-primary {
   background: var(--bg);
 }
 
+.bld-canvas-image img[data-canvas-crop] {
+  object-fit: cover;
+  aspect-ratio: 16 / 9;
+  block-size: auto;
+  max-block-size: none;
+}
+
+.bld-canvas-image img[data-canvas-crop="gallery"] {
+  aspect-ratio: 1;
+  max-inline-size: 220px;
+  justify-self: center;
+}
+
+.bld-preview-tools .bld-canvas-photo {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.bld-canvas-photo .select {
+  inline-size: 10rem;
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+}
+
 .bld-canvas-image label {
   display: grid;
   gap: .375rem;
   min-inline-size: 0;
 }
 
-.bld-canvas-image :is(.input, .btn) {
+.bld-canvas-image :is(.input, .select, .btn) {
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: 44px;
   white-space: normal;
 }
 
-.bld-canvas-image :is(button, input):focus-visible {
+.bld-canvas-photo select:focus-visible,
+.bld-canvas-image :is(button, input, select):focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
