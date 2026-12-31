@@ -5,7 +5,7 @@ module.exports = async function celebrityDesigns({ db, stamp, load, call, templa
   const surface = load('src/modules/site/server/builder-surfaces.ts')
   const builder = load('src/modules/site/server/http/admin/page-builder/route.ts')
   const { resolvePreviewTarget } = load('src/modules/site/server/builder-preview-admin.ts')
-  const { publicCelebritySamples } = load('src/modules/celebrities/server/celebrities.ts')
+  const { publicCelebritySamples, celebrityBySlug, celebrityCollaborators } = load('src/modules/celebrities/server/celebrities.ts')
   const api = '/api/admin/theme-templates'
   const prefix = stamp + '-profile-'
   const add = async name => {
@@ -30,10 +30,17 @@ module.exports = async function celebrityDesigns({ db, stamp, load, call, templa
     const titleId = await insert('cinemaTitle', work('movie'))
     await insert('cinemaCredit', { titleId, personId: cinemaPersonId, role: 'CAST' })
     const albumId = await insert('musicAlbum', { ...work('private'), artistId: musicArtistId, audienceGroups: '[1]' })
-    await insert('musicTrack', { ...work('inside'), artistId: musicArtistId, albumId })
+    const restricted = await insert('musicTrack', { ...work('inside'), artistId: musicArtistId, albumId })
+    const collaborator = await insert('musicArtist', { name: prefix + 'Other', slug: prefix + 'other' })
+    await insert('celebrity', { musicArtistId: collaborator, name: prefix + 'C', slug: prefix + 'other' })
+    await insert('musicCredit', { trackId: restricted, artistId: collaborator, role: 'FEATURED' })
     const pick = (cinema, music) => publicCelebritySamples({ cinema, music, query: prefix, limit: 40 })
     assert.deepEqual(await pick(false, true), [])
+    assert.equal(await celebrityBySlug(prefix + 'singer', {}), null, 'a restricted album cannot qualify a public profile')
+    assert.equal(await celebrityBySlug(prefix + 'other', {}), null, 'a restricted credit cannot qualify a profile')
     const song = await insert('musicTrack', { ...work('song'), artistId: musicArtistId })
+    assert.equal((await celebrityBySlug(prefix + 'singer', {})).card.songs, 1, 'count only tracks outside restricted albums')
+    assert.deepEqual(await celebrityCollaborators({ cinemaPersonId: null, musicArtistId: collaborator }, {}), [])
     assert.deepEqual((await pick(true, false)).map(row => row.id), [actor])
     assert.deepEqual((await pick(false, true)).map(row => row.id), [singer])
     assert.deepEqual(await pick(false, false), [])

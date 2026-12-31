@@ -44,6 +44,7 @@ export default async function StudioReviewArchive({ params, searchParams, previe
   return <MediaShell section={software ? 'software' : 'games'} design={{
     surface: 'studio-reviews', entryId: studio.id, preview, values: {
       title, author: studio.name, cover: studio.logo, url: toPublicPath(path), excerpt: studio.summary.slice(0, 320),
+      studioReviews: reviews.total.toLocaleString('fa-IR'),
     },
   }}><div className="container org-page">
     {!!reviews.total && page === undefined && <CollectionPageMarkup path={path} name={title} />}

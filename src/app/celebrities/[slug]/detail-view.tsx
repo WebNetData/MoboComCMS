@@ -115,6 +115,10 @@ export default async function CelebrityPage({ params, preview }: Props) {
   return <MediaShell design={{ surface: 'celebrity', entryId: card.id, preview, values: {
     title: card.name, url: toPublicPath(`/celebrities/${encodeURIComponent(card.slug)}`),
     excerpt: plainText(bio || (cinema ? person.cinemaBio : '')).slice(0, 320),
+    ...(cinema && person.cinemaPersonId ? { profileTitles: card.titles.toLocaleString('fa-IR') } : {}),
+    ...(music && person.musicArtistId ? {
+      profileAlbums: card.albums.toLocaleString('fa-IR'), profileSongs: card.songs.toLocaleString('fa-IR'),
+    } : {}),
     ...(showCard && { cover: backdrop, kind: card.roles.join('، '), originalTitle: card.nameEn }),
   } }} section="celebrities" nav={nav} search={{ action: '/celebrities', placeholder: 'جست‌وجوی بازیگر، کارگردان، خواننده…' }}>
     <script type="application/ld+json" nonce={(await headers()).get('x-nonce') || undefined} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />

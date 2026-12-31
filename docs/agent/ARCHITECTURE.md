@@ -4,6 +4,14 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Visual Studio profile statistics (2026-12-31) are text projections of
+counts already read by the public profile or studio review archive.
+The surface owner omits unavailable catalogs. A reported zero remains
+present for display rules. The public celebrity resolver, counts, roles,
+collaborator links and score refresh apply the Media owner's liveTrack
+filter to exclude tracks on group-restricted albums. The editor stores
+field keys and manual fallbacks only. No new count table or query is needed.
+
 Visual Studio review threads (2026-12-31) belong to the site module. The
 private admin endpoint checks the current owner, editor permission and any
 additional permissions required by a published placement. It stores a separate
