@@ -4,6 +4,18 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Template display windows (2026-12-31). Site stores optional UTC start
+and end timestamps in the existing theme index. A window restricts an
+already published template. It never publishes a draft or frees an
+assignment. Public resolution checks the start inclusively and end
+exclusively before ranking, including explicitly chosen template IDs.
+Authenticated template editing retains direct access. The root layout
+advertises the next published boundary to the HTML cache, including
+when only native content renders. The deadline and resolution share a
+request-scoped clock and index read. A deadline may expire unrelated
+pages earlier to avoid reusing a stale winner. No scheduler writes or
+new schema are involved.
+
 Member design recovery (2026-12-31). Site selects a single account slot
 after resolving styles and display rules. Dashboard designs identify
 usable owner panels for mobile and desktop. Only the member's overview

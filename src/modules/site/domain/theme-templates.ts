@@ -1,4 +1,5 @@
 import { archiveCategoryTarget, PAGE_DESTINATIONS, surfaceDefaultScope } from './page-destinations'
+import { inTemplateWindow, readTemplateWindow, type TemplateWindow } from './template-window'
 /**
  * Theme builder (Elementor Pro "Theme Builder" style).
  *
@@ -186,6 +187,7 @@ export type ThemeTemplateMeta = {
   name: string
   nameEn: string
   status: 'draft' | 'published'
+  window?: TemplateWindow
   conditions: ConditionRule[]
   /** Only for type `page`. */
   placement: Placement
@@ -250,9 +252,11 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
   const now = new Date().toISOString()
   const name = text(m.name ?? existing?.name, 80)
   if (!name) throw new Error('نام قالب لازم است / Template name is required')
+  const window = readTemplateWindow(m.window === undefined ? existing?.window : m.window)
   return {
     id,
     type,
+    ...(window && { window }),
     ...(type === 'surface' ? { surface: surface as BuilderSurface } : {}),
     ...((existing ? existing.generation : m.generation) === 1 ? { generation: 1 as const } : {}),
     name,
@@ -304,10 +308,10 @@ export function placementConflict(list: ThemeTemplateMeta[], meta: ThemeTemplate
 }
 
 /** Best published template of a type for a render context (most specific, then priority, then newest). */
-export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType, ctx: RenderContext): ThemeTemplateMeta | null {
+export function pickTemplate(list: ThemeTemplateMeta[], type: ThemeTemplateType, ctx: RenderContext, now = Date.now()): ThemeTemplateMeta | null {
   let best: { meta: ThemeTemplateMeta; score: number } | null = null
   for (const meta of list) {
-    if (meta.type !== type || meta.status !== 'published') continue
+    if (meta.type !== type || meta.status !== 'published' || !inTemplateWindow(meta, now)) continue
     const score = conditionsScore(meta.conditions, ctx)
     if (!score) continue
     if (!best || score > best.score || (score === best.score && (meta.priority > best.meta.priority || (meta.priority === best.meta.priority && meta.updatedAt > best.meta.updatedAt)))) {

@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
-import { ThemeIndexError, mutateThemeIndex, themeIndexRowForRequest } from './theme-index'
+import { ThemeIndexError, mutateThemeIndex, themeIndexRowForRequest, templateRenderTime } from './theme-index'
+import { inTemplateWindow } from '../domain/template-window'
 export { THEME_INDEX_KEY, readThemeIndex, mutateThemeIndex, ThemeIndexError } from './theme-index'
 import { db } from '@/platform/database/prisma'
 import { categoryAncestors } from '@/modules/site/domain/categories'
@@ -125,17 +126,18 @@ async function withDoc(meta: ThemeTemplateMeta | null): Promise<ResolvedTemplate
 /** Header/footer/single template for a context. `choice` is a page-level override. */
 export async function resolveThemeTemplate(type: ThemeTemplateType, ctx: RenderContext, choice?: string): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
-  const list = (await listThemeTemplates()).filter(meta => type !== 'single-post' || meta.generation === 1)
+  const now = templateRenderTime()
+  const list = (await listThemeTemplates()).filter(meta => (type !== 'single-post' || meta.generation === 1) && inTemplateWindow(meta, now))
   if (choice && choice !== 'default' && choice !== 'none') {
     const chosen = list.find((entry) => entry.id === choice && entry.type === type)
     if (chosen) return withDoc(chosen)
   }
-  if (type !== 'archive' && type !== 'search') return withDoc(pickTemplate(list, type, ctx))
+  if (type !== 'archive' && type !== 'search') return withDoc(pickTemplate(list, type, ctx, now))
   // Retry only when a listing rule won but its design is unavailable. Reuse
   // the same ranking so exclusions and category priorities still apply.
   let candidates = list
   while (candidates.length) {
-    const winner = pickTemplate(candidates, type, ctx)
+    const winner = pickTemplate(candidates, type, ctx, now)
     if (!winner) break
     if (!winner.solution || (await isModuleEnabled(winner.solution) && !(await closedSectionPlugins()).has(winner.solution))) {
       const resolved = await withDoc(winner)
@@ -150,7 +152,8 @@ export async function resolveThemeTemplate(type: ThemeTemplateType, ctx: RenderC
 export async function resolvePlacedPage(kind: 'home' | 'blog' | 'shop' | 'section', slug = ''): Promise<ResolvedTemplate | null> {
   if (!await isModuleEnabled('page-builder')) return null
   const list = await listThemeTemplates()
-  const meta = list.find((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === kind && (kind !== 'section' || entry.placement.slug === slug)) || null
+  const meta = list.find((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === kind
+    && (kind !== 'section' || entry.placement.slug === slug) && inTemplateWindow(entry, templateRenderTime())) || null
   if (meta?.solution && (!await isModuleEnabled(meta.solution) || (await closedSectionPlugins()).has(meta.solution))) return null
   return withDoc(meta)
 }
@@ -158,7 +161,8 @@ export async function resolvePlacedPage(kind: 'home' | 'blog' | 'shop' | 'sectio
 /** Published sections for sitemap / menus. */
 export async function listPublishedSections(): Promise<ThemeTemplateMeta[]> {
   if (!await isModuleEnabled('page-builder')) return []
-  return (await listThemeTemplates()).filter((entry) => entry.type === 'page' && entry.status === 'published' && entry.placement.kind === 'section')
+  return (await listThemeTemplates()).filter((entry) => entry.type === 'page' && entry.status === 'published'
+    && entry.placement.kind === 'section' && inTemplateWindow(entry, templateRenderTime()))
 }
 
 export async function getPostCategoryOptions() {
@@ -195,7 +199,8 @@ export async function layoutDocById(entity: 'post' | 'product', id: string): Pro
   if (!id) return null
   if (id.startsWith('tpl-')) {
     const meta = await getThemeTemplate(id)
-    if (!meta || meta.type !== (entity === 'post' ? 'single-post' : 'single-product') || (entity === 'post' && meta.generation !== 1)) return null
+    if (!meta || meta.type !== (entity === 'post' ? 'single-post' : 'single-product') || (entity === 'post' && meta.generation !== 1)
+      || !inTemplateWindow(meta, templateRenderTime())) return null
     return (await getBuilderDoc(id)) || emptyDoc()
   }
   if (entity === 'post') return null

@@ -148,6 +148,30 @@ test('AI designs stay proposals in canonical visual schema without code or arbit
   assert.throws(()=>ai.proposedDesign({...doc(),sections:Array(9).fill(doc().sections[0])}))
   assert.equal(ai.designStillCurrent(JSON.stringify(d),d),true); assert.equal(ai.designStillCurrent(JSON.stringify(d),doc()),false)
 })
+test('template windows keep a published fallback before start and from the first instant of expiry', () => {
+  const {nextTemplateChange}=load('src/modules/site/domain/template-window.ts')
+  const startsAt='2027-03-01T06:00:00.000Z', endsAt='2027-03-01T07:00:00.000Z'
+  const start=Date.parse(startsAt), end=Date.parse(endsAt)
+  const general=themes.validateTemplateMeta({id:themes.newTemplateId('search'),name:'default',status:'published',conditions:[{mode:'include',target:'all'}]})
+  const exact=themes.validateTemplateMeta({id:themes.newTemplateId('search'),name:'campaign',status:'published',
+    window:{startsAt,endsAt},conditions:[{mode:'include',target:'search-results'}]})
+  const list=[general,exact], pick=at=>themes.pickTemplate(list,'search',{route:'search',searchState:'search-results'},at)
+  assert.equal(pick(start-1),general)
+  assert.equal(pick(start),exact)
+  assert.equal(pick(end-1),exact)
+  assert.equal(pick(end),general)
+  assert.equal(nextTemplateChange(list,start-1),start)
+  assert.equal(nextTemplateChange(list,start),end)
+  assert.equal(nextTemplateChange(list,end),undefined)
+  const updated=themes.validateTemplateMeta({name:'renamed'},exact)
+  assert.deepEqual(updated.window,exact.window)
+  for(const window of [{startsAt,endsAt:startsAt},{startsAt:'2027-02-30T00:00:00.000Z'},{endsAt:'2027-03-01'},{start:startsAt},{}]){
+    assert.throws(()=>themes.validateTemplateMeta({window},exact))
+  }
+  exact.status='draft'
+  assert.equal(pick(start),general)
+  assert.equal(nextTemplateChange(list,start-1),undefined)
+})
 test('dashboard composition only collects owner-marked nodes, never interprets model props as data', () => {
   const {collectDashboardParts}=load('src/app/dashboard/collect-dashboard-parts.ts')
   const mine=React.createElement('div',{'data-dashboard-part':'profile'},'current member')

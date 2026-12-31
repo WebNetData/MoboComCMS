@@ -1,22 +1,32 @@
 ## Visual studio continuation — 2026-12-31
 
-### Next — scheduled template activation and withdrawal
+### Next — preserve the current default under a temporary campaign
 
 In .mobocom/perf-platform-1748 on feat/studio-search-states-1748 inspect
-`rg -n "pickTemplate|resolvePlacedPage|pageDeadline|nextDisplayChange" src/modules/site src/modules/performance/server/pagecache.ts`.
-Cover the owner fallback before and after the window and deadline-aware
-cached pages even when a scheduled template does not render yet.
-Expected receipt var/studio-template-window.json. Pending source none.
-Active 448166c0c9c2ec4c1cea1020fee2eee06c7a0b687efbf46759e0c5d33c9639d7.
-Independent fallback is covering missing Club UI links. The second
-independent review of the final member diff hit a usage limit.
+`rg -n "selectHomepage|defaultState|placementConflict|resolvePlacedPage" src/modules/site`.
+Keep explicit publication and the existing permissions. Verify a scheduled
+campaign over a saved default before, during and after activation with two
+synthetic layouts. Expected receipt var/studio-campaign-override.json.
+Independent fallback is Club links and translated pricing.
+Active b46d3598e1250fade3c83cdb3a2df3af77792fe2921f0a4ddcedfe5185fd2080. Pending source none.
+
+### History — template display windows
+
+On b46d3598 the window editor passed the eight browser observations in
+var/studio-template-window.json including axe, overflow, UTC persistence,
+exact simulation instants, public states, cache markers and recovery.
+TypeScript and architecture passed. React Doctor completed five files.
+Isolated site-identity-homepages passed on df48732d before the contrast and
+simulator updates. Two focused tests verified time boundaries and cache expiry.
+PR #769 through 37e856ed contains prior member and VIP work.
+
 
 ### History — isolated club and VIP regression
 
-On 448166c0 the fixture supplies and removes a missing storefront opt-in
-in the isolated database. vip-memberships passed in 4.9 seconds. See
-var/studio-vip-plans-pg.log. Runtime parity differed only in generated
-tsconfig.json.
+On 448166c0 the fixture provided and removed a missing storefront opt-in
+in the isolated database. vip-memberships passed in 4.9 seconds.
+See var/studio-vip-plans-pg.log. The follow-up member diff review
+hit a usage limit. The prior independent workflow reviews completed.
 
 
 ### History — VIP link verification

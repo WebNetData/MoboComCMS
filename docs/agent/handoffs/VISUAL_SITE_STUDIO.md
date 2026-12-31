@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Template display windows
+
+In Theme Builder open Placement or Display rules, enter a local start or end
+and save. The form requires the current template version. Published entries
+participate from the start until just before the end. A draft stays private.
+Manual links to a timed template respect its window. An inactive placement
+still reserves the destination. The next eligible rule or native view can
+render outside it. To remove the restriction, clear the window. To remove
+the override, withdraw the template. Clear schedules before reverting the
+feature because older readers do not enforce the metadata.
+
+Two focused node tests covered boundary ranking, malformed dates and
+guest HTML expiry under slow or failed refresh. Isolated PostgreSQL on
+df48732d checked actual writes, permission denial, missing and stale versions,
+deadline calculation, the unchanged assignment and recovery. The first
+browser pass exposed a contrast issue on the help text.
+
+On b46d3598, the corrected panel had no scoped axe violations or horizontal
+overflow at 390 and 1440 px. Authenticated Chromium saved Tehran local time,
+verified UTC round-trip and invalid ordering, and tested the exact start
+and end instants in the simulator. Guest Home changed as expected before,
+during and after a campaign. The body advertised both upcoming deadlines.
+Clearing the schedule and withdrawing the assignment worked. Fixture removed.
+See var/studio-template-window.json. TypeScript and architecture passed.
+React Doctor completed five files with zero errors and 14 warnings on the
+existing homepage, template list and rule tester. No warning on the new
+fields. The development server served these checks. Production cache
+transitions, direct timed links on all owners and other engines remain open.
+
 ## VIP pricing and a designed landing
 
 An active custom VIP landing intercepted a plan link from the local

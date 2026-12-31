@@ -17,6 +17,35 @@ try{
  let state=await home.homepageSettings(req);const first=state.templates.find(t=>t.id===drafts[0].createdId),second=state.templates.find(t=>t.id===drafts[1].createdId);await db.setting.create({data:{key:'extension.hosting.state.v1',value:'{"enabled":true,"settings":{}}'}})
  state=await home.selectHomepage(req,{revision:state.revision,templateId:first.id});assert.equal(state.selectedId,first.id);assert.equal((await templates.resolvePlacedPage('home')).meta.id,first.id);assert.equal((await db.setting.findUniqueOrThrow({where:{key:builder.builderKey('home')}})).value,originalRaw)
  await assert.rejects(home.selectHomepage(req,{revision:'old',templateId:second.id}),e=>e.status===409)
+ {
+  const api=load('src/modules/site/server/http/theme/templates.ts')
+  const {templateDeadline}=load('src/modules/site/server/theme-index.ts')
+  const update=async(body,status=200)=>{
+   const response=await api.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+    headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({id:first.id,...body})}))
+   assert.equal(response.status,status,await response.clone().text())
+   return (await response.json()).template
+  }
+  const startsAt=new Date(Date.now()+3600000).toISOString(),endsAt=new Date(Date.now()-3600000).toISOString()
+  const initial=await templates.getThemeTemplate(first.id)
+  await update({window:{startsAt}},400)
+  await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt,endsAt}},400)
+  perms.delete('settings.manage')
+  await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt}},403)
+  perms.add('settings.manage')
+  const future=await update({expectedUpdatedAt:initial.updatedAt,window:{startsAt}})
+  assert.equal(await templates.resolvePlacedPage('home'),null)
+  assert.equal(await templateDeadline(),Date.parse(startsAt))
+  assert.equal((await home.homepageSettings(req)).selectedId,first.id)
+  await update({expectedUpdatedAt:initial.updatedAt,window:null},409)
+  const past=await update({expectedUpdatedAt:future.updatedAt,window:{endsAt}})
+  assert.equal(await templates.resolvePlacedPage('home'),null)
+  assert.equal(await templateDeadline(),undefined)
+  const restored=await update({expectedUpdatedAt:past.updatedAt,window:null})
+  assert.equal(restored.window,undefined)
+  assert.equal((await templates.resolvePlacedPage('home')).meta.id,first.id)
+  state=await home.homepageSettings(req)
+ }
  const stale=state;await templates.updateThemeTemplate(second.id,{name:'نام تازه'});await assert.rejects(home.selectHomepage(req,{revision:stale.revision,templateId:second.id}),e=>e.status===409)
  state=await home.homepageSettings(req);await Promise.all([templates.updateThemeTemplate(second.id,{name:'تغییر هم‌زمان محفوظ'}),home.selectHomepage(req,{revision:state.revision,templateId:null}).catch(e=>{assert.equal(e.status,409)})]);assert.equal((await templates.getThemeTemplate(second.id)).name,'تغییر هم‌زمان محفوظ')
  state=await home.homepageSettings(req);state=await home.selectHomepage(req,{revision:state.revision,templateId:second.id});assert.equal(state.selectedId,second.id);assert.equal((await templates.getThemeTemplate(first.id)).placement.kind,'none');assert(await builder.getBuilderDoc(first.id))

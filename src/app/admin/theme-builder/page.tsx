@@ -2,6 +2,7 @@
 
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import TemplateProbe from './TemplateProbe'
+import { TemplateWindowFields, WindowSummary } from './TemplateWindow'
 import ForumScopePicker from './ForumScopePicker'
 import { recordLabel, surfaceName } from './surface-labels'
 
@@ -211,7 +212,7 @@ export default function ThemeBuilderPage() {
               <span className="tb-type">{L(label.en, label.fa)}</span>
               <label className="tb-switch" title={live ? L('Published — click to unpublish', 'منتشرشده — برای غیرفعال‌کردن کلیک کنید') : L('Draft — click to publish', 'پیش‌نویس — برای انتشار کلیک کنید')}>
                 <input type="checkbox" checked={live} disabled={busy === meta.id} onChange={(event) => void patch(meta.id, { status: event.target.checked ? 'published' : 'draft' })} />
-                <span>{live ? L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
+                <span>{live ? meta.window ? L('Published', 'منتشرشده') : L('Live', 'فعال') : L('Draft', 'پیش‌نویس')}</span>
               </label>
             </div>
             <h3>{L(meta.nameEn || meta.name, meta.name)}</h3>{meta.surface && <p className="muted">{surfaceName(meta.surface, L)}</p>}
@@ -222,6 +223,7 @@ export default function ThemeBuilderPage() {
                   ? meta.conditions.map((rule) => <span className={`tb-chip${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={rule.mode + rule.target}>{rule.mode === 'exclude' ? '− ' : ''}{targetName(meta, rule.target)}</span>)
                   : <span className="tb-chip is-muted">{L('No display rules — never shown automatically', 'بدون شرط — خودکار نمایش داده نمی‌شود')}</span>}
               {meta.sticky && <span className="tb-chip">{L('Sticky', 'چسبان')}</span>}
+              <WindowSummary fa={fa} value={meta.window} />
             </div>
             <footer>
               <small>{L('Updated', 'ویرایش')} {fmtDate(meta.updatedAt, fa)}</small>
@@ -343,6 +345,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const [priority, setPriority] = useState(meta.priority)
   const [sticky, setSticky] = useState(meta.sticky)
   const [placement, setPlacement] = useState<Placement>(meta.placement)
+  const [schedule, setSchedule] = useState(meta.window)
+  const invalidSchedule = !!(schedule?.startsAt && schedule.endsAt && schedule.endsAt <= schedule.startsAt)
   const [saving, setSaving] = useState(false)
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
@@ -380,8 +384,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const save = async () => {
     setSaving(true)
     try {
-      if (meta.type === 'page') await onSave({ placement })
-      else await onSave({ conditions: rules.map(fromDraft).filter(Boolean), priority, sticky })
+      const timing = schedule === meta.window ? {} : { window: schedule ?? null, expectedUpdatedAt: meta.updatedAt }
+      if (meta.type === 'page') await onSave({ placement, ...timing })
+      else await onSave({ conditions: rules.map(fromDraft).filter(Boolean), priority, sticky, ...timing })
     } finally { setSaving(false) }
   }
 
@@ -458,7 +463,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           </label>
           <p className="muted text-sm">{L('“Posts” and “Products” blocks set to “This section” show items from these categories.', 'بلوک‌های «مجله» و «محصولات» با فیلتر «همین بخش» مطالب و محصولات همین دسته‌ها را نشان می‌دهند.')}</p>
         </div>}
-        {meta.status !== 'published' && <p className="tb-note">{L('The placement takes effect once the template is published.', 'جایگاه پس از انتشار قالب اعمال می‌شود.')}</p>}
+        {meta.status !== 'published' && <p className="text-sm">{L('The placement takes effect once the template is published.', 'جایگاه پس از انتشار قالب اعمال می‌شود.')}</p>}
       </div> : <>
         <div className="tb-rule-list">
           {rules.map((rule, index) => <div className={`tb-rule${rule.mode === 'exclude' ? ' is-exclude' : ''}`} key={index}>
@@ -514,9 +519,10 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
       </>}
 
+      <TemplateWindowFields fa={fa} value={schedule} invalid={invalidSchedule} onChange={setSchedule} />
       <footer className="tb-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose}>{L('Cancel', 'انصراف')}</button>
-        <button type="button" className="btn btn-primary" disabled={saving || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
       </footer>
     </div>
   </div>

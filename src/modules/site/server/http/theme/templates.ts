@@ -187,7 +187,8 @@ export async function PATCH(req: NextRequest) {
   const admin = await requirePerm(req, TYPE_PERMISSION(existing.type))
   if (!admin) return err('forbidden', 403)
   const patch: Record<string, unknown> = {}
-  for (const key of ['name', 'nameEn', 'status', 'conditions', 'placement', 'priority', 'sticky', 'expectedUpdatedAt']) if (body && key in body) patch[key] = body[key]
+  for (const key of ['name', 'nameEn', 'status', 'conditions', 'placement', 'priority', 'sticky', 'window', 'expectedUpdatedAt']) if (body && key in body) patch[key] = body[key]
+  if (patch.window !== undefined && typeof patch.expectedUpdatedAt !== 'string') return err('نسخهٔ قالب برای زمان‌بندی لازم است', 400)
   try {
     // The public listing readers use their own database clients. Finish that lookup
     // before locking the template index and reject a changed template on commit.
@@ -218,7 +219,10 @@ export async function PATCH(req: NextRequest) {
         const { games, software } = await studioSources(updated.surface === 'studio-reviews', tx)
         if (!games && !software) throw new ThemeIndexError('بخش سازندگان یا دیدگاه‌ها در دسترس نیست')
       }
-      await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: { status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind } }, tx) })
+      await auditAdminStrict({ req, actor: admin, action: 'theme.template.update', targetType: 'Setting', targetId: updated.id, metadata: {
+        status: updated.status, conditions: updated.conditions.length, placement: updated.placement.kind,
+        ...(patch.window !== undefined && { previousWindow: previous.window ?? null, window: updated.window ?? null }),
+      } }, tx) })
     return ok({ template: meta })
   } catch (e) {
     return err(e instanceof Error ? e.message : 'Could not update the template', e instanceof ThemeIndexError ? e.status : 400)

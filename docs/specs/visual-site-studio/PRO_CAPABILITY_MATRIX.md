@@ -73,6 +73,20 @@ components. No arbitrary external code, SQL, credential inputs or PHP plugin run
 | Reuse and extensibility | Menus reference shared main and footer groups, public pages or one of eleven section bars. Up to ten menu entries can show a saved visual panel before or after their links. Named linked styles with local overrides, detach, archive and appearance history, shared design kit with selective brand exports, file review and stale-save protection, bundled/saved templates, theme index, declarative components and revision history. Managers can transfer one shared style with its ancestor chain, rename each copy and review the destination palette. Versions 2 and 3 support explicit shared style mapping. Version 3 requires a same-type destination for each named Journal or Store query. | Media bundles, custom cards and local query overrides, permission-scoped overrides and cross-site rollback. |
 | Professional operations | Current proposal-only AI, revision checks, explicit retry for interrupted save transactions, audit, section permissions, module switches and owner fallback. Compare the saved layout with the synced private draft, a selected older layout or both in an on-demand split view with synchronized scrolling and preset and custom widths. Inspect the rendered preview with browser-local per-page budgets for block DOM elements and images, horizontal overflow, heading and image checks, and jump to the inspector. Authorized editors can discuss saved sections, columns and widgets, reply, resolve and reopen threads and jump to matching layers. Stale responses preserve unsent text on refresh. Frame scans include first byte, load time, recorded resources and reported transfer with local thresholds. | Real-time coediting, review notifications, complete accessibility coverage, published visitor performance, cross-device benchmarking, historical snapshots of dynamic content and shared styles, scheduled publish and recovery rehearsal. |
 
+### Schedule a published design
+
+Theme Builder accepts an optional local start and end in the placement or
+rules dialog. The display rules tester can simulate these boundaries for
+published candidates. The destination picker lists the dates. Timing is
+evaluated before ranking, including on native pages awaiting their first
+scheduled design. A draft still requires explicit publication.
+
+Chromium on b46d3598 verified future, active, expired, cleared and detached
+Home states and the two exact simulation boundaries. The guest HTML
+included future deadlines. See studio-template-window.json. Production
+cache transitions, unattended draft promotion, rotating multiple defaults
+in one placement, recurrence and cross-device timezone changes remain open.
+
 ### Reuse a layout across listings
 
 General saved designs on a different permitted browse destination can

@@ -5,6 +5,7 @@ import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import { atDestination, DESIGN_DESTINATIONS, hasDestinationSamples, isDestinationDefault, matchesDestinationType, type PageDestination } from '@/modules/site/domain/page-destinations'
 import PublicSamples from './PublicSamples'
 import BrowseCopy from './BrowseCopy'
+import { WindowSummary } from '../theme-builder/TemplateWindow'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
 import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
@@ -259,6 +260,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
     {data && access && <>
       <section className={`card ${styles.current}`} aria-labelledby="hp-current" data-default-conflict={hasConflict || undefined}>
         <div><span className="badge">پیش‌فرض {target.name}</span><h2 id="hp-current">{hasConflict ? 'قواعد نمایش نیازمند بررسی است' : selected?.name || native}</h2>
+          <WindowSummary fa value={selected?.window} />
           {hasConflict && <p className={styles.conflict} role="alert">این مقصد چند قالب عمومی یا یک قالب با قواعد ترکیبی نمایش و استثنا دارد. برای انتخاب یا بازنشانی پیش‌فرض، ابتدا قواعد را در سازندهٔ قالب‌ها بررسی کنید.</p>}
           {!access.enabled ? <p role="status">این بخش غیرفعال یا در حال نگهداری است. می‌توانید پیش‌نویس آماده کنید.</p>
             : fallback ? <p role="status">{scopedArchive
@@ -319,7 +321,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           return <article className={`card ${styles.card}`} key={template.id} data-created={data.createdId === template.id || undefined}
             data-design-template={template.id} data-design-conditional={conditional || undefined}>
             <div><span className="badge">{active ? 'پیش‌فرض فعلی' : conditional ? (template.conditions.length ? 'دارای شرط اختصاصی' : 'بدون شرط نمایش') : elsewhere ? 'دارای جایگاه دیگر' : template.status === 'published' ? 'منتشرشده' : 'پیش‌نویس'}</span>
-              <h3>{template.name}</h3><small>{new Date(template.updatedAt).toLocaleDateString('fa-IR')}</small></div>
+              <h3>{template.name}</h3><WindowSummary fa value={template.window} /><small>{new Date(template.updatedAt).toLocaleDateString('fa-IR')}</small></div>
             <div className={styles.actions}>
               {!elsewhere && <Link className="btn btn-ghost" href={`/admin/builder/${template.id}`} target="_blank" rel="noreferrer">{active ? 'ویرایش مستقیم طرح فعال' : 'ویرایش'}</Link>}
               <Link className="btn btn-ghost" href={`/admin/builder/preview/${template.id}`} target="_blank" rel="noreferrer">پیش‌نمایش</Link>
