@@ -266,6 +266,11 @@ test('named weekly zones handle daylight-saving transitions and reject forged zo
   const before = Date.parse('2027-03-14T06:45:00Z')
   const shown = displayWindow({ weekly:rule }, before)
   assert.deepEqual(shown, { start:Date.parse('2027-03-14T06:30:00Z'), end:Date.parse('2027-03-14T07:30:00Z') })
+  const fall = readWeeklyDisplay({ days:[0], from:90, until:150, offset:0, timeZone:'America/New_York' })
+  const duringFallBack = Date.parse('2027-11-07T06:45:00Z')
+  assert.deepEqual(displayWindow({ weekly:fall }, duringFallBack), {
+    start:Date.parse('2027-11-07T05:30:00Z'), end:Date.parse('2027-11-07T07:30:00Z'),
+  })
   assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'../../etc/passwd' }))
   assert.throws(() => readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'x'.repeat(65) }))
 })

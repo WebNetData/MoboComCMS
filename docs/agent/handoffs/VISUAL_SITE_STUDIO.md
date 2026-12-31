@@ -4,7 +4,7 @@
 
 Repeat weekly in Display conditions applies to a section, column or block.
 Select one or more starting weekdays, one interval in minutes and a fixed
-UTC offset in quarter hours from −12 to +14 hours. An earlier end crosses
+UTC offset in quarter hours from −12 to +14 hours, or a supported named IANA zone with spring-forward and fall-back rules. An earlier end crosses
 midnight. Equal times cover 24 hours. Start is inclusive and end exclusive.
 Absolute dates clip the runs. Preview time lists the current or next run
 relative to the chosen instant. Site visibility, linked and loop-card guest
