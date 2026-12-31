@@ -226,6 +226,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'ماژول این بلوک غیرفعال است' : 'This block\'s module is turned off'}</div>) : null
   }
   const props = resolveBindings(widget, ctx.values, safeSrc)
+  const imageMarker = ctx.preview && !ctx.nested && !widget.props.srcSource ? '' : undefined
   const copyKey = (field: string) => ctx.preview && !ctx.nested ? canvasTextKey(widget, locale, field) : undefined
   const itemKey = (index: number, field: string) =>
     ctx.preview && !ctx.nested ? canvasItemKey(widget.type, locale, index, field) : undefined
@@ -277,8 +278,8 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       return frame(widget, ctx, html ? <div className="br-rich" dangerouslySetInnerHTML={{ __html: cleanWidgetHtml(html) }} /> : null)
     }
     case 'image': {
-      if (!props.src) return frame(widget, ctx, <div className="br-img-ph" style={radius} />)
-      const img = <img src={props.src} alt={props.alt || ''} loading="lazy" {...imageProps} />
+      if (!props.src) return frame(widget, ctx, <div className="br-img-ph" data-bld-image={imageMarker} style={radius} />)
+      const img = <img src={props.src} alt={props.alt || ''} loading="lazy" data-bld-image={imageMarker} {...imageProps} />
       const linked = props.href ? <Link href={safeHref(props.href)}>{img}</Link> : img
       const label = pick(locale, props.label, props.labelEn)
       return frame(widget, ctx, <figure className="br-figure">{linked}{label && props.href && <figcaption><Link className="btn btn-ghost" data-bld-copy={copyKey('label')} href={safeHref(props.href)}>{label}</Link></figcaption>}</figure>)
@@ -555,7 +556,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       const label = pick(locale, props.label, props.labelEn)
       const secondary = pick(locale, props.secondaryLabel, props.secondaryLabelEn)
       const eyebrow = pick(locale, props.eyebrow, props.eyebrowEn)
-      return frame(widget, ctx, <div className="br-hero">
+      return frame(widget, ctx, <div className="br-hero" data-bld-image={props.src ? undefined : imageMarker}>
         <div className="br-hero-copy">
           {eyebrow && <span className="br-eyebrow" data-bld-copy={copyKey('eyebrow')}>{eyebrow}</span>}
           {title && <h1 className="br-h br-hero-title" data-bld-copy={copyKey('title')}>{title}</h1>}
@@ -565,7 +566,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
             {secondary && props.secondaryHref && <Link className="btn btn-ghost" data-bld-copy={copyKey('secondaryLabel')} style={radius} href={safeHref(props.secondaryHref)}>{secondary}</Link>}
           </div>
         </div>
-        {props.src && <div className="br-hero-art"><img src={props.src} alt={props.alt || ''} loading="eager" {...imageProps} /></div>}
+        {props.src && <div className="br-hero-art"><img src={props.src} alt={props.alt || ''} loading="eager" data-bld-image={imageMarker} {...imageProps} /></div>}
       </div>)
     }
     case 'cta': {

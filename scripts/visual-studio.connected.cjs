@@ -406,6 +406,14 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert(source>=0)
     assert.equal(review.body.imageSources[source].count,2)
     const pick={source,assetId:asset.id,revision:asset.revision}
+    const verify=(changes={},origin=true)=>call(transfer,'POST','/api/admin/page-builder',
+      {action:'canvas-image',pageId,assetId:asset.id,revision:asset.revision,...changes},origin)
+    assert.deepEqual(await verify(),{status:200,body:{url:target}})
+    assert.equal((await verify({},false)).status,403)
+    assert.equal((await verify({pageId:'home'})).status,403)
+    assert.equal((await verify({url:'/files/other.png'})).status,422)
+    assert.equal((await verify({assetId:'connected:source'})).status,422)
+    assert.equal((await verify({revision:asset.revision+1})).status,409)
     assert.equal((await send([pick],false)).status,403)
     assert.equal((await send([pick],true,'home')).status,403)
     assert.equal((await send([{...pick,url:'/files/other.png'}])).status,422)
@@ -422,11 +430,14 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.deepEqual(await db.mediaAsset.findUnique({where:{id:asset.id}}),asset)
     await fs.unlink(path.join(root,key))
     assert.equal((await send([pick])).status,409,'physical file is gone')
+    assert.equal((await verify()).status,409,'canvas image file is gone')
     await fs.copyFile('public/images/network-earth.webp',path.join(root,key))
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:new Date()}})
     assert.equal((await send([pick])).status,409,'archived choice')
+    assert.equal((await verify()).status,409,'archived canvas choice')
     await db.mediaAsset.update({where:{id:asset.id},data:{archivedAt:null,kind:'video'}})
     assert.equal((await send([pick])).status,409,'non-image choice')
+    assert.equal((await verify()).status,409,'non-image canvas choice')
   } finally {
     viewer=owner
     if(previous===undefined)delete process.env.DOWNLOADS_ROOT

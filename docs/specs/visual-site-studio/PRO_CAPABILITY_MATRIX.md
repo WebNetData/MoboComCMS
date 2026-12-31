@@ -582,6 +582,27 @@ page grows beyond its storage limit, shorten the pending edits. If the
 list changes while the dialog is open, reopen it to review the new order.
 The inspector still handles empty fields, row insertion and reordering.
 
+### Choose an image on the canvas
+
+Double-click the picture in an image or hero block. A linked picture
+opens the library without navigating. For keyboard or touch input select
+the block and choose **Replace image** in the preview toolbar. **Choose
+image** also works before the hero has artwork. The caption and hero
+copy retain their separate text controls.
+
+Choose an active local library image. Review the previous alt text,
+write new text or copy a library suggestion that fits the block.
+**Apply to this block** changes the picture and any explicit alt edit
+as one undo step. Links, masks, captions and the file metadata stay
+intact. The editor checks the asset revision, file availability, page
+permissions and the preview again before applying. Close and reopen
+the picker if the file changes.
+
+Entry-bound covers remain in settings, including when only a fallback is
+visible. A bound alt field remains linked when replacing a literal image.
+Nested templates and individual gallery or carousel pictures still use
+their own editors.
+
 ## Name and find a layer
 
 Select a section, column or widget and type a **نام لایه** in its

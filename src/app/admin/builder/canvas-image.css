@@ -1,0 +1,41 @@
+/* The library is portaled to body, outside the admin action colour scope. */
+body:has(.builder-workspace) .mcl-dialog .btn.btn-primary {
+  background: var(--admin-action-surface, color-mix(in srgb, var(--primary) 55%, var(--sds-color-black-1000, #000)));
+  color: var(--sds-color-white-1000, #fff);
+}
+
+.bld-canvas-image {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.bld-canvas-image img {
+  inline-size: 100%;
+  max-block-size: 180px;
+  object-fit: contain;
+  border-radius: var(--sds-size-radius-300, 12px);
+  background: var(--bg);
+}
+
+.bld-canvas-image label {
+  display: grid;
+  gap: .375rem;
+  min-inline-size: 0;
+}
+
+.bld-canvas-image :is(.input, .btn) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  white-space: normal;
+}
+
+.bld-canvas-image :is(button, input):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.bld-canvas-image p { margin: 0; }
+.bld-canvas-image [role="alert"] { color: var(--admin-danger-text, var(--text)); }

@@ -6,7 +6,8 @@ import { mutationOrigin } from '@/platform/http/origin-policy'
 import { JsonBodyError, readJsonObject } from '@/platform/http/read-json'
 import { MAX_DESIGN_BYTES } from '@/modules/site/domain/builder-design-file'
 import { exportDesign, inspectDesign } from './design-file'
-import { designImages } from './design-images'
+import { designImages, validImageReference } from './design-images'
+import { canvasImageUrl } from '@/modules/site/domain/builder-canvas-image'
 import { libraryActor, selectedLibraryImages } from '@/modules/media/server/library'
 import { LibraryError } from '@/modules/media/domain/library'
 import { requirePerm } from '@/modules/identity/server/access'
@@ -63,7 +64,7 @@ async function safeLinks(doc: BuilderDoc, target: string) {
 }
 
 /** Clipboard references stay account-bound. Explicit file exports are independent
- * snapshots. All four operations are read-only and require current editor permissions. */
+ * snapshots. All operations are read-only and require current editor permissions. */
 export async function POST(req: NextRequest) {
   const off = await moduleGuard('page-builder')
   if (off) return off
@@ -84,6 +85,21 @@ export async function POST(req: NextRequest) {
   const reference = readReference(body?.reference)
   const pageId = body?.pageId
   if (typeof pageId !== 'string' || !BUILDER_PAGE_ID.test(pageId)) return err('invalid', 400)
+  if (body.action === 'canvas-image') {
+    if (!await editor(req, pageId)) return err('forbidden', 403)
+    const { assetId, revision } = body
+    if (typeof assetId !== 'string' || !validImageReference(assetId, revision) || Object.keys(body).length !== 4) return err('invalid', 422)
+    try {
+      const images = await selectedLibraryImages(await libraryActor(req), [assetId])
+      const image = images.get(assetId)
+      if (!image || image.revision !== revision) return err('changed-images', 409)
+      const url = canvasImageUrl(image.url)
+      return url ? respond({ url }) : err('incompatible-images', 422)
+    } catch (error) {
+      if (error instanceof LibraryError) return err('forbidden', 403)
+      throw error
+    }
+  }
   if (body.action === 'import') {
     if (!await editor(req, pageId)) return err('forbidden', 403)
     const design = await inspectDesign(body.file, body.styleMappings, body.queryMappings)

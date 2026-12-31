@@ -31,6 +31,7 @@ import PreviewTime from './PreviewTime'
 import { PREVIEW_WIDTH, previewDevice } from './preview-width'
 import LivePreviewFrame from './LivePreviewFrame'
 import CanvasText, { type CanvasTextHandle } from './CanvasText'
+import CanvasImage, { type CanvasImageHandle } from './CanvasImage'
 import AiDesignPanel from './AiDesignPanel'
 import { useWorkspaceBrief } from '@/components/admin/ai/use-workspace-brief'
 import { AiLauncherSlot } from '@/components/admin/ai/PageContext'
@@ -150,6 +151,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   const [postTpl, setPostTpl] = useState<PostTemplateState | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const canvasText = useRef<CanvasTextHandle | null>(null)
+  const canvasImage = useRef<CanvasImageHandle | null>(null)
   const previewReady = useRef(false), refreshPending = useRef(false)
   const selRef = useRef<Sel | null>(null)
   useEffect(() => { selRef.current = sel }, [sel])
@@ -412,6 +414,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
         widgetType?: string; columns?: number; key?: string; field?: string; shift?: boolean; sample?: string; cover?: string; specs?: unknown
       } | null
       if (!data || data.source !== 'happ-builder-preview' || data.pageId !== pageId) return
+      if (data.type === 'edit-image') {
+        if (typeof data.widgetId === 'string') canvasImage.current?.open(data.widgetId)
+        return
+      }
       if (data.type === 'edit-text') {
         if (typeof data.widgetId === 'string' && typeof data.field === 'string') canvasText.current?.open(data.widgetId, data.field)
         return
@@ -596,7 +602,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     return snapshot && reviewPreview(iframeRef.current, snapshot.current, snapshot.expected)
   }
 
-  function textRoot(id: string) {
+  function canvasRoot(id: string) {
     const snapshot = currentSnapshot()
     if (snapshot && snapshot.current === doc) return editablePreviewRoot(iframeRef.current, snapshot.current, snapshot.expected, id)
   }
@@ -626,6 +632,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || showTemplates || showKit) return
+      if (event.target instanceof Element && event.target.closest('dialog.mcl-dialog')) {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') event.preventDefault()
+        return
+      }
       if (event.target instanceof Element && event.target.closest('[data-preview-compare-dialog],[data-preview-review-dialog],[data-preview-time-dialog],[data-canvas-dialog]')) return
       if (event.key === 'Escape' && !event.isComposing && toolMenu.current?.open
         && event.target instanceof Node && toolMenu.current.contains(event.target)) {
@@ -917,7 +927,7 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
             ? (
               <div className="bld-preview-wrap">
                 <div className="bld-preview-bar">
-                  <span>{L('Click to select, drag to move or double-click text to edit.', 'برای انتخاب کلیک کنید، برای جابه‌جایی بکشید و برای ویرایش متن دوبار کلیک کنید.')}</span>
+                  <span>{L('Click to select, drag to move or double-click text or an image to edit.', 'برای انتخاب کلیک کنید، برای جابه‌جایی بکشید و برای ویرایش متن یا تصویر دوبار کلیک کنید.')}</span>
                   <div className="bld-preview-tools">
                     <div className="bld-modes bld-devices" role="tablist" aria-label={L('Preview width', 'عرض پیش‌نمایش')}>
                       {(['desktop', 'tablet', 'mobile'] as Device[]).map((entry) => <button
@@ -940,7 +950,10 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
                       </select>
                     </label>
                     <CanvasText ref={canvasText} doc={doc} selection={sel} blocked={bulk.active || showKit || showTemplates}
-                      rootFor={textRoot}
+                      rootFor={canvasRoot}
+                      onChange={onChange} notice={setMessage} L={L} />
+                    <CanvasImage ref={canvasImage} pageId={pageId} doc={doc} selection={sel} blocked={bulk.active || showKit || showTemplates}
+                      rootFor={canvasRoot}
                       onChange={onChange} notice={setMessage} L={L} />
                     <PreviewTime doc={doc} value={displayAt} onChange={setDisplayAt} L={L} />
                     <PreviewReview key={previewAudience + displayAt} pageId={pageId} L={L} read={() => reviewFrame()?.report ?? null} select={inspectReviewedWidget} />
