@@ -13,6 +13,8 @@ import { KIT_KEY, validateKit } from '@/modules/site/domain/builder-kit'
 import { kitAppearance } from '@/modules/site/domain/builder-kit-transfer'
 import { exportStyleFile, parseStyleFile, styleFileProblem, styleListVersion, STYLE_FILE_MAX_BYTES, type StyleFile } from '@/modules/site/domain/builder-style-file'
 import { getBuilderKit } from '@/modules/site/server/builder-kit'
+import { BUILDER_PAGE_ID } from '@/modules/site/domain/builder'
+import { styleUsage } from '@/modules/site/server/builder-style-usage'
 import { patchQuery, queryHistory } from './kit-queries'
 
 const historyType = (id: string) => 'builder-style:' + id
@@ -46,8 +48,21 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get('styleHistory')
   const queryId = req.nextUrl.searchParams.get('queryHistory')
   const fileId = req.nextUrl.searchParams.get('styleFile')
-  if ((id !== null || queryId !== null || fileId !== null) && !canManage) return err('forbidden', 403)
+  const usageId = req.nextUrl.searchParams.get('styleUsage')
+  if ((id !== null || queryId !== null || fileId !== null || usageId !== null) && !canManage) return err('forbidden', 403)
   const kit = await getBuilderKit(true)
+  if (usageId !== null) {
+    const params = req.nextUrl.searchParams
+    const after = params.get('after')
+    if (params.getAll('styleUsage').length !== 1 || params.getAll('after').length > 1
+      || [...params.keys()].some(key => key !== 'after' && key !== 'styleUsage')
+      || (after !== null && !BUILDER_PAGE_ID.test(after))) return err('Invalid usage request')
+    const usage = await styleUsage(admin, kit.styles ?? [], usageId, after)
+    if (!usage) return err('Style not found', 404)
+    const response = ok({ usage })
+    response.headers.set('cache-control', 'private, no-store')
+    return response
+  }
   if (fileId !== null) {
     if (id !== null || queryId !== null || req.nextUrl.searchParams.getAll('styleFile').length !== 1) return err('Choose one style')
     const file = exportStyleFile(kit.styles ?? [], fileId)

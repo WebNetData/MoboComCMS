@@ -6,6 +6,7 @@ import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import { acceptKit, loadKit, useKit } from './kit-panel'
 import LinkedStyleHistory from './LinkedStyleHistory'
 import StyleFile from './StyleFile'
+import StyleUsage from './StyleUsage'
 import './linked-styles.css'
 
 type Props = {
@@ -54,6 +55,8 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
             {L('Detach and keep appearance', 'قطع اتصال و حفظ ظاهر')}</button>
         </div>
       </>}
+      {kit?.canManage && !kit.unavailable && source?.id.startsWith('ls_') &&
+        <StyleUsage key={'usage-' + source.id} id={source.id} styles={kit.styles ?? []} L={L} />}
       {kit?.canManage && <StyleManager key={linked ?? 'new'} source={source} styles={kit.styles ?? []}
         values={sharedValues(detachStyle(value ?? {}, source))} L={L} />}
       {kit?.canManage && !kit.unavailable && <StyleFile kit={kit} source={source} L={L} />}

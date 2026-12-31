@@ -436,6 +436,67 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
   }
 }
 
+async function verifyStyleUsage(owner,editor,kit,styles,base,leaf) {
+  const {styleListVersion}=load('src/modules/site/domain/builder-style-file')
+  const path='/api/admin/builder/kit?styleUsage='+base.id
+  const usage=(tail='')=>call(kit.GET,'GET',path+tail)
+  viewer=editor
+  assert.equal((await usage()).status,403)
+  viewer=owner
+  assert.equal((await usage('&after=../private')).status,400)
+  assert.equal((await usage('&styleFile='+base.id)).status,400)
+  const design=doc(stamp)
+  const section=design.sections[0],column=section.columns[0]
+  section.adv={linkedStyle:base.id}
+  column.adv={linkedStyle:leaf.id}
+  column.widgets[0].adv={linkedStyle:base.id,bg:'#aa1122'}
+  const textOnly=doc(base.id)
+  textOnly.sections[0].adv={linkedStyle:'preset_title'}
+  const ids=Array.from({length:13},(_,i)=>stamp+'-usage-'+String(i).padStart(2,'0'))
+  const items=[
+    ...ids.map(id=>[builder.builderKey(id),design]),
+    [builder.draftKey(stamp,owner.id),design],
+    [builder.draftKey(stamp),design],
+    [builder.builderKey('post-'+stamp),design],
+    [builder.builderKey(stamp+'-text'),textOnly],
+    [builder.builderKey(stamp+'-code'),{...design,mode:'code'}],
+  ]
+  const landing=await themes.createThemeTemplate({type:'page',name:stamp+'-journal',doc:design})
+  templateIds.push(landing.id)
+  await themes.updateThemeTemplate(landing.id,{status:'published',placement:{kind:'blog'}})
+  const role=await db.role.findUniqueOrThrow({where:{id:editor.roleId}})
+  await db.setting.createMany({data:items.map(([key,value])=>({key,value:JSON.stringify(value)}))})
+  try {
+    const res=await kit.GET(request(path))
+    assert.equal(res.status,200)
+    assert.match(res.headers.get('cache-control'),/private, no-store/)
+    const first=(await res.json()).usage
+    assert.equal(first.version,styleListVersion(styles))
+    assert.equal(first.rows.length,12)
+    assert.equal(first.next,first.rows.at(-1).pageId)
+    const last=(await usage('&after='+first.next)).body.usage
+    assert.equal(last.next,null)
+    const all=[...first.rows,...last.rows]
+    assert.deepEqual(all.map(row=>row.pageId).sort(),[...ids,'post-'+stamp,landing.id].sort())
+    assert.equal(all.find(row=>row.pageId===landing.id).name,landing.name)
+    assert.ok(all.every(row=>row.direct===2&&row.inherited===1))
+    await db.role.update({where:{id:role.id},data:{permissions:'dashboard.view,cms.pages,settings.manage'}})
+    viewer=editor
+    const permitted=(await usage()).body.usage
+    const tail=(await usage('&after='+permitted.next)).body.usage
+    assert.deepEqual([...permitted.rows,...tail.rows].map(row=>row.pageId),ids,
+      'section and active placement permissions filter both counts and pagination')
+    assert.equal(tail.next,null)
+    const childView=(await call(kit.GET,'GET','/api/admin/builder/kit?styleUsage='+leaf.id)).body.usage
+    assert.ok(childView.rows.every(row=>row.direct===1&&row.inherited===0))
+  } finally {
+    viewer=owner
+    await db.role.update({where:{id:role.id},data:{permissions:role.permissions}})
+    await db.setting.deleteMany({where:{key:{in:items.map(([key])=>key)}}})
+    await themes.deleteThemeTemplate(landing.id)
+  }
+}
+
 async function verifyLinkedStyles(owner,editor) {
   const kit=load('src/modules/site/server/http/builder/kit.ts')
   const key='page.builder.kit.v1',path='/api/admin/builder/kit'
@@ -668,6 +729,7 @@ async function verifyLinkedStyles(owner,editor) {
     const parentEdit=await patch({action:'update',id:baseCopy.id,name:baseCopy.name,version:1,values:{bg:'#778899'}})
     assert.deepEqual(parentEdit.body.kit.styles.at(-1).values,{fontSize:34,bg:'#778899'})
     assert.deepEqual(parentEdit.body.kit.styles.find(s=>s.id===child.body.style.id),child.body.style)
+    await verifyStyleUsage(owner,editor,kit,parentEdit.body.kit.styles,baseCopy,leafCopy)
   } finally {
     fault=false;disabled=false;viewer=owner
     if(extraHistories.length) await db.contentRevision.deleteMany({where:{entityType:{in:extraHistories},entityId:1}})
