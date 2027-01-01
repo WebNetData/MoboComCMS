@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { mediaRelationsFor, type MediaRelation } from '@/modules/media/domain/builder-relations'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
-import { BOX_ICONS, BUILDER_ITEMS_LIMIT, galleryFields, TAB_LIMIT, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { BOX_ICONS, BUILDER_ITEMS_LIMIT, BUILDER_ITEM_TEXT_LIMIT, galleryFields, widgetItemLimit, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -42,7 +42,7 @@ import { watchTemplateListing, type PageTemplateListing } from './template-listi
 import { clearTabDesign } from '@/modules/site/domain/builder-tab-library'
 import { BLANK_PANEL, tabCanvas } from '@/modules/site/domain/builder-tab-canvas'
 import { blankTabDoc } from '@/modules/site/domain/builder-embeds'
-import { COUNTDOWN_OFFSETS, joinCountdownDate, splitCountdownDate } from '@/modules/site/domain/builder-countdown'
+import CountdownDateField from './CountdownDateField'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
 
@@ -378,8 +378,17 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'until', en: 'Date, time and timezone', fa: 'تاریخ، ساعت و منطقهٔ زمانی', kind: 'datetime', ltr: true },
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
+    { key: 'expiry', en: 'When the countdown ends', fa: 'پس از پایان شمارش', kind: 'select', options: [
+      { value: 'message', en: 'Show message', fa: 'نمایش پیام' },
+      { value: 'button', en: 'Show message and button', fa: 'نمایش پیام و دکمه' },
+      { value: 'hide', en: 'Hide block', fa: 'مخفی کردن بلوک' },
+    ] },
     { key: 'done', en: 'Text when it is over (FA)', fa: 'متن پس از پایان (فا)', kind: 'text' },
     { key: 'doneEn', en: 'Text when it is over (EN)', fa: 'متن پس از پایان (EN)', kind: 'text', ltr: true },
+    { key: 'label', en: 'Button text (FA)', fa: 'متن دکمه (فا)', kind: 'text' },
+    { key: 'labelEn', en: 'Button text (EN)', fa: 'متن دکمه (EN)', kind: 'text', ltr: true },
+    { key: 'href', en: 'Button URL', fa: 'نشانی دکمه', kind: 'url', ltr: true,
+      hint: ['The button needs both text and a URL.', 'برای نمایش دکمه، متن و نشانی آن را وارد کنید.'] },
   ],
   social: [{ key: 'items', en: 'Links', fa: 'پیوندها', kind: 'items' }],
   progress: [{ key: 'items', en: 'Bars', fa: 'نوارها', kind: 'items' }],
@@ -751,9 +760,9 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
   const mode = tabPresentation(presentation)
   const names = TAB_PRESENTATIONS[mode]
   const keys = ITEM_KEYS[widgetType] || ITEM_KEYS.list
-  const emit = (next: Record<string, string>[], history = widgetType === 'tabs') => {
+  const emit = (next: Record<string, string>[], history = true) => {
     const serialized = JSON.stringify(next)
-    if (tabs && serialized.length > BUILDER_ITEMS_LIMIT) {
+    if (serialized.length > BUILDER_ITEMS_LIMIT || next.some(row => Object.values(row).some(text => typeof text === 'string' && text.length > BUILDER_ITEM_TEXT_LIMIT))) {
       setTooLong(true)
       return
     }
@@ -770,7 +779,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
   if (widgetType === 'hotspots') return <HotspotField items={items} image={image} L={L}
     onChange={(next, history) => onChange(JSON.stringify(next), history)} />
   const initial = Math.max(0, items.findIndex(item => item.initial === '1'))
-  const full = tabs && items.length >= TAB_LIMIT
+  const limit = widgetItemLimit(widgetType)
+  const full = limit !== undefined && items.length >= limit
   const layouts = tabs ? items.map(tabCanvas) : []
   const setPhoto = (index: number, key: 'photoFocus' | 'maskUse', option: string) => emit(items.map((item, row) => {
     if (row !== index) return item
@@ -797,7 +807,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     {tooLong && <p role="alert" className="error-text">{L('This change exceeds the list limit. Shorten the content or image address.',
       'این تغییر از ظرفیت فهرست بیشتر است. متن یا نشانی تصویر را کوتاه‌تر کنید.')}</p>}
     <div className="bld-items-head">
-      <span>{tabs ? L(names.name[0], names.name[1]) : L('Items', 'موارد')} {tabs && <bdi dir="ltr">{items.length} / {TAB_LIMIT}</bdi>}</span>
+      <span>{tabs ? L(names.name[0], names.name[1]) : L('Items', 'موارد')} {limit !== undefined && <bdi dir="ltr">{items.length} / {limit}</bdi>}</span>
       <button type="button" className="btn btn-ghost btn-sm" disabled={full}
         onClick={() => emit([...items, Object.fromEntries(keys.map((key) => [key.key, '']))])}>＋ {tabs ? L(names.add[0], names.add[1]) : L('Add', 'افزودن')}</button>
     </div>
@@ -1073,6 +1083,10 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
     picker={(value, onChange) => <MenuTemplatePicker pageId={pageId} value={value} L={L} onChange={onChange} />} />
   if (!fields.length) return <p className="muted text-sm">{L('This block has no content fields — tune it in the Style section.', 'این بلوک تنظیم محتوایی ندارد؛ از بخش استایل استفاده کنید.')}</p>
   return <>{fields.map((field) => {
+    if (widget.type === 'countdown') {
+      if (widget.props.expiry === 'hide' && (field.key === 'done' || field.key === 'doneEn')) return null
+      if (widget.props.expiry !== 'button' && ['label', 'labelEn', 'href'].includes(field.key)) return null
+    }
     if (feed && slides && GRID_ONLY_FIELDS.has(field.key)) return null
     if (feed && masonry && field.key === 'alternateWidth') return null
     if (isServerList && field.key === 'pageSize') return null
@@ -1126,7 +1140,7 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
     if (field.kind === 'items') return <ItemsField sections={sections} masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
       image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
       presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
-    if (field.kind === 'datetime' && widget.type === 'countdown' && field.key === 'until') return <CountdownDateField key={field.key} value={value} L={L} onChange={next => onProp(field.key, next, true)} />
+    if (field.kind === 'datetime' && widget.type === 'countdown' && field.key === 'until') return <CountdownDateField key={widget.id} value={value} L={L} onChange={next => onProp(field.key, next, true)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
@@ -1162,25 +1176,6 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
       {hint}
     </label>
   })}{media && <MediaMoreFields key={widget.id} props={widget.props} L={L} onProp={onProp} />}</>
-}
-
-function CountdownDateField({ value, L, onChange }: { value: string; L: L; onChange: (value: string) => void }) {
-  const [parts, setParts] = useState(() => splitCountdownDate(value))
-  useEffect(() => setParts(splitCountdownDate(value)), [value])
-  const local = parts.local
-  const update = (nextLocal: string, nextOffset: string = parts.offset) => {
-    const next = joinCountdownDate(nextLocal, nextOffset)
-    setParts({ local: nextLocal, offset: nextOffset as typeof parts.offset })
-    onChange(next)
-  }
-  return <div className="bld-field bld-datetime-field">
-    <span>{L('Date, time and timezone', 'تاریخ، ساعت و منطقهٔ زمانی')}</span>
-    <input className="input" type="datetime-local" dir="ltr" value={local} onChange={event => update(event.currentTarget.value)} aria-label={L('Countdown date and time', 'تاریخ و ساعت شمارش معکوس')} />
-    <select className="select" dir="ltr" value={parts.offset} onChange={event => update(local, event.currentTarget.value)} aria-label={L('Countdown timezone', 'منطقهٔ زمانی شمارش معکوس')}>
-      {COUNTDOWN_OFFSETS.map(option => <option key={option.value} value={option.value}>{L(option.en, option.fa)}</option>)}
-    </select>
-    <small className="muted text-sm">{L('New values keep an explicit offset. Existing values without an offset remain visitor-local until you choose one.', 'مقدارهای تازه منطقهٔ زمانی مشخص دارند. مقدارهای قدیمی بدون منطقه تا زمان انتخاب شما محلی باقی می‌مانند.')}</small>
-  </div>
 }
 
 function BlockStyle({ widget, L, change, compact }: {

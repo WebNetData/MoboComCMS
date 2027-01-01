@@ -417,12 +417,17 @@
 .br-price li::before { content: '✓'; position: absolute; inset-inline-start: 0; color: var(--primary); font-weight: 800; }
 .br-price .btn { justify-content: center; }
 
-.br-countdown-wrap { display: grid; gap: 1rem; justify-items: center; }
+.br-countdown-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; justify-items: center; overflow-wrap: anywhere; }
 .br-countdown-wrap h3 { margin: 0; }
-.br-countdown { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; direction: ltr; }
-.br-countdown-part { display: grid; gap: 4px; justify-items: center; min-width: 84px; padding: 1rem .8rem; border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); }
+.br-countdown { display: flex; max-inline-size: 100%; gap: 10px; flex-wrap: wrap; justify-content: center; direction: ltr; }
+.br-countdown-part { display: grid; gap: 4px; justify-items: center; min-width: min(84px, 100%); max-width: 100%; padding: 1rem min(.8rem, 5%); border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: 18px; background: color-mix(in srgb, currentColor 6%, transparent); }
 .br-countdown-part strong { font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .br-countdown-part span { opacity: .65; font-size: .8rem; }
+.br-tabs-panel .br-counters { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); overflow-wrap: anywhere; }
+.br-tabs-panel .br-counters .br-stat { padding-inline: min(1.2rem, 6%); }
+.br-tabs-panel .br-bar-head { flex-wrap: wrap; overflow-wrap: anywhere; }
+.br-cell:has(> .br-w-countdown > [data-countdown-expired]) { display: none; }
+.br-countdown-wrap > .btn { max-inline-size: 100%; min-inline-size: 0; white-space: normal; padding-inline: min(1rem, 5%); }
 .br-countdown-done { font-weight: 700; font-size: 1.15rem; }
 
 .br-social { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
@@ -437,7 +442,7 @@
 .br-bar-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #ec4899)); }
 html[dir='rtl'] .br-bar-track span { background: linear-gradient(270deg, var(--primary), color-mix(in srgb, var(--primary) 55%, #ec4899)); }
 
-@media (max-width: 640px) { .br-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } .br-carousel { grid-auto-columns: 88%; } .br-countdown-part { min-width: 68px; } .br-countdown-part strong { font-size: 1.55rem; } }
+@media (max-width: 640px) { .br-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } .br-carousel { grid-auto-columns: 88%; } .br-countdown-part { min-width: min(68px, 100%); } .br-countdown-part strong { font-size: 1.55rem; } }
 @media (prefers-reduced-motion: reduce) { .br-iconbox, .br-price, .br-social a, .br-gallery img, .br-tabs-list button { transition: none; } .br-iconbox.is-link:hover, .br-price:hover, .br-social a:hover { transform: none; } .br-gallery a:hover img { transform: none; } }
 
 /* ---------- slider (BuilderSlides): one slide in view; slide, fade or a fade with a slow zoom ---------- */

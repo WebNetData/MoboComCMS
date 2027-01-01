@@ -1,29 +1,37 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — countdown lifecycle and reusable local-widget copies
-The current slice admits native counters, progress bars and countdowns into
-local panel blocks. Continue with countdown expiration and independent library
-copy checks, then verify nested list editing and reusable media bundles before
-expanding the widget allowlist again. Keep the eight-block limit and existing
-document validator. No pending source sync after the latest connected browser
-run.
+### Next — close published destination coverage
+In .mobocom/perf-platform-1748 run
+`rg -n "surface|entry:|published|match|withdraw" var/studio-single-defaults-browser.cjs var/studio-archive-defaults-browser.cjs src/modules/site/domain/builder-surfaces.ts`.
+Map each of the 71 destinations to a real route, owner, publication and withdrawal evidence.
+Reuse the working isolated exact-rule fixture in var/studio-clock-copy-guest.cjs.
+Capture gaps in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md and run the
+first missing public route family with scoped synthetic records. Do not change owner defaults.
+Fallback inspect audio/video bundle references in the transfer owner.
+Active 5222b07a4d402b84487965f643b2e03c2ec985fcb6314c24bb1b390f5d9a2982. No pending sync.
+
+### History — shared panel overrides, PR #777
+Source verified in mobocom-app:3000. Backup /tmp/widthvis1748-WxUbsn.
+141 tests, architecture, TypeScript, isolated PostgreSQL and authenticated and
+guest Chromium passed. See var/studio-clock-copy-{sync,unit,architecture,type,pg,doctor,editor,guest}.log
+and var/studio-clock-copy-{editor,guest}.json. One Doctor complexity warning.
+
+### History — countdown completion, time zones and list limits
+On mobocom-app:3000, source 4c19b197a766, backup /tmp/widthvis1748-23dRN5.
+139 tests, architecture, TypeScript, isolated PostgreSQL and guest Chromium
+passed. See var/studio-clock-{unit,architecture,type,pg,public}.log and
+var/studio-clock-guest.json. Doctor analyzed four React files, zero errors,
+13 warnings. The authenticated editor hit a 30s API timeout during concurrent
+browser runs. A separate run on 4c19b197a766 with 120s snapshot allowance
+passed old deadline preservation, list controls, expiry and desktop/mobile
+axe checks. See var/studio-clock-editor.json. Both fixtures removed.
 
 ### History — local counters, progress and countdown blocks — 2027-01-01
-Candidate `7b78fd93` adds `counters`, `progress` and `countdown` to the native
-local-block allowlist. The existing renderer and item editor are reused, and
-countdown now has a `datetime-local` control plus a bounded timezone selector.
-Legacy values without an offset remain visitor-local until the editor chooses
-one. The domain helper preserves explicit offsets and rejects malformed input.
-The builder unit suite's new countdown case passed, the complete interactive
-panel suite passed 79 cases, connected PostgreSQL passed, TypeScript and
-architecture checks passed, and Chromium on `mobocom-app:3000` rendered all
-three local widgets with two progress rows. The first browser retry hit a
-transient Next chunk load failure and was rerun cleanly. React Doctor reported
-zero errors and three existing complexity warnings. The full timing editor
-flow remains the previous receipt, while this slice's widget-only browser
-receipt is in `var/studio-panel-timing-live.log`.
-
-Active `7b78fd936ea68b5d6f23dc8944001829eebdfa78`. No pending sync.
+PR #776 was merged as de5397c0. At e1fbb32e, 79 interactive cases passed
+including copies. The initial browser smoke rendered all three widgets in
+a tab. The longer run exposed timezone-dependent hydration, and the expiry
+probe incorrectly counted both wrappers as active timers. The builder suite
+also found a stale selector test. Timing-only receipts are separate.
 
 ### History — local block styles
 Base 6c51e6aa. 24 targeted tests, PostgreSQL, architecture, TypeScript and

@@ -1,25 +1,86 @@
 # Visual site studio — 2026-11-07
 
-## Native counters, progress bars and countdowns in local panels — 2027-01-01
+## Per-entry template overrides — 2027-01-01
 
-Candidate `7b78fd93` adds the existing `counters`, `progress` and `countdown`
-widgets to standalone local blocks inside tabs, slides and accordions. They
-use the same item editor, renderer, eight-block bound and server-side
-validation as the main canvas. Countdown editing now offers a native date/time
-input and a bounded timezone selector. Existing timestamps without an offset
-remain compatible and explicit offsets are serialized as ISO values with
-seconds.
+On PR #777, direct fields cover 17 widget types and destinations cover eight.
+The editor uses the existing eight copy and eight link slots per row, with
+no schema change. A countdown can inherit or override its date, title,
+completion text and button copy and URL. The template owns completion mode.
+Dormant overrides can be cleared. Local widgets never receive obsolete
+template fields. Keep the source library and existing site defaults intact.
 
-The helper unit case and the complete interactive panel suite passed. Connected
-PostgreSQL, container TypeScript and architecture checks passed. Chromium on
-`mobocom-app:3000` rendered one counters block, one progress block with two
-bounded progress rows and one countdown block in a real panel preview. The
-first browser attempt hit a transient development chunk load failure. A clean
-widget-only rerun passed and removed its fixture. React Doctor reported zero
-errors and three existing complexity warnings. The editor's full timing flow
-is covered by the preceding timing receipt. Expiration, library-copy clocks,
-nested list editing, physical touch and cross-installation transfer remain
-open.
+On mobocom-app:3000 source 5222b07a4d40, 141 builder tests, architecture,
+TypeScript and isolated visual-studio PostgreSQL passed. Tests cover the
+calendar, locale slots, stale IDs, button availability, publication links
+and detach of a compatible library design. React Doctor analyzed both
+changed components without skips or errors and reported one complexity
+warning in TabCopyFields. Authenticated Chromium verified deadline precision,
+message and button changes, link validation, restore, persisted undo,
+library and sibling isolation. Scoped axe had no violations at 1440 or
+390 px. Guest Chromium under a controlled clock in Los Angeles verified
+two deadlines on one shared template for each of tabs, accordion and
+slides, separate links, one native body, a nonmatching page, withdrawal
+and cleanup at the end. Receipts in var/studio-clock-copy-*.log and
+var/studio-clock-copy-{editor,guest}.json. This is not a hardware test
+or a browser pass for every widget or destination.
+
+Rollback by restoring individual fields or withdrawing the scoped design.
+Preserve documents before code rollback because an older editor can
+discard unsupported override keys when saving.
+
+## Countdown completion and nested lists — 2027-01-01
+
+PR #776 introduced three local widget types at 75646d6d and a library test
+at e1fbb32e. Its short preview smoke saw counters, progress and a timer.
+The earlier type, architecture, database and Doctor logs referenced in the
+first handoff included prior timing receipts. A longer run exposed an
+accessible deadline that differed between the server and browser zones.
+A dev chunk reload interrupted one attempt. The old expiry probe counted
+both timer wrappers as active, and the old style assertion assumed the
+widget ID was always the CSS selector. The corrected check verifies the
+shared selector used for both the class and style tag, including local IDs.
+The interrupted run's remaining draft and account were removed after
+checking the exact draft ID, generated name and revision owner.
+
+Source 4c19b197a766 on mobocom-app:3000 retains the 40-character deadline
+and the previous document shape for legacy timers. The new controls select
+visitor-local or fixed UTC time. A timer can show its message, add an
+optional validated button or disappear on the public page. Hidden designs
+remain editable. The clock has no authority over publication or permissions.
+Rows use existing document limits. Persian decimal counters and progress
+values work in narrow columns. No migration. Earlier editors may discard
+the new properties on save. Preserve drafts and published documents before
+rolling back to #776.
+
+139 builder and interactive tests, architecture, container TypeScript and
+isolated PostgreSQL passed. The fixture reads back two lists, a fractional
+deadline, its completion mode and link. Four affected React components
+were analyzed with zero errors or skipped checks. The 13 warnings involve
+complexity, index keys, a label, fetching in an effect, a counter state
+update and locale formatting. The deadline label uses stored text through
+hydration, then uses the viewer's locale.
+
+Guest Chromium with a Los Angeles browser zone and a controlled clock
+checked two independent deadlines in each of tabs, slides and accordions
+at 1440 and 390 px. Before expiry no completion link appeared. The first
+deadline revealed three /blog buttons. The next showed two messages and
+removed the accordion cell. Persian 42.5 and 75 percent rendered, including
+under reduced motion. No hydration warning or measured overflow. The CMS
+page retained native content, the other page stayed unchanged and
+withdrawal restored the default. See var/studio-clock-guest.json. The
+temporary public assignment only applied to a synthetic CMS page.
+
+Authenticated Chromium on 4c19b197a766 verified an old visitor-local
+deadline without expiry fields, adding a timer, changing
+fixed offsets with milliseconds, setting a button, switching to hide and
+back, reordering list items, limits of 8 and 12, deletion and sibling
+isolation in the private draft. At 390 and 1440 px the date field passed
+scoped axe checks and the inspector had no horizontal overflow. A concurrent
+run hit a 30-second draft read timeout. The separate run allowed 120 seconds
+for that request, passed and removed its fixture. See var/studio-clock-editor.json.
+Physical
+devices, other browser engines and cross-installation transfer remain
+unverified.
 
 ## Local block motion timing — 2027-01-01
 

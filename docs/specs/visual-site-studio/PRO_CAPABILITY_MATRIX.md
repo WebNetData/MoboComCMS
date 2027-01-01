@@ -717,8 +717,15 @@ fit 600 UTF-16 units. Use settings to add pictures or change their order.
 
 ### Local content and order in tabs, accordions and slides
 
-Select a compatible template, open **Customize template text** on the
-entry and choose a field and locale. The editor marks customized fields
+Select a compatible template, open **Customize template text and deadlines**
+on the entry and choose a field. Up to eight fields per entry can differ
+across 17 direct widget types. Heading, hero, button, call to action,
+countdown, icon box, list, FAQ, pricing and testimonial text use separate
+locale slots. Flip box, animated headline, marquee, notice, rating, video
+box and logo title fields use their original single-language properties.
+A countdown deadline occupies one shared slot. The template controls
+expiration behavior. Hidden completions ignore local message and button
+choices. The editor marks customized fields
 with a check. Clear an override to inherit the template again. Switching
 templates clears that entry's overrides. Undo recovers the previous choice.
 An unavailable template uses the entry's fallback text. A missing field
@@ -733,8 +740,9 @@ text stay linked to data. Up to eight image choices per entry share the
 existing list length limit. Publication checks see the resolved images.
 External file transfer rejects dependent panels even when untitled.
 
-Use **Template links** to customize a primary button, secondary button or
-image. Apply a path, unique page anchor or HTTP(S) destination. Each entry
+Use **Template links** for primary and secondary buttons, images, icon boxes,
+flip boxes, notices and active countdown completion buttons. Apply a path,
+unique page anchor or HTTP(S) destination. Each entry
 holds up to eight links of at most 600 characters. Both locales use the
 same destination. Dynamic destinations stay bound. Restore a single link
 to follow future template changes. A link to a removed page section needs
@@ -746,9 +754,15 @@ reorder it, set vertical padding, surface color and vertical alignment,
 or place a new block. Move an existing local block to any row and column.
 Deleting a row retains its content in the previous row, or the next one
 when deleting the first. The eight-block limit applies to the whole entry.
-Local panel blocks can use the native counters, progress bars and countdown
-widgets. Countdown dates have a date/time input and bounded timezone choices
-while older offset-free values remain compatible.
+Local panels support counters (eight rows), progress bars (twelve rows)
+and independent countdowns. Counters preserve fractions on completion.
+Progress accepts Persian and Arabic digits. A new deadline starts in UTC.
+Fixed offsets from UTC−12 to UTC+14 include fractional offsets. The editor
+retains seconds and subsecond precision when changing offsets and keeps
+older visitor-local dates. Completion can show the existing message, show
+a message with a validated link button or hide the public block while
+preserving a selectable editor notice. Named daylight-saving zones,
+evergreen timers and server-side workflow triggers remain open.
 Set one to four columns, adjust proportional widths and spacing, and choose
 stacked, reversed or side-by-side mobile display. Changing the count
 equalizes widths and moves displaced blocks to the final column. Undo

@@ -83,14 +83,17 @@ export function validTabLink(value: string, check: CheckLink) {
   } catch { return false }
 }
 
+const linkTypes = ['button', 'hero', 'image', 'cta', 'countdown', 'icon-box', 'flip-box', 'alert']
+
 export function tabLinks(row: JsonItem, check: CheckLink) {
   const values = new Map<string, string>()
   if (!row.templateId) return values
   for (let i = 0; i < TAB_LINK_LIMIT; i++) {
     const target = row['tabLink' + i], href = row['tabHref' + i]
     if (typeof target !== 'string' || typeof href !== 'string' || values.has(target)) continue
-    const match = /^(button|hero|image|cta):[\w-]{1,64}:(href|secondaryHref)$/.exec(target)
-    if (!match || (match[2] === 'secondaryHref' && !['button', 'hero'].includes(match[1]))) continue
+    const match = /^([a-z-]+):[\w-]{1,64}:(href|secondaryHref)$/.exec(target)
+    if (!match || !linkTypes.includes(match[1]) || (match[1] === 'countdown' && href === '#')) continue
+    if (match[2] === 'secondaryHref' && !['button', 'hero'].includes(match[1])) continue
     if (validTabLink(href, check)) values.set(target, href)
   }
   return values
@@ -109,7 +112,7 @@ export function withTabLinks(row: JsonItem, values: ReadonlyMap<string, string>)
 }
 
 export function tabLinkFields({ id, type, props, layerName }: BuilderWidget) {
-  if (!['button', 'hero', 'image', 'cta'].includes(type)) return []
+  if (!linkTypes.includes(type) || (type === 'countdown' && props.expiry !== 'button')) return []
   const keys = ['href']
   if ((type === 'button' || type === 'hero') && (props.secondaryLabel || props.secondaryLabelEn || props.secondaryLabelSource)) keys.push('secondaryHref')
   return keys.flatMap(key => {

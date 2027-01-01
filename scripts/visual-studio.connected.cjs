@@ -1282,7 +1282,11 @@ async function main(){
     const columnChoice='panel-destination:heading:'+second.id+':'+panelTemplate.sections[0].columns[0].id+':panel-group'
     const extraSection=domain.createSection()
     extraSection.columns[0].widgets.push(domain.createWidget('heading'))
+    const sharedClock=domain.createWidget('countdown')
+    Object.assign(sharedClock.props,{until:'2099-01-01T00:00:00Z',expiry:'button',label:'Shared',done:'Done',href:'/shared'})
+    extraSection.columns[0].widgets.push(sharedClock)
     panelTemplate.sections.push(extraSection)
+    const clockTarget='countdown:'+sharedClock.id+':'
     const acrossChoice='panel-destination:text:local-panel-text:'+panelTemplate.sections[0].id+':'+extraSection.id+':'+extraSection.columns[0].id+':'
     const panelLibrary=withLink(panelTemplate)
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
@@ -1300,6 +1304,8 @@ async function main(){
     const duplicated=duplicatePanelSection(withTabBlocks({title:'Duplicate',tabColumns:'1'},
       [{columnId:'panel-1',widget:localText}]),1)
     tabs.props.items=JSON.stringify([withTabBlocks({title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
+      tabCopy1:clockTarget+'until:2098-05-20T16:00:59.123+03:30',tabCopy2:clockTarget+'done:تمام',tabCopy3:clockTarget+'label:ویژه',
+      tabLink1:clockTarget+'href',tabHref1:'/campaign',
       tabFlow0:panelTemplate.sections[0].columns[0].id,
       tabParent0:parentChoice,tabParent1:columnChoice,tabParent2:acrossChoice,
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
@@ -1309,7 +1315,12 @@ async function main(){
       withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
         [{columnId:'panel-2',widget:localText}]),
       withTabBlocks({title:'Rows',tabSections:'[[2,1,[1000],"md","stack",16,"dark","center","#183455"],[1,2,[600,400],"lg","reverse",0]]'},
-        [{columnId:'row-2-1',widget:localText}]),duplicated.next])
+        [{columnId:'row-2-1',widget:localText}]),duplicated.next,
+      withTabBlocks({title:'Stats',tabColumns:'1'},['counters','progress','countdown'].map(type=>({
+        columnId:'panel-1',widget:{...domain.createWidget(type),id:'local-'+type,props:type==='countdown'
+          ? {until:'2099-03-20T20:00:59.123+03:30',done:'پایان',expiry:'button',label:'ورود',href:'/blog'}
+          : {items:JSON.stringify([{value:'۷۵',label:'اول'},{value:'42.5',label:'دوم'}])}},
+      })))])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
@@ -1336,6 +1347,9 @@ async function main(){
     const {projectTab}=load('src/modules/site/domain/builder-tab-copy')
     const cross=projectTab(panelTemplate,tabRows(JSON.stringify(panelRows))[0])
     assert.equal(cross.sections.at(-1).columns[0].widgets.at(-1).id,'local-panel-text')
+    const storedClock=design=>design.sections.at(-1).columns[0].widgets.find(widget=>widget.id===sharedClock.id).props
+    assert.deepEqual(storedClock(cross),{...sharedClock.props,until:'2098-05-20T16:00:59.123+03:30',done:'تمام',label:'ویژه',href:'/campaign'})
+    assert.deepEqual(storedClock(projectTab(panelTemplate,tabRows(JSON.stringify(panelRows))[1])),sharedClock.props)
     const inserted=domain.tabBlocks(panelRows[0])[0]
     assert.equal(inserted.columnId,'panel-destination')
     assert.equal(inserted.widget.id,'local-panel-text')
@@ -1358,6 +1372,13 @@ async function main(){
     assert.equal(copiedBlocks[1].columnId,'row-2-1')
     assert.equal(copiedBlocks[1].widget.props.html,inserted.widget.props.html)
     assert.deepEqual(copiedBlocks.map(block=>block.widget.adv),[panelStyle,panelStyle])
+    const stats=domain.tabBlocks(panelRows[5]).map(block=>block.widget)
+    assert.deepEqual(stats.map(widget=>widget.type),['counters','progress','countdown'])
+    for(const widget of stats.slice(0,2)) assert.deepEqual(JSON.parse(widget.props.items),[{value:'۷۵',label:'اول'},{value:'42.5',label:'دوم'}])
+    assert.equal(stats[2].props.until,'2099-03-20T20:00:59.123+03:30')
+    assert.equal(stats[2].props.done,'پایان')
+    assert.equal(stats[2].props.expiry,'button')
+    assert.equal(stats[2].props.href,'/blog')
     assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
     const {standaloneTemplate}=load('src/modules/site/domain/builder-tab-library')

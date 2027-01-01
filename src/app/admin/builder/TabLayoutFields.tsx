@@ -9,13 +9,14 @@ import {
 import { Destination } from './CanvasText'
 import type { TabFieldProps } from './TabCopyFields'
 
-function EditLink({ sections, value, L, apply }: Pick<TabFieldProps, 'sections' | 'L'> & {
+function EditLink({ sections, value, L, apply, countdown }: Pick<TabFieldProps, 'sections' | 'L'> & {
+  countdown: boolean
   value: string; apply: (link: string) => void
 }) {
   const [edited, edit] = useState<string>()
   const draft = edited ?? value
   const link = draft.trim()
-  const valid = validTabLink(link, validBuilderLink)
+  const valid = validTabLink(link, validBuilderLink) && !(countdown && link === '#')
   const missing = link.startsWith('#') && link !== '#' && sections.filter(section => '#' + section.anchor === link).length !== 1
   const problem = missing ? L('Choose a unique section on this page.', 'یک بخش با نام یکتا از همین صفحه انتخاب کنید.')
     : link && !valid ? L('Use /path, #section or a full HTTP or HTTPS address without credentials.',
@@ -52,8 +53,8 @@ export function TabLinkFields({ doc, item, onChange, sections, L }: TabFieldProp
           <span>{L('Choose a link', 'انتخاب پیوند')}</span>
           <select className="select" data-tab-link-field="" value={field.target} onChange={event => select(event.target.value)}>
             {fields.map((f, i) => {
-              const kind = f.type === 'image' ? L('Image', 'تصویر') : f.key === 'secondaryHref'
-                ? L('Second button', 'دکمهٔ دوم') : L('Button', 'دکمه')
+              const widget = WIDGET_LABELS[f.type]
+              const kind = f.key === 'secondaryHref' ? L('Second button', 'دکمهٔ دوم') : L(widget.en, widget.fa)
               return <option key={f.target} value={f.target}>
                 {values.has(f.target) ? '✓ ' : ''}{i + 1}. {kind}{f.name ? ' · ' + f.name : ''}
               </option>
@@ -62,7 +63,7 @@ export function TabLinkFields({ doc, item, onChange, sections, L }: TabFieldProp
         </label>
         {values.has(field.target) || values.size < TAB_LINK_LIMIT
           ? <EditLink key={JSON.stringify([item.title, field.target, values.get(field.target), field.href])}
-              sections={sections} value={values.get(field.target) ?? field.href} L={L} apply={update} />
+              sections={sections} value={values.get(field.target) ?? field.href} L={L} apply={update} countdown={field.type === 'countdown'} />
           : <small>{L('Restore a link before changing another.', 'ابتدا یک پیوند را به حالت اصلی برگردانید.')}</small>}
         {values.has(field.target) && <button type="button" className="btn btn-ghost btn-sm" data-tab-link-reset=""
           onClick={() => update()}>{L('Restore template link', 'بازگشت به پیوند قالب')}</button>}

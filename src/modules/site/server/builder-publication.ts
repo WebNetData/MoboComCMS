@@ -39,7 +39,10 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
         if (nested) visit(nested, depth + 1)
       }
       if (widget.type === 'html' || widget.type === 'text') add(props.html || '')
-      link(props.href || props.link)
+      if (widget.type === 'countdown') {
+        if (props.expiry === 'button' && (props.label || props.labelEn) && props.href !== '#'
+          && Number.isFinite(Date.parse(props.until))) link(props.href)
+      } else link(props.href || props.link)
       link(props.secondaryHref)
       if (widget.type === 'image' || widget.type === 'hero' || widget.type === 'hotspots') image(props.src, props.alt)
       if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing'].includes(widget.type) && props.items) {

@@ -1,3 +1,17 @@
+.bld-datetime-field {
+  min-inline-size: 0;
+}
+
+.bld-datetime-field :is(.input, .select) {
+  min-inline-size: 0;
+  inline-size: 100%;
+  max-inline-size: 100%;
+}
+
+.bld-datetime-legacy {
+  overflow-wrap: anywhere;
+}
+
 .bld-tab-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -57,3 +71,5 @@
 .bld-tab-group > div > span { flex: 1; overflow-wrap: anywhere; }
 .bld-tab-group .btn { min-inline-size: 2.5rem; min-block-size: 2.5rem; }
 .bld-tab-copy textarea { inline-size: 100%; resize: vertical; min-inline-size: 0; }
+.bld-tab-copy-deadline { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.bld-tab-copy-deadline .bld-datetime-field { margin: 0; }
