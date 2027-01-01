@@ -1,6 +1,7 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
 import { readTabBlocks, withTabBlocks } from './builder-tab-blocks'
+import { normalizeTabCanvas } from './builder-tab-canvas'
 import { tabImageValues, withTabImages } from './builder-tab-images'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
 import { tabParents, withTabParents } from './builder-tab-parents'
@@ -393,13 +394,14 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     }
     if (type === 'tabs') {
       if (!slideEffect(out.slideEffect)) delete out.slideEffect
-      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
-      if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
+      const panel = normalizeTabCanvas(out)
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(panel.templateId || '')) delete panel.templateId
+      if (initialTab || panel.initial !== '1' || !(panel.title?.trim() || panel.titleEn?.trim())) delete panel.initial
       else initialTab = true
-      const content = withTabImages(withTabCopy(out, tabCopyValues(out)), tabImageValues(out, safeSrc))
-      const ordered = withTabOrder(withTabLinks(content, tabLinks(out, validBuilderLink)), tabOrder(out))
-      const placed = withTabParents(withTabFlows(ordered, tabFlows(out)), tabParents(out))
-      return withTabBlocks(placed, tabBlocks(out))
+      const content = withTabImages(withTabCopy(panel, tabCopyValues(panel)), tabImageValues(panel, safeSrc))
+      const ordered = withTabOrder(withTabLinks(content, tabLinks(panel, validBuilderLink)), tabOrder(panel))
+      const placed = withTabParents(withTabFlows(ordered, tabFlows(panel)), tabParents(panel))
+      return withTabBlocks(placed, tabBlocks(panel))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)

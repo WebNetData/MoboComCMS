@@ -1,4 +1,4 @@
-import type { BuilderDoc, WidgetType } from './builder'
+import { tabBlocks, type BuilderDoc, type WidgetType } from './builder'
 import { linkedTemplates } from './builder-embeds'
 import type { AdvancedStyle } from './builder-style'
 import type { TransferKind } from './builder-transfer'
@@ -73,7 +73,10 @@ export function conflictingAnchor(doc: BuilderDoc, fragment: BuilderDoc) {
 function localPanel(raw: string | undefined) {
   try {
     const rows: unknown = JSON.parse(raw || '[]')
-    return !Array.isArray(rows) || rows.some(row => row?.templateId)
+    return !Array.isArray(rows) || rows.some(row => row?.templateId || tabBlocks(row).some(({ widget }) => {
+      return !portable.has(widget.type) || [widget.props.html, widget.props.htmlEn].some(value =>
+        /<(?:iframe|object|embed|script|style)\b/i.test(value || ''))
+    }))
   } catch { return true }
 }
 

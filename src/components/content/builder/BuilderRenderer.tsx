@@ -51,7 +51,7 @@ import { AlbumCard, GameCard, PosterCard, SoftwareCard } from '@/components/medi
 import { TrackList } from '@/components/media/PlayButton'
 import { toPlayerTracks } from '@/components/media/player-types'
 import Slider from '@/components/site/Slider'
-import { retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
+import { isBlankTabKey, retiredTemplates, tabResolver, tabRows, type TabResolver } from '@/modules/site/domain/builder-embeds'
 import { projectTab } from '@/modules/site/domain/builder-tab-copy'
 import { builderMediaModule as mediaModule, builderWidgetModule, hasTabContent, linkedTemplates, nextDisplayChange } from '@/modules/site/domain/builder-content'
 import { sectionClocks } from '@/modules/site/domain/builder-scroll-source'
@@ -350,14 +350,14 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'tabs': {
       const tabs = tabRows(props.items).map(row => {
-        const design = ctx.resolveTab(row.templateId, ctx.depth)
+        const design = ctx.resolveTab(row.designKey, ctx.depth)
         const title = pick(locale, row.title, row.titleEn)
         if (!design) return {
           title, effect: row.effect, initial: row.initial, template: '', html: cleanWidgetHtml(escapeText(pick(locale, row.text, row.textEn))),
         }
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
-          gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.templateId]) }
-        return { title, effect: row.effect, initial: row.initial, template: row.templateId,
+          gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.designKey]) }
+        return { title, effect: row.effect, initial: row.initial, template: row.designKey,
           content: renderNestedSections(projectTab(design, row).sections, child) }
       })
       const initial = Math.max(0, tabs.findIndex(tab => tab.initial))
@@ -905,7 +905,8 @@ async function widgetInputs(doc: BuilderDoc, locale: BuilderLocale, context: Bui
   }
   const eligible = tabResolver(registry, retiredTemplates(userTemplates || []), doc)
   const resolveTab: TabResolver = (id, depth, menu) => {
-    if (!eligible(id, depth, menu)) return
+    const source = eligible(id, depth, menu)
+    if (!source || isBlankTabKey(id)) return source
     const design = templates?.get(id)
     return hasTabContent(design, modules, ref => templates?.get(ref), depth + 1) ? design : undefined
   }

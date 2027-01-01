@@ -43,6 +43,8 @@ import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
 import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
 import { withTabBlocks } from '@/modules/site/domain/builder-tab-blocks'
+import { BLANK_PANEL, blankColumns, normalizeTabCanvas } from '@/modules/site/domain/builder-tab-canvas'
+import { blankTabDoc } from '@/modules/site/domain/builder-embeds'
 import { withTabParents } from '@/modules/site/domain/builder-tab-parents'
 import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
@@ -789,13 +791,15 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
   }))
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
-    if (item.templateId === templateId) return item
+    if ((blankColumns(item) ? BLANK_PANEL : item.templateId || '') === templateId) return item
     const content = withTabImages(withTabCopy(item, new Map()), new Map())
     const ordered = withTabOrder(withTabLinks(content, new Map()), [])
     const next = withTabBlocks(withTabParents(withTabFlows(ordered, new Map()), new Map()), [])
-    if (templateId) return { ...next, templateId }
     delete next.templateId
-    return next
+    delete next.tabColumns
+    const clean = normalizeTabCanvas(next)
+    if (templateId === BLANK_PANEL) return { ...clean, tabColumns: '1' }
+    return templateId ? { ...clean, templateId } : clean
   }))
   return <div className="bld-items">
     {tooLong && <p role="alert" className="error-text">{L('This change exceeds the list limit. Shorten the content or image address.',
@@ -824,18 +828,19 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
         </label>
         <label className="bld-item-row">
           <span>{L(names.template[0], names.template[1])}</span>
-          <TemplateSelect listing={listing} value={item.templateId || ''} L={L} mode="tab"
+          <TemplateSelect listing={listing} value={blankColumns(item) ? BLANK_PANEL : item.templateId || ''} L={L} mode="tab"
             description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
         </label>
-        <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
-        {item.templateId && <TabTemplateFields key={item.templateId} item={item} L={L} pageId={pageId} sections={sections}
+        <small id={`${initialGroup}-text-${index}`}>{L('The text below appears if the layout is empty or unavailable.', 'اگر طرح خالی یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}
+          {item.tabBlock0p0 && L(' Switching designs removes local blocks.', ' با تغییر طرح، بلوک‌های اختصاصی حذف می‌شوند.')}</small>
+        {(!!item.templateId || !!blankColumns(item)) && <TabTemplateFields key={item.templateId || BLANK_PANEL} item={item} L={L} pageId={pageId} sections={sections}
           renderBlock={(widget, update) => <>
             <WidgetFields widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
             <BlockStyle compact widget={widget} L={L}
               change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
           </>}
-          doc={listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
+          doc={blankColumns(item) ? blankTabDoc(blankColumns(item)) : listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
       </div>}
@@ -997,7 +1002,7 @@ function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCa
     .map(entry => ({ id: entry.id, label: L(entry.nameEn || entry.name, entry.name) }))
   const bundled = (data?.bundled ?? []).filter(allowed)
     .map(entry => ({ id: entry.id, label: L(entry.en, entry.fa) }))
-  const known = !value || [...bundled, ...mine].some(entry => entry.id === value)
+  const known = !value || (mode === 'tab' && value === BLANK_PANEL) || [...bundled, ...mine].some(entry => entry.id === value)
   const labels = TEMPLATE_PICKER_LABELS[mode]
   const defaultMediaCard = mediaCard && mode === 'card'
   const initialLabel = defaultMediaCard ? L('Feature card (default)', 'کارت تصویری (پیش‌فرض)')
@@ -1008,6 +1013,7 @@ function TemplateSelect({ listing, value, L, onChange, mode = 'pattern', mediaCa
     aria-describedby={description} data-tab-template={mode === 'tab' ? '' : undefined} data-menu-template={mode === 'menu' ? '' : undefined}
     className="select" value={value} onChange={(event) => onChange(event.target.value)}>
     <option value="">{initialLabel}</option>
+    {mode === 'tab' && <option value={BLANK_PANEL}>{L('Start from scratch', 'طراحی از صفر')}</option>}
     {!known && <option value={value}>{missingTemplateLabel(value, L, !!data, tab, cardsOnly)}</option>}
     {tab && <TabTemplateStatus status={status} empty={empty} L={L} />}
     {data && cardsOnly && empty && <option disabled>{L('No compatible card templates yet', 'هنوز قالب کارت سازگاری وجود ندارد')}</option>}

@@ -1,3 +1,4 @@
+import { blankColumns } from './builder-tab-canvas'
 import type { BuilderColumn, BuilderDoc, BuilderWidget, JsonItem } from './builder'
 import { canNest, compactContainers, containerChain, hasOwner, MAX_COLUMN_WIDGETS, moveToContainer } from './builder-layout'
 
@@ -7,7 +8,7 @@ export const TAB_PARENT_LIMIT = 32
 // An empty group means the column root.
 export function tabParents(row: JsonItem) {
   const result = new Map<string, string>()
-  if (!row.templateId) return result
+  if (!row.templateId && !blankColumns(row)) return result
   for (let i = 0; i < TAB_PARENT_LIMIT; i++) {
     const raw = row['tabParent' + i]
     if (typeof raw !== 'string') continue

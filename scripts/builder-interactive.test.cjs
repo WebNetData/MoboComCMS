@@ -1414,6 +1414,59 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel blank layouts work without a library and retain placed blocks on resize', () => {
+  const { withTabBlocks, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows, tabResolver, linkedTemplates } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { portableDesign } = load('src/modules/site/domain/builder-design-file')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const clean = row => validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify([row])})])])]))
+  const widget = page => page.sections[0].columns[0].widgets[0]
+  const parse = page => tabRows(widget(page).props.items)[0]
+  const base = {title:'Entry',text:'Fallback',tabColumns:'3',tabWidths:'250,350,400',tabGap:'lg',tabMobile:'reverse'}
+  const block = (type,props,columnId='panel-3') => ({columnId,widget:{...createWidget(type),id:'local-'+type,props}})
+  const item = withTabBlocks({...base,tabParent0:'panel-3:heading:local-heading:panel-1:',
+    tabFlow0:'panel-3',tabLayout0:'{"dir":"row"}',tabRank0:'local-button',tabRank1:'local-heading'},[
+    block('heading',{text:'Unique heading'}),block('button',{label:'Next',href:'/more'}),
+  ])
+  const page = clean(item), row = parse(page)
+  const resolve = tabResolver(null,new Set(),page)
+  const shell = resolve(row.designKey,0)
+  assert.deepEqual(linkedTemplates(widget(page)),[])
+  assert.equal(resolve(row.designKey,3),undefined)
+  assert.equal(parse(clean(base)).designKey,'')
+  assert.match(builderContentText(clean(base),'fa',new Map()),/Fallback/)
+  assert.match(builderContentText(page,'fa',new Map()),/Unique heading/)
+  assert.doesNotMatch(builderContentText(page,'fa',new Map()),/Fallback/)
+  assert.match(builderPublicationHtml(page,{},new Map()),/href="\/more"/)
+  const section = projectTab(shell,row).sections[0]
+  assert.deepEqual(section.columns.map(c=>c.width),[25,35,40])
+  assert.equal(section.style.gap,'lg')
+  assert.equal(section.style.reverseM,true)
+  assert.equal(section.columns[2].layout.dir,'row')
+  assert.equal(shell.sections[0].columns[0].widgets.length,0)
+  const smaller = resizeTabCanvas(item,2)
+  assert.equal(smaller.tabFlow0,undefined)
+  const reduced = parse(clean(smaller))
+  const shown = projectTab(resolve(reduced.designKey,0),reduced).sections[0]
+  assert.deepEqual(shown.columns.map(c=>c.widgets.map(w=>w.type)),[['heading'],['button']])
+  assert.deepEqual(shown.columns.map(c=>c.width),[50,50])
+  const one = parse(clean(resizeTabCanvas(smaller,1)))
+  assert.deepEqual(projectTab(resolve(one.designKey,0),one).sections[0].columns[0].widgets.map(w=>w.type),['button','heading'])
+  assert.equal(parse(clean({...item,templateId:'shared'})).canvas,undefined)
+  assert.equal(parse(clean({...item,tabColumns:'5'})).blocks.length,0)
+  assert.throws(()=>clean({...item,tabColumns:'1'}),/column/i)
+  assert.deepEqual(parse(clean({...item,tabWidths:'5,5,990'})).canvas.widths,[334,333,333])
+  assert(portableDesign({kind:'design',fragment:page}))
+  const dormant = (entry) => ({kind:'design',fragment:clean(withTabBlocks({...base,title:''},[entry]))})
+  assert(portableDesign(dormant(block('image',{src:'/file.png'}))))
+  assert(!portableDesign(dormant(block('text',{html:'<iframe src="/"></iframe>'}))))
+  const heavy = doc(Array.from({length:2},()=>sec(Array.from({length:4},()=>col(
+    Array.from({length:12},()=>w('tabs',{items:JSON.stringify(Array(4).fill(item))})),
+  )))))
+  assert.equal(tabResolver(null,new Set(),heavy)(row.designKey,0),undefined)
+})
+
 test('per-panel insertions keep native content, styles, order, movement and publication isolated', () => {
   const { TAB_BLOCK_TYPES, withTabBlocks, removeTabBlock, insertTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
   const { tabRows } = load('src/modules/site/domain/builder-embeds')

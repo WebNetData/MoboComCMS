@@ -13,7 +13,18 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
-Local blocks travel with one entry of a reusable tab, slide or accordion.
+Entries can also own a single row without linking a template. The validated
+column count selects a deterministic empty section with stable column IDs.
+Only the resolver sees its internal key. The section consumes the same
+depth and expansion budgets as an embedded design. Empty entries keep
+their text fallback. Integer widths total 1,000 and are applied to a copy
+alongside the gap and mobile stacking rule. Reducing the column count
+reconciles both original and displayed positions. The design image mapper
+visits local images, hero media, masks and editorial images in storage order,
+including untitled entries. It validates the reassembled document after
+substitution. Normal links and alternative text retain the original values.
+
+Local blocks travel with one entry of a tab, slide or accordion.
 The item contains up to eight leaf widgets with local IDs and original
 column IDs. Each JSON record spans up to twenty 600-character string fields.
 The list retains its overall 40,000-character limit. A closed list of 14

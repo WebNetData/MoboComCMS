@@ -1,5 +1,51 @@
 # Visual site studio — 2026-11-07
 
+## Blank tab, slide and accordion layouts — 2027-01-01
+
+Candidate 54b0c83cdec0 adds an optional local row of one to four
+columns, proportional widths, gap and mobile order. Standalone panels
+share the 14-type local block editor and its eight-block limit. Reducing
+the column count retains every block and resets widths. No migration or
+new template record. Empty entries and older renderers use fallback text.
+Switching designs clears local edits. Standalone layouts can travel
+in design files. A shared template reference remains site-local.
+
+Sixteen targeted cases, architecture, TypeScript and isolated PostgreSQL
+passed. The database case verified sanitized text and retained the second
+column, width split, gap and mobile order. React Doctor analyzed all four
+components with zero errors and seven warnings in inspector and renderer
+for labels, keys, fetching in an effect and complexity. The first browser
+attempt lost the editor to a development server memory restart. With dev
+refreshes filtered, authenticated Chromium on mobocom-app:3000 verified
+all three presentations at 1440 and 390 pixels. The heading in column two
+kept its level, alignment and tone. The 65/35 split, gap and reverse
+setting survived draft persistence. Collapsing to one column retained the
+heading. Undo restored it to the second column. Removal exposed fallback
+text. Undo restored the block without affecting the shared sibling.
+Scoped axe, browser errors and horizontal overflow checks were clear.
+
+Guest Chromium verified all 14 block types across two tabs on a disposable
+CMS page. At 1440 the columns sat side by side and at 390 they stacked
+in reverse order. The exact rule preserved native content once, left a
+second page unaffected and restored the baseline on withdrawal. The
+fixture waited for the page to load before switching tabs and checked
+the spacer using its dedicated markup. Temporary data was removed.
+See var/studio-panel-blank{,-slides,-accordion}.json and
+var/studio-blank-types.json. Full editing coverage for every type,
+published slide and accordion interaction and physical touch remain open.
+
+Candidate 667afad8cfb3 extends only image transfer and checks after
+the browser run. Nineteen targeted tests, architecture, container types
+and isolated PostgreSQL passed. A single asset used by a slideshow,
+editorial text, a local image and local rich text traveled once in a
+bundle. After removal of the original, a separate storage root and a
+new catalog identifier restored all occurrences. A link to the same URL
+was preserved. This used one database, with isolated files and catalog
+identities. Two separate installations and browser mapping of nested
+images remain unverified. Roll back by reverting this change before using
+new layouts or retaining a copy of the document before editing with
+an older validator.
+
 ## Insert and edit local blocks in reusable panels — 2027-01-01
 
 Candidate fd0ac35a6732 lets a tab, slide or accordion entry with a template

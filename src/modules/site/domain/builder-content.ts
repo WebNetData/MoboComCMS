@@ -99,9 +99,9 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
       if (widget.type === 'tabs') {
         for (const row of tabRows(props.items)) {
           add(locale === 'fa' ? row.title || row.titleEn : row.titleEn || row.title)
-          const child = resolveTab(row.templateId, depth)
+          const child = resolveTab(row.designKey, depth)
           const shown = child && visible(child)
-          if (shown && hasTabContent(shown, modules, lookup, depth + 1)) visit(projectTab(shown, row), depth + 1)
+          if (shown && (row.canvas || hasTabContent(shown, modules, lookup, depth + 1))) visit(projectTab(shown, row), depth + 1)
           else add(locale === 'fa' ? row.text || row.textEn : row.textEn || row.text)
         }
         continue

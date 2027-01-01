@@ -399,12 +399,25 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     viewer=editor
     const embedded=domain.createWidget('text')
     embedded.props.html='<a href="/images/network-earth.webp"><img src="/images/network-earth.webp" alt="original" /></a>'
-    file.sections[0].columns[0].widgets.push(embedded)
+    const {withTabBlocks}=load('src/modules/site/domain/builder-tab-blocks.ts')
+    const tabs=domain.createWidget('tabs')
+    const picture=domain.createWidget('image')
+    picture.id='local-image'
+    picture.props.src=picture.props.href='/images/network-earth.webp'
+    const panel=withTabBlocks({title:'Standalone',tabColumns:'2'},[
+      {columnId:'panel-1',widget:picture},
+      {columnId:'panel-2',widget:{...embedded,id:'local-text'}},
+    ])
+    tabs.props.items=JSON.stringify([panel])
+    const canonical=domain.validateBuilderDoc({...domain.emptyDoc(),sections:[{...domain.createSection(),columns:[
+      {id:'column',width:100,widgets:[tabs]},
+    ]}]})
+    file.sections[0].columns[0].widgets.push(canonical.sections[0].columns[0].widgets[0],embedded)
     const review=await send()
     assert.equal(review.status,200)
     const source=review.body.imageSources.findIndex(item=>item.url==='/images/network-earth.webp')
     assert(source>=0)
-    assert.equal(review.body.imageSources[source].count,2)
+    assert.equal(review.body.imageSources[source].count,4)
     const pick={source,assetId:asset.id,revision:asset.revision}
     const verify=(changes={},origin=true)=>call(transfer,'POST','/api/admin/page-builder',
       {action:'canvas-image',pageId,assetId:asset.id,revision:asset.revision,...changes},origin)
@@ -435,7 +448,7 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(imported.status,200)
     const included=matchBundleImages(unpacked.images,imported.body.imageSources)
     assert.equal(included.size,1)
-    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,2)
+    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,4)
     const {portableLibraryImages}=load('src/modules/media/server/library')
     const only=(urls,maxBytes=12000000)=>portableLibraryImages(actor(owner),urls,{maxImages:1,maxBytes})
     assert.deepEqual(await only(['https://invalid.test/x.png','/files/../private.png',target+'?foo=1','/api/admin/media']),[])
@@ -474,6 +487,11 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
       assert.equal(moved.status,200)
       const section=moved.body.fragment.sections[0]
       assert.equal(section.style.layers[0].slides[0].src,url)
+      const [photo,rich]=domain.tabBlocks(JSON.parse(section.columns[0].widgets.at(-2).props.items)[0])
+      assert.equal(photo.widget.props.src,url)
+      assert.equal(photo.widget.props.href,'/images/network-earth.webp')
+      assert.equal(rich.widget.props.html,'<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
+      assert.equal(rich.columnId,'panel-2')
       assert.equal(section.columns[0].widgets.at(-1).props.html,
         '<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
       console.log('Studio image bundle passed with source removed, separate storage and destination catalog identity')
@@ -1276,7 +1294,9 @@ async function main(){
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
       tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
       tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},[extra]),
-      {title:'Sibling',templateId:stamp,text:'Other fallback'}])
+      {title:'Sibling',templateId:stamp,text:'Other fallback'},
+      withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
+        [{columnId:'panel-2',widget:localText}])])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
@@ -1303,6 +1323,13 @@ async function main(){
     assert.match(inserted.widget.props.html,/Stored local body/)
     assert.doesNotMatch(inserted.widget.props.html,/script|bad\(\)/)
     assert.deepEqual(domain.tabBlocks(panelRows[1]),[])
+    assert.equal(panelRows[2].templateId,undefined)
+    assert.equal(panelRows[2].tabWidths,'600,400')
+    assert.equal(panelRows[2].tabMobile,'reverse')
+    assert.equal(panelRows[2].tabGap,'lg')
+    const standalone=domain.tabBlocks(panelRows[2])[0]
+    assert.equal(standalone.columnId,'panel-2')
+    assert.equal(standalone.widget.props.html,inserted.widget.props.html)
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
     console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)

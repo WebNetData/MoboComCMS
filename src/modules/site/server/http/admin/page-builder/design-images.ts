@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { cleanRichText, mapEditorialImages } from '@/shared/content/sanitize'
-import { safeSrc, validateBuilderDoc, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
+import { safeSrc, tabBlocks, validateBuilderDoc, type BuilderDoc, type BuilderWidget, type JsonItem } from '@/modules/site/domain/builder'
+import { withTabBlocks } from '@/modules/site/domain/builder-tab-blocks'
 import { hasImageSequence } from '@/modules/site/domain/builder-artwork'
 import { layerImage } from '@/modules/site/domain/builder-backgrounds'
 import { maskAsset, type VisualMask } from '@/modules/site/domain/builder-mask'
@@ -19,6 +20,17 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
   function artwork(mask?: VisualMask) {
     if (mask?.shape === 'custom' && mask.src) mask.src = image(mask.src, true)
   }
+  function visitBlock({ type, props, style }: BuilderWidget) {
+    artwork(style.mask)
+    if (type === 'image' || type === 'hero' || type === 'hotspots') props.src = change(props.src)
+    if (type === 'text') {
+      for (const key of ['html', 'htmlEn']) {
+        const html = mapEditorialImages(props[key], change)
+        if (html !== props[key] && cleanRichText(html) !== html) throw new Error('Invalid editorial image')
+        props[key] = html
+      }
+    }
+  }
   for (const { columns, style } of doc.sections) {
     style.bgImage = change(style.bgImage)
     for (const layer of style.layers ?? []) {
@@ -31,13 +43,17 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
     }
     for (const column of columns) for (const widget of column.widgets) {
       const { type, props } = widget
-      artwork(widget.style.mask)
-      if (type === 'text') {
-        for (const key of ['html', 'htmlEn']) {
-          const html = mapEditorialImages(props[key], change)
-          if (html !== props[key] && cleanRichText(html) !== html) throw new Error('Invalid editorial image')
-          props[key] = html
-        }
+      visitBlock(widget)
+      if (type === 'tabs') {
+        // Include dormant rows. Neither a missing title nor a collapsed
+        // panel should leave a stale address after a site transfer.
+        const rows: JsonItem[] = JSON.parse(props.items)
+        props.items = JSON.stringify(rows.map(row => {
+          const blocks = tabBlocks(row)
+          if (!blocks.length) return row
+          for (const block of blocks) visitBlock(block.widget)
+          return withTabBlocks(row, blocks)
+        }))
       }
       if (type === 'component') {
         const fields = components?.find(item => item.id === props.componentId)?.imageFields
@@ -54,7 +70,6 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
         }
         if (changed) props.values = JSON.stringify(values)
       }
-      if (type === 'image' || type === 'hero' || type === 'hotspots') props.src = change(props.src)
       if (type === 'dynamic-value' && props.field === 'cover') props.fallback = change(props.fallback)
       if (type === 'video-box') props.cover = change(props.cover)
       if (type === 'before-after') {

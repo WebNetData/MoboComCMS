@@ -1,4 +1,6 @@
 import { slideEffect } from './builder-deck'
+import { defaultSectionStyle, emptyDoc } from './builder'
+import { BLANK_PANEL, panelColumn, tabCanvas } from './builder-tab-canvas'
 import { tabCopyValues } from './builder-tab-copy'
 import { tabImageValues } from './builder-tab-images'
 import { tabFlows } from './builder-tab-flow'
@@ -9,6 +11,18 @@ import { portableWidget } from './builder-transfer'
 import { menuPanels } from './builder-menu'
 
 /** One parser for tab titles, references and fallback text on all read paths. */
+export function blankTabDoc(count: number): BuilderDoc {
+  return { ...emptyDoc(), sections: [{
+    id: 'blank-panel', anchor: '', style: { ...defaultSectionStyle(), paddingY: 0, width: 'full' },
+    columns: Array.from({ length: count }, (_, index) => ({
+      id: panelColumn(index + 1), width: Math.round(100 / count), widgets: [],
+    })),
+  }] }
+}
+
+// Internal keys never enter saved template references or template lookups.
+export const isBlankTabKey = (key: string) => /^@blank-[1-4]$/.test(key)
+
 export function tabRows(raw: string | undefined) {
   let rows: unknown
   try { rows = JSON.parse(raw || '[]') } catch { return [] }
@@ -21,7 +35,9 @@ export function tabRows(raw: string | undefined) {
     const templateId = /^[a-zA-Z0-9_-]{1,80}$/.test(field('templateId')) ? field('templateId') : ''
     let blocks: ReturnType<typeof tabBlocks> = []
     try { blocks = tabBlocks(row) } catch { /* Invalid embedded data cannot replace the shared design. */ }
-    return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, copy: tabCopyValues(row),
+    const canvas = tabCanvas(row)
+    const designKey = templateId || (canvas && blocks.length ? BLANK_PANEL + '-' + canvas.columns : '')
+    return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, designKey, canvas, copy: tabCopyValues(row),
       blocks, flows: tabFlows(row), parents: tabParents(row),
       images: tabImageValues(row, safeSrc), links: tabLinks(row, validBuilderLink), order: tabOrder(row),
       index, effect: slideEffect(field('slideEffect')), initial: row.initial === '1' }]
@@ -38,7 +54,7 @@ export function linkedTemplates(widget: BuilderWidget) {
 
 function references(widget: BuilderWidget) {
   if (widget.type === 'tabs') return tabRows(widget.props.items)
-    .filter(row => row.templateId).map(row => ({ id: row.templateId, extra: row.blocks.length }))
+    .filter(row => row.designKey).map(row => ({ id: row.designKey, extra: row.blocks.length }))
   return linkedTemplates(widget).map(id => ({ id, extra: 0 }))
 }
 
@@ -58,15 +74,16 @@ const cacheKey = (id: string, depth: number, menu: boolean) => (menu ? 'menu:' :
 export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, excluded: ReadonlySet<string> = new Set(), page?: BuilderDoc): TabResolver {
   const cache = new Map<string, BuilderDoc | undefined>()
   const costs = new Map<string, number>()
+  const lookup = (id: string) => isBlankTabKey(id) ? blankTabDoc(Number(id.slice(-1))) : templates?.get(id)
   const resolve: TabResolver = (id, depth, menu = false) => {
-    if (!id || !templates || depth >= 3) return
+    if (!id || depth >= 3) return
     const key = cacheKey(id, depth, menu)
     if (cache.has(key)) return cache.get(key)
     let remaining = 1000
     const path = new Set<string>()
     const valid = (ref: string, level: number, insideMenu: boolean): boolean => {
       if (level > 3 || path.has(ref) || excluded.has(ref) || --remaining < 0) return false
-      const doc = templates.get(ref)
+      const doc = lookup(ref)
       if (!canUseTabTemplate(doc)) return false
       path.add(ref)
       for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
@@ -80,12 +97,12 @@ export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, e
       path.delete(ref)
       return true
     }
-    const result = valid(id, depth + 1, menu) ? templates.get(id) : undefined
+    const result = valid(id, depth + 1, menu) ? lookup(id) : undefined
     if (result) costs.set(key, 1000 - remaining)
     cache.set(key, result)
     return result
   }
-  if (page && templates) {
+  if (page) {
     // Charge all occurrences, including repeated legacy wrappers. A nested tab is
     // already included in its outer design's cost. Decide once before fetching data.
     let remaining = 1000
@@ -103,7 +120,7 @@ export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, e
               if (cost > remaining) cache.set(key, undefined)
               else remaining -= cost
             } else {
-              const child = templates.get(id)
+              const child = templates?.get(id)
               if (child) next.set(child, (next.get(child) || 0) + count)
             }
           }

@@ -283,6 +283,34 @@ test('custom loop cards travel as empty slots with explicit compatible destinati
   assert.equal(await inspectDesign(JSON.stringify(clean)),null)
 })
 
+test('blank panel image picks include dormant rows and masks without rewriting links or partially applying a long address', async () => {
+  const {designImages}=load('src/modules/site/server/http/admin/page-builder/design-images')
+  const {tabBlocks}=load('src/modules/site/domain/builder')
+  const {withTabBlocks}=load('src/modules/site/domain/builder-tab-blocks')
+  const {doc,column}=fixture()
+  const src='/images/source.png', url='/files/local.webp'
+  const hero=createWidget('hero')
+  hero.id='local-hero'
+  Object.assign(hero.props,{src,href:src,alt:src})
+  hero.style.mask={shape:'custom',src,fit:'contain',size:65,x:50,y:50,repeat:'no-repeat'}
+  const tabs=createWidget('tabs')
+  tabs.props.items=JSON.stringify(['','Visible'].map(title=>withTabBlocks({title,tabColumns:'1'},[{columnId:'panel-1',widget:hero}])))
+  column.widgets=[tabs]
+  const design={kind:'design',fragment:validateBuilderDoc(doc,'submission')}
+  const original=structuredClone(design)
+  const review=await designImages(design,undefined,()=>assert.fail())
+  assert.deepEqual(review.imageSources,[{url:src,count:4,mask:true}])
+  const id=require('node:crypto').randomUUID()
+  const apply=target=>designImages(design,[{assetId:id,revision:1,source:0}],async()=>new Map([[id,{revision:1,url:target}]]))
+  const mapped=await apply(url)
+  for(const row of JSON.parse(mapped.fragment.sections[0].columns[0].widgets[0].props.items)){
+    const {widget}=tabBlocks(row)[0]
+    assert.deepEqual([widget.props.src,widget.style.mask.src,widget.props.href,widget.props.alt],[url,url,src,src])
+  }
+  assert.deepEqual(await apply('/files/'+'a'.repeat(2050)+'.webp'),{incompatibleImages:true})
+  assert.deepEqual(design,original)
+})
+
 test('explicit image picks replace repeated slots once without rewriting links, text, bindings or masks by accident', async () => {
   const { designImages }=load('src/modules/site/server/http/admin/page-builder/design-images')
   const { doc, section, column }=fixture()

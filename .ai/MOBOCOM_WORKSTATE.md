@@ -1,15 +1,22 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — start a panel design without a shared template
+### Next — multiple rows inside standalone panels
 In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
-`rg -n "resolveTab|hasTabContent|projectTab|tabReferences|tabRows" src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-embeds.ts src/modules/site/domain/builder-content.ts src/modules/site/server/builder-publication.ts`.
-Offer an explicit blank layout with local columns. Keep the legacy text
-fallback and existing unavailable-template behavior. Reuse local blocks,
-layout and order controls, preserve transfer and expansion limits and avoid
-creating a shared record for each item. Expect var/studio-panel-blank-unit.log.
-Independent fallback inspect `rg -n "tabBlock|templateId" src/modules/site/domain/builder-transfer.ts`.
-Active fd0ac35a673296a7d8913b2c8953b9b6ab440965490599176b936da7c343944a.
-No pending runtime candidate.
+`rg -n "blankTabDoc|resizeTabCanvas|tabCanvas|panelColumn" src/modules/site/domain src/app/admin/builder`.
+Reuse the current single-row encoding as the default. Keep stable row and column
+identities through insertion, moves, removal and undo. Maintain the expansion,
+size and widget limits. Expect var/studio-panel-rows-unit.log. Independent
+fallback verify guest slide and accordion navigation with the exact disposable
+CMS fixture in var/studio-blank-types-review.cjs.
+Active 667afad8cfb328a4285edd1c9188f97504ec817340b3dd55d20ff520b6f3c8b0. No pending sync.
+
+### History — standalone panel layouts and nested image transfer
+Base 7334dcd7. Browser candidate 54b0c83cdec0 passed authenticated
+editor, scoped axe, overflow and guest CMS checks at 390 and 1440 after
+filtering dev reloads. Guest checks covered 14 rendered types. Final transfer
+candidate 667afad8cfb3 passed 19 cases, architecture, types and isolated PG.
+See var/studio-panel-blank-{unit,pg,doctor}.log and var/studio-blank-types.json.
+Seven React Doctor warnings and remaining coverage are in the Studio handoff.
 
 ### History — inserting local blocks
 Base 54722880. Fifteen cases, architecture, container TypeScript and isolated
