@@ -493,7 +493,8 @@ export function tabBlocks(row: JsonItem) {
       }
       input[key] = value
     }
-    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style) } }
+    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style),
+      ...(widget.adv && { adv: widget.adv }) } }
   })
 }
 
@@ -720,7 +721,8 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
         ...(layout ? { layout } : {}),
         ...(colAdv ? { adv: colAdv } : {}),
         id: takeId(col.id),
-        width: numberIn(col.width, 5, 100, 100),
+        // Panel widths use tenths of a percent, including equal thirds.
+        width: numberIn(Number(col.width) * 10, 50, 1000, 1000) / 10,
         widgets: widgetsRaw.map((wRaw) => {
           const w = (wRaw && typeof wRaw === 'object' ? wRaw : {}) as Record<string, unknown>
           const type = enumOf(w.type, WIDGET_TYPES, 'heading')

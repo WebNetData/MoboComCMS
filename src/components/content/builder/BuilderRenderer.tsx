@@ -26,6 +26,7 @@ import './specialist-homes.css'
 import './form-appearance.css'
 import Link from '@/components/AppLink'
 import SiteImage from '@/components/media/SiteImage'
+import { createHash } from 'node:crypto'
 import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { cleanWidgetHtml, sanitizeWidgetCss } from '@/shared/content/sanitize'
 import { getBuilderLandingData, type BuilderLanding } from '@/modules/site/server/homepage'
@@ -87,6 +88,7 @@ type Ctx = {
   templates: Map<string, BuilderDoc> | null
   loopCard: (id: string, media?: boolean) => BuilderDoc | undefined
   resolveTab: TabResolver
+  localStyles?: ReadonlySet<AdvancedStyle | undefined>
   branchPanels: BranchPanels
   depth: number
   /** The site's custom components and brand, loaded only when the page places a component. */
@@ -356,6 +358,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
           title, effect: row.effect, initial: row.initial, template: '', html: cleanWidgetHtml(escapeText(pick(locale, row.text, row.textEn))),
         }
         const child: Ctx = { ...ctx, depth: ctx.depth + 1, nested: true, slots: undefined,
+          localStyles: row.blocks.length ? new Set(row.blocks.map(block => block.widget.adv)) : undefined,
           gridPath: JSON.stringify([ctx.gridPath, widget.id, row.index, row.designKey]) }
         return { title, effect: row.effect, initial: row.initial, template: row.designKey,
           content: renderNestedSections(projectTab(design, row).sections, child) }
@@ -802,10 +805,16 @@ function renderSection(section: BuilderSection, ctx: Ctx, key: string, nestedSec
         {section.columns.map(column => <div className={`br-col${flowClass(column.layout)}${advClass(column.id, column.adv)}`}
           style={{ flex: `${column.width} 1 0%`, ...trackStyle(column.layout) }} data-cid={nested ? undefined : column.id} key={column.id}>
           {styleTag(column.id, column.adv)}
-          {renderLayoutItems(layoutItems(column), column.layout, !nested && !!ctx.preview, widget => ({
-            className: advClass(widget.id, widget.adv),
-            content: <>{styleTag(widget.id, widget.adv)}{renderWidget(widget, ctx)}</>,
-          }))}
+          {renderLayoutItems(layoutItems(column), column.layout, !nested && !!ctx.preview, widget => {
+            // Copies can share local IDs. Different appearances must never share a CSS selector.
+            const id = widget.adv && ctx.localStyles?.has(widget.adv)
+              ? 'panel-' + createHash('sha256').update(JSON.stringify(widget.adv)).digest('hex').slice(0, 24)
+              : widget.id
+            return {
+              className: advClass(id, widget.adv),
+              content: <>{styleTag(id, widget.adv)}{renderWidget(widget, ctx)}</>,
+            }
+          })}
         </div>)}
       </div>
     </div>

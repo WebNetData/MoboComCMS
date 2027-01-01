@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { type BuilderDoc, type BuilderSection, cloneSections, parseBuilderDoc } from '@/modules/site/domain/builder'
 import { ensureTemplateForms } from './template-forms'
+import { refreshTemplateListings } from './template-listing'
 import { BuilderDiscovery } from './builder-discovery'
 import { discoveryTerms, matchesDiscovery } from './discovery-search'
 
@@ -78,7 +79,7 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
       body: JSON.stringify({ pageId, name, nameEn, kind: isPost ? kind : 'page', doc: currentDoc }),
     }).catch(() => null)
     const data = await response?.json().catch(() => null)
-    if (response?.ok) { setName(''); setNameEn(''); setKind('page'); await load() }
+    if (response?.ok) { refreshTemplateListings(); setName(''); setNameEn(''); setKind('page'); await load() }
     else setError(data?.error || L('Could not save the template.', 'ذخیره قالب ممکن نشد.'))
     setBusy(false)
   }
@@ -86,7 +87,7 @@ export default function TemplatesPanel({ open, pageId, currentDoc, L, postTempla
   async function remove(id: string) {
     setBusy(true); setError('')
     const response = await fetch(`/api/admin/builder/templates?pageId=${encodeURIComponent(pageId)}&id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => null)
-    if (response?.ok) await load()
+    if (response?.ok) { refreshTemplateListings(); await load() }
     else { const data = await response?.json().catch(() => null); setError(data?.error || L('Could not delete.', 'حذف ممکن نشد.')) }
     setBusy(false)
   }

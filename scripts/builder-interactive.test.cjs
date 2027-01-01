@@ -1414,6 +1414,89 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel advanced styles survive copies, moves, library reuse and detach with supported fields only', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabBlocks } = load('src/modules/site/domain/builder')
+  const { duplicatePanelSection } = load('src/modules/site/domain/builder-tab-duplicate')
+  const { standaloneTemplate, detachTabTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { tabBlockStyle } = load('src/modules/site/domain/builder-tab-style')
+  const style = {fontSize:41,fontSizeT:32,fontSizeM:25,fontWeight:700,lineHeight:145,letterSpacing:3,
+    color:'#345678',bg:'#ffbb00',bg2:'#ff4411',bgAngle:55,paddingM:{t:4,r:6,b:4,l:6},
+    borderWidth:3,borderColor:'#998811',borderStyle:'dashed',shadow:'lg',surface:'mesh',
+    textFx:'glow',hover:'lift',motion:'fade',loop:'float'}
+  const unsupported = {linkedStyle:'preset_card',customCss:'display:none',classes:['hidden'],hiddenT:true,
+    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,timing:{timeline:'section'},pointer:'tilt'}
+  assert.equal(tabBlockStyle(unsupported),undefined)
+  const widget = {...createWidget('heading'),id:'local-heading',adv:{...style,...unsupported}}
+  const item = withTabBlocks({title:'Styled',tabColumns:'2',tabParent0:'panel-1:heading:local-heading:panel-2:'},
+    [{columnId:'panel-1',widget}])
+  const copy = duplicatePanelSection(item,1).next
+  const blocks = tabBlocks(copy)
+  assert.deepEqual(blocks.map(b=>b.widget.adv),[style,style])
+  const css = advancedCss(blocks[0].widget.id,blocks[0].widget.adv,true)
+  assert.match(css,/font-size: 25px/)
+  assert.match(css,/prefers-reduced-motion/)
+  assert.match(css,/data-br-reduce/)
+  const saved = standaloneTemplate(copy)
+  for (const section of saved.sections) assert.deepEqual(section.columns[1].widgets[0].adv,style)
+  const local = detachTabTemplate({templateId:'saved',title:'Test'},saved)
+  assert.deepEqual(tabBlocks(local).map(b=>b.widget.adv),[style,style])
+  saved.sections[0].columns[1].widgets[0].adv.hiddenT=true
+  assert.equal(detachTabTemplate({templateId:'saved'},saved),null)
+})
+
+test('per-panel library snapshots preserve visible geometry, order and style with independent ids', () => {
+  const { standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { parseBuilderDoc } = load('src/modules/site/domain/builder')
+  const block = (name,columnId) => ({columnId,widget:{...createWidget('heading'),id:'local-'+name,props:{text:name},style:{align:'center'}}})
+  const base = {title:'Source',initial:'1',text:'Private fallback',
+    tabSections:'[[2,1,[1000],"md","stack",0],[1,2,[612,388],"lg","reverse",20,"light","center","#dceffa"]]',
+    tabParent0:'panel-1:heading:local-b:panel-2:',tabFlow0:'panel-2',tabLayout0:'{"dir":"grid","tracks":{"desktop":2,"tablet":2,"mobile":1}}',
+    tabRank0:'local-b',tabRank1:'local-c'}
+  const item = withTabBlocks(base,[block('a','row-2-1'),block('b','panel-1'),block('c','panel-2')])
+  const before = structuredClone(item)
+  const saved = parseBuilderDoc(JSON.parse(JSON.stringify(standaloneTemplate(item))), 'submission')
+  const [first,second] = saved.sections
+  assert.equal(first.columns[0].widgets[0].props.text,'a')
+  assert.deepEqual(second.columns.map(c=>c.width),[61.2,38.8])
+  assert.equal(second.style.reverseM,true)
+  assert.equal(second.style.bg,'#dceffa')
+  assert.equal(second.columns[1].layout.tracks.mobile,1)
+  assert.equal(second.columns[1].widgets[0].style.align,'center')
+  assert.deepEqual(second.columns.map(c=>c.widgets.map(w=>w.props.text)),[[],['b','c']])
+  assert.doesNotMatch(JSON.stringify(saved),/local-b|blank-panel|Private fallback|tabSections/)
+  assert.notEqual(standaloneTemplate(item).sections[0].id,first.id)
+  const { detachTabTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const linked = {title:'Second page',text:'Fallback',templateId:'saved',initial:'1',
+    tabCopy0:'heading:'+first.columns[0].widgets[0].id+':text:Customized'}
+  const original = structuredClone(saved)
+  const detached = detachTabTemplate(linked,saved)
+  assert.ok(detached)
+  assert.equal(detached.templateId,undefined)
+  assert.equal(detached.initial,'1')
+  assert.equal(detached.text,'Fallback')
+  assert.equal(detached.title,'Second page')
+  const restored = standaloneTemplate(detached)
+  assert.equal(restored.sections[0].columns[0].widgets[0].props.text,'Customized')
+  assert.deepEqual(restored.sections[1].columns.map(c=>c.width),[61.2,38.8])
+  assert.deepEqual(restored.sections[1].columns[1].layout,second.columns[1].layout)
+  assert.deepEqual(saved,original)
+  for (const patch of [{anchor:'jump'},{display:{audience:'guest'}},{adv:{fontSize:28}}]) {
+    const guarded = structuredClone(saved)
+    Object.assign(guarded.sections[0],patch)
+    assert.equal(detachTabTemplate(linked,guarded),null)
+  }
+  const large = structuredClone(saved)
+  large.sections[0].columns[0].widgets.push(...Array.from({length:6},()=>createWidget('heading')))
+  assert.equal(detachTabTemplate(linked,large),null)
+  assert.equal(detachTabTemplate(linked,{...saved,mode:'code'}),null)
+  assert.deepEqual(item,before)
+  for (const bad of [base,{...item,templateId:'already-linked'},{...item,tabBlock0p0:'broken'}]) {
+    assert.throws(()=>standaloneTemplate(bad))
+  }
+})
+
 test('per-panel duplicate snapshots displayed order, custom flows and content without sharing references', () => {
   const { duplicatePanelSection } = load('src/modules/site/domain/builder-tab-duplicate')
   const { withTabBlocks, removePanelSection, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')

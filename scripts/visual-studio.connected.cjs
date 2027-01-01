@@ -1291,6 +1291,8 @@ async function main(){
     const localText=domain.createWidget('text')
     localText.id='local-panel-text'
     localText.props.html='<p>Stored local body</p><script>bad()</script>'
+    const panelStyle={fontSize:36,fontSizeM:22,shadow:'md',hover:'lift',borderWidth:2,borderColor:'#335577',borderStyle:'solid'}
+    localText.adv={...panelStyle,customCss:'display:none',classes:['external'],linkedStyle:'preset_title',hiddenT:true}
     const extra={columnId:'panel-destination',widget:localText}
     const {duplicatePanelSection}=load('src/modules/site/domain/builder-tab-duplicate')
     const duplicated=duplicatePanelSection(withTabBlocks({title:'Duplicate',tabColumns:'1'},
@@ -1353,8 +1355,39 @@ async function main(){
     assert.notEqual(copiedBlocks[0].widget.id,copiedBlocks[1].widget.id)
     assert.equal(copiedBlocks[1].columnId,'row-2-1')
     assert.equal(copiedBlocks[1].widget.props.html,inserted.widget.props.html)
+    assert.deepEqual(copiedBlocks.map(block=>block.widget.adv),[panelStyle,panelStyle])
     assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
+    const {standaloneTemplate}=load('src/modules/site/domain/builder-tab-library')
+    const library=load('src/modules/site/server/http/builder/templates.ts')
+    const libraryPath='/api/admin/builder/templates'
+    const snapshot=standaloneTemplate(panelRows[3])
+    const savePanel=name=>call(library.POST,'POST',libraryPath,{pageId,name,doc:snapshot,kind:'page'})
+    const names=[stamp+'-panel-a',stamp+'-panel-b']
+    const results=await Promise.all(names.map(savePanel))
+    const succeeded=names.filter((_,i)=>results[i].status===200)
+    assert.ok(succeeded.length>=1)
+    results.forEach(result=>{
+      if(result.status!==200)assert.match(result.body.error,/library changed/)
+    })
+    const afterSave=JSON.parse((await db.setting.findUnique({where:{key:templateKey}})).value)
+    assert.deepEqual(afterSave.slice(0,-succeeded.length),JSON.parse(panelLibrary))
+    const additions=afterSave.slice(-succeeded.length)
+    assert.deepEqual(additions.map(entry=>entry.name).sort(),succeeded)
+    for(const entry of additions){
+      assert.equal(entry.doc.sections[0].columns[0].widgets[0].props.html,inserted.widget.props.html)
+      assert.equal(entry.doc.sections[1].style.reverseM,true)
+      assert.notEqual(entry.doc.sections[0].columns[0].widgets[0].id,localText.id)
+      const {detachTabTemplate}=load('src/modules/site/domain/builder-tab-library')
+      const local=detachTabTemplate({title:'Detached',templateId:entry.id},entry.doc)
+      assert.ok(local)
+      assert.equal(domain.tabBlocks(local)[0].widget.props.html,inserted.widget.props.html)
+      assert.deepEqual(domain.tabBlocks(local)[0].widget.adv,panelStyle)
+      assert.equal(standaloneTemplate(local).sections[0].style.bg,'#183455')
+      assert.equal((await call(library.DELETE,'DELETE',libraryPath+'?'+new URLSearchParams({pageId,id:entry.id}))).status,200)
+    }
+    assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
+    assert.equal((await builder.getBuilderDraft(pageId,owner.id)).version,tabVersion)
     console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)

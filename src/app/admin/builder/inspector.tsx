@@ -38,15 +38,10 @@ import { editFeedField, resolveQuery } from '@/modules/site/domain/builder-queri
 import DynamicFields from './DynamicFields'
 import DynamicFieldOptions, { DynamicMediaHint } from './DynamicFieldOptions'
 import ProductSpecField from './ProductSpecField'
-import { templateListing, type PageTemplateListing } from './template-listing'
-import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
-import { withTabImages } from '@/modules/site/domain/builder-tab-images'
-import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
-import { withTabBlocks } from '@/modules/site/domain/builder-tab-blocks'
-import { BLANK_PANEL, tabCanvas, withPanelSections } from '@/modules/site/domain/builder-tab-canvas'
+import { watchTemplateListing, type PageTemplateListing } from './template-listing'
+import { clearTabDesign } from '@/modules/site/domain/builder-tab-library'
+import { BLANK_PANEL, tabCanvas } from '@/modules/site/domain/builder-tab-canvas'
 import { blankTabDoc } from '@/modules/site/domain/builder-embeds'
-import { withTabParents } from '@/modules/site/domain/builder-tab-parents'
-import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
 
@@ -793,11 +788,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
     if ((layouts[index] ? BLANK_PANEL : item.templateId || '') === templateId) return item
-    const content = withTabImages(withTabCopy(item, new Map()), new Map())
-    const ordered = withTabOrder(withTabLinks(content, new Map()), [])
-    const next = withTabBlocks(withTabParents(withTabFlows(ordered, new Map()), new Map()), [])
-    delete next.templateId
-    const clean = withPanelSections(next)
+    const clean = clearTabDesign(item)
     if (templateId === BLANK_PANEL) return { ...clean, tabColumns: '1' }
     return templateId ? { ...clean, templateId } : clean
   }))
@@ -840,6 +831,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
             <BlockStyle compact widget={widget} L={L}
               change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
+            <AdvancedStyleFields panel value={widget.adv} L={L}
+              onChange={(adv, history) => update({ adv }, history)} />
           </>}
           doc={layouts[index] ? blankTabDoc(layouts[index]) : listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
@@ -937,11 +930,7 @@ function useTemplateListing(pageId: string | null) {
   const [listing, setListing] = useState<PageTemplateListing>(null)
   useEffect(() => {
     if (!pageId) return
-    let cancelled = false
-    void templateListing(pageId)
-      .catch(() => null)
-      .then(data => { if (!cancelled) setListing({ pageId, data }) })
-    return () => { cancelled = true }
+    return watchTemplateListing(pageId, setListing)
   }, [pageId])
   return listing?.pageId === pageId ? listing : null
 }

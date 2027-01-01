@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { WIDGET_LABELS, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
 import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { TabFlowFields } from './TabFlowFields'
+import { DetachTemplate, TabLibraryFields } from './TabLibraryFields'
 import { TabCanvasFields } from './TabCanvasFields'
 import { TabImageFields } from './TabImageFields'
 import { TabLinkFields } from './TabLayoutFields'
@@ -34,6 +35,7 @@ export function TabTemplateFields(props: TabInsertProps & { room: number }) {
     <TabLinkFields {...props} />
     <TabInsertFields {...props} selectedRow={selected} selected={block} select={selectBlock} />
     <TabFlowFields {...props} />
+    {props.item.templateId ? <DetachTemplate {...props} /> : <TabLibraryFields {...props} />}
   </>
 }
 
