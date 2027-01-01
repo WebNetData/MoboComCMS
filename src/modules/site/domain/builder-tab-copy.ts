@@ -66,8 +66,9 @@ export function projectTab(doc: BuilderDoc, row: {
   parents: ReadonlyMap<string, string>
   blocks: TabBlock[]
   canvas?: ReturnType<typeof tabCanvas>
+  templateId?: string
 }) {
-  const grouped = projectTabParents(insertTabBlocks(applyTabCanvas(doc, row.canvas), row.blocks), row.parents)
+  const grouped = projectTabParents(insertTabBlocks(applyTabCanvas(doc, row.canvas), row.blocks), row.parents, !!row.templateId)
   return projectTabFlows(applyTabCopy(grouped, row.copy, row.images, row.links, row.order), row.flows)
 }
 

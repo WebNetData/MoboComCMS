@@ -1,10 +1,11 @@
 import { blankColumns } from './builder-tab-canvas'
-import type { BuilderColumn, BuilderDoc, BuilderWidget, JsonItem } from './builder'
+import type { BuilderColumn, BuilderDoc, BuilderSection, BuilderWidget, JsonItem } from './builder'
 import { canNest, compactContainers, containerChain, hasOwner, MAX_COLUMN_WIDGETS, moveToContainer } from './builder-layout'
 
 export const TAB_PARENT_LIMIT = 32
 
 // Local groups use the original value. Other columns use columnId:groupId.
+// Cross-section transfers bind both section IDs before the column and group.
 // An empty group means the column root.
 export function tabParents(row: JsonItem) {
   const result = new Map<string, string>()
@@ -12,8 +13,11 @@ export function tabParents(row: JsonItem) {
   for (let i = 0; i < TAB_PARENT_LIMIT; i++) {
     const raw = row['tabParent' + i]
     if (typeof raw !== 'string') continue
-    const match = /^([\w-]{1,64}:[\w-]{1,64}:[\w-]{1,64}):((?:[\w-]{1,64}:)?[\w-]{0,64})$/.exec(raw)
-    if (match && !result.has(match[1]) && canNest(match[1].split(':')[1])) result.set(match[1], match[2])
+    const match = /^([\w-]{1,64}:[\w-]{1,64}:[\w-]{1,64}):((?:(?:[\w-]{1,64}:){1,3})?[\w-]{0,64})$/.exec(raw)
+    if (!match || result.has(match[1]) || !canNest(match[1].split(':')[1])) continue
+    const parts = match[2].split(':').length
+    if (parts === 3 || (parts === 4 && !row.templateId)) continue
+    result.set(match[1], match[2])
   }
   return result
 }
@@ -42,24 +46,38 @@ function compatible(source: BuilderColumn, target: BuilderColumn) {
     && JSON.stringify(source.adv?.widthVisibility) === JSON.stringify(target.adv?.widthVisibility))
 }
 
-function destinations(columns: BuilderColumn[], source: BuilderColumn) {
-  return columns.flatMap((column, index) => {
-    if (!compatible(source, column)) return []
-    const prefix = source === column ? '' : column.id + ':'
-    const groups = column.containers ?? []
-    const base = { columnId: column.id, column: index + 1, name: column.layerName }
-    return [
-      { ...base, value: prefix, path: [] as { name: string; index: number }[] },
-      ...groups.map(group => ({ ...base, value: prefix + group.id,
-        path: containerChain(groups, group.id).map(g => ({ name: g.name, index: groups.indexOf(g) + 1 })),
-      })),
-    ]
+function matchingSections(from: BuilderSection, to: BuilderSection) {
+  return !from.columns.some(hasOwner) && !to.columns.some(hasOwner)
+    && from.style.hideOn === to.style.hideOn
+    && !!from.adv?.hiddenT === !!to.adv?.hiddenT
+    && JSON.stringify(from.adv?.widthVisibility) === JSON.stringify(to.adv?.widthVisibility)
+    && JSON.stringify(from.display) === JSON.stringify(to.display)
+}
+
+function destinations(doc: BuilderDoc, from: BuilderSection, source: BuilderColumn, across: boolean) {
+  return doc.sections.flatMap((section, s) => {
+    const local = section === from
+    if (!local && (!across || !matchingSections(from, section))) return []
+    return section.columns.flatMap((column, index) => {
+      if (!compatible(source, column)) return []
+      if (!local && JSON.stringify(source.display) !== JSON.stringify(column.display)) return []
+      const scope = local ? '' : from.id + ':' + section.id + ':'
+      const prefix = source === column ? '' : scope + column.id + ':'
+      const groups = column.containers ?? []
+      const base = { section: s + 1, columnId: column.id, column: index + 1, name: column.layerName }
+      return [
+        { ...base, value: prefix, path: [] as { name: string; index: number }[] },
+        ...groups.map(group => ({ ...base, value: prefix + group.id,
+          path: containerChain(groups, group.id).map(g => ({ name: g.name, index: groups.indexOf(g) + 1 })),
+        })),
+      ]
+    })
   })
 }
 
-export function tabParentTargets(doc: BuilderDoc) {
+export function tabParentTargets(doc: BuilderDoc, across = false) {
   return doc.sections.flatMap((section, s) => section.columns.flatMap((column, c) => {
-    const options = destinations(section.columns, column)
+    const options = destinations(doc, section, column, across)
     if (options.length < 2) return []
     return column.widgets.flatMap((widget, w) => {
       const key = parentKey(column, widget)
@@ -70,18 +88,19 @@ export function tabParentTargets(doc: BuilderDoc) {
 
 type Move = { source: BuilderColumn; target: BuilderColumn; widget: BuilderWidget; group?: string }
 
-function sectionMoves(columns: BuilderColumn[], values: ReadonlyMap<string, string>) {
+function plannedMoves(doc: BuilderDoc, columns: BuilderColumn[], values: ReadonlyMap<string, string>, across: boolean) {
   const moves: Move[] = []
-  for (const source of columns) {
+  for (const section of doc.sections) for (const source of section.columns) {
+    let options: ReturnType<typeof destinations> | undefined
     for (const widget of source.widgets) {
       const key = parentKey(source, widget)
       const value = key && values.get(key)
       if (value === undefined) continue
-      const [id, group] = value.includes(':') ? value.split(':') : [source.id, value]
-      const target = columns.find(column => column.id === id)
-      if (!target || !compatible(source, target)) continue
-      if (group && !target.containers?.some(g => g.id === group)) continue
-      moves.push({ source, target, widget, group: group || undefined })
+      options ??= destinations(doc, section, source, across)
+      const option = options.find(entry => entry.value === value)
+      if (!option) continue
+      const target = doc.sections[option.section - 1].columns[option.column - 1]
+      moves.push({ source, target, widget, group: value.split(':').at(-1) || undefined })
     }
   }
   // Count the whole batch so two full columns can exchange blocks. Undoing
@@ -102,10 +121,12 @@ function sectionMoves(columns: BuilderColumn[], values: ReadonlyMap<string, stri
   return moves
 }
 
-function moveInSection(columns: BuilderColumn[], values: ReadonlyMap<string, string>) {
-  const moves = sectionMoves(columns, values)
-  if (!moves.length) return columns
-  return columns.map(column => {
+export function projectTabParents(doc: BuilderDoc, values: ReadonlyMap<string, string>, across = false): BuilderDoc {
+  if (!values.size) return doc
+  const columns = doc.sections.flatMap(section => section.columns)
+  const moves = plannedMoves(doc, columns, values, across)
+  if (!moves.length) return doc
+  function project(column: BuilderColumn) {
     const outgoing = new Set(moves.filter(move => move.source === column && move.target !== column).map(move => move.widget))
     let moved = outgoing.size ? { ...column, widgets: column.widgets.filter(w => !outgoing.has(w)) } : column
     for (const { source, target, widget, group } of moves) {
@@ -114,12 +135,6 @@ function moveInSection(columns: BuilderColumn[], values: ReadonlyMap<string, str
       moved = moveToContainer(moved, widget.id, group)
     }
     return moved === column ? column : compactContainers(moved)
-  })
-}
-
-export function projectTabParents(doc: BuilderDoc, values: ReadonlyMap<string, string>): BuilderDoc {
-  if (!values.size) return doc
-  return { ...doc, sections: doc.sections.map(section => ({
-    ...section, columns: moveInSection(section.columns, values),
-  })) }
+  }
+  return { ...doc, sections: doc.sections.map(section => ({ ...section, columns: section.columns.map(project) })) }
 }

@@ -1414,6 +1414,100 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel duplicate snapshots displayed order, custom flows and content without sharing references', () => {
+  const { duplicatePanelSection } = load('src/modules/site/domain/builder-tab-duplicate')
+  const { withTabBlocks, removePanelSection, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')
+  const { addPanelSection } = load('src/modules/site/domain/builder-tab-canvas')
+  const { tabRows, tabResolver } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const block = (name,columnId='panel-1') => ({columnId,widget:{...createWidget('heading'),id:'local-'+name,props:{text:name}}})
+  const base = {title:'Copy',tabSections:'[[1,2,[600,400],"lg","reverse",20,"light","center","#dceffa"],[2,1,[1000],"md","stack",0]]',
+    tabParent0:'panel-1:heading:local-b:panel-2:',tabFlow0:'panel-2',tabLayout0:'{"dir":"grid","tracks":{"desktop":2,"tablet":2,"mobile":1}}',
+    tabRank0:'local-b',tabRank1:'local-c'}
+  const original = withTabBlocks(base,[block('a'),block('b'),block('c','panel-2'),block('1','row-2-1')])
+  const before = structuredClone(original)
+  const result = duplicatePanelSection(original,1)
+  const parse = entry => {
+    const page = doc([sec([col([w('tabs',{items:JSON.stringify([entry])})])])])
+    const [row] = tabRows(page.sections[0].columns[0].widgets[0].props.items)
+    return projectTab(tabResolver(null)(row.designKey,0),row).sections
+  }
+  const content = section => section.columns.map(c=>c.widgets.map(w=>w.props.text))
+  const [a,b,c] = parse(result.next)
+  assert.equal(result.row,3)
+  assert.deepEqual(content(a),[['a'],['b','c']])
+  assert.deepEqual(content(b),content(a))
+  assert.deepEqual(content(c),[['1']])
+  assert.deepEqual(b.style,a.style)
+  assert.deepEqual(b.columns[1].layout,a.columns[1].layout)
+  assert.equal(result.firstBlock,b.columns[0].widgets[0].id)
+  const ids = [a,b,c].flatMap(section=>section.columns.flatMap(col=>col.widgets.map(w=>w.id)))
+  assert.equal(new Set(ids).size,7)
+  assert.deepEqual(content(parse(removePanelSection(result.next,1))[0]).flat().sort(),['a','a','b','b','c','c'])
+  assert.equal(duplicatePanelSection(result.next,3),'blocks')
+  assert.equal(duplicatePanelSection(original,1,1),'size')
+  let full = original
+  for(let i=3;i<=8;i++) full=addPanelSection(full)
+  assert.equal(duplicatePanelSection(full,1),'rows')
+  const limits=resizeTabCanvas(resizeTabCanvas(original,4,1),4,2)
+  for(let i=0;i<8;i++){
+    limits['tabFlow'+i]=(i<4?'panel-':'row-2-')+(1+i%4)
+    limits['tabLayout'+i]='{"dir":"row"}'
+  }
+  assert.equal(duplicatePanelSection(limits,1),'flows')
+  assert.equal(duplicatePanelSection({...original,tabBlock0p0:'bad'},1),'invalid')
+  assert.deepEqual(original,before)
+})
+
+test('per-panel explicit cross-section moves survive template reload and respect section identity and visibility', () => {
+  const { tabParentTargets, withTabParents, tabParents, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const source = registry => registry.BUNDLED_TEMPLATES.find(t=>t.id==='hero-center-stats').doc
+  const a=source(load('src/modules/site/domain/builder-templates'))
+  const b=source(require('./connected-source-loader.cjs')()('src/modules/site/domain/builder-templates'))
+  const first=tabParentTargets(a,true)[0]
+  const target=first.options.find(o=>o.section===2).value
+  const base={title:'Entry',templateId:'hero-center-stats'}
+  const entry=withTabParents(base,new Map([[first.key,target]]))
+  const page=doc([sec([col([w('tabs',{items:JSON.stringify([entry,base])})])])])
+  const [one,two]=tabRows(page.sections[0].columns[0].widgets[0].props.items)
+  assert.equal(one.parents.get(first.key),target)
+  const moved=projectTab(b,one)
+  assert.equal(moved.sections[1].columns[0].widgets.at(-1).id,first.widget.id)
+  assert(!moved.sections[0].columns[0].widgets.some(w=>w.id===first.widget.id))
+  assert.deepEqual(projectTab(b,two),a)
+  assert.equal(tabParents({...entry,templateId:'',tabColumns:'2'}).size,0)
+  assert.equal(projectTabParents(b,one.parents),b)
+  const hidden=structuredClone(b)
+  hidden.sections[1].display={audience:'members'}
+  const guest=visibleDesign(hidden,'fa',{},Date.now(),undefined,'guest')
+  assert.deepEqual(projectTab(guest,one),guest)
+  for(const index of [0,1]) for(const change of [
+    section=>section.id='changed',
+    section=>section.display={audience:'members'},
+    section=>section.style.hideOn='mobile',
+    section=>section.adv={hiddenT:true},
+    section=>section.adv={widthVisibility:{mode:'only',ranges:[{min:400,max:600}]}},
+    section=>section.columns[0].display={audience:'guests'},
+    section=>section.columns.push(col([w('surface-content',{})])),
+  ]){
+    const guarded=structuredClone(b)
+    change(guarded.sections[index])
+    assert.deepEqual(projectTab(guarded,one),guarded)
+    assert(!tabParentTargets(guarded,true).some(f=>f.options.some(o=>o.value===target)))
+  }
+  const grouped=structuredClone(b)
+  const column=grouped.sections[1].columns[0]
+  column.containers=[{id:'nested',name:'Group'}]
+  column.widgets[0].containerId='nested'
+  const nested=projectTabParents(grouped,new Map([[first.key,target+'nested']]),true)
+  assert.equal(nested.sections[1].columns[0].widgets.find(w=>w.id===first.widget.id).containerId,'nested')
+  const full=structuredClone(b)
+  while(full.sections[1].columns[0].widgets.length<12) full.sections[1].columns[0].widgets.push(w('heading',{}))
+  assert.deepEqual(projectTab(full,one),full)
+})
+
 test('per-panel rows keep independent geometry, stable addresses and all local blocks across moves and removal', () => {
   const { withTabBlocks, resizeTabCanvas, removePanelSection, movePanelBlock } = load('src/modules/site/domain/builder-tab-blocks')
   const { addPanelSection, movePanelSection, tabCanvas } = load('src/modules/site/domain/builder-tab-canvas')

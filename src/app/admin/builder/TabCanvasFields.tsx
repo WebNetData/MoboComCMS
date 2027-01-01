@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { duplicatePanelSection, type DuplicateFailure } from '@/modules/site/domain/builder-tab-duplicate'
 import {
   addPanelSection, movePanelSection, panelColumn, TAB_SECTION_LIMIT, tabCanvas, withPanelSections,
   type PanelSection,
@@ -6,7 +8,36 @@ import { removePanelSection, resizeTabCanvas } from '@/modules/site/domain/build
 import { equalWidths, MIN_WIDTH, TOTAL_WIDTH, setTrackWidth } from '@/modules/site/domain/builder-tracks'
 import type { TabFieldProps } from './TabCopyFields'
 
-type CanvasProps = TabFieldProps & { selected: number; select: (id: number) => void }
+type CanvasProps = TabFieldProps & {
+  selected: number; select: (id: number) => void; selectBlock: (id: string) => void; room: number
+}
+
+const copyMessages: Record<DuplicateFailure, [string, string]> = {
+  rows: ['The entry already has eight rows.', 'این مورد به سقف هشت ردیف رسیده است.'],
+  blocks: ['The copy would exceed eight local blocks.', 'با تکثیر، تعداد بلوک‌های اختصاصی از هشت بیشتر می‌شود.'],
+  flows: ['The copy would exceed eight custom layouts.', 'با تکثیر، تعداد چیدمان‌های اختصاصی از هشت بیشتر می‌شود.'],
+  size: ['Shorten the content before duplicating.', 'برای تکثیر، ابتدا حجم محتوا را کم کنید.'],
+  invalid: ['Check the local blocks before duplicating.', 'پیش از تکثیر، بلوک‌های اختصاصی را بررسی کنید.'],
+}
+
+function DuplicateRow({ item, select, selectBlock, onChange, room, id, L }: CanvasProps & { id: number }) {
+  const [failure, setFailure] = useState<{ item: typeof item; reason: DuplicateFailure }>()
+  function duplicate() {
+    const result = duplicatePanelSection(item, id, room)
+    if (typeof result === 'string') {
+      setFailure({ item, reason: result })
+      return
+    }
+    select(result.row)
+    if (result.firstBlock) selectBlock(result.firstBlock)
+    onChange(result.next, true)
+  }
+  return <>
+    <button type="button" className="btn btn-ghost btn-sm" data-tab-section-copy
+      onClick={duplicate}>{L('Duplicate row and content', 'تکثیر ردیف با محتوا')}</button>
+    {failure?.item === item && <small role="alert">{L(...copyMessages[failure.reason])}</small>}
+  </>
+}
 
 function RowAppearance({ row, change, L }: {
   row: PanelSection; change: (value: Partial<PanelSection>) => void; L: TabFieldProps['L']
@@ -39,7 +70,8 @@ function RowAppearance({ row, change, L }: {
   </details>
 }
 
-export function TabCanvasFields({ item, L, onChange, selected, select }: CanvasProps) {
+export function TabCanvasFields(props: CanvasProps) {
+  const { item, L, onChange, selected, select } = props
   const rows = tabCanvas(item)
   if (!rows) return null
   const active = rows.find(r => r.id === selected) ?? rows[0]
@@ -66,6 +98,7 @@ export function TabCanvasFields({ item, L, onChange, selected, select }: CanvasP
       <button type="button" className="btn btn-ghost btn-sm" data-tab-section-add disabled={rows.length >= TAB_SECTION_LIMIT}
         onClick={add}>{L('Add row', 'افزودن ردیف')}</button>
     </div>
+    <DuplicateRow key={id} {...props} id={id} />
     {rows.length > 1 && <>
       <div className="bld-tab-row-tools">
         <button type="button" data-tab-section-up className="btn btn-ghost btn-sm" disabled={!index}

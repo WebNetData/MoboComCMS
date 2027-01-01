@@ -182,12 +182,13 @@ const sections: BundledTemplate[] = [
 ]
 
 // The template API and a preview can run in different workers. Give the
-// editable columns and widgets stable identities before visibility filtering. Loop cards
+// editable rows, columns and widgets stable identities before visibility filtering. Loop cards
 // already own permanent selectors and reviewed revisions.
 export const BUNDLED_TEMPLATES = sections.map(template => ({
   ...template,
   doc: { ...template.doc, sections: template.doc.sections.map((section, s) => ({
-    ...section, columns: section.columns.map((column, c) => ({
+    ...section, id: template.id.startsWith('loop-') ? section.id : `s-${template.id}-${s}`,
+    columns: section.columns.map((column, c) => ({
       ...column, id: template.id.startsWith('loop-') ? column.id : `c-${template.id}-${s}-${c}`,
       widgets: column.widgets.map((widget, w) =>
         !template.id.startsWith('loop-')
