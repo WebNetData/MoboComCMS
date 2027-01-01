@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Steps, timelines and comparisons inside panels — 2027-01-02
+
+Local blocks support 20 choices across tabs, slides and accordion entries.
+The new three types reuse native editors and renderer. Item validation
+restricts each local list to the fields it displays. It preserves top-level
+behavior and drops hidden link, image and template keys. Existing per-entry
+and document limits still apply. Avoid downgrading while designs still
+contain the new local types. Export a backup and replace those uses first.
+
+On 459b348e27e3 TypeScript passed and React Doctor completed the affected
+component with no diagnostics. Locally all 21 panel tests passed including
+library reuse, detachment, sibling isolation, row limits and hidden links.
+Chromium found 4.12 contrast on row numbers. The only source change in
+61d82f61777b applied the normal text token to nested item numbers.
+Authenticated Chromium saved three temporary layouts on mobocom-app port
+3000 and verified all nine insertion and edit combinations through real
+draft reads and live preview. The sibling entry remained unchanged.
+Scoped editor axe checks and horizontal overflow checks passed in each
+mode at 390 and 1440 px. Fixtures removed. See var/studio-panel-lists.json
+and var/studio-repeat-lists-browser2.log. Published visitor routes and
+additional browser engines were outside this run.
+
 ## Private media history defaults — 2027-01-02
 
 Both /music/history and /cinema/history keep the live section, login and
