@@ -1,10 +1,15 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — recurring design schedules
-In .mobocom/perf-platform-1748 run `rg -n 'TemplateWindow|inTemplateWindow|nextTemplate|readWeeklyDisplay|displayWindow' src/modules/site/domain src/modules/site/server src/app/admin/theme-builder`.
-Reuse builder-weekly for theme-template windows, including the next transition and rule simulation.
-Keep draft exclusion and campaign collision guards. Fallback inspect src/app/forum/related/[type]/[id]/page.tsx for public entity archives.
-Active 9df0c7ca2c479141f177dfbbf49507300aec5954084a8e1f8004481af1323565. No pending sync.
+### Next — Forum related archives
+In .mobocom/perf-platform-1748 run `rg -n 'forum-topic|forum-group|entityArchivePath' src/modules/site src/app/forum src/modules/forum/server/related*`.
+Extend the native archive shell while preserving owner visibility and kind/page. Fallback inspect the Forum topic connected fixture.
+Active dbbf24e092d75fbd52b900b2a578daf63e6bc2731b1e90df778625cd7791ac76. No pending runtime changes.
+
+### History — recurring design schedules
+Eight focused cases and connected PostgreSQL passed on the same scheduling engine. Final UI passed TypeScript and
+Chromium on port 3000 including exact boundaries, excluded weekday, fallback and scoped axe at 390/1440.
+Receipts var/studio-weekly-template-browser.json and var/studio-week-final-doctor.json (0 errors, 11 warnings).
+Backups /tmp/widthvis1748-x7tICF, /tmp/widthvis1748-tIqnwf and /tmp/widthvis1748-sQII5r.
 
 ### History — group style controls
 Backups /tmp/widthvis1748-uGkvGg and /tmp/widthvis1748-2Elj45. Seven targeted cases, TypeScript,

@@ -35,17 +35,19 @@ const week = 7 * day
 const supportedTimeZones = new Set<string>(
   (Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [],
 )
+supportedTimeZones.add('UTC')
 
 /** Current or next run. Equal start and end times mean one full day.
  * Find the next end for each weekday, then take the earliest run. */
 function weeklyWindow(rule: WeeklyDisplay, now: number) {
   const windows = rule.windows ?? [{ from: rule.from, until: rule.until }]
-  if (rule.timeZone) return zonedWeeklyWindow(rule, windows, now)
+  if (rule.timeZone && rule.timeZone !== 'UTC') return zonedWeeklyWindow(rule, windows, now)
+  const offset = rule.timeZone === 'UTC' ? 0 : rule.offset
   let start = Infinity, activeDuration = 0
   for (const weekday of rule.days) for (const window of windows) {
     const duration = (window.until - window.from + (window.until <= window.from ? 1440 : 0)) * minute
     // 1970-01-01 was a Thursday. Avoid the server and viewer's local zones.
-    const first = (weekday - 4) * day + (window.from - rule.offset) * minute
+    const first = (weekday - 4) * day + (window.from - offset) * minute
     const occurrence = Math.floor((now - first - duration) / week) + 1
     const candidate = first + occurrence * week
     if (candidate < start) { start = candidate; activeDuration = duration }
@@ -56,11 +58,17 @@ function weeklyWindow(rule: WeeklyDisplay, now: number) {
 type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; weekday: number }
 const weekdayNumbers = new Map([['Sunday', 0], ['Monday', 1], ['Tuesday', 2], ['Wednesday', 3],
   ['Thursday', 4], ['Friday', 5], ['Saturday', 6]])
+const formatters = new Map<string, Intl.DateTimeFormat>()
 function zonedParts(timestamp: number, timeZone: string): ZonedParts {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long',
-  }).formatToParts(new Date(timestamp))
+  let formatter = formatters.get(timeZone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'long',
+    })
+    formatters.set(timeZone, formatter)
+  }
+  const parts = formatter.formatToParts(new Date(timestamp))
   const read = (type: string) => Number(parts.find(part => part.type === type)?.value)
   return { year: read('year'), month: read('month'), day: read('day'), hour: read('hour'), minute: read('minute'),
     weekday: weekdayNumbers.get(parts.find(part => part.type === 'weekday')?.value ?? '') ?? 0 }
@@ -71,28 +79,42 @@ function shiftDate(date: ZonedParts, days: number): ZonedParts {
 }
 function zonedStamp(date: ZonedParts, minutes: number, timeZone: string) {
   const target = Date.UTC(date.year, date.month - 1, date.day, Math.floor(minutes / 60), minutes % 60)
-  let guess = target
+  // Start with the earlier offset so repeated clock times use the first
+  // occurrence. In a spring gap the two corrections alternate. Move forward
+  // by the gap, keeping the requested minutes within the hour.
+  let guess = target - day, previous = NaN
   for (let attempt = 0; attempt < 4; attempt++) {
     const local = zonedParts(guess, timeZone)
-    guess += target - Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute)
+    const correction = target - Date.UTC(local.year, local.month - 1, local.day, local.hour, local.minute)
+    if (!correction) break
+    if (guess + correction === previous) return Math.max(guess, previous)
+    previous = guess
+    guess += correction
   }
   return guess
 }
 function zonedWeeklyWindow(rule: WeeklyDisplay, windows: WeeklyWindow[], now: number) {
-  const local = zonedParts(now, rule.timeZone!)
-  let start = Infinity, activeDuration = 0
-  for (const weekday of rule.days) for (const window of windows) {
-    let date = shiftDate(local, (weekday - local.weekday + 7) % 7)
-    let candidate = zonedStamp(date, window.from, rule.timeZone!)
-    let finish = zonedStamp(window.until <= window.from ? shiftDate(date, 1) : date, window.until, rule.timeZone!)
-    if (finish <= now) {
-      date = shiftDate(date, 7)
-      candidate = zonedStamp(date, window.from, rule.timeZone!)
-      finish = zonedStamp(window.until <= window.from ? shiftDate(date, 1) : date, window.until, rule.timeZone!)
+  const zone = rule.timeZone!
+  const local = zonedParts(now, zone)
+  // An overnight run belongs to its start day. Look back one local calendar
+  // day, then scan in order so later weekdays don't require timezone lookups.
+  // A spring gap can collapse the only interval next week. Keep looking
+  // through the next occurrence so the guest cache still gets a deadline.
+  for (let delta = -1; delta <= 14; delta++) {
+    if (!rule.days.includes((local.weekday + delta + 7) % 7)) continue
+    const date = shiftDate(local, delta)
+    let start = Infinity, end = Infinity
+    for (const window of windows) {
+      const overnight = window.until <= window.from
+      if (delta === -1 && !overnight) continue
+      const finish = zonedStamp(overnight ? shiftDate(date, 1) : date, window.until, zone)
+      if (finish <= now) continue
+      const candidate = zonedStamp(date, window.from, zone)
+      if (candidate < finish && candidate < start) { start = candidate; end = finish }
     }
-    if (candidate < start) { start = candidate; activeDuration = finish - candidate }
+    if (Number.isFinite(start)) return { start, end }
   }
-  return { start, end: start + activeDuration }
+  return { start: Infinity, end: Infinity }
 }
 
 /** One interval for rendering, preview boundaries and guest cache lifetime. */

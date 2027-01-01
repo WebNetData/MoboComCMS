@@ -280,6 +280,21 @@ test('weekly display keeps the legacy interval and evaluates multiple independen
   assert.throws(() => readWeeklyDisplay({ days:[4], offset:210, windows:Array.from({length:5},()=>({from:1,until:2})) }))
 })
 
+test('named zones keep yesterday’s overnight and full-day runs through midnight', () => {
+  const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
+  const rule = { days: [1], from: 1320, until: 120, offset: 210, timeZone: 'Asia/Tehran' }
+  const monday = Date.parse('2027-03-01T18:30:00Z')
+  const end = monday + 4 * 3600000
+  const run = (at, options = {}) => displayWindow({ weekly: readWeeklyDisplay({ ...rule, ...options }) }, at)
+  assert.deepEqual(run(end - 1), { start: monday, end })
+  assert.equal(run(end).start, monday + 7 * 86400000)
+  assert.equal(run(end, { until: 1320 }).end, monday + 86400000)
+  const saturday = { days: [6], timeZone: 'America/New_York', until: 240 }
+  const start = Date.parse('2027-03-14T03:00:00Z')
+  assert.deepEqual(run(start + 4 * 3600000, saturday), { start, end: Date.parse('2027-03-14T08:00:00Z') })
+  assert.equal(run(monday, { timeZone: 'UTC' }).start, Date.parse('2027-03-01T22:00:00Z'))
+})
+
 test('named weekly zones handle daylight-saving transitions and reject forged zones', () => {
   const { readWeeklyDisplay, displayWindow } = load('src/modules/site/domain/builder-weekly')
   const rule = readWeeklyDisplay({ days:[0], from:90, until:210, offset:0, timeZone:'America/New_York' })
@@ -288,6 +303,12 @@ test('named weekly zones handle daylight-saving transitions and reject forged zo
   assert.deepEqual(shown, { start:Date.parse('2027-03-14T06:30:00Z'), end:Date.parse('2027-03-14T07:30:00Z') })
   const fall = readWeeklyDisplay({ days:[0], from:90, until:150, offset:0, timeZone:'America/New_York' })
   const duringFallBack = Date.parse('2027-11-07T06:45:00Z')
+  const gap = { ...rule, from: 150, until: 240 }
+  assert.equal(displayWindow({ weekly:gap }, before).start, Date.parse('2027-03-14T07:30:00Z'))
+  assert.equal(displayWindow({ weekly:{ ...gap, until:180 } }, Date.parse('2027-03-07T10:00:00Z')).start,
+    Date.parse('2027-03-21T06:30:00Z'))
+  const berlin = { ...rule, timeZone:'Europe/Berlin', from:150, until:240 }
+  assert.equal(displayWindow({ weekly:berlin }, Date.parse('2027-10-31T00:00:00Z')).start, Date.parse('2027-10-31T00:30:00Z'))
   assert.deepEqual(displayWindow({ weekly:fall }, duringFallBack), {
     start:Date.parse('2027-11-07T05:30:00Z'), end:Date.parse('2027-11-07T07:30:00Z'),
   })

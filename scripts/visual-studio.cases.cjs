@@ -197,6 +197,41 @@ test('template windows keep a published fallback before start and from the first
   assert.equal(pick(start),general)
   assert.equal(nextTemplateChange(list,start-1),undefined)
 })
+test('weekly template windows respect clipped runs, draft isolation, fallbacks and public deadlines', () => {
+  const { readTemplateWindow, inTemplateWindow, nextTemplateChange } = load('src/modules/site/domain/template-window')
+  const weekly = { days:[1], offset:210, windows:[{ from:1320, until:120 }, { from:540, until:600 }] }
+  const start = Date.parse('2027-03-01T05:30:00Z'), hour = 3600000, day = 24 * hour
+  const stamp = delta => new Date(start + delta).toISOString()
+  const base = themes.validateTemplateMeta({ id:themes.newTemplateId('search'), name:'base', status:'published',
+    conditions:[{mode:'include',target:'all'}] })
+  const promo = themes.validateTemplateMeta({ ...base, id:themes.newTemplateId('search'), name:'weekly',
+    conditions:[{mode:'include',target:'search-results'}], window:{weekly} })
+  const list = [base, promo]
+  const winner = time => themes.pickTemplate(list, 'search', {route:'search',searchState:'search-results'}, time)
+  const next = time => nextTemplateChange(list, time)
+  for (const delta of [0, hour-1, 13*hour, 17*hour-1, 7*day]) assert.equal(winner(start+delta),promo)
+  for (const delta of [-1, hour, 13*hour-1, 17*hour]) assert.equal(winner(start+delta),base)
+  assert.equal(next(start-1),start)
+  assert.equal(next(start),start+hour)
+  assert.equal(next(start+hour),start+13*hour)
+  assert.equal(next(start+17*hour),start+7*day)
+  assert.deepEqual(themes.validateTemplateMeta({ name:'renamed' },promo).window,promo.window)
+  assert.equal(themes.validateTemplateMeta({ window:null },promo).window,undefined)
+  promo.window = readTemplateWindow({weekly,startsAt:stamp(60000),endsAt:stamp(hour-1)})
+  assert.equal(winner(start),base)
+  assert.equal(next(start),start+60000)
+  assert.equal(next(start+60000),start+hour-1)
+  assert.equal(next(start+hour-1),undefined)
+  promo.window = readTemplateWindow({weekly,startsAt:stamp(hour),endsAt:stamp(2*hour)})
+  assert.equal(next(start),undefined)
+  promo.status = 'draft'
+  promo.window = readTemplateWindow({weekly})
+  assert.equal(inTemplateWindow(promo,start),false)
+  assert.equal(next(start),undefined)
+  for (const bad of [null, { ...weekly, days:[] }, { ...weekly, timeZone:'Invalid/Zone' },
+    { ...weekly, windows:[weekly.windows[0],weekly.windows[0]] }]) assert.throws(()=>readTemplateWindow({weekly:bad}))
+})
+
 test('temporary campaigns win only inside their window and never replace the base assignment', () => {
   const base=themes.validateTemplateMeta({id:themes.newTemplateId('page'),name:'base',status:'published',placement:{kind:'home'}})
   const startsAt='2027-03-01T06:00:00.000Z',endsAt='2027-03-01T07:00:00.000Z'
