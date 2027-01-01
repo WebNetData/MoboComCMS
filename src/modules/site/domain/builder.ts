@@ -493,7 +493,8 @@ export function tabBlocks(row: JsonItem) {
       }
       input[key] = value
     }
-    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style) } }
+    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style),
+      ...(widget.adv && { adv: widget.adv }) } }
   })
 }
 

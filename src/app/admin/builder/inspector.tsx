@@ -831,6 +831,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
             <BlockStyle compact widget={widget} L={L}
               change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
+            <AdvancedStyleFields panel value={widget.adv} L={L}
+              onChange={(adv, history) => update({ adv }, history)} />
           </>}
           doc={layouts[index] ? blankTabDoc(layouts[index]) : listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}

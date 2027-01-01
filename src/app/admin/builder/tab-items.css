@@ -16,6 +16,12 @@
 .bld-tab-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .bld-tab-editor > * { min-inline-size: 0; }
 .bld-tab-editor textarea { max-inline-size: 100%; resize: vertical; }
+.bld-tab-editor .bld-adv-device { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bld-tab-editor .bld-adv-device button { min-block-size: 2.5rem; padding-inline: .125rem; }
+.bld-tab-editor .bld-adv-device button.is-on { box-shadow: inset 0 0 0 1px var(--primary); font-weight: 700; }
+.bld-tab-editor .bld-adv-clip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bld-tab-editor .bld-adv-clip button { min-block-size: 2.5rem; padding-inline: .25rem; }
+.bld-tab-editor .bld-adv-clip small { grid-column: 1 / -1; }
 .bld-tab-initial input { accent-color: var(--accent); }
 .bld-tab-canvas { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .bld-tab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .375rem; }

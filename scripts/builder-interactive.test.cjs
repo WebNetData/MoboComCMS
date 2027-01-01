@@ -1414,6 +1414,37 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel advanced styles survive copies, moves, library reuse and detach with supported fields only', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabBlocks } = load('src/modules/site/domain/builder')
+  const { duplicatePanelSection } = load('src/modules/site/domain/builder-tab-duplicate')
+  const { standaloneTemplate, detachTabTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { tabBlockStyle } = load('src/modules/site/domain/builder-tab-style')
+  const style = {fontSize:41,fontSizeT:32,fontSizeM:25,fontWeight:700,lineHeight:145,letterSpacing:3,
+    color:'#345678',bg:'#ffbb00',bg2:'#ff4411',bgAngle:55,paddingM:{t:4,r:6,b:4,l:6},
+    borderWidth:3,borderColor:'#998811',borderStyle:'dashed',shadow:'lg',surface:'mesh',
+    textFx:'glow',hover:'lift',motion:'fade',loop:'float'}
+  const unsupported = {linkedStyle:'preset_card',customCss:'display:none',classes:['hidden'],hiddenT:true,
+    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,timing:{timeline:'section'},pointer:'tilt'}
+  assert.equal(tabBlockStyle(unsupported),undefined)
+  const widget = {...createWidget('heading'),id:'local-heading',adv:{...style,...unsupported}}
+  const item = withTabBlocks({title:'Styled',tabColumns:'2',tabParent0:'panel-1:heading:local-heading:panel-2:'},
+    [{columnId:'panel-1',widget}])
+  const copy = duplicatePanelSection(item,1).next
+  const blocks = tabBlocks(copy)
+  assert.deepEqual(blocks.map(b=>b.widget.adv),[style,style])
+  const css = advancedCss(blocks[0].widget.id,blocks[0].widget.adv,true)
+  assert.match(css,/font-size: 25px/)
+  assert.match(css,/prefers-reduced-motion/)
+  assert.match(css,/data-br-reduce/)
+  const saved = standaloneTemplate(copy)
+  for (const section of saved.sections) assert.deepEqual(section.columns[1].widgets[0].adv,style)
+  const local = detachTabTemplate({templateId:'saved',title:'Test'},saved)
+  assert.deepEqual(tabBlocks(local).map(b=>b.widget.adv),[style,style])
+  saved.sections[0].columns[1].widgets[0].adv.hiddenT=true
+  assert.equal(detachTabTemplate({templateId:'saved'},saved),null)
+})
+
 test('per-panel library snapshots preserve visible geometry, order and style with independent ids', () => {
   const { standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
   const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')

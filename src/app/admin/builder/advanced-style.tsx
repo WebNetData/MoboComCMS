@@ -1,6 +1,7 @@
 'use client'
 
 import { useId, useState } from 'react'
+import { tabBlockStyle } from '@/modules/site/domain/builder-tab-style'
 import { detachStyle, patchLinkedStyle, STARTER_STYLES } from '@/modules/site/domain/builder-linked-styles'
 import { useKit } from './kit-panel'
 import AiCodePanel from './AiCodePanel'
@@ -132,7 +133,8 @@ export function Colour({ label, value, onChange, L, clearable = true }: {
   </div>
 }
 
-export default function AdvancedStyleFields({ value, onChange, L, section = false, motionContext, clearBackground, protectedContent }: {
+export default function AdvancedStyleFields({ value, onChange, L, section = false, panel = false, motionContext, clearBackground, protectedContent }: {
+  panel?: boolean
   value: AdvancedStyle | undefined
   protectedContent?: boolean
   clearBackground?: () => void
@@ -148,9 +150,22 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   const [device, setDevice] = useState<'desktop' | 'tablet' | 'phone'>('desktop')
   const phone = device === 'phone', tablet = device === 'tablet'
   const [note, setNote] = useState('')
+  const [opened, setOpened] = useState(false)
   // A style copied here can be pasted on any block or section, on this device (it is a convenience, not stored).
   const copyStyle = () => { try { window.localStorage.setItem('mc-builder-style', JSON.stringify(adv)); setNote(L('Style copied', 'استایل کپی شد')) } catch { setNote(L('Could not copy here', 'کپی در این مرورگر ممکن نشد')) } }
-  const pasteStyle = () => { try { const source = validateAdvancedStyle(JSON.parse(window.localStorage.getItem('mc-builder-style') || 'null')); const copied = source && transferableStyle(source, value); if (!copied) { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')); return } onChange(copied, true); setNote(L('Style pasted', 'استایل چسبانده شد')) } catch { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')) } }
+  const pasteStyle = () => {
+    try {
+      const source = validateAdvancedStyle(JSON.parse(window.localStorage.getItem('mc-builder-style') || 'null'))
+      const copied = source && transferableStyle(source, value)
+      if (!copied) { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')); return }
+      if (panel && JSON.stringify(tabBlockStyle(copied)) !== JSON.stringify(copied)) {
+        setNote(L('This style includes settings unavailable on local blocks.', 'بخشی از این استایل در بلوک اختصاصی پشتیبانی نمی‌شود.'))
+        return
+      }
+      onChange(copied, true)
+      setNote(L('Style pasted', 'استایل چسبانده شد'))
+    } catch { setNote(L('Nothing copied yet', 'هنوز استایلی کپی نشده')) }
+  }
   const patch = (change: Partial<AdvancedStyle>, history = false) => onChange(patchLinkedStyle(value, linked || undefined, change), history)
   const number = (key: keyof AdvancedStyle, raw: string) => patch({ [key]: raw === '' ? undefined : Number(raw) } as Partial<AdvancedStyle>)
   const choice = <T extends string>(key: keyof AdvancedStyle, label: string, list: readonly T[], names: Record<T, string>) => <label className="bld-field"><span>{label}</span>
@@ -161,14 +176,19 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
   const set = Object.keys(adv).length
 
   return <>
-    <LinkedStyleFields value={value} onChange={(next) => onChange(next, true)} L={L} />
-    <LookRecipes value={value} onChange={(next) => onChange(next, true)} L={L} />
-    <details className="bld-style bld-adv">
+    {!panel && <>
+      <LinkedStyleFields value={value} onChange={(next) => onChange(next, true)} L={L} />
+      <LookRecipes value={value} onChange={(next) => onChange(next, true)} L={L} />
+    </>}
+    <details className="bld-style bld-adv" data-tab-advanced={panel ? '' : undefined}
+      onToggle={panel ? event => { if (event.currentTarget.open) setOpened(true) } : undefined}>
     <summary>{L('Advanced', 'پیشرفته')}{set > 0 && <em className="bld-adv-dot" title={L(`${set} set`, `${set.toLocaleString('fa-IR')} تنظیم`)} />}</summary>
+    {(!panel || opened) && <>
 
     <div className="bld-adv-device" role="group" aria-label={L('Values for', 'مقدارها برای')}>
       {([['desktop', L('Desktop', 'دسکتاپ')], ['tablet', L('Tablet', 'تبلت')], ['phone', L('Phone', 'موبایل')]] as const).map(([id, label]) => <button key={id} type="button" className={device === id ? 'is-on' : ''} aria-pressed={device === id} onClick={() => setDevice(id)}>{label}</button>)}
     </div>
+    {!panel && <>
     <StyleBreakpoints value={adv.styleBreakpoints} L={L} kit={kit} linked={adv.kitBreakpoints}
       follow={enabled => patch({ kitBreakpoints: enabled || undefined }, true)}
       change={styleBreakpoints => patch({ styleBreakpoints, kitBreakpoints: undefined }, true)} />
@@ -179,6 +199,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
         'برای نمایش محتوای ضروری، قواعد عرض در این لایه غیرفعال است. می‌توانید آن‌ها را روی بلوک‌های تزئینی تنظیم کنید.')}</p>
       : <WidthVisibility value={adv.widthVisibility} L={L}
           onChange={widthVisibility => patch({ widthVisibility }, true)} />}
+    </>}
     <div className="bld-adv-clip">
       <button type="button" className="btn btn-ghost btn-sm" onClick={copyStyle} disabled={!set}>{L('Copy style', 'کپی استایل')}</button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={pasteStyle}>{L('Paste style', 'چسباندن استایل')}</button>
@@ -203,7 +224,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       : phone
       ? <label className="bld-field"><span>{L('Font size on phones', 'اندازهٔ قلم در موبایل')} · {adv.fontSizeM ? `${adv.fontSizeM}px` : L('same', 'همان دسکتاپ')}</span><input type="range" min={0} max={96} step={1} value={adv.fontSizeM || 0} onChange={(event) => number('fontSizeM', event.target.value === '0' ? '' : event.target.value)} /></label>
       : <label className="bld-field"><span>{L('Font size', 'اندازهٔ قلم')} · {adv.fontSize ? `${adv.fontSize}px` : L('theme', 'قالب')}</span><input type="range" min={0} max={120} step={1} value={adv.fontSize || 0} onChange={(event) => number('fontSize', event.target.value === '0' ? '' : event.target.value)} /></label>}
-    {(phone || tablet) && <ResponsiveLayout adv={adv} tablet={tablet} container={section} patch={patch} L={L} />}
+    {!panel && (phone || tablet) && <ResponsiveLayout adv={adv} tablet={tablet} container={section} patch={patch} L={L} />}
     {tablet
       ? choice('alignT', L('Alignment on tablets', 'چیدمان در تبلت'), MOBILE_ALIGNS, { start: L('Start', 'ابتدا'), center: L('Centre', 'وسط'), end: L('End', 'انتها') })
       : phone
@@ -243,7 +264,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
 
       <h4>{L('Shadow and effects', 'سایه و جلوه‌ها')}</h4>
       {choice('shadow', L('Shadow', 'سایه'), SHADOWS, { sm: L('Soft', 'ملایم'), md: L('Medium', 'متوسط'), lg: L('Large', 'بزرگ'), xl: L('Deep', 'عمیق'), glow: L('Accent glow', 'درخشش رنگی') })}
-      <label className="bld-field"><span>{L('Opacity', 'شفافیت')} · {adv.opacity ?? 100}%</span><input type="range" min={0} max={100} step={5} value={adv.opacity ?? 100} onChange={(event) => number('opacity', event.target.value)} /></label>
+      {!panel && <label className="bld-field"><span>{L('Opacity', 'شفافیت')} · {adv.opacity ?? 100}%</span><input type="range" min={0} max={100} step={5} value={adv.opacity ?? 100} onChange={(event) => number('opacity', event.target.value)} /></label>}
 
       <h4>{L('Effects', 'افکت‌ها')}</h4>
       {choice('surface', L('Surface', 'سطح و پس‌زمینهٔ ویژه'), SURFACES, { glass: L('Frosted glass', 'شیشهٔ مات'), aurora: L('Moving aurora', 'شفق متحرک'), mesh: L('Mesh of soft lights', 'مش نورهای ملایم'), grid: L('Fine grid', 'شبکهٔ ظریف'), dots: L('Dots', 'نقطه‌ها'), beam: L('Beam round the edge', 'نور چرخان دور لبه') })}
@@ -252,6 +273,7 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       {choice('hover', L('On hover', 'هنگام رفتن نشانگر روی آن'), HOVERS, { lift: L('Lift', 'بالا آمدن'), zoom: L('Zoom', 'بزرگ‌شدن'), glow: L('Glow', 'درخشش'), dim: L('Dim', 'تیره‌شدن'), tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), shine: L('Shine', 'برق‌زدن'), ring: L('Ring', 'حلقهٔ نوری'), float: L('Float', 'شناورشدن'), press: L('Press', 'فشرده‌شدن'), colorize: L('Grey to colour', 'خاکستری به رنگی') })}
       {choice('motion', L('Entrance motion', 'حرکت هنگام دیده‌شدن'), MOTIONS, { fade: L('Fade in', 'محوشدن'), up: L('From below', 'از پایین'), down: L('From above', 'از بالا'), start: L('From the start side', 'از ابتدا'), end: L('From the end side', 'از انتها'), zoom: L('Zoom in', 'بزرگ‌نمایی'), flip: L('Flip', 'چرخش کارتی'), blur: L('From blur', 'از تاری'), rotate: L('Rotate in', 'چرخش'), pop: L('Pop', 'جهش') })}
       {choice('loop', L('Continuous motion', 'حرکت پیوسته'), LOOPS, { float: L('Float', 'شناوری'), pulse: L('Pulse', 'تپش'), breathe: L('Breathing glow', 'درخشش نفس‌وار'), spin: L('Slow spin', 'چرخش آرام'), wiggle: L('Wiggle', 'لرزش'), gradient: L('Moving gradient', 'گرادیان متحرک') })}
+      {!panel && <>
       <h4>{L('Scroll and pointer', 'اسکرول و نشانگر')}</h4>
       <StickyFields style={adv} device={device} L={L} patch={patch} />
       <label className="bld-field"><span>{L('Depth while scrolling (parallax)', 'عمق هنگام اسکرول (پارالاکس)')} · {adv.parallax ? `${adv.parallax}px` : L('off', 'خاموش')}</span><input type="range" min={-60} max={60} step={5} value={adv.parallax || 0} onChange={(event) => number('parallax', event.target.value === '0' ? '' : event.target.value)} /></label>
@@ -266,16 +288,18 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       <label className="bld-field"><span>{L('Height in screen percent', 'ارتفاع به درصد صفحه')} · {adv.minHeightVh ? `${adv.minHeightVh}%` : L('auto', 'خودکار')}</span><input type="range" min={0} max={100} step={5} value={adv.minHeightVh || 0} onChange={(event) => number('minHeightVh', event.target.value === '0' ? '' : event.target.value)} /></label>
       <label className="bld-field"><span>{L('Stacking order (z-index)', 'ترتیب لایه (z-index)')}</span><input className="input num" dir="ltr" type="number" min={-1} max={100} value={adv.zIndex || ''} placeholder="0" onChange={(event) => number('zIndex', event.target.value)} /></label>
       <label className="bld-field"><span>{L('CSS classes', 'کلاس‌های CSS')}</span><input className="input mono" dir="ltr" defaultValue={(adv.classes || []).join(' ')} placeholder="my-card highlight" onBlur={(event) => patch({ classes: event.target.value.split(/\s+/).filter(Boolean) }, true)} /></label>
+      </>}
     </>}
 
-    {device !== 'desktop' && <>
+    {!panel && device !== 'desktop' && <>
       <h4>{L('Scroll positioning', 'جایگاه هنگام پیمایش')}</h4>
       <StickyFields style={adv} device={device} L={L} patch={patch} />
     </>}
 
-    <CustomCssField key={adv.customCss || ''} value={adv.customCss || ''} L={L} onCommit={(css) => patch({ customCss: css }, true)} />
+    {!panel && <CustomCssField key={adv.customCss || ''} value={adv.customCss || ''} L={L} onCommit={(css) => patch({ customCss: css }, true)} />}
 
     {set > 0 && <button type="button" className="btn btn-ghost btn-sm bld-adv-reset" onClick={() => onChange(undefined, true)}>{L('Reset advanced style', 'بازنشانی استایل پیشرفته')}</button>}
+    </>}
     </details>
   </>
 }

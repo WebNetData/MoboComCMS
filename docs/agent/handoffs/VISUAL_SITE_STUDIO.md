@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Local block appearance and motion — 2027-01-01
+
+Tabs, slides and accordion entries reuse the native Advanced controls on
+local blocks. The shared validation path admits device typography and
+spacing, colors, gradients, borders, effects and motion. The editor mounts
+these controls on first opening. The style clipboard refuses unsupported
+settings. Local CSS selectors depend on the normalized style, so independent
+copies with the same widget ID cannot override each other.
+
+Candidate abd1e03a73d7 passed 24 focused cases, architecture, container
+TypeScript and isolated PostgreSQL. The connected scenario reloaded sanitized
+styles after duplication, template save and detach. React Doctor analyzed
+four files without errors or skips. Ten warnings cover complexity, labels,
+keys and effects. Authenticated Chromium verified typography, borders, shadow,
+reset, persisted undo and sibling isolation for all three presentations at
+1440 and 390 with scoped axe and no overflow.
+
+Candidate 3fcdef2ce78e only changed the editor device and clipboard grid
+after that run. Rechecked the tab editor at both widths, including the single
+device row, copy, paste and undo. Guest Chromium at 1440, 900 and 390 checked
+27 styled panels with repeated IDs, computed text size and color, border,
+shadow, keyboard selection, motion at 900 and reduced motion at 1440 and 390.
+The nonmatching page and native owner content survived. The scoped template
+was withdrawn and temporary fixtures removed. No physical device coverage.
+No migration. Older readers can discard the local advanced fields on save,
+so preserve the document before reverting the editor and renderer.
+
 ## Panel library round trip — 2027-01-01
 
 Candidate b2a659f0d9d1 lets authors save an entire standalone panel through

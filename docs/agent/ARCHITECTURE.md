@@ -4,6 +4,12 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Local tab, slide and accordion blocks reuse the native advanced style validator
+after an explicit field allowlist. The editor reuses the same appearance controls
+and keeps CSS, visibility, linked styles and scroll references outside this path.
+Rendering uses an appearance-derived selector for each local style because copies
+can share a local block ID. Ordinary template and document IDs remain unchanged.
+
 A standalone panel can be saved as a native BuilderDoc. The library adapter
 projects the rendered layout, clones identities and runs submission validation.
 Column widths retain tenths of a percent. Library writes compare the stored

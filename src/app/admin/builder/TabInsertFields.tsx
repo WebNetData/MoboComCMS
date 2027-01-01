@@ -12,7 +12,7 @@ import { TabStructureFields } from './TabStructureFields'
 import { panelColumn } from '@/modules/site/domain/builder-tab-canvas'
 import { tabParents } from '@/modules/site/domain/builder-tab-parents'
 
-type Update = (patch: Partial<Pick<BuilderWidget, 'style' | 'props'>>, history?: boolean) => void
+type Update = (patch: Partial<Pick<BuilderWidget, 'style' | 'props' | 'adv'>>, history?: boolean) => void
 export type TabInsertProps = TabFieldProps & { renderBlock: (widget: BuilderWidget, update: Update) => ReactNode }
 type Translate = TabFieldProps['L']
 

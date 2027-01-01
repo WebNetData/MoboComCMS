@@ -1,5 +1,6 @@
 import { panelColumn, panelColumns, tabCanvas, withPanelSections, type PanelSection } from './builder-tab-canvas'
 import { equalWidths } from './builder-tracks'
+import { tabBlockStyle } from './builder-tab-style'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
 import type { BuilderDoc, BuilderWidget, JsonItem, WidgetType } from './builder'
 import { MAX_COLUMN_WIDGETS, MAX_DOCUMENT_WIDGETS } from './builder-layout'
@@ -46,7 +47,8 @@ export function readTabBlocks(row: JsonItem, normalize: (block: TabBlock) => Tab
       throw new Error('Invalid panel column')
     }
     const { id, type, props, style } = widget
-    result.push(normalize({ columnId: block.columnId, widget: { id, type, props, style } }))
+    const adv = tabBlockStyle(widget.adv)
+    result.push(normalize({ columnId: block.columnId, widget: { id, type, props, style, ...(adv && { adv }) } }))
   }
   return result
 }

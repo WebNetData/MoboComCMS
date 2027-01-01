@@ -1,13 +1,20 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — advanced styles on local panel blocks
+### Next — timing controls for panel effects
 In .mobocom/perf-platform-1748 on feat/studio-panel-library-1748 run
-`rg -n "validateAdvancedStyle|validateWidgetStyle|AdvancedStyleFields|readTabBlocks" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-blocks.ts src/app/admin/builder/advanced-style.tsx`.
-Extend local block controls with a bounded subset of native typography, borders
-and shadows. Preserve styles through duplicates, library snapshots and detach.
-Exclude script, hidden content and external bindings. Expect var/studio-panel-style-unit.log.
-Independent fallback inspect renderer motion scopes and reduced motion controls.
-Active b2a659f0d9d1102772bbf78d8744b066f33f46823662397799f4b6289076ae8e. No pending sync.
+`rg -n "readTiming|disabledDevices|timeline|duration|delay" src/modules/site/domain/builder-motion.ts src/app/admin/builder/MotionTiming.tsx src/modules/site/domain/builder-tab-style.ts`.
+Reuse the native duration, delay, easing and device controls for local entrance,
+hover and loop effects. Keep section clocks and remote references outside local
+blocks. Verify reduced motion, copy and detach. Expect var/studio-panel-timing-unit.log.
+Independent fallback inspect nested media transfers in builder-transfer and DesignFile.
+Active 3fcdef2ce78e33111e03b48f373ddc703a06d9e02feef020e26c4ab60fa9cf1d. No pending sync.
+
+### History — local block styles
+Base 6c51e6aa. 24 targeted tests, PostgreSQL, architecture, TypeScript and
+authenticated Chromium passed. Ten warnings across four React files. After
+a CSS-only refinement rechecked tab devices, clipboard and undo. Guest Chromium
+passed 27 observations. See var/studio-panel-style-{unit,pg,doctor,live}.log,
+var/studio-panel-style.json and var/studio-style-guest.json.
 
 ### History — panel library and independent templates
 Base 7d060b57. Twenty-three focused tests, container TypeScript, architecture,
