@@ -1414,6 +1414,322 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel rows keep independent geometry, stable addresses and all local blocks across moves and removal', () => {
+  const { withTabBlocks, resizeTabCanvas, removePanelSection, movePanelBlock } = load('src/modules/site/domain/builder-tab-blocks')
+  const { addPanelSection, movePanelSection, tabCanvas } = load('src/modules/site/domain/builder-tab-canvas')
+  const { tabRows, tabResolver } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const base = {title:'Two rows',tabColumns:'2',tabWidths:'650,350',tabMobile:'reverse',tabFlow0:'panel-2',
+    tabLayout0:'{"dir":"row"}',tabParent0:'panel-1:heading:local-a:panel-2:'}
+  const second = resizeTabCanvas(addPanelSection(base),3,2)
+  const rows = tabCanvas(second)
+  assert.deepEqual(rows.map(r=>r.id),[1,2])
+  const block = (columnId,text) => ({columnId,widget:{...createWidget('heading'),id:'local-'+text,props:{text}}})
+  const item = withTabBlocks(second,[block('panel-1','a'),block('row-2-3','b')])
+  const reordered = movePanelSection(item,2,-1)
+  const toPage = entry => doc([sec([col([w('tabs',{items:JSON.stringify([entry])})])])])
+  const parse = entry => tabRows(toPage(entry).sections[0].columns[0].widgets[0].props.items)[0]
+  const resolve = tabResolver(null)
+  const show = entry => {
+    const parsed = parse(entry)
+    return projectTab(resolve(parsed.designKey,0),parsed).sections
+  }
+  const layout = entry => show(entry).map(r=>r.columns.map(c=>c.widgets.map(w=>w.props.text).join('')))
+  assert.deepEqual(layout(reordered),[['','','b'],['','a']])
+  assert.deepEqual(show(reordered)[1].columns.map(c=>c.width),[65,35])
+  assert.equal(show(reordered)[1].columns[1].layout.dir,'row')
+  assert.equal(show(reordered)[1].style.reverseM,true)
+  const small = resizeTabCanvas(reordered,1,2)
+  assert.deepEqual(layout(small),[['b'],['','a']])
+  const moved = movePanelBlock(small,'local-a','row-2-1')
+  assert.equal(moved.tabParent0,undefined)
+  assert.deepEqual(layout(moved),[['ab'],['','']])
+  assert.equal(movePanelBlock(moved,'local-a','row-8-1'),moved)
+  const only = removePanelSection(moved,2)
+  assert.equal(only.tabSections,undefined)
+  assert.equal(only.tabWidths,'650,350')
+  assert.deepEqual(layout(only),[['ab','']])
+  const remaining = removePanelSection(item,1)
+  assert.deepEqual(layout(remaining),[['a','','b']])
+  assert.equal(remaining.tabFlow0,undefined)
+  assert.deepEqual(layout(addPanelSection(remaining)),[['a','','b'],['']])
+  assert.deepEqual(layout(item),[['','a'],['','','b']])
+  const padded = {...item,tabSections:JSON.stringify([[1,2,[500,500],'sm','keep',24],[2,3,[],'lg','stack',0]])}
+  assert.equal(show(padded)[0].style.paddingY,24)
+  assert.equal(show(padded)[0].style.stackM,'keep')
+  const rich = {...item,tabSections:JSON.stringify([[1,2,[500,500],'sm','keep',24,'dark','center','#183455'],[2,3,[],'lg','stack',0,'bad','no','url(x)']])}
+  const [styled,safe] = show(rich)
+  assert.deepEqual([styled.style.bg,styled.style.tone,styled.style.valign],['#183455','dark','center'])
+  assert.deepEqual([safe.style.bg,safe.style.tone,safe.style.valign],['','none','start'])
+  const max = {...item,tabSections:JSON.stringify(Array.from({length:8},(_,i)=>[i+1,4,[250,250,250,250],'none','reverse',96,'accent','stretch','#183455']))}
+  assert.equal(show(max).length,8)
+  assert.equal(show(max)[7].style.bg,'#183455')
+  assert.equal(show(item)[0].style.paddingY,0)
+  assert.equal(show(item)[0].style.stackM,'stack')
+  let full = item
+  for(let i=3;i<=8;i++) full=resizeTabCanvas(addPanelSection(full),4,i)
+  assert.equal(addPanelSection(full),full)
+  assert.equal(show(full).length,8)
+  const limit = doc(Array.from({length:2},()=>sec(Array.from({length:4},()=>col(
+    Array.from({length:8},()=>w('tabs',{items:JSON.stringify([full,full])})),
+  )))))
+  assert.equal(tabResolver(null,new Set(),limit)(parse(full).designKey,0),undefined)
+  for(const bad of ['[]','[[1,4]]','[[1,1,[],0,0,0],[1,1,[],0,0,0]]','[[9,1,[],0,0,0]]','[[1,5,[],0,0,0]]']) {
+    assert.throws(()=>toPage({...item,tabSections:bad}),/panel rows/i)
+  }
+})
+
+test('per-panel blank layouts work without a library and retain placed blocks on resize', () => {
+  const { withTabBlocks, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows, tabResolver, linkedTemplates } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { portableDesign } = load('src/modules/site/domain/builder-design-file')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const clean = row => validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify([row])})])])]))
+  const widget = page => page.sections[0].columns[0].widgets[0]
+  const parse = page => tabRows(widget(page).props.items)[0]
+  const base = {title:'Entry',text:'Fallback',tabColumns:'3',tabWidths:'250,350,400',tabGap:'lg',tabMobile:'reverse'}
+  const block = (type,props,columnId='panel-3') => ({columnId,widget:{...createWidget(type),id:'local-'+type,props}})
+  const item = withTabBlocks({...base,tabParent0:'panel-3:heading:local-heading:panel-1:',
+    tabFlow0:'panel-3',tabLayout0:'{"dir":"row"}',tabRank0:'local-button',tabRank1:'local-heading'},[
+    block('heading',{text:'Unique heading'}),block('button',{label:'Next',href:'/more'}),
+  ])
+  const page = clean(item), row = parse(page)
+  const resolve = tabResolver(null,new Set(),page)
+  const shell = resolve(row.designKey,0)
+  assert.deepEqual(linkedTemplates(widget(page)),[])
+  assert.equal(resolve(row.designKey,3),undefined)
+  assert.equal(parse(clean(base)).designKey,'')
+  assert.match(builderContentText(clean(base),'fa',new Map()),/Fallback/)
+  assert.match(builderContentText(page,'fa',new Map()),/Unique heading/)
+  assert.doesNotMatch(builderContentText(page,'fa',new Map()),/Fallback/)
+  assert.match(builderPublicationHtml(page,{},new Map()),/href="\/more"/)
+  const section = projectTab(shell,row).sections[0]
+  assert.deepEqual(section.columns.map(c=>c.width),[25,35,40])
+  assert.equal(section.style.gap,'lg')
+  assert.equal(section.style.reverseM,true)
+  assert.equal(section.columns[2].layout.dir,'row')
+  assert.equal(shell.sections[0].columns[0].widgets.length,0)
+  const smaller = resizeTabCanvas(item,2)
+  assert.equal(smaller.tabFlow0,undefined)
+  const reduced = parse(clean(smaller))
+  const shown = projectTab(resolve(reduced.designKey,0),reduced).sections[0]
+  assert.deepEqual(shown.columns.map(c=>c.widgets.map(w=>w.type)),[['heading'],['button']])
+  assert.deepEqual(shown.columns.map(c=>c.width),[50,50])
+  const one = parse(clean(resizeTabCanvas(smaller,1)))
+  assert.deepEqual(projectTab(resolve(one.designKey,0),one).sections[0].columns[0].widgets.map(w=>w.type),['button','heading'])
+  assert.equal(parse(clean({...item,templateId:'shared'})).canvas,undefined)
+  assert.equal(parse(clean({...item,tabColumns:'5'})).blocks.length,0)
+  assert.throws(()=>clean({...item,tabColumns:'1'}),/column/i)
+  assert.deepEqual(parse(clean({...item,tabWidths:'5,5,990'})).canvas[0].widths,[334,333,333])
+  assert(portableDesign({kind:'design',fragment:page}))
+  const dormant = (entry) => ({kind:'design',fragment:clean(withTabBlocks({...base,title:''},[entry]))})
+  assert(portableDesign(dormant(block('image',{src:'/file.png'}))))
+  assert(!portableDesign(dormant(block('text',{html:'<iframe src="/"></iframe>'}))))
+  const heavy = doc(Array.from({length:2},()=>sec(Array.from({length:4},()=>col(
+    Array.from({length:12},()=>w('tabs',{items:JSON.stringify(Array(4).fill(item))})),
+  )))))
+  assert.equal(tabResolver(null,new Set(),heavy)(row.designKey,0),undefined)
+})
+
+test('per-panel insertions keep native content, styles, order, movement and publication isolated', () => {
+  const { TAB_BLOCK_TYPES, withTabBlocks, removeTabBlock, insertTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const left = col([w('heading',{text:'Left'})]), right = col([w('heading',{text:'Right'})])
+  const shared = validateBuilderDoc(doc([sec([left,right])])), before = structuredClone(shared)
+  const library = new Map([['shared',shared]])
+  const base = {title:'Entry',templateId:'shared'}
+  const local = (type,props={}) => ({columnId:left.id,widget:{...createWidget(type),id:'local-'+type,props}})
+  const clean = rows => validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(rows)})])])]))
+  const parse = design => tabRows(design.sections[0].columns[0].widgets[0].props.items)
+  for (const type of TAB_BLOCK_TYPES) {
+    const entry = local(type,createWidget(type).props)
+    const [row] = parse(clean([withTabBlocks(base,[entry])]))
+    assert.equal(row.blocks[0].widget.type,type)
+  }
+  const title = local('heading',{text:'Inserted',level:'h3',textSource:'title',js:'bad'})
+  title.widget.style = {width:42,tone:'accent',color:'red;position:fixed'}
+  const body = local('text',{html:'<p>'+('توضیح 🟦 '.repeat(320))+'End</p>'})
+  const image = local('image',{src:'/local.png',alt:'New picture',href:'/image'})
+  const button = local('button',{label:'Details',href:'/entry'})
+  const custom = withTabBlocks({...base,tabParent0:left.id+':heading:local-heading:'+right.id+':',
+    tabRank0:'local-heading',tabRank1:right.widgets[0].id},[title,body,image,button])
+  assert(Object.values(custom).every(v=>v.length<=600))
+  const design = clean([custom,base])
+  const [row,sibling] = parse(design)
+  const [a,b] = projectTab(shared,row).sections[0].columns
+  assert.equal(a.widgets[1].props.html,body.widget.props.html)
+  assert.equal(b.widgets[0].props.text,'Inserted')
+  assert.equal(b.widgets[0].props.textSource,undefined)
+  assert.equal(b.widgets[0].props.js,undefined)
+  assert.equal(b.widgets[0].style.width,42)
+  assert.equal(b.widgets[0].style.color,'')
+  assert.equal(projectTab(shared,sibling),shared)
+  const html = builderPublicationHtml(design,{},library)
+  assert.match(html,/href="\/entry"/)
+  assert.match(html,/src="\/local.png" alt="New picture"/)
+  const short = clean([withTabBlocks(base,[title]),base])
+  assert.equal(builderContentText(short,'fa',library).split('Inserted').length,2)
+  const removed = removeTabBlock(custom,row.blocks,title.widget.id)
+  assert.equal(removed.tabParent0,undefined)
+  assert.equal(removed.tabRank0,right.widgets[0].id)
+  assert.equal(parse(clean([removed]))[0].blocks.length,3)
+  const full = col(Array.from({length:12},()=>w('heading',{})))
+  full.id = left.id
+  assert.equal(insertTabBlocks(doc([sec([full])]),row.blocks).sections[0].columns[0].widgets.length,12)
+  assert.deepEqual(insertTabBlocks(shared,[{...title,columnId:'removed'}]),shared)
+  assert.equal(insertTabBlocks(insertTabBlocks(shared,[title]),[title]).sections[0].columns[0].widgets.length,2)
+  assert.deepEqual(shared,before)
+})
+
+test('per-panel insertions reject active code, invalid links, malformed records and duplicate identities', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const base = {templateId:'shared',title:'Entry'}
+  const local = (type,props) => ({columnId:'column',widget:{id:'local-block',type,props}})
+  const bad = [
+    [local('html',{advanced:'1',js:'alert(1)'})], [local('template',{templateId:'nested'})],
+    [local('tabs',{items:'[]'})], [local('post-title',{})], [local('button',{href:'javascript:bad'})],
+    [local('image',{src:'//example.org/img'})], [local('button',{href:'https://name:pw@example.org'})],
+    [local('heading',{}),local('heading',{})],
+  ]
+  for (const row of [...bad.map(b=>withTabBlocks(base,b)),{...base,tabBlock0p0:'{'}]) {
+    const items=JSON.stringify([row])
+    assert.throws(()=>validateBuilderDoc(doc([sec([col([w('tabs',{items})])])])))
+    assert.equal(tabRows(items)[0].blocks.length,0)
+  }
+  assert.throws(()=>withTabBlocks(base,Array(9).fill(local('heading',{}))))
+  assert.throws(()=>withTabBlocks(base,[local('text',{html:'x'.repeat(12000)})]))
+})
+
+test('per-panel transfers keep responsive and guest visibility, spans and references in their own section', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabParentTargets, withTabParents, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const { withTabOrder } = load('src/modules/site/domain/builder-tab-layout')
+  const heading = text => w('heading',{text})
+  const first = heading('First'), last = heading('Last'), anchor = heading('Anchor')
+  first.span = {desktop:3, tablet:2, mobile:1, rows:2}
+  first.containerId = anchor.containerId = 'group'
+  const left = col([first,last]), right = col([anchor]), outside = col([heading('Elsewhere')])
+  left.containers = right.containers = [{id:'group',name:'Group'}]
+  const shared = validateBuilderDoc(doc([sec([left,right]),sec([outside])]))
+  const before = structuredClone(shared)
+  const [field] = tabParentTargets(shared)
+  const key = field.key, target = right.id+':group'
+  assert.deepEqual(field.options.map(o=>o.value),['','group',right.id+':',target])
+  const base = {title:'Panel',templateId:'design'}
+  const custom = withTabOrder(withTabParents(base,new Map([[key,target]])),[first.id,anchor.id])
+  const rows = [custom,base]
+  const design = validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(rows)})])])]))
+  const [moved,unchanged] = tabRows(design.sections[0].columns[0].widgets[0].props.items)
+  const [a,b] = projectTab(shared,moved).sections[0].columns
+  assert.deepEqual(a.widgets.map(w=>w.id),[last.id])
+  assert.equal(a.containers,undefined)
+  assert.deepEqual(b.widgets.map(w=>w.id),[first.id,anchor.id])
+  assert.equal(b.widgets[0].containerId,'group')
+  assert.deepEqual(b.widgets[0].span,first.span)
+  assert.equal(projectTab(shared,unchanged),shared)
+  assert.match(builderContentText(design,'fa',new Map([['design',shared]])),/Last.*First.*Anchor.*Elsewhere.*First.*Last.*Anchor/)
+  const root = projectTabParents(shared,new Map([[key,right.id+':']]))
+  assert.equal(root.sections[0].columns[1].widgets.at(-1).containerId,undefined)
+  for (const invalid of [outside.id+':',right.id+':gone','deleted:group']) {
+    assert.deepEqual(projectTabParents(shared,new Map([[key,invalid]])),shared)
+  }
+  for (const side of [0,1]) {
+    const conditional = structuredClone(shared)
+    conditional.sections[0].columns[side].display = {audience:'members'}
+    const guest = visibleDesign(conditional,'fa',{},Date.now(),undefined,'guest')
+    assert.deepEqual(projectTab(guest,moved),guest)
+    const text = builderContentText(design,'fa',new Map([['design',conditional]]))
+    if (side) { assert.match(text,/First.*Last/); assert.doesNotMatch(text,/Anchor/) }
+    else { assert.match(text,/Anchor/); assert.doesNotMatch(text,/First|Last/) }
+    for (const guard of [{adv:{hiddenT:true}},{adv:{widthVisibility:{mode:'only',ranges:[{min:450,max:720}]}}}]) {
+      const bounded = structuredClone(shared)
+      Object.assign(bounded.sections[0].columns[side],guard)
+      assert(!tabParentTargets(bounded)[0].options.some(o=>o.value===target))
+      assert.deepEqual(projectTabParents(bounded,moved.parents),bounded)
+    }
+  }
+  const protectedDoc = structuredClone(shared)
+  protectedDoc.sections[0].columns[1].widgets.push(w('surface-content',{}))
+  assert.deepEqual(projectTabParents(protectedDoc,moved.parents),protectedDoc)
+  assert.deepEqual(shared,before)
+})
+
+test('per-panel full columns allow swaps and reject cascading overflow without dropping a block', () => {
+  const { tabParentTargets, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const full = name => col(Array.from({length:12},(_,i)=>w('heading',{text:name+i})))
+  const shared = validateBuilderDoc(doc([sec([full('A'), full('B'), full('C')])]))
+  const [a,b,c] = shared.sections[0].columns
+  const fields = tabParentTargets(shared)
+  const next = [[fields[0].key,b.id+':'],[fields[12].key,c.id+':']]
+  assert.deepEqual(projectTabParents(shared,new Map(next)),shared)
+  const cycle = projectTabParents(shared,new Map([...next,[fields[24].key,a.id+':']]))
+  const cols = cycle.sections[0].columns
+  assert.deepEqual(cols.map(c=>c.widgets.at(-1).props.text),['C0','A0','B0'])
+  assert.deepEqual(cols.map(c=>c.widgets.length),[12,12,12])
+  assert.equal(new Set(cols.flatMap(c=>c.widgets.map(w=>w.id))).size,36)
+})
+
+test('per-panel group moves respect column identity, visibility and pins before local ordering', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabParentTargets, tabParents, withTabParents, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const { tabGroups, withTabOrder } = load('src/modules/site/domain/builder-tab-layout')
+  const { assignContainer } = load('src/app/admin/builder/container-edits')
+  const heading = text => w('heading', { text })
+  const left = heading('Left'), right = heading('Right'), hidden = heading('Private'), pinned = heading('Pinned')
+  left.containerId = 'one'
+  right.containerId = 'two'
+  hidden.display = { audience:'members' }
+  pinned.span = { desktop:1, tablet:1, mobile:1, rows:1, start:{ desktop:{ column:2 } } }
+  const source = col([left,right,hidden,pinned])
+  source.containers = [{ id:'one' },{ id:'two' }]
+  const other = col([{ ...heading('Sibling'), containerId:'two' }])
+  other.containers = [{ id:'two' }]
+  const shared = validateBuilderDoc(doc([sec([source,other])]))
+  const before = structuredClone(shared)
+  const [a,b,c] = tabParentTargets(shared)
+  const base = { title:'Local', templateId:'shared' }
+  const custom = withTabParents(base,new Map([[a.key,'two'],[c.key,'two'],
+    [source.id+':heading:'+pinned.id,'two'],[other.id+':heading:'+left.id,'two']]))
+  const line = column => column.widgets.map(w => [w.props.text, w.containerId])
+  const ordinary = assignContainer(shared.sections[0].columns[0],left.id,'two')
+  assert.deepEqual(ordinary.containers.map(g => g.id),['two'])
+  assert.equal(assignContainer(ordinary,left.id,'missing'),ordinary)
+  const swap = projectTabParents(shared,new Map([[a.key,'two'],[b.key,'one']]))
+  assert.deepEqual(swap.sections[0].columns[0].containers.map(g => g.id),['one','two'])
+  assert.equal(swap.sections[0].columns[0].widgets.find(w => w.id === left.id).containerId,'two')
+  assert.equal(swap.sections[0].columns[0].widgets.find(w => w.id === right.id).containerId,'one')
+  const ungroup = withTabParents(base,new Map([[b.key,'']]))
+  assert.equal(tabParents(ungroup).get(b.key),'')
+  assert.equal(projectTabParents(shared,tabParents(ungroup)).sections[0].columns[0].widgets[1].containerId,undefined)
+  assert.deepEqual(projectTabParents(shared,new Map([[a.key,'deleted']])),shared)
+  assert.equal(tabParents({ ...custom,templateId:'' }).size,0)
+  assert.deepEqual(withTabParents(custom,new Map()),base)
+  const raw = { ...custom, tabParent4:'x:post-title:z:two', tabParent5:'x:heading:y:<bad>', tabParent6:a.key+':one' }
+  const local = withTabOrder(raw,[hidden.id,left.id,right.id])
+  const guest = visibleDesign(shared,'fa',{},Date.now(),undefined,'guest')
+  for (const presentation of ['tabs','accordion','slides']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs',{presentation,items:JSON.stringify([local,base])})])])]))
+    const items = design.sections[0].columns[0].widgets[0].props.items
+    assert.doesNotMatch(items,/post-title|bad|tabParent4/)
+    const [one,two] = tabRows(items)
+    const result = projectTab(guest,one)
+    assert.deepEqual(line(result.sections[0].columns[0]),[['Left','two'],['Right','two'],['Pinned',undefined]])
+    assert.deepEqual(result.sections[0].columns[1],guest.sections[0].columns[1])
+    assert.deepEqual(tabGroups(result)[0].list.map(w=>w.id),[left.id,right.id])
+    assert.equal(projectTab(guest,two),guest)
+    const description = builderContentText(design,'fa',new Map([['shared',shared]]))
+    assert.doesNotMatch(description,/Private/)
+    assert.match(description,/Left.*Right.*Pinned/)
+  }
+  assert.deepEqual(shared,before)
+})
+
 test('per-panel grids and grouped rows survive validation and stay local across template loads', () => {
   const { tabFlows, withTabFlows, tabFlowTargets } = load('src/modules/site/domain/builder-tab-flow')
   const { tabRows } = load('src/modules/site/domain/builder-embeds')

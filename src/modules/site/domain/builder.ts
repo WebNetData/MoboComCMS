@@ -1,8 +1,11 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
+import { readTabBlocks, withTabBlocks } from './builder-tab-blocks'
+import { normalizeTabCanvas } from './builder-tab-canvas'
 import { tabImageValues, withTabImages } from './builder-tab-images'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
-import { tabLinks, tabOrder, withTabLinks, withTabOrder } from './builder-tab-layout'
+import { tabParents, withTabParents } from './builder-tab-parents'
+import { tabLinks, tabOrder, validTabLink, withTabLinks, withTabOrder } from './builder-tab-layout'
 import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
 import type { VisualMask } from './builder-mask'
@@ -16,7 +19,7 @@ import { authorSelection } from './builder-authors'
 import { readBindings, readPointBindings } from './builder-bindings'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
-  COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
+  COLUMN_ALIGNS, COLUMN_GAPS, MAX_COLUMN_WIDGETS, MAX_DOCUMENT_WIDGETS, canNest, compactContainers, readContainers, readLayout, readSpan,
   type LayoutContainer, type ColumnLayout, type GridSpan,
 } from './builder-layout'
 export { COLUMN_ALIGNS, COLUMN_GAPS, COLUMN_DIRS, COLUMN_JUSTIFY, type ColumnLayout } from './builder-layout'
@@ -391,12 +394,14 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     }
     if (type === 'tabs') {
       if (!slideEffect(out.slideEffect)) delete out.slideEffect
-      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(out.templateId || '')) delete out.templateId
-      if (initialTab || out.initial !== '1' || !(out.title?.trim() || out.titleEn?.trim())) delete out.initial
+      const panel = normalizeTabCanvas(out)
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(panel.templateId || '')) delete panel.templateId
+      if (initialTab || panel.initial !== '1' || !(panel.title?.trim() || panel.titleEn?.trim())) delete panel.initial
       else initialTab = true
-      const content = withTabImages(withTabCopy(out, tabCopyValues(out)), tabImageValues(out, safeSrc))
-      const ordered = withTabOrder(withTabLinks(content, tabLinks(out, validBuilderLink)), tabOrder(out))
-      return withTabFlows(ordered, tabFlows(out))
+      const content = withTabImages(withTabCopy(panel, tabCopyValues(panel)), tabImageValues(panel, safeSrc))
+      const ordered = withTabOrder(withTabLinks(content, tabLinks(panel, validBuilderLink)), tabOrder(panel))
+      const placed = withTabParents(withTabFlows(ordered, tabFlows(panel)), tabParents(panel))
+      return withTabBlocks(placed, tabBlocks(panel))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)
@@ -421,7 +426,10 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   for (const [key, rule] of Object.entries(spec)) {
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
-    else if (rule.json !== undefined) { props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type) }
+    else if (rule.json !== undefined) {
+      props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type)
+      if (type === 'tabs' && props[key].length > BUILDER_ITEMS_LIMIT) throw new Error('Items list too large')
+    }
     else if (rule.url) {
       try { props[key] = safeUrl(raw, rule.max || 2048) }
       catch (error) {
@@ -469,6 +477,24 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     if (fields.length) props.queryOverrides = fields.join(',')
   }
   return props
+}
+
+export function tabBlocks(row: JsonItem) {
+  return readTabBlocks(row, ({ columnId, widget }) => {
+    const { type, id } = widget
+    const input: JsonItem = {}
+    // The panel has no binding editor. Only accept the registered static props.
+    for (const [key, rule] of Object.entries(WIDGET_PROPS[type])) {
+      const value = widget.props[key]
+      if (!value) continue
+      if (rule.url && (!validBuilderLink(value, rule.max || 2048)
+        || (rule.url === 'image' && !safeSrc(value)) || (rule.url === 'link' && !validTabLink(value.trim(), validBuilderLink)))) {
+        throw new Error('Invalid panel block address')
+      }
+      input[key] = value
+    }
+    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style) } }
+  })
 }
 
 /** Reuse the widget schema without transferring layout, card references or copy. */
@@ -681,9 +707,9 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
     const columns: BuilderColumn[] = columnsRaw.map((colRaw) => {
       const col = (colRaw && typeof colRaw === 'object' ? colRaw : {}) as Record<string, unknown>
       const widgetsRaw = Array.isArray(col.widgets) ? col.widgets : []
-      if (widgetsRaw.length > 12) throw new Error('Too many widgets in a column')
+      if (widgetsRaw.length > MAX_COLUMN_WIDGETS) throw new Error('Too many widgets in a column')
       widgetCount += widgetsRaw.length
-      if (widgetCount > 200) throw new Error('Too many widgets')
+      if (widgetCount > MAX_DOCUMENT_WIDGETS) throw new Error('Too many widgets')
       const groups = readContainers(col.containers)
       const layout = col.layout && typeof col.layout === 'object' ? readLayout(col.layout) : null
       const colAdv = validateAdvancedStyle(col.adv)

@@ -399,12 +399,25 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     viewer=editor
     const embedded=domain.createWidget('text')
     embedded.props.html='<a href="/images/network-earth.webp"><img src="/images/network-earth.webp" alt="original" /></a>'
-    file.sections[0].columns[0].widgets.push(embedded)
+    const {withTabBlocks}=load('src/modules/site/domain/builder-tab-blocks.ts')
+    const tabs=domain.createWidget('tabs')
+    const picture=domain.createWidget('image')
+    picture.id='local-image'
+    picture.props.src=picture.props.href='/images/network-earth.webp'
+    const panel=withTabBlocks({title:'Standalone',tabColumns:'2'},[
+      {columnId:'panel-1',widget:picture},
+      {columnId:'panel-2',widget:{...embedded,id:'local-text'}},
+    ])
+    tabs.props.items=JSON.stringify([panel])
+    const canonical=domain.validateBuilderDoc({...domain.emptyDoc(),sections:[{...domain.createSection(),columns:[
+      {id:'column',width:100,widgets:[tabs]},
+    ]}]})
+    file.sections[0].columns[0].widgets.push(canonical.sections[0].columns[0].widgets[0],embedded)
     const review=await send()
     assert.equal(review.status,200)
     const source=review.body.imageSources.findIndex(item=>item.url==='/images/network-earth.webp')
     assert(source>=0)
-    assert.equal(review.body.imageSources[source].count,2)
+    assert.equal(review.body.imageSources[source].count,4)
     const pick={source,assetId:asset.id,revision:asset.revision}
     const verify=(changes={},origin=true)=>call(transfer,'POST','/api/admin/page-builder',
       {action:'canvas-image',pageId,assetId:asset.id,revision:asset.revision,...changes},origin)
@@ -435,7 +448,7 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
     assert.equal(imported.status,200)
     const included=matchBundleImages(unpacked.images,imported.body.imageSources)
     assert.equal(included.size,1)
-    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,2)
+    assert.equal(imported.body.imageSources[[...included.keys()][0]].count,4)
     const {portableLibraryImages}=load('src/modules/media/server/library')
     const only=(urls,maxBytes=12000000)=>portableLibraryImages(actor(owner),urls,{maxImages:1,maxBytes})
     assert.deepEqual(await only(['https://invalid.test/x.png','/files/../private.png',target+'?foo=1','/api/admin/media']),[])
@@ -474,6 +487,11 @@ async function verifyDesignImagePicks(editor, owner, pageId, file) {
       assert.equal(moved.status,200)
       const section=moved.body.fragment.sections[0]
       assert.equal(section.style.layers[0].slides[0].src,url)
+      const [photo,rich]=domain.tabBlocks(JSON.parse(section.columns[0].widgets.at(-2).props.items)[0])
+      assert.equal(photo.widget.props.src,url)
+      assert.equal(photo.widget.props.href,'/images/network-earth.webp')
+      assert.equal(rich.widget.props.html,'<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
+      assert.equal(rich.columnId,'panel-2')
       assert.equal(section.columns[0].widgets.at(-1).props.html,
         '<a href="/images/network-earth.webp"><img src="'+url+'" alt="original" /></a>')
       console.log('Studio image bundle passed with source removed, separate storage and destination catalog identity')
@@ -1256,17 +1274,33 @@ async function main(){
     const panelTemplate=structuredClone(d2),picture=domain.createWidget('image')
     picture.props.src='/inherited.png'
     panelTemplate.sections[0].columns[0].widgets.push(picture)
+    panelTemplate.sections[0].columns[0].containers=[{id:'panel-group',name:'Panel'}]
+    panelTemplate.sections[0].columns[0].widgets[0].containerId='panel-group'
+    const parentChoice=panelTemplate.sections[0].columns[0].id+':image:'+picture.id+':panel-group'
+    const second=domain.createWidget('heading')
+    panelTemplate.sections[0].columns.push({id:'panel-destination',width:50,widgets:[second]})
+    const columnChoice='panel-destination:heading:'+second.id+':'+panelTemplate.sections[0].columns[0].id+':panel-group'
     const panelLibrary=withLink(panelTemplate)
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
-    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
+    const {withTabBlocks}=load('src/modules/site/domain/builder-tab-blocks.ts')
+    const localText=domain.createWidget('text')
+    localText.id='local-panel-text'
+    localText.props.html='<p>Stored local body</p><script>bad()</script>'
+    const extra={columnId:'panel-destination',widget:localText}
+    tabs.props.items=JSON.stringify([withTabBlocks({title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
       tabFlow0:panelTemplate.sections[0].columns[0].id,
+      tabParent0:parentChoice,tabParent1:columnChoice,
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
       tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
-      tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},
-      {title:'Sibling',templateId:stamp,text:'Other fallback'}])
+      tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},[extra]),
+      {title:'Sibling',templateId:stamp,text:'Other fallback'},
+      withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
+        [{columnId:'panel-2',widget:localText}]),
+      withTabBlocks({title:'Rows',tabSections:'[[2,1,[1000],"md","stack",16,"dark","center","#183455"],[1,2,[600,400],"lg","reverse",0]]'},
+        [{columnId:'row-2-1',widget:localText}])])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
-    const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
+    const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
     assert.equal(panelRows[0].tabCopy0,nestedTitle)
     assert.equal(panelRows[1].tabCopy0,undefined)
@@ -1281,8 +1315,29 @@ async function main(){
     assert.deepEqual(JSON.parse(panelRows[0].tabLayout0).widths.desktop,[650,350])
     assert.equal(panelRows[1].tabFlow0,undefined)
     assert.equal(panelRows[1].tabLayout0,undefined)
+    assert.equal(panelRows[0].tabParent0,parentChoice)
+    assert.equal(panelRows[1].tabParent0,undefined)
+    assert.equal(panelRows[0].tabParent1,columnChoice)
+    assert.equal(panelRows[1].tabParent1,undefined)
+    const inserted=domain.tabBlocks(panelRows[0])[0]
+    assert.equal(inserted.columnId,'panel-destination')
+    assert.equal(inserted.widget.id,'local-panel-text')
+    assert.match(inserted.widget.props.html,/Stored local body/)
+    assert.doesNotMatch(inserted.widget.props.html,/script|bad\(\)/)
+    assert.deepEqual(domain.tabBlocks(panelRows[1]),[])
+    assert.equal(panelRows[2].templateId,undefined)
+    assert.equal(panelRows[2].tabWidths,'600,400')
+    assert.equal(panelRows[2].tabMobile,'reverse')
+    assert.equal(panelRows[2].tabGap,'lg')
+    const standalone=domain.tabBlocks(panelRows[2])[0]
+    assert.equal(standalone.columnId,'panel-2')
+    assert.equal(standalone.widget.props.html,inserted.widget.props.html)
+    const multi=domain.tabBlocks(panelRows[3])[0]
+    assert.equal(multi.columnId,'row-2-1')
+    assert.equal(multi.widget.props.html,inserted.widget.props.html)
+    assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
-    console.log('Studio panel layout, order, link, image, alternative text and heading persisted without changing sibling or template')
+    console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

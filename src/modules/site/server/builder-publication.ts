@@ -29,7 +29,7 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       const props = widget.props
       if (widget.type === 'tabs') {
         for (const row of tabRows(props.items)) {
-          const child = resolveTab(row.templateId, depth)
+          const child = resolveTab(row.designKey, depth)
           if (child) visit(projectTab(child, row), depth + 1)
         }
         continue

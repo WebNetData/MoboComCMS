@@ -13,6 +13,48 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
+A standalone entry owns up to eight rows with one to four columns each.
+One unstyled original row retains the flat encoding. Multi-row geometry
+and optional appearance use compact tuples in a single bounded field.
+The ordered row IDs and counts key a cached empty document. Stable column
+addresses have fixed length so a move cannot enlarge a full block record.
+Each additional row consumes one expansion unit. Per-entry projection on
+a copy applies widths totaling 1,000, spacing, mobile order, surface,
+hex color and alignment. Row deletion moves content into a surviving
+neighbor. Empty entries use fallback text. Reducing the column count
+reconciles both original and displayed positions. The design image mapper
+visits local images, hero media, masks and editorial images in storage order,
+including untitled entries. It validates the reassembled document after
+substitution. Normal links and alternative text retain the original values.
+
+Local blocks travel with one entry of a tab, slide or accordion.
+The item contains up to eight leaf widgets with local IDs and original
+column IDs. Each JSON record spans up to twenty 600-character string fields.
+The list retains its overall 40,000-character limit. A closed list of 14
+types uses the existing property and basic style validators. Bindings,
+arbitrary code, owner widgets and further template references cannot be
+introduced through these records. Persistence cleans local rich text with
+the same sanitizer as regular blocks. The resolver counts local widgets
+in its expansion budget. Insert into surviving columns within column and
+document limits before resolving placement, order and layout. The source
+template stays unchanged. Older renderers ignore local additions.
+
+Before applying local order, a panel can assign up to 32 direct widgets
+to a group or column root in the same section. Keys match the original
+column, widget type and widget ID. A local group keeps its existing ID.
+Cross-column destinations add a column ID before the optional group.
+Pinned and protected widgets stay put. Transfers between columns require
+matching responsive visibility and exclude owner columns. A missing target
+leaves the block in its source. Batch capacity uses the document validator's
+12-widget limit and counts departures first. If a destination overflows,
+the last incoming move in template order returns to its source. Each such
+return reduces the pending set until no column overflows.
+The editor and renderer share the container move operation. The panel
+projection retains empty groups during a batch so two groups can exchange
+their last members. Compaction runs after the batch. The picker keeps
+reading groups from the source template. Guest descriptions apply
+visibility before regrouping and ordering, as the renderer does.
+
 The same projection applies up to eight complete ColumnLayout overrides
 per entry. Keys address a column ID or a column and its local group ID.
 Both save and read paths use readLayout. Bundled templates assign stable

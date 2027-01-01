@@ -1,3 +1,4 @@
+import { blankColumns } from './builder-tab-canvas'
 import type { BuilderDoc, JsonItem } from './builder'
 import { COLUMN_DIRS, DEFAULT_LAYOUT, readLayout, type ColumnLayout } from './builder-layout'
 
@@ -6,7 +7,7 @@ export const TAB_FLOW_LIMIT = 8
 // Column ids are document-wide. Group ids are local to their column.
 export function tabFlows(row: JsonItem) {
   const result = new Map<string, ColumnLayout>()
-  if (!row.templateId) return result
+  if (!row.templateId && !blankColumns(row)) return result
   for (let i = 0; i < TAB_FLOW_LIMIT; i++) {
     const target = row['tabFlow' + i], raw = row['tabLayout' + i]
     if (!target || !/^[\w-]{1,64}(?::[\w-]{1,64})?$/.test(target) || result.has(target) || !raw) continue

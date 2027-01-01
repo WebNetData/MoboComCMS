@@ -1,5 +1,160 @@
 # Visual site studio — 2026-11-07
 
+## Multi-row layouts inside standalone panels — 2027-01-01
+
+Candidate be8f59cfa0d7 builds up to eight rows per standalone tab, slide
+or accordion entry. Select the row for insertion, choose columns, widths,
+gap, padding, tone, color, vertical alignment and phone order. Move rows
+or move a block to any standalone column. Removing a row transfers its
+content to the preceding row, or the following one for the first row.
+The eight-block cap per entry is unchanged. No migration. Single legacy
+layouts retain their existing representation. Multi-row designs need the
+new reader. Save a copy before editing in an older version, which can
+display the fallback and discard the new fields on save.
+
+Twenty targeted tests passed, including repeated geometry isolation,
+rejection of duplicate IDs, expansion accounting and maximum row styling.
+A separate boundary check moved a 12,000-character record to the final
+column of row eight and back through all seven removals. Architecture,
+container TypeScript and isolated PostgreSQL passed. Draft reload retained
+ordered geometry, row appearance and sanitized text. React Doctor examined
+four files without errors or skips. Seven inspector warnings cover complexity,
+a label, index keys and fetching in an effect.
+
+The first editor attempt was interrupted by an automatic Next development
+server memory restart. Another dev refresh reset the inspector selection.
+The final authenticated Chromium run on mobocom-app:3000 filtered dev
+reloads and could reselect the saved widget. All three presentations
+passed creation, sibling isolation, moving a heading to another row,
+background, alignment, padding, row reordering, shrinking to one column,
+removing a row with content and persisted undo. Two viewport sizes per
+presentation (390 and 1440) showed no scoped axe violations, page errors
+or horizontal overflow. See var/studio-panel-rows{,-slides,-accordion}.json.
+
+Guest Chromium verified the published layout on one temporary local
+CMS page. Enter activated the second entry in tabs, accordion and slides
+on desktop and phone widths. Twelve panel observations checked the two
+row sequences, background color, alignment, padding, 65/35 ratio, reverse
+mobile order and overflow. The control page remained native, owner content
+appeared once and withdrawal restored the baseline. Temporary records were
+removed. See var/studio-rows-guest.json. Physical touch, additional browser
+engines and transfers across sections of shared templates remain open.
+
+## Blank tab, slide and accordion layouts — 2027-01-01
+
+Candidate 54b0c83cdec0 adds an optional local row of one to four
+columns, proportional widths, gap and mobile order. Standalone panels
+share the 14-type local block editor and its eight-block limit. Reducing
+the column count retains every block and resets widths. No migration or
+new template record. Empty entries and older renderers use fallback text.
+Switching designs clears local edits. Standalone layouts can travel
+in design files. A shared template reference remains site-local.
+
+Sixteen targeted cases, architecture, TypeScript and isolated PostgreSQL
+passed. The database case verified sanitized text and retained the second
+column, width split, gap and mobile order. React Doctor analyzed all four
+components with zero errors and seven warnings in inspector and renderer
+for labels, keys, fetching in an effect and complexity. The first browser
+attempt lost the editor to a development server memory restart. With dev
+refreshes filtered, authenticated Chromium on mobocom-app:3000 verified
+all three presentations at 1440 and 390 pixels. The heading in column two
+kept its level, alignment and tone. The 65/35 split, gap and reverse
+setting survived draft persistence. Collapsing to one column retained the
+heading. Undo restored it to the second column. Removal exposed fallback
+text. Undo restored the block without affecting the shared sibling.
+Scoped axe, browser errors and horizontal overflow checks were clear.
+
+Guest Chromium verified all 14 block types across two tabs on a disposable
+CMS page. At 1440 the columns sat side by side and at 390 they stacked
+in reverse order. The exact rule preserved native content once, left a
+second page unaffected and restored the baseline on withdrawal. The
+fixture waited for the page to load before switching tabs and checked
+the spacer using its dedicated markup. Temporary data was removed.
+See var/studio-panel-blank{,-slides,-accordion}.json and
+var/studio-blank-types.json. Full editing coverage for every type,
+published slide and accordion interaction and physical touch remain open.
+
+Candidate 667afad8cfb3 extends only image transfer and checks after
+the browser run. Nineteen targeted tests, architecture, container types
+and isolated PostgreSQL passed. A single asset used by a slideshow,
+editorial text, a local image and local rich text traveled once in a
+bundle. After removal of the original, a separate storage root and a
+new catalog identifier restored all occurrences. A link to the same URL
+was preserved. This used one database, with isolated files and catalog
+identities. Two separate installations and browser mapping of nested
+images remain unverified. Roll back by reverting this change before using
+new layouts or retaining a copy of the document before editing with
+an older validator.
+
+## Insert and edit local blocks in reusable panels — 2027-01-01
+
+Candidate fd0ac35a6732 lets a tab, slide or accordion entry with a template
+add eight independent blocks. A 14-type allowlist shares content fields,
+the basic style inspector and validation with the main canvas. Rich text
+uses the existing server sanitizer. Local blocks participate in movement,
+ordering, guest descriptions and publication checks. Removing a local block
+clears its rank and placement. Selecting a different template clears local
+blocks. No migration. Older renderers show the original template.
+
+Fifteen focused cases passed including round trips for all 14 types, long
+text, stale targets, capacity, invalid URLs, repeated IDs and rejected
+code or template injection. A boundary check accepted an expanded cost
+of 1000 and rejected 1010. Architecture, TypeScript and isolated PostgreSQL
+passed, including sanitized rich text after draft reload and unchanged
+sibling and library. React Doctor examined three components without errors
+or skips and reported six inspector warnings for labels, keys, effect
+fetching and complexity. Authenticated Chromium on mobocom-app:3000 tested
+all three presentations with a styled heading, second-column insertion,
+ordering before the image, preserved links, unchanged sibling, removal
+and persisted undo. Scoped axe and overflow were clean at 390 and 1440.
+The fixture filtered development reloads and removed temporary records.
+Browser coverage of the other 13 types, blank layouts, published visitor
+checks and physical touch remain open.
+
+## Moving blocks between panel columns — 2027-01-01
+
+Candidate 71b970dd8b83 extends the group picker to other columns in the
+same section, including their nested groups. Each assignment addresses
+the original block. Resolve visibility first, then plan transfers, compact
+groups and apply local ordering. Reject incompatible responsive visibility
+or owner columns. Each column holds up to 12 widgets. Excess transfers
+fall back to their source. Older renderers ignore cross-column choices.
+No migration. Local insertion and moving between sections remain open.
+
+Fifteen focused tests included guest visibility, full-column cycles,
+capacity fallback, span preservation and nested groups. TypeScript,
+architecture and isolated PostgreSQL passed. React Doctor covered the
+changed component without skips, errors or warnings. Chromium on
+mobocom-app:3000 tested tabs, slides and accordion entries. A button
+moved to the image column, kept its custom link, moved before the image
+and returned to its original column on reset. Undo persisted and the
+sibling retained its own link and original column. Scoped axe and overflow
+were clean at 390 and 1440. The authenticated fixture filtered development
+refreshes and cleaned up the drafts and account. Published visitors and
+physical devices were outside this run.
+
+## Local group assignments in reusable panels — 2027-01-01
+
+Candidate b38f5461938a allows each tab, slide or accordion entry to move
+up to 32 unpinned blocks among groups or out to their column root. The
+inspector reorders the resulting siblings. Moving or restoring clears
+the selected block's previous rank. Changing templates clears assignments.
+Older renderers use inherited groups. No migration. Cross-column movement
+and inserting new blocks directly in an entry remain open.
+
+Thirteen focused cases covered two-way swaps, removed groups, guest
+visibility, pinned positions, nested order, ordinary container editing and
+transfer. Isolated PostgreSQL verified draft persistence and unchanged
+template and sibling before the UI-only destination field extraction.
+TypeScript and architecture passed. React Doctor checked all three edited
+components without errors or skips. Seven existing inspector warnings
+remain. Authenticated Chromium on mobocom-app:3000 verified all three
+presentations, nested assignment, reorder, preserved link, sibling,
+reset, root assignment and persisted undo. Scoped axe and horizontal
+overflow were clean at 390 and 1440. The fixture filtered dev refreshes
+and cleaned its account and drafts. Visitor publication and physical
+touch were outside this run.
+
 ## Independent layouts for reusable panels — 2027-01-01
 
 Candidate c1a66eb52e61 adds a shared column inspector to the tab, slide

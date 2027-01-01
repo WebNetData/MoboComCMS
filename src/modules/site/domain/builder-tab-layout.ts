@@ -1,3 +1,4 @@
+import { blankColumns } from './builder-tab-canvas'
 import type { BuilderColumn, BuilderDoc, BuilderWidget, JsonItem } from './builder'
 
 // Store a sequence of direct widget IDs. Rank only the occupied sibling slots
@@ -8,7 +9,7 @@ type CheckLink = (value: string, limit: number) => boolean
 
 export function tabOrder(row: JsonItem) {
   const result = new Set<string>()
-  if (!row.templateId || !row.tabRank0) return []
+  if ((!row.templateId && !blankColumns(row)) || !row.tabRank0) return []
   for (let i = 0; i < TAB_ORDER_LIMIT; i++) {
     const id = row['tabRank' + i]
     if (typeof id === 'string' && /^[\w-]{1,64}$/.test(id)) result.add(id)

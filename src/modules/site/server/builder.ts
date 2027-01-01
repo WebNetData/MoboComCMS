@@ -5,7 +5,8 @@ import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
 import { RevisionError, recordRevision, type RestoreCommit } from '@/modules/content/server/revisions'
 import type { Snapshot } from '@/modules/content/domain/revisions'
-import { BUILDER_PAGE_ID, parseBuilderDoc, type BuilderDoc } from '@/modules/site/domain/builder'
+import { BUILDER_ITEMS_LIMIT, BUILDER_PAGE_ID, parseBuilderDoc, tabBlocks, type BuilderDoc, type JsonItem } from '@/modules/site/domain/builder'
+import { withTabBlocks } from '../domain/builder-tab-blocks'
 import { retiredTemplates, tabReferences, tabResolver } from '../domain/builder-embeds'
 import { BUNDLED_TEMPLATES, POST_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import type { Permission } from '@/modules/identity/rbac'
@@ -280,6 +281,21 @@ export function builderHistoryOwner(pageId: string, expectedRevision?: string) {
   }
 }
 
+function cleanPanelBlocks(items: string) {
+  const rows: JsonItem[] = JSON.parse(items)
+  const cleaned = JSON.stringify(rows.map(row => {
+    const blocks = tabBlocks(row)
+    for (const { widget } of blocks) {
+      if (widget.type !== 'text') continue
+      widget.props.html = cleanRichText(widget.props.html)
+      widget.props.htmlEn = cleanRichText(widget.props.htmlEn)
+    }
+    return withTabBlocks(row, blocks)
+  }))
+  if (cleaned.length > BUILDER_ITEMS_LIMIT) throw new Error('Items list too large')
+  return cleaned
+}
+
 /** Render-time safety net: rich text / custom code are cleaned before persistence. */
 export function sanitizeBuilderDoc(doc: BuilderDoc): BuilderDoc {
   return {
@@ -290,6 +306,7 @@ export function sanitizeBuilderDoc(doc: BuilderDoc): BuilderDoc {
         ...column,
         widgets: column.widgets.map((widget) => {
           const props = { ...widget.props }
+          if (widget.type === 'tabs' && props.items?.includes('tabBlock0p0')) props.items = cleanPanelBlocks(props.items)
           if (widget.type === 'text') {
             props.html = cleanRichText(props.html)
             props.htmlEn = cleanRichText(props.htmlEn)

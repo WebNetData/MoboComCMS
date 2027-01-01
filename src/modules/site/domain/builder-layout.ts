@@ -41,6 +41,8 @@ export const DEFAULT_TRACKS: Tracks = { desktop: 3, tablet: 2, mobile: 1 }
 export const DEFAULT_SPAN: GridSpan = { desktop: 1, tablet: 1, mobile: 1, rows: 1 }
 export const MAX_DEPTH = 3
 export const MAX_CONTAINERS = 12
+export const MAX_COLUMN_WIDGETS = 12
+export const MAX_DOCUMENT_WIDGETS = 200
 
 const row = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>
 const choice = <T extends string>(raw: unknown, allowed: readonly T[], fallback: T) => allowed.includes(raw as T) ? raw as T : fallback
@@ -183,6 +185,18 @@ export function layoutItems(column: BuilderColumn): LayoutItem[] {
     level.push({ widget })
   }
   return roots
+}
+
+/** Keep intermediate empty groups addressable until the caller finishes a batch. */
+export function moveToContainer(column: BuilderColumn, id: string, target?: string): BuilderColumn {
+  const block = column.widgets.find(w => w.id === id)
+  const groups = column.containers || []
+  if (!block || block.containerId === target || !canNest(block.type) || (target && !groups.some(g => g.id === target))) return column
+  const rest = column.widgets.filter(w => w !== block)
+  const siblings = rest.filter(w => target && containerChain(groups, w.containerId).some(g => g.id === target))
+  const at = siblings.length ? rest.indexOf(siblings[siblings.length - 1]) + 1 : column.widgets.indexOf(block)
+  rest.splice(at, 0, { ...block, containerId: target })
+  return { ...column, widgets: rest }
 }
 
 export function compactContainers(column: BuilderColumn): BuilderColumn {
