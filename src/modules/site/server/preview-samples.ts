@@ -75,6 +75,10 @@ export async function recordSamples(surface: RecordSurface, filter: {
           slug: chain.map(node => encodeURIComponent(node.slug)).join('/') }
       })
   }
+  if (surface === 'browse-forum-topic') {
+    const { publicForumTopicRows } = await import('@/modules/forum/server/seo-sources')
+    return publicForumTopicRows(limit, filter)
+  }
   if (surface === 'browse-forum-badge' || surface === 'browse-forum-group') {
     const { publicForumPageRows } = await import('@/modules/forum/server/seo-sources')
     const rows = await publicForumPageRows(surface === 'browse-forum-badge' ? 'badge' : 'group', limit, filter)

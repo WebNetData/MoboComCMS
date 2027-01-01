@@ -2,7 +2,7 @@
 import SectionName from '@/components/site/SectionName'
 import PdfDownloadButton from '@/components/content/PdfDownloadButton'
 
-import Link from '@/components/AppLink'
+import AppLink from '@/components/AppLink'
 import { sized } from '@/shared/media/image'
 import { CLUBS_SECTION, categoryTree } from '@/modules/forum/domain/tree'
 import { useRouter } from '@/platform/routing/navigation'
@@ -72,7 +72,13 @@ async function api(url: string, method: string, body?: unknown): Promise<{ ok: b
 
 type ComposerState = { mode: 'reply' | 'edit'; replyTo?: TopicPost; edit?: TopicPost; initial?: string; key: number } | null
 
-export default function TopicView({ data, categories, focusPost, trail = [], pdfEnabled }: { data: TopicData; categories: ComposerCategory[]; focusPost?: number; trail?: { slug: string; title: string }[]; pdfEnabled?: boolean }) {
+// Preview links must not prefetch a live topic and register a visit.
+function PreviewLink(props: React.ComponentProps<typeof AppLink>) {
+  return <AppLink {...props} prefetch={false} />
+}
+
+export default function TopicView({ preview, data, categories, focusPost, trail = [], pdfEnabled }: { preview?: boolean; data: TopicData; categories: ComposerCategory[]; focusPost?: number; trail?: { slug: string; title: string }[]; pdfEnabled?: boolean }) {
+  const Link = preview ? PreviewLink : AppLink
   const router = useRouter()
   const human = useHumanCheck('forum')
   const { thread } = data
@@ -130,7 +136,7 @@ export default function TopicView({ data, categories, focusPost, trail = [], pdf
     quote: () => { const post = posts[focusIndex]; if (post && canReplyNow()) quote(post) },
     top: () => router.push(`/forum/t/${thread.id}`), bottom: () => router.push(`/forum/t/${thread.id}?post=${thread.postCount}`),
     escape: () => { setHelp(false); setMenu('') },
-  }, !composer && !flagging && !history)
+  }, !preview && !composer && !flagging && !history)
 
   function moveFocus(step: number) {
     const next = Math.max(0, Math.min(posts.length - 1, focusIndex + step))
@@ -280,7 +286,7 @@ export default function TopicView({ data, categories, focusPost, trail = [], pdf
   const starter = posts.find((post) => post.number === 1)?.author || data.participants.find((person) => person.id === thread.userId) || null
 
   return (
-    <div className="fx-topic">
+    <div className="fx-topic" inert={preview || undefined}>
       <nav className="fc-crumbs" aria-label="مسیر">
         <Link href="/forum"><SectionName id="forum">انجمن‌ها</SectionName></Link>
         {(trail.length ? trail : [data.category]).map((step) => <Link key={step.slug} href={step.slug === CLUBS_SECTION ? '/forum/clubs' : `/forum/c/${step.slug}`}>{step.title}</Link>)}

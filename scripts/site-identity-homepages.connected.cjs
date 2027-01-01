@@ -458,6 +458,9 @@ try{
    tags.push(tag)
    await db.forumThread.create({data:{categoryId:cat.id,userId:user.id,title:stamp,listed,tags:{create:{tagId:tag.id}}}})
   }
+  await require('./site-forum-topics.cases.cjs')({
+   db,stamp,user,load,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,forumCategory,vip,
+  })
   for(const [scope,id] of scopedDrafts){
    const byTag=scope==='browse-forum-tag'
    const meta=await templates.getThemeTemplate(id)

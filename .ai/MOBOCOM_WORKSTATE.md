@@ -1,15 +1,24 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — public Forum topic layouts
-In .mobocom/perf-platform-1748 on feat/studio-forum-details-1748 run
-`rg -n "publicThreadReader|listedTopicsInCategories|getTopic|indexable|ForumShell|record|view" src/modules/forum/server/seo-sources.ts "src/app/forum/t/[id]/page.tsx" src/components/forum/ForumShell.tsx`.
-Follow the existing Forum scope and preview registries. Offer general and exact designs
-on listed guest-visible topics. Preserve moderation, private content, post pagination and
-read tracking. Preview must not create a view or mark anything read.
-Reuse var/studio-forum-verified.cjs with synthetic topics and exact-only local assignments.
-Expected var/studio-forum-topics.json. Fallback inspect the non-public route fallback and
-owner data needed to avoid writing preview state.
-Active 075126a4531d2f0d4af558b93e74daaa76e597e3d6ca42f8784f5c86e06c6a2b. No pending sync.
+### Next — release details in the software section
+In .mobocom/perf-platform-1748 check the PR and run
+`rg -n "getSoftwareRelease|publicSoftwareReleaseSitemapRows|download|requireModule|preview|DesignSurface" "src/app/software/[slug]/releases/[id]/page.tsx" src/modules/software src/modules/site/server/preview-samples.ts`.
+Extend the existing destination registry with public software version pages.
+Keep each software page and the global release directory separate.
+Use release identity and the owning published app for sample eligibility,
+build the canonical URL with the actual app slug, retain download guards,
+and prevent downloads during preview. Verify two synthetic public releases
+with exact selection, a nonmatch, withdrawal and hidden-owner rejection.
+Expected var/studio-software-release.json. Fallback inspect unresolved
+audio/video transfer rules and the current preview route owner.
+Active 50422aa3411954b57ae2cd540dca6509b67213c8c8665b99e51a00f7889e7860. No pending sync.
+
+### History — Forum topic layouts
+Backup /tmp/widthvis1748-XwI7tj. All 74 registry IDs mapped to the destination inventory.
+25 tests, architecture, TypeScript, PostgreSQL and eight guest observations passed.
+See var/studio-forum-topics.json, var/studio-forum-topics-run.log and
+var/studio-forum-topic-{pg,units,architecture,type,doctor}.log. Preview has no
+read, history, lock or view write. Temporary fixtures removed.
 
 ### History — badge and group templates
 73 destinations mapped including two new Forum routes. Backup /tmp/widthvis1748-uztJU1.

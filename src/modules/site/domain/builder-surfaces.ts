@@ -39,6 +39,7 @@ export const BROWSE_PAGES = {
   'browse-forum-tag': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-badge': { section: 'forum', href: '/forum/badges', searchable: false },
   'browse-forum-group': { section: 'forum', href: '/forum/g', searchable: false },
+  'browse-forum-topic': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-latest': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-top': { section: 'forum', href: '/forum/top', searchable: false },
   'browse-forum-unanswered': { section: 'forum', href: '/forum/unanswered', searchable: false },
@@ -69,6 +70,7 @@ export const FORUM_SCOPE_PATHS = {
   'browse-forum-tag': '/forum/tag/',
   'browse-forum-badge': '/forum/badges/',
   'browse-forum-group': '/forum/g/',
+  'browse-forum-topic': '/forum/t/',
 } as const satisfies Partial<Record<BrowseSurface, string>>
 export type ForumScope = keyof typeof FORUM_SCOPE_PATHS
 export function isForumScope(value: unknown): value is ForumScope {
@@ -217,6 +219,7 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-forum-tag': 'موضوع‌های هر برچسب انجمن',
   'browse-forum-badge': 'صفحهٔ هر نشان انجمن',
   'browse-forum-group': 'صفحهٔ هر گروه عمومی انجمن',
+  'browse-forum-topic': 'صفحهٔ هر موضوع عمومی انجمن',
   'browse-forum-latest': 'همهٔ موضوع‌ها',
   'browse-forum-top': 'برترین موضوع‌ها',
   'browse-forum-unanswered': 'موضوع‌های بی‌پاسخ',

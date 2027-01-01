@@ -36,11 +36,13 @@ export type AuthorView = {
 }
 
 /** Author cards (profile, title, flair) for a set of users. */
-export async function authorsFor(userIds: number[]): Promise<Map<number, AuthorView>> {
+export async function authorsFor(userIds: number[], initialize = true): Promise<Map<number, AuthorView>> {
   const ids = [...new Set(userIds)].filter((id) => Number.isSafeInteger(id) && id > 0)
   if (!ids.length) return new Map()
-  await ensureUserProfiles(ids)
-  await ensureProfiles(ids)
+  if (initialize) {
+    await ensureUserProfiles(ids)
+    await ensureProfiles(ids)
+  }
   const users = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, avatarColor: true, role: true, roleId: true, status: true, roleRef: { select: { name: true, nameFa: true } }, createdAt: true, forumProfile: true, telegramPhoto: true, userProfile: { select: { avatar: true } } } })
   const groupIds = [...new Set(users.map((user) => user.forumProfile?.primaryGroupId).filter((id): id is number => !!id))]
   const groups = new Map((groupIds.length ? await db.forumGroup.findMany({ where: { id: { in: groupIds } }, select: { id: true, icon: true, color: true, name: true } }) : []).map((group) => [group.id, group]))
@@ -251,11 +253,14 @@ export async function getTopic(id: number, viewer: Viewer, input: { page?: numbe
   const access = categoryAccess(thread.category, viewer)
   // A topic waiting for review is visible to its author (with a notice) and staff.
   const ownPending = thread.status === 'PENDING' && !!viewer.userId && thread.userId === viewer.userId
+  // Metadata, PDF and builder previews are observations. Only live visits
+  // may initialize profiles, persist a due lock or advance read state.
+  const track = input.trackRead !== false
   if (!access.see || (thread.status !== 'VISIBLE' && !viewer.moderator && !ownPending)) return null
   const settings = await getForumSettings()
   const censored = settings.watchedWords.censor
   if (!thread.locked && timerDue(thread.closeAt)) {
-    await db.forumThread.updateMany({ where: { id, locked: false }, data: { locked: true, closeAt: null } }).catch(() => undefined)
+    if (track) await db.forumThread.updateMany({ where: { id, locked: false }, data: { locked: true, closeAt: null } }).catch(() => undefined)
     thread.locked = true
     thread.closeAt = null
   }
@@ -271,16 +276,16 @@ export async function getTopic(id: number, viewer: Viewer, input: { page?: numbe
     db.forumReaction.groupBy({ by: ['postId', 'emoji'], where: { postId: { in: postIds } }, _count: { _all: true } }),
     viewer.userId ? db.forumReaction.findMany({ where: { postId: { in: postIds }, userId: viewer.userId }, select: { postId: true, emoji: true } }) : Promise.resolve([]),
     viewer.userId ? db.forumBookmark.findMany({ where: { postId: { in: postIds }, userId: viewer.userId }, select: { postId: true } }) : Promise.resolve([]),
-    replyIds.length ? db.forumPost.findMany({ where: { id: { in: replyIds } }, select: { id: true, postNumber: true, userId: true } }) : Promise.resolve([]),
+    replyIds.length ? db.forumPost.findMany({ where: { ...postWhere, id: { in: replyIds } }, select: { id: true, postNumber: true, userId: true } }) : Promise.resolve([]),
     db.forumPost.groupBy({ by: ['userId'], where: { threadId: id, status: 'VISIBLE' }, _count: { _all: true }, orderBy: { _count: { userId: 'desc' } }, take: 8 }),
     viewer.moderator ? db.forumFlag.groupBy({ by: ['postId'], where: { postId: { in: postIds }, status: 'PENDING' }, _count: { _all: true } }) : Promise.resolve([]),
-    thread.solvedPostId ? db.forumPost.findUnique({ where: { id: thread.solvedPostId }, select: { id: true, postNumber: true, content: true, userId: true } }) : Promise.resolve(null),
+    thread.solvedPostId ? db.forumPost.findUnique({ where: { ...postWhere, id: thread.solvedPostId }, select: { id: true, postNumber: true, content: true, userId: true } }) : Promise.resolve(null),
     viewer.userId ? db.forumTopicUser.findUnique({ where: { userId_threadId: { userId: viewer.userId, threadId: id } } }) : Promise.resolve(null),
     db.forumThread.findMany({ where: { status: 'VISIBLE', listed: true, categoryId: thread.categoryId, id: { not: id } }, orderBy: { lastPostAt: 'desc' }, take: 5, select: { id: true, title: true, replyCount: true, lastPostAt: true } }),
     pollsForPosts(postIds, viewer),
     viewer.userId ? db.forumCategoryUser.findUnique({ where: { userId_categoryId: { userId: viewer.userId, categoryId: thread.categoryId } }, select: { level: true } }) : Promise.resolve(null),
   ])
-  const authors = await authorsFor([...posts.map((post) => post.userId), ...replyTargets.map((row) => row.userId), ...participantsRaw.map((row) => row.userId), thread.userId, ...(solved ? [solved.userId] : [])])
+  const authors = await authorsFor([...posts.map((post) => post.userId), ...replyTargets.map((row) => row.userId), ...participantsRaw.map((row) => row.userId), thread.userId, ...(solved ? [solved.userId] : [])], track)
   const author = (userId: number) => authors.get(userId) || fallbackAuthor(userId)
   const mineSet = new Set(mine.map((row) => `${row.postId}:${row.emoji}`))
   const bookmarked = new Set(bookmarks.map((row) => row.postId))
@@ -288,7 +293,7 @@ export async function getTopic(id: number, viewer: Viewer, input: { page?: numbe
   const flagMap = new Map(flagRows.map((row) => [row.postId, row._count._all]))
 
   // Read position (for unread/new) and view count.
-  if (viewer.userId && input.trackRead !== false) {
+  if (viewer.userId && track) {
     const lastNumber = posts.length ? posts[posts.length - 1].postNumber : 0
     await db.forumTopicUser.upsert({
       where: { userId_threadId: { userId: viewer.userId, threadId: id } },
@@ -296,13 +301,13 @@ export async function getTopic(id: number, viewer: Viewer, input: { page?: numbe
       update: { lastRead: Math.max(state?.lastRead ?? 0, lastNumber), lastVisitedAt: new Date() },
     }).catch(() => undefined)
   }
-  if (input.trackRead !== false) await db.forumThread.update({ where: { id }, data: { views: { increment: 1 } } }).catch(() => undefined)
+  if (track) await db.forumThread.update({ where: { id }, data: { views: { increment: 1 } } }).catch(() => undefined)
 
   const imagesFor = (a: AuthorView) => postLimits(a.trustLevel, settings, a.staff).images
   const editable = (post: { userId: number; createdAt: Date }) => canEditPost(post, viewer, settings.editWindowHours) && (!thread.locked || viewer.moderator)
   return {
     thread: {
-      id: thread.id, title: censorText(thread.title, censored), pinned: thread.pinned, locked: thread.locked, status: thread.status, views: thread.views + 1, replyCount: thread.replyCount,
+      id: thread.id, title: censorText(thread.title, censored), pinned: thread.pinned, locked: thread.locked, status: thread.status, views: thread.views + (track ? 1 : 0), replyCount: thread.replyCount,
       likeCount: thread.likeCount, postCount: thread.postCount, createdAt: thread.createdAt, lastPostAt: thread.lastPostAt, userId: thread.userId, tags: thread.tags.map((row) => row.tag.name),
       closeAt: thread.closeAt, slowModeSeconds: thread.slowModeSeconds, listed: thread.listed,
       itemType: thread.itemType, itemId: thread.itemId, kind: thread.kind,

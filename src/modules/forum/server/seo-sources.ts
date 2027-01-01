@@ -79,6 +79,26 @@ export async function publicForumPageRows(kind: 'badge' | 'group', take: number,
     : db.forumBadge.findMany({ ...options, where: { ...where, enabled: true } })
 }
 
+/** Topic selectors expose the same censored heading as the thread owner.
+ * Resolve IDs against guest-readable categories even for a signed-in moderator. */
+export async function publicForumTopicRows(take: number, filter: {
+  ids?: number[]; exclude?: number[]; query?: string
+}) {
+  const [categories, settings] = await Promise.all([visibleCategories(GUEST), getForumSettings()])
+  const query = filter.query?.trim()
+  const id = query && /^[1-9]\d{0,8}$/.test(query) ? Number(query) : undefined
+  const rows = await db.forumThread.findMany({
+    where: {
+      ...listedTopicsInCategories(categories.map(row => row.id)),
+      posts: { some: { postNumber: 1, status: 'VISIBLE' } },
+      id: { in: filter.ids, notIn: filter.exclude, equals: id },
+      ...(query && !id && { title: { contains: query, mode: 'insensitive' } }),
+    },
+    orderBy: { id: 'desc' }, select: { id: true, title: true }, take,
+  })
+  return rows.map(row => ({ id: row.id, title: censorText(row.title, settings.watchedWords.censor), slug: String(row.id) }))
+}
+
 async function publicTagScope() {
   const categories = await visibleCategories(GUEST)
   return { threads: { some: { thread: listedTopicsInCategories(categories.map(row => row.id)) } } }

@@ -1,6 +1,6 @@
 # Page builder destination coverage
 
-The 73 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
+The 74 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
 The URL column uses the built-in routes before site-specific aliases.
 A directory used to discover a sample can differ from the actual page.
 A slash in the module column separates the owning modules. The registry and
@@ -84,6 +84,7 @@ its own current-candidate evidence.
 | `surface-browse-forum-tag` | `/forum/tag/[tag]` | forum | public-scopes |
 | `surface-browse-forum-badge` | `/forum/badges/[slug]` | forum | forum-verified |
 | `surface-browse-forum-group` | `/forum/g/[slug]` | forum | forum-verified |
+| `surface-browse-forum-topic` | `/forum/t/[id]` | forum | forum-topics |
 | `surface-browse-forum-latest` | `/forum/latest` | forum | public-forum-directories |
 | `surface-browse-forum-top` | `/forum/top` | forum | public-forum-directories |
 | `surface-browse-forum-unanswered` | `/forum/unanswered` | forum | public-forum-directories |
