@@ -1,5 +1,6 @@
 import type { BuilderDoc, BuilderWidget, JsonItem } from './builder'
 import { projectTabFlows } from './builder-tab-flow'
+import { projectTabParents } from './builder-tab-parents'
 import type { ColumnLayout } from './builder-layout'
 import { tabImageTarget, type TabImage } from './builder-tab-images'
 import { orderedColumn, tabLinkFields } from './builder-tab-layout'
@@ -60,8 +61,10 @@ export function tabCopyFields(doc: BuilderDoc) {
 export function projectTab(doc: BuilderDoc, row: {
   copy: ReadonlyMap<string, string>; images: ReadonlyMap<string, TabImage>
   links: ReadonlyMap<string, string>; order: string[]; flows: ReadonlyMap<string, ColumnLayout>
+  parents: ReadonlyMap<string, string>
 }) {
-  return projectTabFlows(applyTabCopy(doc, row.copy, row.images, row.links, row.order), row.flows)
+  const grouped = projectTabParents(doc, row.parents)
+  return projectTabFlows(applyTabCopy(grouped, row.copy, row.images, row.links, row.order), row.flows)
 }
 
 /** Never mutate a cached template or the other panels sharing it. */

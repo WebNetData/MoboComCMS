@@ -1414,6 +1414,62 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel group moves respect column identity, visibility and pins before local ordering', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabParentTargets, tabParents, withTabParents, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const { tabGroups, withTabOrder } = load('src/modules/site/domain/builder-tab-layout')
+  const { assignContainer } = load('src/app/admin/builder/container-edits')
+  const heading = text => w('heading', { text })
+  const left = heading('Left'), right = heading('Right'), hidden = heading('Private'), pinned = heading('Pinned')
+  left.containerId = 'one'
+  right.containerId = 'two'
+  hidden.display = { audience:'members' }
+  pinned.span = { desktop:1, tablet:1, mobile:1, rows:1, start:{ desktop:{ column:2 } } }
+  const source = col([left,right,hidden,pinned])
+  source.containers = [{ id:'one' },{ id:'two' }]
+  const other = col([{ ...heading('Sibling'), containerId:'two' }])
+  other.containers = [{ id:'two' }]
+  const shared = validateBuilderDoc(doc([sec([source,other])]))
+  const before = structuredClone(shared)
+  const [a,b,c] = tabParentTargets(shared)
+  const base = { title:'Local', templateId:'shared' }
+  const custom = withTabParents(base,new Map([[a.key,'two'],[c.key,'two'],
+    [source.id+':heading:'+pinned.id,'two'],[other.id+':heading:'+left.id,'two']]))
+  const line = column => column.widgets.map(w => [w.props.text, w.containerId])
+  const ordinary = assignContainer(shared.sections[0].columns[0],left.id,'two')
+  assert.deepEqual(ordinary.containers.map(g => g.id),['two'])
+  assert.equal(assignContainer(ordinary,left.id,'missing'),ordinary)
+  const swap = projectTabParents(shared,new Map([[a.key,'two'],[b.key,'one']]))
+  assert.deepEqual(swap.sections[0].columns[0].containers.map(g => g.id),['one','two'])
+  assert.equal(swap.sections[0].columns[0].widgets.find(w => w.id === left.id).containerId,'two')
+  assert.equal(swap.sections[0].columns[0].widgets.find(w => w.id === right.id).containerId,'one')
+  const ungroup = withTabParents(base,new Map([[b.key,'']]))
+  assert.equal(tabParents(ungroup).get(b.key),'')
+  assert.equal(projectTabParents(shared,tabParents(ungroup)).sections[0].columns[0].widgets[1].containerId,undefined)
+  assert.deepEqual(projectTabParents(shared,new Map([[a.key,'deleted']])),shared)
+  assert.equal(tabParents({ ...custom,templateId:'' }).size,0)
+  assert.deepEqual(withTabParents(custom,new Map()),base)
+  const raw = { ...custom, tabParent4:'x:post-title:z:two', tabParent5:'x:heading:y:<bad>', tabParent6:a.key+':one' }
+  const local = withTabOrder(raw,[hidden.id,left.id,right.id])
+  const guest = visibleDesign(shared,'fa',{},Date.now(),undefined,'guest')
+  for (const presentation of ['tabs','accordion','slides']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs',{presentation,items:JSON.stringify([local,base])})])])]))
+    const items = design.sections[0].columns[0].widgets[0].props.items
+    assert.doesNotMatch(items,/post-title|bad|tabParent4/)
+    const [one,two] = tabRows(items)
+    const result = projectTab(guest,one)
+    assert.deepEqual(line(result.sections[0].columns[0]),[['Left','two'],['Right','two'],['Pinned',undefined]])
+    assert.deepEqual(result.sections[0].columns[1],guest.sections[0].columns[1])
+    assert.deepEqual(tabGroups(result)[0].list.map(w=>w.id),[left.id,right.id])
+    assert.equal(projectTab(guest,two),guest)
+    const description = builderContentText(design,'fa',new Map([['shared',shared]]))
+    assert.doesNotMatch(description,/Private/)
+    assert.match(description,/Left.*Right.*Pinned/)
+  }
+  assert.deepEqual(shared,before)
+})
+
 test('per-panel grids and grouped rows survive validation and stay local across template loads', () => {
   const { tabFlows, withTabFlows, tabFlowTargets } = load('src/modules/site/domain/builder-tab-flow')
   const { tabRows } = load('src/modules/site/domain/builder-embeds')

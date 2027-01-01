@@ -1,14 +1,27 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — move a block into a different group within one template entry
-In .mobocom/perf-platform-1748 on feat/studio-panel-layout-1748 run
-`rg -n "assignContainer|canNest|compactContainers|orderedColumn|tabGroups" src/app/admin/builder/container-edits.ts src/modules/site/domain/builder-layout.ts src/modules/site/domain/builder-tab-layout.ts`.
-Reuse existing membership rules. Preserve pinned positions, protected
-blocks, conditional visibility, sibling isolation, undo and the shared
-template. Expect var/studio-panel-groups-unit.log. Fallback inspect
-`rg -n "projectTab|tabRows" src/modules/site/domain/builder-content.ts src/modules/site/server/builder-publication.ts`.
-Active c1a66eb52e6135af2f524d0ee93bc845928964306a73e9d71a6474a560e344e6.
+### Next — move eligible blocks between columns of a panel section
+In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
+`rg -n "projectTabParents|tabParentTargets|moveToContainer|visibleDesign|compactContainers" src/modules/site/domain/builder-tab-parents.ts src/modules/site/domain/builder-layout.ts src/modules/site/domain/builder-content.ts`.
+Extend existing assignments. Keep column visibility, span and pin rules,
+column capacity, owner slots and sibling isolation. If the source or target
+is missing, retain the original visible content. Verify guest text, draft
+save and preview. Expect var/studio-panel-columns-unit.log. Independent
+fallback inspect `rg -n "cloneSections|column.widgets" src/modules/site/domain/builder.ts`.
+Active b38f5461938a55125b62c02f18e59bdfa979acc9e08a7c410f1d618bfdbf79f7.
 No pending runtime candidate.
+
+### History — local group assignments
+Base 26d4cdbd after PR 772. Thirteen focused tests, guarded sync, TypeScript,
+architecture and isolated PostgreSQL passed. The destination selector
+was extracted after the connected run. React Doctor checked three files
+with no errors or skips and seven existing inspector warnings. Evidence
+in var/studio-panel-groups-{pg,unit,doctor}.log and
+var/studio-panel-groups{,-slides,-accordion}.json. Authenticated preview
+verified nested assignment, reorder, exit to root, reset, persisted undo,
+preserved link and sibling. Clean scoped axe and overflow at 390/1440.
+The first attempt hit a development server reload. Keep socket initialization
+and filter repeated dev refresh messages. Browser fixtures removed.
 
 ### History — per-entry column and group layouts
 Base 4d883cf9. Twelve focused cases, architecture, typecheck and isolated

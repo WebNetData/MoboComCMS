@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Local group assignments in reusable panels — 2027-01-01
+
+Candidate b38f5461938a allows each tab, slide or accordion entry to move
+up to 32 unpinned blocks among groups or out to their column root. The
+inspector reorders the resulting siblings. Moving or restoring clears
+the selected block's previous rank. Changing templates clears assignments.
+Older renderers use inherited groups. No migration. Cross-column movement
+and inserting new blocks directly in an entry remain open.
+
+Thirteen focused cases covered two-way swaps, removed groups, guest
+visibility, pinned positions, nested order, ordinary container editing and
+transfer. Isolated PostgreSQL verified draft persistence and unchanged
+template and sibling before the UI-only destination field extraction.
+TypeScript and architecture passed. React Doctor checked all three edited
+components without errors or skips. Seven existing inspector warnings
+remain. Authenticated Chromium on mobocom-app:3000 verified all three
+presentations, nested assignment, reorder, preserved link, sibling,
+reset, root assignment and persisted undo. Scoped axe and horizontal
+overflow were clean at 390 and 1440. The fixture filtered dev refreshes
+and cleaned its account and drafts. Visitor publication and physical
+touch were outside this run.
+
 ## Independent layouts for reusable panels — 2027-01-01
 
 Candidate c1a66eb52e61 adds a shared column inspector to the tab, slide

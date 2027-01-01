@@ -5,7 +5,8 @@ import { WIDGET_LABELS, type BuilderDoc, type JsonItem } from '@/modules/site/do
 import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { TabFlowFields } from './TabFlowFields'
 import { TabImageFields } from './TabImageFields'
-import { TabLinkFields, TabOrderFields } from './TabLayoutFields'
+import { TabLinkFields } from './TabLayoutFields'
+import { TabStructureFields } from './TabStructureFields'
 
 type Translate = (en: string, fa: string) => string
 const labels: Record<string, [string, string]> = {
@@ -27,7 +28,7 @@ export function TabTemplateFields(props: TabFieldProps) {
     <TabCopyFields {...props} />
     <TabImageFields {...props} />
     <TabLinkFields {...props} />
-    <TabOrderFields {...props} />
+    <TabStructureFields {...props} />
     <TabFlowFields {...props} />
   </>
 }

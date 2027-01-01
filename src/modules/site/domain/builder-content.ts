@@ -100,7 +100,8 @@ export function builderContentText(doc: BuilderDoc, locale: 'fa' | 'en', templat
         for (const row of tabRows(props.items)) {
           add(locale === 'fa' ? row.title || row.titleEn : row.titleEn || row.title)
           const child = resolveTab(row.templateId, depth)
-          if (child && hasTabContent(visible(child), modules, lookup, depth + 1)) visit(projectTab(child, row), depth + 1)
+          const shown = child && visible(child)
+          if (shown && hasTabContent(shown, modules, lookup, depth + 1)) visit(projectTab(shown, row), depth + 1)
           else add(locale === 'fa' ? row.text || row.textEn : row.textEn || row.text)
         }
         continue

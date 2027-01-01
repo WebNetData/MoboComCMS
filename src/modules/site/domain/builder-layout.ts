@@ -185,6 +185,18 @@ export function layoutItems(column: BuilderColumn): LayoutItem[] {
   return roots
 }
 
+/** Keep intermediate empty groups addressable until the caller finishes a batch. */
+export function moveToContainer(column: BuilderColumn, id: string, target?: string): BuilderColumn {
+  const block = column.widgets.find(w => w.id === id)
+  const groups = column.containers || []
+  if (!block || block.containerId === target || !canNest(block.type) || (target && !groups.some(g => g.id === target))) return column
+  const rest = column.widgets.filter(w => w !== block)
+  const siblings = rest.filter(w => target && containerChain(groups, w.containerId).some(g => g.id === target))
+  const at = siblings.length ? rest.indexOf(siblings[siblings.length - 1]) + 1 : column.widgets.indexOf(block)
+  rest.splice(at, 0, { ...block, containerId: target })
+  return { ...column, widgets: rest }
+}
+
 export function compactContainers(column: BuilderColumn): BuilderColumn {
   if (!column.containers?.length && !column.widgets.some(w => w.containerId)) return column
   const widgets: BuilderWidget[] = []

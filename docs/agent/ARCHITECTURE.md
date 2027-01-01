@@ -13,6 +13,15 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
+Before applying local order, a panel can assign up to 32 direct widgets
+to a different group or to the root of their own column. Keys match the
+column, widget type and widget ID. Pinned and protected widgets stay put.
+The editor and renderer share the container move operation. The panel
+projection retains empty groups during a batch so two groups can exchange
+their last members. Compaction runs after the batch. The picker keeps
+reading groups from the source template. Guest descriptions apply
+visibility before regrouping and ordering, as the renderer does.
+
 The same projection applies up to eight complete ColumnLayout overrides
 per entry. Keys address a column ID or a column and its local group ID.
 Both save and read paths use readLayout. Bundled templates assign stable

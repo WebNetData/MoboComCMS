@@ -1256,11 +1256,15 @@ async function main(){
     const panelTemplate=structuredClone(d2),picture=domain.createWidget('image')
     picture.props.src='/inherited.png'
     panelTemplate.sections[0].columns[0].widgets.push(picture)
+    panelTemplate.sections[0].columns[0].containers=[{id:'panel-group',name:'Panel'}]
+    panelTemplate.sections[0].columns[0].widgets[0].containerId='panel-group'
+    const parentChoice=panelTemplate.sections[0].columns[0].id+':image:'+picture.id+':panel-group'
     const panelLibrary=withLink(panelTemplate)
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
     tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
       tabFlow0:panelTemplate.sections[0].columns[0].id,
+      tabParent0:parentChoice,
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
       tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
       tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},
@@ -1281,8 +1285,10 @@ async function main(){
     assert.deepEqual(JSON.parse(panelRows[0].tabLayout0).widths.desktop,[650,350])
     assert.equal(panelRows[1].tabFlow0,undefined)
     assert.equal(panelRows[1].tabLayout0,undefined)
+    assert.equal(panelRows[0].tabParent0,parentChoice)
+    assert.equal(panelRows[1].tabParent0,undefined)
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
-    console.log('Studio panel layout, order, link, image, alternative text and heading persisted without changing sibling or template')
+    console.log('Studio panel group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

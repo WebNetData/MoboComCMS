@@ -42,6 +42,7 @@ import { templateListing, type PageTemplateListing } from './template-listing'
 import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
 import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
+import { withTabParents } from '@/modules/site/domain/builder-tab-parents'
 import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
@@ -789,7 +790,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     if (row !== index) return item
     if (item.templateId === templateId) return item
     const content = withTabImages(withTabCopy(item, new Map()), new Map())
-    const next = withTabFlows(withTabOrder(withTabLinks(content, new Map()), []), new Map())
+    const ordered = withTabOrder(withTabLinks(content, new Map()), [])
+    const next = withTabParents(withTabFlows(ordered, new Map()), new Map())
     if (templateId) return { ...next, templateId }
     delete next.templateId
     return next

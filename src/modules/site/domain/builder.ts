@@ -2,6 +2,7 @@ import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
 import { tabImageValues, withTabImages } from './builder-tab-images'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
+import { tabParents, withTabParents } from './builder-tab-parents'
 import { tabLinks, tabOrder, withTabLinks, withTabOrder } from './builder-tab-layout'
 import { fieldAppearanceValue, formAppearanceValue } from './builder-form'
 import { edgeFields, type SectionEdges } from './builder-edges'
@@ -396,7 +397,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
       else initialTab = true
       const content = withTabImages(withTabCopy(out, tabCopyValues(out)), tabImageValues(out, safeSrc))
       const ordered = withTabOrder(withTabLinks(content, tabLinks(out, validBuilderLink)), tabOrder(out))
-      return withTabFlows(ordered, tabFlows(out))
+      return withTabParents(withTabFlows(ordered, tabFlows(out)), tabParents(out))
     }
     if (hasImageSequence(type)) {
       const options = photoOptions(out)

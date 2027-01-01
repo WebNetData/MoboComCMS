@@ -1,17 +1,11 @@
 import type { BuilderColumn, BuilderWidget } from '@/modules/site/domain/builder'
 import {
-  canNest, compactContainers, containerChain, DEFAULT_LAYOUT, MAX_CONTAINERS, MAX_DEPTH, type LayoutContainer,
+  canNest, compactContainers, containerChain, DEFAULT_LAYOUT, MAX_CONTAINERS, MAX_DEPTH, moveToContainer, type LayoutContainer,
 } from '@/modules/site/domain/builder-layout'
 
 export function assignContainer(column: BuilderColumn, id: string, target?: string): BuilderColumn {
-  const block = column.widgets.find(w => w.id === id)
-  const groups = column.containers || []
-  if (!block || block.containerId === target || !canNest(block.type) || (target && !groups.some(g => g.id === target))) return column
-  const rest = column.widgets.filter(w => w !== block)
-  const siblings = rest.filter(w => target && containerChain(groups, w.containerId).some(g => g.id === target))
-  const at = siblings.length ? rest.indexOf(siblings[siblings.length - 1]) + 1 : column.widgets.indexOf(block)
-  rest.splice(at, 0, { ...block, containerId: target })
-  return compactContainers({ ...column, widgets: rest })
+  const moved = moveToContainer(column, id, target)
+  return moved === column ? column : compactContainers(moved)
 }
 
 export function wrapWidget(column: BuilderColumn, widget: BuilderWidget, name: string): BuilderColumn {
