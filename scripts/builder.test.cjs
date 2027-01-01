@@ -873,6 +873,16 @@ test('showcase blocks: each is a real block of the document, offered in the pale
   assert.match(read('src/app/builder-render.css'), /@media \(prefers-reduced-motion: reduce\) \{ \.br-iconbox, \.br-price,/)
 })
 
+test('countdown date editor keeps legacy values and adds explicit offsets', () => {
+  const { splitCountdownDate, joinCountdownDate } = load('src/modules/site/domain/builder-countdown.ts')
+  assert.deepEqual(splitCountdownDate(''), { local: '', offset: 'Z' })
+  assert.deepEqual(splitCountdownDate('2027-03-20T20:00'), { local: '2027-03-20T20:00', offset: 'legacy' })
+  assert.deepEqual(splitCountdownDate('2027-03-20T20:00:00+03:30'), { local: '2027-03-20T20:00', offset: '+03:30' })
+  assert.equal(joinCountdownDate('2027-03-20T20:00', 'legacy'), '2027-03-20T20:00')
+  assert.equal(joinCountdownDate('2027-03-20T20:00', '+03:30'), '2027-03-20T20:00:00+03:30')
+  assert.equal(joinCountdownDate('bad', '+03:30'), '')
+})
+
 // ---- article templates with a page style (owner, 2026-10-28)
 test('designed article templates wear a style and keep the article slots', () => {
   const builder = load('src/modules/site/domain/builder.ts')

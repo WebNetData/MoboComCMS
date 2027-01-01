@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Motion timing on ordinary layers and local blocks shares one device map.
+Numeric overrides for load duration, delay, loop period and hover duration
+inherit independently. Explicit zero is preserved. The renderer groups
+identical track lists by actual output after effect filtering and reuses path
+frames. Panel timing cannot reference section clocks. Widths follow the
+existing motion breakpoints and system reduced motion remains authoritative.
+
 Local tab, slide and accordion blocks reuse the native advanced style validator
 after an explicit field allowlist. The editor reuses the same appearance controls
 and keeps CSS, visibility, linked styles and scroll references outside this path.

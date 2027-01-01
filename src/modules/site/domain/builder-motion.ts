@@ -10,6 +10,14 @@ const TRACKS = ['motion', 'motionPath', 'parallax', 'scrollFx', 'loop'] as const
 const EFFECTS = [...TRACKS, 'hover', 'pointer', 'surface', 'textFx'] as const
 export type MotionEffect = typeof EFFECTS[number]
 type Interval = [number, number]
+export const DEVICE_TIMES = {
+  duration: { effect: 'motion', min: 100, max: 3000 },
+  delay: { effect: 'motion', min: 0, max: 3000 },
+  loopDuration: { effect: 'loop', min: 500, max: 30000 },
+  hoverDuration: { effect: 'hover', min: 0, max: 1200 },
+} as const
+export type TimeField = keyof typeof DEVICE_TIMES
+type DeviceTimes = Partial<Record<TimeField, number>>
 export type MotionTiming = {
   timeline?: 'section' | 'linked'
   sourceSection?: string
@@ -27,6 +35,7 @@ export type MotionTiming = {
   breakpoints?: ViewportLimits
   disabled?: Device[]
   disabledByEffect?: Partial<Record<MotionEffect, Device[]>>
+  byDevice?: Partial<Record<Device, DeviceTimes>>
 }
 
 export const LOOP_MS = { float: 6000, pulse: 2400, breathe: 3000, spin: 14000, wiggle: 3500, gradient: 8000 } satisfies Record<NonNullable<AdvancedStyle['loop']>, number>
@@ -66,9 +75,37 @@ function devices(input: unknown) {
   return Array.isArray(input) ? DEVICES.filter(device => input.includes(device)) : []
 }
 
+export function timeFields(style: AdvancedStyle, timing: MotionTiming) {
+  return (Object.keys(DEVICE_TIMES) as TimeField[]).filter(field => {
+    const { effect } = DEVICE_TIMES[field]
+    return !!style[effect] && (effect !== 'motion' || timing.trigger === 'load')
+  })
+}
+
+function readDeviceTimes(input: unknown, style: AdvancedStyle, out: MotionTiming) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return
+  const keys = timeFields(style, out)
+  for (const device of DEVICES) {
+    const values = (input as Record<string, unknown>)[device]
+    if (!values || typeof values !== 'object' || Array.isArray(values)) continue
+    const times: DeviceTimes = {}
+    for (const key of keys) {
+      const { min, max } = DEVICE_TIMES[key]
+      const value = bounded((values as Record<string, unknown>)[key], min, max)
+      // Explicit zero and values equal to the base must survive later base edits.
+      if (value !== undefined) times[key] = value
+    }
+    if (Object.keys(times).length) {
+      out.byDevice ??= {}
+      out.byDevice[device] = times
+    }
+  }
+}
+
 function readTargets(raw: Record<string, unknown>, style: AdvancedStyle, out: MotionTiming) {
   const effects = motionEffects(style)
   if (!effects.length) return
+  readDeviceTimes(raw.byDevice, style, out)
   const limits = viewportLimits(raw.breakpoints)
   if (limits) out.breakpoints = limits
   const disabled = devices(raw.disabled)
@@ -121,8 +158,12 @@ export function readTiming(input: unknown, style: AdvancedStyle): MotionTiming |
   return Object.keys(out).length ? out : undefined
 }
 
+export function motionDisabled(timing: MotionTiming | undefined, effect: MotionEffect, device: Device) {
+  return !!(timing?.disabled?.includes(device) || timing?.disabledByEffect?.[effect]?.includes(device))
+}
+
 export function disabledDevices(timing: MotionTiming | undefined, effect: MotionEffect) {
-  return DEVICES.filter(device => timing?.disabled?.includes(device) || timing?.disabledByEffect?.[effect]?.includes(device))
+  return DEVICES.filter(device => motionDisabled(timing, effect, device))
 }
 
 function atWidths(css: string, enabled: Device[], timing?: MotionTiming) {
@@ -135,6 +176,21 @@ function atWidths(css: string, enabled: Device[], timing?: MotionTiming) {
 export function onMotionDevices(css: string, timing: MotionTiming | undefined, effect: MotionEffect) {
   const off = disabledDevices(timing, effect)
   return off.length ? atWidths(css, DEVICES.filter(device => !off.includes(device)), timing) : css
+}
+
+// Share identical variants. Device filters are applied before any CSS is emitted.
+function groupedCss(enabled: Device[], timing: MotionTiming, render: (device: Device) => string) {
+  const groups = new Map<string, Device[]>()
+  for (const device of enabled) {
+    const css = render(device)
+    if (css) groups.set(css, [...(groups.get(css) ?? []), device])
+  }
+  return [...groups].map(([css, devices]) => atWidths(css, devices, timing)).join('')
+}
+
+export function hoverTimingCss(timing: MotionTiming = {}, render: (ms?: number) => string) {
+  return groupedCss(DEVICES.filter(device => !motionDisabled(timing, 'hover', device)), timing,
+    device => render(timing.byDevice?.[device]?.hoverDuration ?? timing.hoverDuration))
 }
 
 function range(phase: 'entry' | 'exit' | 'cover', bounds: Interval = [0, 100]) {
@@ -232,23 +288,16 @@ export function animationCss(sel: string, adv: AdvancedStyle, timing: MotionTimi
   const frames = path && enabled.some(device => !timing.disabledByEffect?.motionPath?.includes(device))
     ? pathFrames(path, timing.easing ?? (path.trigger === 'load' ? 'ease-out' : 'linear')) : undefined
   const source = adv.motionPath ? { ...adv, motionPath: path } : adv
-  if (!timing.disabledByEffect) {
+  if (!timing.disabledByEffect && !timing.byDevice) {
     const css = animationsFor(sel, source, timing, frames?.name)
     return css ? atWidths(`@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }`, enabled, timing) : ''
   }
-  const groups = new Map<string, { style: AdvancedStyle; devices: Device[] }>()
-  for (const device of enabled) {
-    const off = TRACKS.filter(effect => timing.disabledByEffect?.[effect]?.includes(device))
-    const key = off.join(',')
-    const group = groups.get(key)
-    if (group) group.devices.push(device)
-    else {
-      const style = { ...source }
-      for (const effect of off) delete style[effect]
-      groups.set(key, { style, devices: [device] })
+  const css = groupedCss(enabled, timing, device => {
+    const style = { ...source }
+    for (const effect of TRACKS) {
+      if (timing.disabledByEffect?.[effect]?.includes(device)) delete style[effect]
     }
-  }
-  const css = [...groups.values()].map(group =>
-    atWidths(animationsFor(sel, group.style, timing, frames?.name), group.devices, timing)).join('')
+    return animationsFor(sel, style, { ...timing, ...timing.byDevice?.[device] }, frames?.name)
+  })
   return css ? `@media (prefers-reduced-motion: no-preference) { ${frames?.css ?? ''}${css} }` : ''
 }

@@ -1,6 +1,8 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId } from 'react'
+import DeviceTiming from './DeviceTiming'
+import TimingNumber from './TimingNumber'
 import { EASINGS, LOOP_MS, hasScrollMotion, motionEffects, type MotionTiming as Timing } from '@/modules/site/domain/builder-motion'
 import type { BuilderSection } from '@/modules/site/domain/builder'
 import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
@@ -16,45 +18,6 @@ type TimingFields = { timing: Timing; change: Change; L: L }
 type Range = 'entry' | 'exit' | 'depth'
 type Device = NonNullable<Timing['disabled']>[number]
 export type MotionContext = { sectionId: string; sections: BuilderSection[] }
-
-type NumericProps = {
-  field: string
-  label: string
-  unit?: string
-  min: number
-  max: number
-  value: number
-  onChange: (value: number) => void
-}
-
-/** Keep partial input local while typing. The document only sees valid, whole numbers. */
-function TimingNumber({ field, label, unit, min, max, value, onChange }: NumericProps) {
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = (raw: string) => {
-    setDraft(null)
-    if (!raw || !Number.isFinite(Number(raw))) return
-    const next = Math.min(max, Math.max(min, Math.round(Number(raw))))
-    if (next !== value) onChange(next)
-  }
-  return <label className="bld-motion-number">
-    <span>{label}{unit && <> <bdi dir="ltr">({unit})</bdi></>}</span>
-    <input className="input num" type="number" dir="ltr" inputMode="numeric" data-motion-field={field}
-      value={draft ?? value} min={min} max={max} step={1}
-      onChange={event => {
-        const raw = event.currentTarget.value
-        setDraft(raw)
-        const next = event.currentTarget.valueAsNumber
-        if (Number.isInteger(next) && next >= min && next <= max && next !== value) onChange(next)
-      }}
-      onBlur={event => commit(event.currentTarget.value)}
-      onKeyDown={event => {
-        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-          event.preventDefault()
-          event.currentTarget.blur()
-        }
-      }} />
-  </label>
-}
 
 function ScrollWindow({ range, label, timing, change, L }: TimingFields & { range: Range; label: string }) {
   const [start, end] = timing[range] ?? [0, range === 'entry' ? 45 : 100]
@@ -217,7 +180,8 @@ function ParallaxTiming(fields: TimingFields) {
   </>
 }
 
-export default function MotionTiming({ style, onChange, L, context }: {
+export default function MotionTiming({ style, onChange, L, context, local = false }: {
+  local?: boolean
   style: AdvancedStyle
   onChange: (next: Timing | undefined, history: boolean) => void
   L: L
@@ -232,7 +196,7 @@ export default function MotionTiming({ style, onChange, L, context }: {
   return <section className="bld-motion-timing" aria-labelledby={title} data-motion-timing="">
     <h4 id={title}>{L('Motion timing', 'زمان‌بندی حرکت')}</h4>
     {style.motion && <EntranceTiming {...fields} />}
-    {hasScrollMotion(style, timing.trigger) && <ScrollSource {...fields} context={context} />}
+    {!local && hasScrollMotion(style, timing.trigger) && <ScrollSource {...fields} context={context} />}
     {style.scrollFx && <ScrollWindow {...fields} range="exit" label={L('Exit range', 'بازهٔ خروج')} />}
     {!!style.parallax && <ParallaxTiming {...fields} />}
     {style.loop && <LoopTiming {...fields} loop={style.loop} />}
@@ -240,6 +204,7 @@ export default function MotionTiming({ style, onChange, L, context }: {
     {style.hover && <TimingNumber field="hoverDuration" label={L('Hover transition', 'زمان تغییر با عبور نشانگر')} unit="ms"
       min={0} max={1200} value={timing.hoverDuration ?? 250} onChange={hoverDuration => change({ hoverDuration })} />}
     <MotionBreakpoints {...fields} />
+    <DeviceTiming {...fields} style={style} />
     <DeviceTargets {...fields} />
     <MotionDevices {...fields} effects={effects} />
     <small className="bld-motion-note">

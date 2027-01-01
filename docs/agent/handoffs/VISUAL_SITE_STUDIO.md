@@ -1,5 +1,50 @@
 # Visual site studio — 2026-11-07
 
+## Native counters, progress bars and countdowns in local panels — 2027-01-01
+
+Candidate `7b78fd93` adds the existing `counters`, `progress` and `countdown`
+widgets to standalone local blocks inside tabs, slides and accordions. They
+use the same item editor, renderer, eight-block bound and server-side
+validation as the main canvas. Countdown editing now offers a native date/time
+input and a bounded timezone selector. Existing timestamps without an offset
+remain compatible and explicit offsets are serialized as ISO values with
+seconds.
+
+The helper unit case and the complete interactive panel suite passed. Connected
+PostgreSQL, container TypeScript and architecture checks passed. Chromium on
+`mobocom-app:3000` rendered one counters block, one progress block with two
+bounded progress rows and one countdown block in a real panel preview. The
+first browser attempt hit a transient development chunk load failure. A clean
+widget-only rerun passed and removed its fixture. React Doctor reported zero
+errors and three existing complexity warnings. The editor's full timing flow
+is covered by the preceding timing receipt. Expiration, library-copy clocks,
+nested list editing, physical touch and cross-installation transfer remain
+open.
+
+## Local block motion timing — 2027-01-01
+
+Candidate bd797d1c5051 adds a native timing map for local blocks
+and ordinary layers. Page-load duration and delay, loop period, hover
+transition and easing can inherit globally or override desktop, tablet and
+mobile separately. Explicit zero survives validation. Device reset removes
+only that device's overrides. Effect filters keep timing records for later
+re-enabling. Local panel timing omits section and linked timelines.
+
+Forty-two focused cases, architecture, container TypeScript and isolated
+PostgreSQL passed. React Doctor analyzed four files without skipped checks and
+reported three existing complexity warnings. Authenticated Chromium on
+mobocom-app:3000 exercised saved CSS values, device inheritance, zero delay,
+reset, copy/paste and undo for tabs, slides and accordion at 1440 and 390,
+with scoped axe and no overflow. Guest Chromium checked 27 styled panels at
+1440, 900 and 390, including motion durations, delays, easing, finite loops,
+device-specific effects, reduced motion, native content, nonmatching rules
+and withdrawal. Temporary fixtures were removed.
+
+The first browser attempt hit a selector strict-mode error and a dev-server
+memory restart. The selector was corrected and the clean rerun passed. No
+physical-device coverage. No migration. Older readers ignore the new timing
+fields on save, so preserve documents before reverting this change.
+
 ## Local block appearance and motion — 2027-01-01
 
 Tabs, slides and accordion entries reuse the native Advanced controls on

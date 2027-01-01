@@ -280,7 +280,9 @@ export default function AdvancedStyleFields({ value, onChange, L, section = fals
       {choice('scrollFx', L('While leaving the screen', 'هنگام خارج شدن از صفحه'), SCROLL_FX, { fade: L('Fade out', 'محو شدن'), shrink: L('Shrink', 'کوچک شدن'), blur: L('Blur', 'تار شدن'), rotate: L('Rotate away', 'چرخیدن') })}
       {choice('pointer', L('Follow the pointer', 'دنبال کردن نشانگر'), POINTERS, { tilt: L('3D tilt', 'کج‌شدن سه‌بعدی'), magnet: L('Magnet', 'آهنربایی'), spotlight: L('Spotlight', 'نور دنبال‌کننده') })}
       <MotionPath value={value?.motionPath} onChange={motionPath => patch({ motionPath }, true)} L={L} />
-      <MotionTiming style={adv} L={L} context={motionContext} onChange={(timing, history) => patch({ timing }, history)} />
+      </>}
+      <MotionTiming style={adv} L={L} context={motionContext} local={panel} onChange={(timing, history) => patch({ timing }, history)} />
+      {!panel && <>
 
       <h4>{L('Layout', 'چیدمان')}</h4>
       <label className="bld-field"><span>{L('Max width (px)', 'حداکثر عرض (px)')}</span><input className="input num" dir="ltr" type="number" min={0} max={2400} step={10} value={adv.maxWidth || ''} placeholder={L('auto', 'خودکار')} onChange={(event) => number('maxWidth', event.target.value)} /></label>

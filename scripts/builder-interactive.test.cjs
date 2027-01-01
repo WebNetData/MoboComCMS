@@ -1423,9 +1423,12 @@ test('per-panel advanced styles survive copies, moves, library reuse and detach 
   const style = {fontSize:41,fontSizeT:32,fontSizeM:25,fontWeight:700,lineHeight:145,letterSpacing:3,
     color:'#345678',bg:'#ffbb00',bg2:'#ff4411',bgAngle:55,paddingM:{t:4,r:6,b:4,l:6},
     borderWidth:3,borderColor:'#998811',borderStyle:'dashed',shadow:'lg',surface:'mesh',
-    textFx:'glow',hover:'lift',motion:'fade',loop:'float'}
+    textFx:'glow',hover:'lift',motion:'fade',loop:'float',timing:{trigger:'load',duration:750,delay:90,
+      easing:'ease-out',byDevice:{mobile:{duration:300,delay:0}},disabledByEffect:{loop:['tablet']}}}
   const unsupported = {linkedStyle:'preset_card',customCss:'display:none',classes:['hidden'],hiddenT:true,
-    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,timing:{timeline:'section'},pointer:'tilt'}
+    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,pointer:'tilt'}
+  assert.equal(tabBlockStyle({motion:'up',timing:{timeline:'section'}}).timing,undefined)
+  assert.deepEqual(tabBlockStyle({motion:'up',timing:{timeline:'linked',sourceSection:'other',entry:[15,75]}}).timing,{entry:[15,75]})
   assert.equal(tabBlockStyle(unsupported),undefined)
   const widget = {...createWidget('heading'),id:'local-heading',adv:{...style,...unsupported}}
   const item = withTabBlocks({title:'Styled',tabColumns:'2',tabParent0:'panel-1:heading:local-heading:panel-2:'},
@@ -1495,6 +1498,24 @@ test('per-panel library snapshots preserve visible geometry, order and style wit
   for (const bad of [base,{...item,templateId:'already-linked'},{...item,tabBlock0p0:'broken'}]) {
     assert.throws(()=>standaloneTemplate(bad))
   }
+})
+
+test('per-panel library copies preserve native counters, progress and countdown props', () => {
+  const { standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const native = (type, props) => ({ columnId: 'panel-1', widget: { ...createWidget(type), id: 'local-' + type, props } })
+  const item = withTabBlocks({ title: 'Native widgets', initial: '1', tabColumns: '1' }, [
+    native('counters', { items: JSON.stringify([{ value: '1200', suffix: '+', label: 'مشتری' }]) }),
+    native('progress', { items: JSON.stringify([{ value: '75', label: 'پشتیبانی' }]) }),
+    native('countdown', { until: '2099-03-20T20:00:00+03:30', title: 'تا شروع', done: 'شروع شد!' }),
+  ])
+  const copy = standaloneTemplate(item)
+  const widgets = copy.sections.flatMap(section => section.columns.flatMap(column => column.widgets))
+  assert.deepEqual(widgets.map(widget => widget.type), ['counters', 'progress', 'countdown'])
+  assert.equal(JSON.parse(widgets[0].props.items)[0].value, '1200')
+  assert.equal(JSON.parse(widgets[1].props.items)[0].value, '75')
+  assert.equal(widgets[2].props.until, '2099-03-20T20:00:00+03:30')
+  assert.notEqual(widgets[0].id, 'local-counters')
 })
 
 test('per-panel duplicate snapshots displayed order, custom flows and content without sharing references', () => {

@@ -1291,7 +1291,9 @@ async function main(){
     const localText=domain.createWidget('text')
     localText.id='local-panel-text'
     localText.props.html='<p>Stored local body</p><script>bad()</script>'
-    const panelStyle={fontSize:36,fontSizeM:22,shadow:'md',hover:'lift',borderWidth:2,borderColor:'#335577',borderStyle:'solid'}
+    const panelStyle={fontSize:36,fontSizeM:22,shadow:'md',hover:'lift',borderWidth:2,borderColor:'#335577',borderStyle:'solid',
+      motion:'up',loop:'float',timing:{trigger:'load',duration:820,delay:150,iterations:3,loopDuration:4500,
+        disabledByEffect:{loop:['mobile']},byDevice:{tablet:{duration:520},mobile:{delay:0,hoverDuration:100}}}}
     localText.adv={...panelStyle,customCss:'display:none',classes:['external'],linkedStyle:'preset_title',hiddenT:true}
     const extra={columnId:'panel-destination',widget:localText}
     const {duplicatePanelSection}=load('src/modules/site/domain/builder-tab-duplicate')

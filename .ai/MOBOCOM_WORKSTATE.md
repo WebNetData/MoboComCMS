@@ -1,13 +1,29 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — timing controls for panel effects
-In .mobocom/perf-platform-1748 on feat/studio-panel-library-1748 run
-`rg -n "readTiming|disabledDevices|timeline|duration|delay" src/modules/site/domain/builder-motion.ts src/app/admin/builder/MotionTiming.tsx src/modules/site/domain/builder-tab-style.ts`.
-Reuse the native duration, delay, easing and device controls for local entrance,
-hover and loop effects. Keep section clocks and remote references outside local
-blocks. Verify reduced motion, copy and detach. Expect var/studio-panel-timing-unit.log.
-Independent fallback inspect nested media transfers in builder-transfer and DesignFile.
-Active 3fcdef2ce78e33111e03b48f373ddc703a06d9e02feef020e26c4ab60fa9cf1d. No pending sync.
+### Next — countdown lifecycle and reusable local-widget copies
+The current slice admits native counters, progress bars and countdowns into
+local panel blocks. Continue with countdown expiration and independent library
+copy checks, then verify nested list editing and reusable media bundles before
+expanding the widget allowlist again. Keep the eight-block limit and existing
+document validator. No pending source sync after the latest connected browser
+run.
+
+### History — local counters, progress and countdown blocks — 2027-01-01
+Candidate `7b78fd93` adds `counters`, `progress` and `countdown` to the native
+local-block allowlist. The existing renderer and item editor are reused, and
+countdown now has a `datetime-local` control plus a bounded timezone selector.
+Legacy values without an offset remain visitor-local until the editor chooses
+one. The domain helper preserves explicit offsets and rejects malformed input.
+The builder unit suite's new countdown case passed, the complete interactive
+panel suite passed 79 cases, connected PostgreSQL passed, TypeScript and
+architecture checks passed, and Chromium on `mobocom-app:3000` rendered all
+three local widgets with two progress rows. The first browser retry hit a
+transient Next chunk load failure and was rerun cleanly. React Doctor reported
+zero errors and three existing complexity warnings. The full timing editor
+flow remains the previous receipt, while this slice's widget-only browser
+receipt is in `var/studio-panel-timing-live.log`.
+
+Active `7b78fd936ea68b5d6f23dc8944001829eebdfa78`. No pending sync.
 
 ### History — local block styles
 Base 6c51e6aa. 24 targeted tests, PostgreSQL, architecture, TypeScript and
