@@ -20,6 +20,7 @@ function pickerStatus(rows: Row[] | null | undefined, missing: boolean, surface:
 function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string) {
   switch (surface) {
     case 'studio':
+    case 'browse-forum-studio':
     case 'studio-reviews':
       return [L('Studio', 'سازنده'), L('Search studios by name or ID', 'جست‌وجوی سازنده با نام یا شناسه')]
     case 'celebrity':
@@ -36,6 +37,10 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Forum badge', 'نشان انجمن'), L('Search active badges', 'جست‌وجوی نشان‌های فعال')]
     case 'browse-forum-group':
       return [L('Public group', 'گروه عمومی'), L('Search public groups', 'جست‌وجوی گروه‌های عمومی')]
+    case 'browse-forum-game':
+      return [L('Game', 'بازی'), L('Search public games by title or slug', 'جست‌وجوی بازی عمومی با عنوان یا نامک')]
+    case 'browse-forum-software':
+      return [L('Software', 'نرم‌افزار'), L('Search public software by title or slug', 'جست‌وجوی نرم‌افزار عمومی با عنوان یا نامک')]
     case 'browse-forum-topic':
       return [L('Public topic', 'موضوع عمومی'), L('Search public topics by title or ID', 'جست‌وجوی موضوع‌های عمومی با عنوان یا شناسه')]
     case 'browse-forum-tag':

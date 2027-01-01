@@ -466,6 +466,9 @@ try{
  await require('./site-software-releases.cases.cjs')({
   db,stamp,load,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
  })
+ await require('./site-forum-archives.cases.cjs')({
+  db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)

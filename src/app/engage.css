@@ -42,7 +42,8 @@
 .er-column-actions { flex-wrap: wrap; }
 .er-new { display: inline-flex; align-items: center; min-height: 36px; padding: 7px 13px; border: 1px solid color-mix(in srgb, var(--en-accent) 40%, var(--en-line)); border-radius: 9px; color: var(--en-accent); font-size: .84rem; font-weight: 700; }
 .er-new:hover, .er-new:focus-visible { background: color-mix(in srgb, var(--en-accent) 10%, transparent); }
-.er-archive { display: grid; gap: 20px; max-width: 1000px; margin-inline: auto; padding: 24px 16px 56px; }
+.er-archive { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; max-width: 1000px; margin-inline: auto; padding: 24px 16px 56px; }
+.er-archive-head > div, .er-breadcrumbs a { min-inline-size: 0; overflow-wrap: anywhere; }
 .er-breadcrumbs, .er-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--en-muted); font-size: .83rem; }
 .er-archive-head { padding: 22px; border: 1px solid var(--en-line); border-radius: var(--en-radius); background: var(--en-card); }
 .er-archive-head p { margin: 0; }

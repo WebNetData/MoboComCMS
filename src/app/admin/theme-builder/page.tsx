@@ -384,6 +384,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-forum-group') labels.entry = L('One public group', 'یک گروه عمومی')
   else if (scope === 'browse-forum-badge') labels.entry = L('One badge', 'یک نشان')
   else if (scope === 'browse-forum-topic') labels.entry = L('One public topic', 'یک موضوع عمومی')
+  else if (scope === 'browse-forum-game') labels.entry = L('One game', 'یک بازی')
+  else if (scope === 'browse-forum-software') labels.entry = L('One app', 'یک نرم‌افزار')
+  else if (scope === 'browse-forum-studio') labels.entry = L('One studio', 'یک سازنده')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
@@ -522,6 +525,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'browse-music-playlist'
           ? L('Choose a published public playlist. Personal and members-only playlists keep their own layout.',
             'یک پلی‌لیست عمومی منتشرشده انتخاب کنید. پلی‌لیست‌های شخصی و ویژهٔ اعضا طرح خودشان را حفظ می‌کنند.')
+          : scope === 'browse-forum-game' || scope === 'browse-forum-software' || scope === 'browse-forum-studio'
+          ? L('This layout applies to the question and discussion tabs. The linked detail page and individual topics keep their own designs.',
+            'این طرح برای هر دو تب پرسش و گفت‌وگو است. صفحهٔ معرفی و هر موضوع انجمن طرح مستقل خود را حفظ می‌کنند.')
           : scope === 'browse-forum-topic'
           ? L('Search listed public topics by title or ID. The “Main content of this section” block keeps the forum posts, replies, and reply controls in place.',
             'موضوع‌های عمومیِ قابل نمایش در فهرست را با عنوان یا شناسه جست‌وجو کنید. بلوک «محتوای اصلی همین بخش» نوشته‌ها، پاسخ‌ها و ابزار پاسخ‌گویی انجمن را حفظ می‌کند.')

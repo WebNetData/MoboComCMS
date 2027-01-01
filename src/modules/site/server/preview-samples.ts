@@ -79,6 +79,17 @@ export async function recordSamples(surface: RecordSurface, filter: {
           slug: chain.map(node => encodeURIComponent(node.slug)).join('/') }
       })
   }
+  if (surface === 'browse-forum-studio' || surface === 'browse-forum-game' || surface === 'browse-forum-software') {
+    if (surface === 'browse-forum-studio') {
+      const rows = await profileSamples('studio', { ...filter, limit })
+      return rows.map(({ id, title }) => ({ id, title, slug: String(id) }))
+    }
+    const source = surface === 'browse-forum-game' ? 'games' : 'software'
+    if (!await isModuleEnabled(source) || (await closedSectionPlugins()).has(source)) return []
+    const { getBuilderMediaExamples } = await import('@/modules/media/server/queries')
+    const rows = await getBuilderMediaExamples(source + '-new', filter.ids, filter.exclude, filter.query, 'PUBLIC')
+    return rows.map(({ id, title }) => ({ id, title, slug: String(id) }))
+  }
   if (surface === 'browse-forum-topic') {
     const { publicForumTopicRows } = await import('@/modules/forum/server/seo-sources')
     return publicForumTopicRows(limit, filter)
