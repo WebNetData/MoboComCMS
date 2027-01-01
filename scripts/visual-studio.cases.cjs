@@ -40,6 +40,31 @@ test('linked styles propagate across documents, isolate local overrides and deta
   assert.equal(validateAdvancedStyle({styleOff:['bg']}),undefined)
 })
 
+test('restore a single linked group without resetting responsive controls or other cleared values', () => {
+  const { linkedOverrides, inheritStyleField, detachStyle, patchLinkedStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles')
+  const panel = STARTER_STYLES.find(style => style.id === 'preset_panel')
+  const ranges = [{ min: 500, max: 850, fontSize: 20, order: 1 }]
+  const visibility = { mode: 'hide', ranges: [{ min: 250, max: 390 }] }
+  const local = { linkedStyle: panel.id, styleOff: ['radius', 'padding'], fontSizeM: 14,
+    styleRanges: ranges, widthVisibility: visibility }
+  const custom = patchLinkedStyle(local, panel, { borderWidth: 3, borderColor: '#778899' })
+  assert.deepEqual(linkedOverrides(custom, panel), ['borderWidth', 'radius', 'padding', 'fontSizeM'])
+  assert.deepEqual(linkedOverrides(custom, STARTER_STYLES[0]), [])
+  const result = inheritStyleField(custom, 'borderWidth')
+  assert.deepEqual(result, local)
+  assert.equal(custom.borderWidth, 3)
+  const updated = { ...panel, values: { ...panel.values, borderWidth: 5, borderColor: '#abcdef' } }
+  assert.equal(detachStyle(result, updated).borderColor, '#abcdef')
+  assert.equal(detachStyle(result, updated).borderWidth, 5)
+  const restored = inheritStyleField(result, 'radius')
+  assert.deepEqual(restored.styleOff, ['padding'])
+  assert.deepEqual(linkedOverrides(restored, panel), ['padding', 'fontSizeM'])
+  assert.equal(detachStyle(restored, panel).radius.t, 12)
+  assert.equal(detachStyle(restored, panel).padding, undefined)
+  assert.deepEqual(inheritStyleField(restored, 'padding').styleOff, undefined)
+  assert.equal(inheritStyleField(local, 'styleRanges'), local)
+})
+
 test('linked styles support bounded multi-level inheritance and reject cycles without masking parent edits',()=>{
   const { readLinkedStyles, styleOverrides } = load('src/modules/site/domain/builder-linked-styles')
   const base='ls_'+'1'.repeat(24), child='ls_'+'2'.repeat(24), grand='ls_'+'3'.repeat(24)

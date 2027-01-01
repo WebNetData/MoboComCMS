@@ -21,6 +21,7 @@ export function recordLabel(surface: Exclude<RecordSurface, SampleScope> | 'sing
 
 export function englishSurfaceName(surface: BuilderSurface, fallback: string) {
   if (hasSurfaceSamples(surface) && !isSampleScope(surface)) return recordLabel(surface, false)
+  if (surface === 'browse-software-release') return 'Individual software release page'
   if (surface === 'celebrity') return 'Celebrity profile'
   if (surface === 'studio') return 'Studio profile'
   if (surface === 'studio-reviews') return 'Studio product reviews'

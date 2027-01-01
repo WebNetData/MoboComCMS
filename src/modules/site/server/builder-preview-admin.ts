@@ -90,7 +90,7 @@ export async function resolvePreviewTarget(pageId: string, choice?: unknown): Pr
     const meta = await getThemeTemplate(pageId)
     if (!meta) return { kind: 'missing', pageId }
     const example = selectDetail(await availableDetails(meta, { choice }), choice)
-    return { kind: 'template', meta, sample: example?.slug ?? null,
+    return { kind: 'template', meta, sample: meta.surface === 'browse-software-release' && example ? String(example.id) : example?.slug ?? null,
       ...(meta.surface === 'content-page' && example && { contentPageId: example.id }) }
   }
   if (pageId === 'home') return { kind: 'home' }

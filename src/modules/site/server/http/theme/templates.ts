@@ -202,6 +202,7 @@ export async function PATCH(req: NextRequest) {
         if (existing.surface === 'celebrity') return err('چهرهٔ انتخاب‌شده دیگر پروفایل عمومی در دسترس ندارد.', 400)
         if (isStudioSurface(existing.surface)) return err('سازندهٔ انتخاب‌شده دیگر محصول عمومی در دسترس ندارد یا بخش غیرفعال است.', 400)
         if (existing.surface === 'browse-games-franchise') return err('مجموعهٔ انتخاب‌شده بازی عمومی ندارد یا در دسترس نیست.', 400)
+        if (existing.surface === 'browse-software-release') return err('نسخهٔ انتخاب‌شده یا نرم‌افزار آن دیگر در دسترس عموم نیست.', 400)
         if (existing.surface === 'browse-music-playlist') return err('پلی‌لیست انتخاب‌شده عمومی نیست یا در دسترس نیست.', 400)
         if (existing.surface === 'browse-music-language') return err('زبان یا گویش انتخاب‌شده در دسترس نیست.', 400)
         if (isMediaTerm(existing.surface)) return err('دستهٔ انتخاب‌شده در این بخش در دسترس نیست.', 400)

@@ -28,6 +28,8 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Language or dialect', 'زبان یا گویش'), L('Search languages and dialects', 'جست‌وجوی زبان یا گویش')]
     case 'browse-games-franchise':
       return [L('Game franchise', 'مجموعهٔ بازی'), L('Search game franchises', 'جست‌وجوی مجموعهٔ بازی')]
+    case 'browse-software-release':
+      return [L('Software release', 'نسخهٔ نرم‌افزار'), L('Search by app name, slug, version or release ID', 'جست‌وجو با نام نرم‌افزار، نامک، نسخه یا شناسهٔ انتشار')]
     case 'browse-music-playlist':
       return [L('Public playlist', 'پلی‌لیست عمومی'), L('Search public playlists', 'جست‌وجوی پلی‌لیست عمومی')]
     case 'browse-forum-badge':
@@ -77,7 +79,8 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
       <option value="">{optional ? L('General default', 'پیش‌فرض عمومی') : choice}</option>
       {missing && <option value={value} disabled>{rows ? L('Unavailable', 'خارج از فهرست عمومی') : choice} · {value}</option>}
       {rows?.map(row => <option dir="auto" key={row.id} value={row.id}>
-        {titleOnly || (surface === 'browse-forum-topic' && row.title === row.slug) ? row.title : row.title + ' · ' + row.slug}
+        {surface === 'browse-software-release' ? `${row.title} · #${row.id}`
+          : titleOnly || (surface === 'browse-forum-topic' && row.title === row.slug) ? row.title : row.title + ' · ' + row.slug}
       </option>)}
     </select>
     {manual && <label className="tb-record-id">

@@ -19,6 +19,7 @@ export const BROWSE_PAGES = {
   'browse-music-playlists': { section: 'music', href: '/music/playlists', searchable: true },
   'browse-music-playlist': { section: 'music', href: '/music/playlists', searchable: false },
   'browse-software-releases': { section: 'software', href: '/software/releases', searchable: true },
+  'browse-software-release': { section: 'software', href: '/software/releases', searchable: false },
   'browse-games-calendar': { section: 'games', href: '/games/calendar', searchable: false },
   'browse-games-top': { section: 'games', href: '/games/top', searchable: false },
   'browse-games-franchises': { section: 'games', href: '/games/franchises', searchable: false },
@@ -86,9 +87,9 @@ export function isCollectionScope(value: unknown): value is CollectionScope {
   return typeof value === 'string' && Object.hasOwn(COLLECTION_PATHS, value)
 }
 
-export type ScopedBrowse = ForumScope | MediaTermScope | CollectionScope
+export type ScopedBrowse = ForumScope | MediaTermScope | CollectionScope | 'browse-software-release'
 export function isScopedBrowse(value: unknown): value is ScopedBrowse {
-  return isForumScope(value) || isMediaTerm(value) || isCollectionScope(value)
+  return isForumScope(value) || isMediaTerm(value) || isCollectionScope(value) || value === 'browse-software-release'
 }
 
 /** Searchable entry rules include public detail records as well as scoped listings. */
@@ -200,6 +201,7 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-music-playlists': 'پلی‌لیست‌های عمومی',
   'browse-music-playlist': 'صفحهٔ هر پلی‌لیست عمومی',
   'browse-software-releases': 'نسخه‌های نرم‌افزار',
+  'browse-software-release': 'صفحهٔ هر نسخهٔ نرم‌افزار',
   'browse-games-calendar': 'تقویم انتشار بازی‌ها',
   'browse-games-top': 'برترین بازی‌ها',
   'browse-games-franchises': 'مجموعه‌های بازی',

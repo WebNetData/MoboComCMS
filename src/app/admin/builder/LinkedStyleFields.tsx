@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { detachStyle, linkStyle, sharedValues, STARTER_STYLES, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
-import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
+import { useRef, useState } from 'react'
+import { detachStyle, inheritStyleField, linkedOverrides, linkStyle, sharedValues, STARTER_STYLES, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
+import type { AdvancedStyle, SharedField } from '@/modules/site/domain/builder-style'
 import type { BuilderKit } from '@/modules/site/domain/builder-kit'
 import type { ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
 import { styleReviewVersion } from '@/modules/site/domain/builder-style-history'
@@ -23,12 +23,53 @@ function displayName(style: LinkedStyle, L: Props['L']) {
   return starterNames[style.id] ? L(starterNames[style.id], style.name) : style.name
 }
 
+const groupLabels: Record<SharedField, [string, string]> = {
+  bg: ['Background', 'پس‌زمینه'],
+  color: ['Text color', 'رنگ متن'],
+  borderWidth: ['Border', 'حاشیه'],
+  radius: ['Corner radius', 'گردی گوشه‌ها'],
+  shadow: ['Shadow', 'سایه'],
+  padding: ['Padding', 'فاصلهٔ درونی'],
+  paddingT: ['Tablet padding', 'فاصلهٔ درونی تبلت'],
+  paddingM: ['Phone padding', 'فاصلهٔ درونی موبایل'],
+  fontSize: ['Font size', 'اندازهٔ قلم'],
+  fontSizeT: ['Tablet font size', 'اندازهٔ قلم تبلت'],
+  fontSizeM: ['Phone font size', 'اندازهٔ قلم موبایل'],
+  fontWeight: ['Font weight', 'وزن قلم'],
+  letterSpacing: ['Letter spacing', 'فاصلهٔ حروف'],
+  lineHeight: ['Line height', 'ارتفاع خط'],
+}
+
+function StyleOverrides({ local, source, L, onChange }: Omit<Props, 'value'> & { local: AdvancedStyle; source: LinkedStyle }) {
+  const fields = linkedOverrides(local, source)
+  if (!fields.length) return null
+  return <ul className="bld-linked-overrides" role="list" aria-label={L('Local style overrides', 'تغییرات محلی استایل')}>
+    {fields.map(field => {
+      const [en, fa] = groupLabels[field]
+      return <li key={field}>
+        <div>
+          <b>{L(en, fa)}</b>
+          <p>{local.styleOff?.includes(field) ? L('Cleared locally', 'در اینجا پاک شده') : L('Set locally', 'در اینجا تنظیم شده')}</p>
+        </div>
+        <button type="button" className="btn btn-ghost btn-sm" data-style-inherit-field={field}
+          aria-label={L(`Inherit ${en.toLowerCase()}`, `ارث‌بری ${fa}`)}
+          onClick={() => onChange(inheritStyleField(local, field))}>{L('Inherit', 'ارث‌بری')}</button>
+      </li>
+    })}
+  </ul>
+}
+
 export default function LinkedStyleFields({ value, onChange, L }: Props) {
   const kit = useKit()
   const styles = [...STARTER_STYLES, ...(kit?.styles ?? [])]
   const source = styles.find(item => item.id === value?.linkedStyle)
   const linked = value?.linkedStyle
   const overrides = sharedValues(value) || value?.styleOff?.length
+  const styleSelect = useRef<HTMLSelectElement>(null)
+  const restore = (next: AdvancedStyle | undefined) => {
+    styleSelect.current?.focus()
+    onChange(next)
+  }
   const select = (id: string) => {
     const next = styles.find(style => style.id === id)
     if (next) onChange(linkStyle(value, next))
@@ -38,7 +79,7 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
     <summary>{L('Shared style', 'استایل سراسری')}{source && <small>{displayName(source, L)}</small>}</summary>
     <div className="bld-linked-body">
       <label className="bld-field"><span>{L('Link to style', 'اتصال به استایل')}</span>
-        <select className="select" data-style-link value={linked ?? ''} disabled={!kit || kit.unavailable}
+        <select className="select" ref={styleSelect} data-style-link value={linked ?? ''} disabled={!kit || kit.unavailable}
           onChange={event => select(event.target.value)}>
           <option value="">{L('Independent', 'مستقل')}</option>
           {linked && !source && <option value={linked} disabled>{L('Unavailable', 'در دسترس نیست')}</option>}
@@ -53,10 +94,11 @@ export default function LinkedStyleFields({ value, onChange, L }: Props) {
         {!source && <p role="alert">{L('Style missing. Only local values apply.', 'استایل پیدا نشد. فقط تنظیمات محلی اعمال می‌شوند.')}</p>}
         <div className="bld-linked-actions">
           {source && overrides && <button type="button" className="btn btn-ghost btn-sm" data-style-inherit
-            onClick={() => onChange(linkStyle(value, source, true))}>{L('Clear local overrides', 'پاک کردن تغییرات محلی')}</button>}
+            onClick={() => restore(linkStyle(value, source, true))}>{L('Clear local overrides', 'پاک کردن تغییرات محلی')}</button>}
           <button type="button" data-style-detach className="btn btn-ghost btn-sm" onClick={() => select('')}>
             {L('Detach and keep appearance', 'قطع اتصال و حفظ ظاهر')}</button>
         </div>
+        {source && value && <StyleOverrides local={value} source={source} L={L} onChange={restore} />}
       </>}
       {kit?.canManage && !kit.unavailable && source?.id.startsWith('ls_') &&
         <StyleUsage key={'usage-' + source.id} id={source.id} styles={kit.styles ?? []} L={L} />}

@@ -1,6 +1,26 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const load = require('./connected-source-loader.cjs')()
+test('preview recovery only refreshes an older draft of the same loaded page, revision and view', () => {
+  const { stalePreview } = load('src/app/admin/builder/preview-review-data.ts')
+  const origin = 'https://studio.invalid'
+  const expected = { pageId: 'home', sample: 'entry:4', audience: 'guest', displayAt: '', revision: 'base', version: 'new' }
+  const marker = { previewPage: 'home', previewRevision: 'base', previewTime: '', previewAudience: 'guest', previewVersion: 'old' }
+  const url = origin + '/builder-preview/home?sample=entry%3A4&audience=guest'
+  const stale = (URL = url, dataset = marker, readyState = 'complete', target = expected) =>
+    stalePreview({ contentDocument: { URL, readyState, querySelector: () => ({ dataset }) } }, target, origin)
+  assert.equal(stale(), true)
+  assert.equal(stale(url, marker, 'complete', { ...expected, version: '' }), true)
+  assert.equal(stale(url, { ...marker, previewVersion: 'new' }), false)
+  assert.equal(stale(url, { ...marker, previewRevision: 'different' }), false)
+  assert.equal(stale(url, {}, 'complete'), false)
+  assert.equal(stale(url, marker, 'loading'), false)
+  for (const address of [url + '&savedOnly=1', url + '&compare=saved', url + '&displayAt=500', url.replace('home', 'other'),
+    url.replace('guest', 'member'), url.replace('entry%3A4', 'entry%3A5'), url.replace('studio.', 'external.')]) {
+    assert.equal(stale(address), false, address)
+  }
+})
+
 test('preview timing only counts disclosed bytes and does not expose resource names or mistake missing entries for fast loads', () => {
   const { previewNetwork } = load('src/app/admin/builder/preview-review-data.ts')
   const frame = (navigation, resources) => ({ getEntriesByType: type => type === 'navigation' ? navigation : resources })

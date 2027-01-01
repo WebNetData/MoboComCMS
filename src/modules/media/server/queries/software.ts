@@ -56,17 +56,23 @@ export async function softwareReleaseFeed(input: { software?: string; channel?: 
   return { items: rows.map((row) => ({ id: row.id, version: row.version, channel: row.channel, releasedAt: row.releasedAt, changelog: plainText(row.changelog).slice(0, 220), size: row.size, targets: row.targets.map(({ platform, architecture, minVersion }) => ({ platform, architecture, minVersion })), software: { ...row.software, summary: plainText(row.software.summary).slice(0, 160) } })), total, page: currentPage, pages }
 }
 
+const releaseDetails = { software: { select: { id: true, slug: true, title: true, titleEn: true, icon: true, access: true, audienceGroups: true, developer: true, developerStudioId: true, summary: true } }, targets: { orderBy: { id: 'asc' } } } satisfies Prisma.SoftwareReleaseInclude
+
+function releaseContent(release: Prisma.SoftwareReleaseGetPayload<{ include: typeof releaseDetails }>) {
+  return { id: release.id, version: release.version, channel: release.channel, changelog: release.changelog, requirements: release.requirements, screenshots: parseJsonList<{ src: string }>(release.screenshots).map((shot) => shot.src).filter(Boolean), size: release.size, checksum: release.checksum, releasedAt: release.releasedAt, targets: release.targets, software: { ...release.software, summary: plainText(release.software.summary) } }
+}
+
 /** One historical version, including protected file handles but never raw URLs. */
 export async function getSoftwareRelease(slug: string, releaseId: number) {
   if (!Number.isSafeInteger(releaseId) || releaseId < 1) return null
   const now = new Date()
   const release = await db.softwareRelease.findFirst({
     where: { id: releaseId, status: 'PUBLISHED', releasedAt: { lte: now }, software: { slug, status: 'PUBLISHED', publishedAt: { lte: now } } },
-    include: { software: { select: { id: true, slug: true, title: true, titleEn: true, icon: true, access: true, audienceGroups: true, developer: true, developerStudioId: true, summary: true } }, targets: { orderBy: { id: 'asc' } } },
+    include: releaseDetails,
   })
   if (!release || !await opensAudience(release.software.audienceGroups, 'software')) return null
   const links = await publicLinks('softwarerelease', [release.id])
-  return { id: release.id, version: release.version, channel: release.channel, changelog: release.changelog, requirements: release.requirements, screenshots: parseJsonList<{ src: string }>(release.screenshots).map((shot) => shot.src).filter(Boolean), size: release.size, checksum: release.checksum, releasedAt: release.releasedAt, targets: release.targets, software: { ...release.software, summary: plainText(release.software.summary) }, links: links.get(release.id) || [] }
+  return { ...releaseContent(release), links: links.get(release.id) || [] }
 }
 
 const publicReleaseAudience = { access: 'PUBLIC', audienceGroups: '' } as const
@@ -75,13 +81,45 @@ export function softwareReleaseIndexable(software: { access: string; audienceGro
   return software.access === publicReleaseAudience.access && software.audienceGroups === publicReleaseAudience.audienceGroups
 }
 
+function publicReleaseWhere(now: Date): Prisma.SoftwareReleaseWhereInput {
+  return {
+    status: 'PUBLISHED', releasedAt: { lte: now },
+    software: { status: 'PUBLISHED', publishedAt: { lte: now }, ...publicReleaseAudience },
+  }
+}
+
+// The editor never loads file handles or runs the viewer-specific entitlement lookup.
+export async function publicSoftwareReleasePreview(id: number) {
+  if (!Number.isSafeInteger(id) || id < 1) return null
+  const row = await db.softwareRelease.findFirst({
+    where: { ...publicReleaseWhere(new Date()), id }, include: releaseDetails,
+  })
+  return row && releaseContent(row)
+}
+
+export async function publicSoftwareReleaseSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  const term = query?.trim()
+  const contains = { contains: term, mode: 'insensitive' as const }
+  const rows = await db.softwareRelease.findMany({
+    where: {
+      ...publicReleaseWhere(new Date()), id: { in: ids, notIn: exclude },
+      ...(term && { OR: [
+        ...(/^[1-9]\d{0,8}$/.test(term) ? [{ id: Number(term) }] : []),
+        { version: contains }, { software: { title: contains } }, { software: { slug: contains } },
+      ] }),
+    },
+    select: { id: true, version: true, software: { select: { title: true, slug: true } } },
+    orderBy: [{ releasedAt: 'desc' }, { id: 'desc' }], take: limit,
+  })
+  return rows.map(({ id, version, software }) => ({ id, slug: software.slug, title: software.title + ' · ' + version }))
+}
+
 /** Public release detail addresses for search indexing and restart-safe monitoring. */
 export async function publicSoftwareReleaseSitemapRows(now: Date, after: number, take: number) {
   const rows = await db.softwareRelease.findMany({
-    where: {
-      id: { gt: after }, status: 'PUBLISHED', releasedAt: { lte: now },
-      software: { status: 'PUBLISHED', publishedAt: { lte: now }, ...publicReleaseAudience },
-    },
+    where: { ...publicReleaseWhere(now), id: { gt: after } },
     select: { id: true, releasedAt: true, software: { select: { slug: true } } },
     orderBy: { id: 'asc' }, take,
   })

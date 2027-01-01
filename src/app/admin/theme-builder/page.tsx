@@ -377,6 +377,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
+  else if (scope === 'browse-software-release') labels.entry = L('One software release', 'یک نسخهٔ نرم‌افزار')
   else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
   else if (scope === 'browse-forum-group') labels.entry = L('One public group', 'یک گروه عمومی')
   else if (scope === 'browse-forum-badge') labels.entry = L('One badge', 'یک نشان')
@@ -513,6 +514,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'browse-games-franchise'
           ? L('Choose a franchise with at least one public game. This rule leaves individual game pages unchanged.',
             'مجموعه‌ای با دست‌کم یک بازی عمومی انتخاب کنید. صفحهٔ هر بازی طرح خودش را حفظ می‌کند.')
+          : scope === 'browse-software-release'
+          ? L('Choose a published version of a public app. Downloads and purchases are disabled in the preview.',
+            'یک نسخهٔ منتشرشده از نرم‌افزاری عمومی انتخاب کنید. خرید و دانلود در پیش‌نمایش غیرفعال است.')
           : scope === 'browse-music-playlist'
           ? L('Choose a published public playlist. Personal and members-only playlists keep their own layout.',
             'یک پلی‌لیست عمومی منتشرشده انتخاب کنید. پلی‌لیست‌های شخصی و ویژهٔ اعضا طرح خودشان را حفظ می‌کنند.')

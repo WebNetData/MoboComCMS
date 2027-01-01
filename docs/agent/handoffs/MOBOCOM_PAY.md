@@ -1,3 +1,18 @@
+## Software release page design — 2027-01-01
+
+The public release route still owns viewer access, paywall, VIP, BuyContent
+and LinkBox. ReleaseView accepts those live controls only outside preview.
+The authenticated preview fetches a published public projection without file
+handles. No payment states, prices, entitlements or API contracts changed.
+
+Independent QA reviewed these paths on the change over 4ccfc805. On
+d268487791f1 the connected fixture checked public visibility and isolation.
+Local Chromium checked the preview without file actions, a public link
+and a locked member link through publication and withdrawal. Both recorded
+zero clicks. See var/studio-version-{pg,browser,guards}.log. No priced
+transaction, actual file transfer, active member or gateway test. Withdrawing
+the design restores the native view without touching any payment data.
+
 ## VIP links and member design recovery — 2026-12-31
 
 On a6342b04 the custom landing swallowed a real public plan selection.

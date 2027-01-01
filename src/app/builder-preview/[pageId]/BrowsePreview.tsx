@@ -31,6 +31,7 @@ import Franchises from '@/app/games/franchises/BrowseView'
 import Albums from '@/app/music/albums/BrowseView'
 import Playlists from '@/app/music/playlists/BrowseView'
 import Releases from '@/app/software/releases/BrowseView'
+import { SoftwareReleasePreview } from '@/app/software/[slug]/releases/[id]/ReleaseView'
 import { isForumBrowse, type BrowseSurface } from '@/modules/site/domain/builder-surfaces'
 import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 
@@ -82,6 +83,7 @@ export default function BrowsePreview({ surface, preview, q, sample }: {
     case 'browse-music-albums': return <Albums {...search} />
     case 'browse-music-playlists': return <Playlists {...search} />
     case 'browse-software-releases': return <Releases {...search} />
+    case 'browse-software-release': return sample && <SoftwareReleasePreview id={Number(sample)} preview={preview} />
     case 'browse-games-franchises': return <Franchises preview={preview} />
     case 'browse-games-top': return <GamesTop {...defaults} />
     case 'browse-games-calendar': return <GamesCalendar {...defaults} />

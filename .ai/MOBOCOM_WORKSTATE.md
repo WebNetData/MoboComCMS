@@ -1,17 +1,22 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — release details in the software section
-In .mobocom/perf-platform-1748 check the PR and run
-`rg -n "getSoftwareRelease|publicSoftwareReleaseSitemapRows|download|requireModule|preview|DesignSurface" "src/app/software/[slug]/releases/[id]/page.tsx" src/modules/software src/modules/site/server/preview-samples.ts`.
-Extend the existing destination registry with public software version pages.
-Keep each software page and the global release directory separate.
-Use release identity and the owning published app for sample eligibility,
-build the canonical URL with the actual app slug, retain download guards,
-and prevent downloads during preview. Verify two synthetic public releases
-with exact selection, a nonmatch, withdrawal and hidden-owner rejection.
-Expected var/studio-software-release.json. Fallback inspect unresolved
-audio/video transfer rules and the current preview route owner.
-Active 50422aa3411954b57ae2cd540dca6509b67213c8c8665b99e51a00f7889e7860. No pending sync.
+### Next — selectively restore linked styles across a selection
+In .mobocom/perf-platform-1748 run `rg -n 'BulkAction|SelectionRanges|kit-breakpoints|bulkWidgetIds' src/app/admin/builder/bulk-operations.ts src/app/admin/builder/bulk-toolbar.tsx`
+then extend the existing bulk editor for linked widgets with available sources only. Respect slot guards and undo.
+Active 35ffb2613bffc34b209f0aee081b4f82f9a27aa8cd96807364c06f5b7628a186. No pending sync.
+Fallback inspect src/app/forum/related/[type]/[id]/page.tsx for a public entity archive design.
+
+### History — linked style group restore
+Backup /tmp/widthvis1748-8qX11A. Three linked style cases, a local range transfer case and TypeScript passed.
+See var/studio-field-{unit,ranges,type-final,doctor-final,recovery,final}.log and var/studio-field-browser.json.
+If dev hot reload interrupts the editor use `node var/studio-field-verify.cjs` to retain messages until editing.
+The earlier interrupted test fixtures were removed. The confirmed draft round trip used local PostgreSQL.
+
+### History — software release details
+Backup /tmp/widthvis1748-QfDlo3. All 75 registry IDs mapped. Three focused checks, architecture,
+TypeScript and isolated PostgreSQL passed. Authenticated Chromium preview and two scoped axe checks,
+seven guest observations and two zero click counts passed. Fixtures removed.
+See var/studio-version-browser.json and var/studio-version-{browser,pg,type,guards,architecture,doctor-final}.log.
 
 ### History — Forum topic layouts
 Backup /tmp/widthvis1748-XwI7tj. All 74 registry IDs mapped to the destination inventory.

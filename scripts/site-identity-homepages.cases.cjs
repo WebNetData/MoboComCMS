@@ -31,6 +31,7 @@ test('media and forum listings inherit their own section and reject item conditi
   'browse-music-playlists':'/music/playlists',
   'browse-music-playlist':'/music/playlists',
   'browse-software-releases':'/software/releases',
+  'browse-software-release':'/software/releases',
   'browse-games-calendar':'/games/calendar',
   'browse-games-top':'/games/top',
   'browse-games-franchises':'/games/franchises',
@@ -64,7 +65,7 @@ test('media and forum listings inherit their own section and reject item conditi
   assert.deepEqual(target.modules,[section])
   assert.equal(target.href,directories[surface]??'/'+section+'/browse'+(kind?'?kind='+kind:''))
   const exact=()=>validateTemplateMeta({id:'tpl-surface-listing',surface,name:'test',conditions:[{mode:'include',target:'entry:7'}]})
-  if(['browse-music-playlist','browse-games-franchise'].includes(surface)||surface==='browse-music-language'||surface.endsWith('-category')||['browse-forum-tag','browse-forum-badge','browse-forum-group','browse-forum-topic'].includes(surface))assert.equal(exact().conditions[0].target,'entry:7')
+  if(['browse-music-playlist','browse-games-franchise','browse-software-release'].includes(surface)||surface==='browse-music-language'||surface.endsWith('-category')||['browse-forum-tag','browse-forum-badge','browse-forum-group','browse-forum-topic'].includes(surface))assert.equal(exact().conditions[0].target,'entry:7')
   else assert.throws(exact,/قالب فهرست/)
  }
  const design=structuredClone(SURFACE_PRESETS.find(p=>p.id==='surface-browse').doc)

@@ -1,6 +1,6 @@
 # Page builder destination coverage
 
-The 74 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
+The 75 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
 The URL column uses the built-in routes before site-specific aliases.
 A directory used to discover a sample can differ from the actual page.
 A slash in the module column separates the owning modules. The registry and
@@ -65,6 +65,7 @@ its own current-candidate evidence.
 | `surface-browse-music-playlists` | `/music/playlists` | music | public-media-directories |
 | `surface-browse-music-playlist` | `/music/playlist/[slug]` | music | public-scopes |
 | `surface-browse-software-releases` | `/software/releases` | software | public-media-directories |
+| `surface-browse-software-release` | `/software/[slug]/releases/[id]` | software | version-browser |
 | `surface-browse-games-calendar` | `/games/calendar` | games | public-media-directories |
 | `surface-browse-games-top` | `/games/top` | games | public-media-directories |
 | `surface-browse-games-franchises` | `/games/franchises` | games | public-media-directories |

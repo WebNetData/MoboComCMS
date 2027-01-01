@@ -57,6 +57,7 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'studio-reviews') return 'طرح صفحهٔ دیدگاه‌های محصولات سازندگان را مشخص کنید. فهرست دیدگاه‌ها و ابزارهای آن در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای یک سازنده طرح جداگانه بسازید.'
   if (target.surface === 'celebrity') return 'طرح صفحهٔ هر چهره را مشخص کنید. معرفی و آثار او در بلوک «محتوای اصلی همین بخش» نمایش داده می‌شوند. در قالب‌ساز می‌توانید برای یک چهرهٔ عمومی طرح جداگانه تعیین کنید.'
   if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
+  if (target.surface === 'browse-software-release') return 'برای نسخه‌های عمومی نرم‌افزار طرح مشترک بسازید یا نسخه‌ای را با نام نرم‌افزار، شمارهٔ نسخه یا شناسهٔ انتشار انتخاب کنید. بلوک «محتوای اصلی همین بخش» مشخصات نسخه و فایل‌ها را با دسترسی اصلی نشان می‌دهد. خرید و دانلود در پیش‌نمایش غیرفعال است.'
   if (target.surface === 'browse-music-playlist') return 'طرح صفحهٔ پلی‌لیست‌های عمومی را تعیین کنید. فهرست آهنگ‌ها و کنترل‌های پخش در بلوک «محتوای اصلی همین بخش» قرار دارند. پلی‌لیست‌های شخصی و ویژهٔ اعضا تغییر نمی‌کنند.'
   if (target.surface === 'browse-music-languages') return 'صفحهٔ فهرست زبان‌ها و گویش‌ها را طراحی کنید. جای فهرست و پیوندهای آن را با بلوک «محتوای اصلی همین بخش» تعیین کنید.'
   if (target.surface === 'browse-music-language') return 'برای فهرست آهنگ‌های هر زبان و گویش یک طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای یک زبان یا گویش طرح جداگانه تعیین کنید.'
@@ -86,6 +87,7 @@ function discoveryPath({ surface, href }: PageDestination) {
   if (surface === 'studio-reviews') return '/studios/{id}/reviews /studios/reviews'
   if (surface === 'celebrity') return '/celebrities/'
   if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface]
+  if (surface === 'browse-software-release') return '/software/{slug}/releases/{id}'
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface]
   return isMediaTerm(surface) ? TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' : href
 }
@@ -262,6 +264,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           : target.surface === 'studio' || target.surface === 'studio-reviews' ? 'مشاهدهٔ فهرست سازندگان'
           : target.surface === 'celebrity' ? 'مشاهدهٔ فهرست چهره‌ها'
           : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'
+          : target.surface === 'browse-software-release' ? 'مشاهدهٔ فهرست نسخه‌های نرم‌افزار'
           : target.surface === 'browse-music-playlist' ? 'مشاهدهٔ فهرست پلی‌لیست‌ها'
           : target.surface === 'browse-music-language' ? 'مشاهدهٔ فهرست زبان‌ها'
           : isMediaTerm(target.surface) ? 'مرور بخش' : (singleEntry(target) || (target.surface && !memberDestination(target) && !isBrowseSurface(target.surface))) ? 'مشاهدهٔ بخش' : `مشاهدهٔ ${target.name}`}</Link>}
