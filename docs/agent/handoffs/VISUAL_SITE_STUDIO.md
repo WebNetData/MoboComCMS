@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Per-entry template overrides — 2027-01-01
+
+On PR #777, direct fields cover 17 widget types and destinations cover eight.
+The editor uses the existing eight copy and eight link slots per row, with
+no schema change. A countdown can inherit or override its date, title,
+completion text and button copy and URL. The template owns completion mode.
+Dormant overrides can be cleared. Local widgets never receive obsolete
+template fields. Keep the source library and existing site defaults intact.
+
+On mobocom-app:3000 source 5222b07a4d40, 141 builder tests, architecture,
+TypeScript and isolated visual-studio PostgreSQL passed. Tests cover the
+calendar, locale slots, stale IDs, button availability, publication links
+and detach of a compatible library design. React Doctor analyzed both
+changed components without skips or errors and reported one complexity
+warning in TabCopyFields. Authenticated Chromium verified deadline precision,
+message and button changes, link validation, restore, persisted undo,
+library and sibling isolation. Scoped axe had no violations at 1440 or
+390 px. Guest Chromium under a controlled clock in Los Angeles verified
+two deadlines on one shared template for each of tabs, accordion and
+slides, separate links, one native body, a nonmatching page, withdrawal
+and cleanup at the end. Receipts in var/studio-clock-copy-*.log and
+var/studio-clock-copy-{editor,guest}.json. This is not a hardware test
+or a browser pass for every widget or destination.
+
+Rollback by restoring individual fields or withdrawing the scoped design.
+Preserve documents before code rollback because an older editor can
+discard unsupported override keys when saving.
+
 ## Countdown completion and nested lists — 2027-01-01
 
 PR #776 introduced three local widget types at 75646d6d and a library test

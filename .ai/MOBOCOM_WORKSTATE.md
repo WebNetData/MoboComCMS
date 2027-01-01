@@ -1,15 +1,20 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — per-entry overrides for reusable countdowns
-In .mobocom/perf-platform-1748 on feat/studio-countdown-1748 run
-`rg -n "tabCopyFields|tabLinkFields|function fields|function keys|tabLinks" src/modules/site/domain/builder-tab-copy.ts src/modules/site/domain/builder-tab-layout.ts src/app/admin/builder/TabCopyFields.tsx`.
-Allow local title, completion message, button text and destination overrides
-for a shared countdown without affecting siblings. Keep the original deadline
-until a dedicated date override is chosen. Verify inactive and stale targets,
-library detach, publication and fallback. Expect var/studio-clock-copy-unit.log.
-Fallback review audio and video references in builder-transfer.
-Active 4c19b197a76691b2bebfec95c59f029645d997f5d52290fc31fbe38cbd40cec6.
-No pending source sync.
+### Next — close published destination coverage
+In .mobocom/perf-platform-1748 run
+`rg -n "surface|entry:|published|match|withdraw" var/studio-single-defaults-browser.cjs var/studio-archive-defaults-browser.cjs src/modules/site/domain/builder-surfaces.ts`.
+Map each of the 71 destinations to a real route, owner, publication and withdrawal evidence.
+Reuse the working isolated exact-rule fixture in var/studio-clock-copy-guest.cjs.
+Capture gaps in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md and run the
+first missing public route family with scoped synthetic records. Do not change owner defaults.
+Fallback inspect audio/video bundle references in the transfer owner.
+Active 5222b07a4d402b84487965f643b2e03c2ec985fcb6314c24bb1b390f5d9a2982. No pending sync.
+
+### History — shared panel overrides, PR #777
+Source verified in mobocom-app:3000. Backup /tmp/widthvis1748-WxUbsn.
+141 tests, architecture, TypeScript, isolated PostgreSQL and authenticated and
+guest Chromium passed. See var/studio-clock-copy-{sync,unit,architecture,type,pg,doctor,editor,guest}.log
+and var/studio-clock-copy-{editor,guest}.json. One Doctor complexity warning.
 
 ### History — countdown completion, time zones and list limits
 On mobocom-app:3000, source 4c19b197a766, backup /tmp/widthvis1748-23dRN5.

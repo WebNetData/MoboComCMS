@@ -2101,6 +2101,85 @@ test('per-panel images and alt text use stable local targets, survive reordering
   assert.equal(tabImageValues({ ...local, templateId:'' }, safeSrc).size, 0)
 })
 
+test('per-panel deadlines and actions survive detaching, ignore dormant or invalid targets and preserve siblings', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab, tabCopyFields, tabCopyValues, applyTabCopy } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabLinkFields } = load('src/modules/site/domain/builder-tab-layout')
+  const { detachTabTemplate, standaloneTemplate, clearTabDesign } = load('src/modules/site/domain/builder-tab-library')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const sourceClock = w('countdown', {
+    until: '2099-06-01T12:00:00Z', title: 'زمان', titleEn: 'Time', done: 'تمام', expiry: 'button', label: 'بیشتر', href: '/base',
+  })
+  sourceClock.id = 'local-original'
+  const original = standaloneTemplate(withTabBlocks({ title:'Campaign', tabColumns:'1' },
+    [{ columnId:'panel-1', widget:sourceClock }]))
+  const first = d => d.sections[0].columns[0].widgets[0]
+  const clock = first(original), prefix = 'countdown:' + clock.id + ':'
+  const shared = { templateId: 'sale', title: 'Offer' }
+  const date = '2098-02-03T10:55:00.123+03:30'
+  const row = { ...shared, tabCopy0: prefix+'until:'+date, tabCopy1: prefix+'title:مهلت', tabCopy2: prefix+'label:خرید',
+    tabCopy3: prefix+'done:پایان', tabCopy4: prefix+'untilEn:'+date, tabCopy5: prefix+'until:2099-02-29T09:00Z',
+    tabCopy6: prefix+'expiry:hide', tabLink0: prefix+'href', tabHref0: '/special' }
+  assert.equal(tabCopyValues(row).size, 4)
+  assert.equal(tabCopyFields(original).length, 7)
+  const expected = { ...clock.props, title: 'مهلت', until: date, done: 'پایان', label: 'خرید', href: '/special' }
+  for (const presentation of ['tabs', 'slides', 'accordion']) {
+    const design = validateBuilderDoc(doc([sec([col([w('tabs', { presentation, items: JSON.stringify([row, shared]) })])])]))
+    const [custom, sibling] = tabRows(first(design).props.items)
+    assert.deepEqual(first(projectTab(original, custom)).props, expected)
+    assert.deepEqual(first(projectTab(original, sibling)).props, clock.props)
+    const html = builderPublicationHtml(design, {}, new Map([['sale', original]]))
+    assert.match(html, /\/special/)
+    assert.match(html, /\/base/)
+  }
+  const detached = detachTabTemplate(row, original)
+  assert.ok(detached)
+  assert.deepEqual(first(standaloneTemplate(detached)).props, expected)
+  assert.deepEqual(clearTabDesign(row), { title: 'Offer' })
+  assert.equal(clock.props.href, '/base')
+  assert.equal(clock.props.title, 'زمان')
+  assert.equal(first(applyTabCopy(original, new Map([[prefix+'until','not a date']]))).props.until, clock.props.until)
+  for (const href of ['#', 'javascript:alert(1)', 'https://name:pass@example.com']) {
+    assert.equal(tabRows(JSON.stringify([{ ...row, tabHref0: href }]))[0].links.size, 0)
+  }
+  const [custom] = tabRows(JSON.stringify([row]))
+  for (const expiry of ['hide', 'message']) {
+    const source = structuredClone(original)
+    first(source).props.expiry = expiry
+    const dormant = first(projectTab(source, custom))
+    assert.deepEqual(tabLinkFields(dormant), [])
+    assert.equal(dormant.props.href, '/base')
+    assert.equal(dormant.props.label, clock.props.label)
+    assert.equal(dormant.props.done, expiry === 'hide' ? clock.props.done : 'پایان')
+  }
+  assert.deepEqual(first(projectTab(original, custom)).props, expected)
+})
+
+test('per-panel static fields respect widget locales and never overwrite local blocks with reused IDs', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab, tabCopyFields, tabCopyValues } = load('src/modules/site/domain/builder-tab-copy')
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const design = validateBuilderDoc(doc([sec([col([w('flip-box', { backTitle: 'Base' }),w('icon-box',{ titleEn:'Base' })])])]))
+  const fields = tabCopyFields(design)
+  const [flip, icon] = design.sections[0].columns[0].widgets
+  const target = 'flip-box:'+flip.id+':backTitle'
+  assert(!fields.some(f=>f.target === target+'En'))
+  const row = { templateId:'shared', title:'First', tabCopy0:target+':Custom', tabCopy1:target+'En:Ignored',
+    tabCopy2:'icon-box:'+icon.id+':titleEn:English', tabLink0:'flip-box:'+flip.id+':href', tabHref0:'/flip' }
+  assert.equal(tabCopyValues(row).size,2)
+  const [a,b] = projectTab(design,tabRows(JSON.stringify([row]))[0]).sections[0].columns[0].widgets
+  assert.equal(a.props.backTitle,'Custom')
+  assert.equal(a.props.href,'/flip')
+  assert.equal(b.props.titleEn,'English')
+  const local = w('countdown',{ title:'Local' })
+  local.id = 'local-clock'
+  const item = withTabBlocks({ ...row, tabCopy0:'countdown:'+local.id+':title:Stale' },
+    [{columnId:design.sections[0].columns[0].id,widget:local}])
+  const panel = projectTab(design,tabRows(JSON.stringify([item]))[0])
+  assert.equal(panel.sections[0].columns[0].widgets.at(-1).props.title,'Local')
+})
+
 test('per-panel template text follows its row, keeps shared defaults and cannot target links or dynamic fields', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { applyTabCopy, tabCopyFields, withTabCopy, tabCopyValues } = load('src/modules/site/domain/builder-tab-copy')
