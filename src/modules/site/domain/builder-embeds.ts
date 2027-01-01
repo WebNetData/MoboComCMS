@@ -1,27 +1,35 @@
 import { slideEffect } from './builder-deck'
-import { defaultSectionStyle, emptyDoc } from './builder'
-import { BLANK_PANEL, panelColumn, tabCanvas } from './builder-tab-canvas'
+import { BLANK_PANEL, panelColumns, tabCanvas, type PanelSection } from './builder-tab-canvas'
 import { tabCopyValues } from './builder-tab-copy'
 import { tabImageValues } from './builder-tab-images'
 import { tabFlows } from './builder-tab-flow'
 import { tabParents } from './builder-tab-parents'
 import { tabLinks, tabOrder } from './builder-tab-layout'
-import { safeSrc, TAB_LIMIT, tabBlocks, validBuilderLink, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
+import { defaultSectionStyle, emptyDoc, safeSrc, TAB_LIMIT, tabBlocks, validBuilderLink, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
 import { portableWidget } from './builder-transfer'
 import { menuPanels } from './builder-menu'
 
-/** One parser for tab titles, references and fallback text on all read paths. */
-export function blankTabDoc(count: number): BuilderDoc {
-  return { ...emptyDoc(), sections: [{
-    id: 'blank-panel', anchor: '', style: { ...defaultSectionStyle(), paddingY: 0, width: 'full' },
-    columns: Array.from({ length: count }, (_, index) => ({
-      id: panelColumn(index + 1), width: Math.round(100 / count), widgets: [],
-    })),
-  }] }
+type PanelShape = Pick<PanelSection, 'columns' | 'id'>
+
+export function blankTabDoc(rows: PanelShape[]): BuilderDoc {
+  return { ...emptyDoc(), sections: rows.map(row => ({
+    id: 'blank-panel-' + row.id, anchor: '', style: { ...defaultSectionStyle(), paddingY: 0, width: 'full' },
+    columns: panelColumns(row).map(id => ({ id, width: Math.round(100 / row.columns), widgets: [] })),
+  })) }
 }
 
-// Internal keys never enter saved template references or template lookups.
-export const isBlankTabKey = (key: string) => /^@blank-[1-4]$/.test(key)
+// Internal keys only cache empty geometry. Widths, spacing and widgets are
+// projected per entry and never shared across two identical row sequences.
+export const isBlankTabKey = (key: string) => /^@blank-(?:[1-8][1-4]){1,8}$/.test(key)
+
+function blankShape(key: string) {
+  const digits = key.slice(BLANK_PANEL.length + 1)
+  return Array.from({ length: digits.length / 2 }, (_, i) => ({
+    id: Number(digits[2 * i]), columns: Number(digits[2 * i + 1]),
+  }))
+}
+
+/** One parser for tab titles, references and fallback text on all read paths. */
 
 export function tabRows(raw: string | undefined) {
   let rows: unknown
@@ -36,7 +44,7 @@ export function tabRows(raw: string | undefined) {
     let blocks: ReturnType<typeof tabBlocks> = []
     try { blocks = tabBlocks(row) } catch { /* Invalid embedded data cannot replace the shared design. */ }
     const canvas = tabCanvas(row)
-    const designKey = templateId || (canvas && blocks.length ? BLANK_PANEL + '-' + canvas.columns : '')
+    const designKey = templateId || (canvas && blocks.length ? BLANK_PANEL + '-' + canvas.map(r => String(r.id) + r.columns).join('') : '')
     return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, designKey, canvas, copy: tabCopyValues(row),
       blocks, flows: tabFlows(row), parents: tabParents(row),
       images: tabImageValues(row, safeSrc), links: tabLinks(row, validBuilderLink), order: tabOrder(row),
@@ -54,7 +62,7 @@ export function linkedTemplates(widget: BuilderWidget) {
 
 function references(widget: BuilderWidget) {
   if (widget.type === 'tabs') return tabRows(widget.props.items)
-    .filter(row => row.designKey).map(row => ({ id: row.designKey, extra: row.blocks.length }))
+    .filter(row => row.designKey).map(row => ({ id: row.designKey, extra: row.blocks.length + (row.canvas?.length ?? 1) - 1 }))
   return linkedTemplates(widget).map(id => ({ id, extra: 0 }))
 }
 
@@ -74,7 +82,7 @@ const cacheKey = (id: string, depth: number, menu: boolean) => (menu ? 'menu:' :
 export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, excluded: ReadonlySet<string> = new Set(), page?: BuilderDoc): TabResolver {
   const cache = new Map<string, BuilderDoc | undefined>()
   const costs = new Map<string, number>()
-  const lookup = (id: string) => isBlankTabKey(id) ? blankTabDoc(Number(id.slice(-1))) : templates?.get(id)
+  const lookup = (id: string) => isBlankTabKey(id) ? blankTabDoc(blankShape(id)) : templates?.get(id)
   const resolve: TabResolver = (id, depth, menu = false) => {
     if (!id || depth >= 3) return
     const key = cacheKey(id, depth, menu)

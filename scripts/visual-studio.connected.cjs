@@ -1296,7 +1296,9 @@ async function main(){
       tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},[extra]),
       {title:'Sibling',templateId:stamp,text:'Other fallback'},
       withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
-        [{columnId:'panel-2',widget:localText}])])
+        [{columnId:'panel-2',widget:localText}]),
+      withTabBlocks({title:'Rows',tabSections:'[[2,1,[1000],"md","stack",16,"dark","center","#183455"],[1,2,[600,400],"lg","reverse",0]]'},
+        [{columnId:'row-2-1',widget:localText}])])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
@@ -1330,6 +1332,10 @@ async function main(){
     const standalone=domain.tabBlocks(panelRows[2])[0]
     assert.equal(standalone.columnId,'panel-2')
     assert.equal(standalone.widget.props.html,inserted.widget.props.html)
+    const multi=domain.tabBlocks(panelRows[3])[0]
+    assert.equal(multi.columnId,'row-2-1')
+    assert.equal(multi.widget.props.html,inserted.widget.props.html)
+    assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
     console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)

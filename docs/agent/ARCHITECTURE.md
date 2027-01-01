@@ -13,12 +13,15 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
-Entries can also own a single row without linking a template. The validated
-column count selects a deterministic empty section with stable column IDs.
-Only the resolver sees its internal key. The section consumes the same
-depth and expansion budgets as an embedded design. Empty entries keep
-their text fallback. Integer widths total 1,000 and are applied to a copy
-alongside the gap and mobile stacking rule. Reducing the column count
+A standalone entry owns up to eight rows with one to four columns each.
+One unstyled original row retains the flat encoding. Multi-row geometry
+and optional appearance use compact tuples in a single bounded field.
+The ordered row IDs and counts key a cached empty document. Stable column
+addresses have fixed length so a move cannot enlarge a full block record.
+Each additional row consumes one expansion unit. Per-entry projection on
+a copy applies widths totaling 1,000, spacing, mobile order, surface,
+hex color and alignment. Row deletion moves content into a surviving
+neighbor. Empty entries use fallback text. Reducing the column count
 reconciles both original and displayed positions. The design image mapper
 visits local images, hero media, masks and editorial images in storage order,
 including untitled entries. It validates the reassembled document after

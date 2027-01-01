@@ -1,5 +1,45 @@
 # Visual site studio — 2026-11-07
 
+## Multi-row layouts inside standalone panels — 2027-01-01
+
+Candidate be8f59cfa0d7 builds up to eight rows per standalone tab, slide
+or accordion entry. Select the row for insertion, choose columns, widths,
+gap, padding, tone, color, vertical alignment and phone order. Move rows
+or move a block to any standalone column. Removing a row transfers its
+content to the preceding row, or the following one for the first row.
+The eight-block cap per entry is unchanged. No migration. Single legacy
+layouts retain their existing representation. Multi-row designs need the
+new reader. Save a copy before editing in an older version, which can
+display the fallback and discard the new fields on save.
+
+Twenty targeted tests passed, including repeated geometry isolation,
+rejection of duplicate IDs, expansion accounting and maximum row styling.
+A separate boundary check moved a 12,000-character record to the final
+column of row eight and back through all seven removals. Architecture,
+container TypeScript and isolated PostgreSQL passed. Draft reload retained
+ordered geometry, row appearance and sanitized text. React Doctor examined
+four files without errors or skips. Seven inspector warnings cover complexity,
+a label, index keys and fetching in an effect.
+
+The first editor attempt was interrupted by an automatic Next development
+server memory restart. Another dev refresh reset the inspector selection.
+The final authenticated Chromium run on mobocom-app:3000 filtered dev
+reloads and could reselect the saved widget. All three presentations
+passed creation, sibling isolation, moving a heading to another row,
+background, alignment, padding, row reordering, shrinking to one column,
+removing a row with content and persisted undo. Two viewport sizes per
+presentation (390 and 1440) showed no scoped axe violations, page errors
+or horizontal overflow. See var/studio-panel-rows{,-slides,-accordion}.json.
+
+Guest Chromium verified the published layout on one temporary local
+CMS page. Enter activated the second entry in tabs, accordion and slides
+on desktop and phone widths. Twelve panel observations checked the two
+row sequences, background color, alignment, padding, 65/35 ratio, reverse
+mobile order and overflow. The control page remained native, owner content
+appeared once and withdrawal restored the baseline. Temporary records were
+removed. See var/studio-rows-guest.json. Physical touch, additional browser
+engines and transfers across sections of shared templates remain open.
+
 ## Blank tab, slide and accordion layouts — 2027-01-01
 
 Candidate 54b0c83cdec0 adds an optional local row of one to four

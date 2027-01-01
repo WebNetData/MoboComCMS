@@ -1,4 +1,5 @@
-import { blankColumns, normalizeTabCanvas, panelColumn } from './builder-tab-canvas'
+import { panelColumn, panelColumns, tabCanvas, withPanelSections, type PanelSection } from './builder-tab-canvas'
+import { equalWidths } from './builder-tracks'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
 import type { BuilderDoc, BuilderWidget, JsonItem, WidgetType } from './builder'
 import { MAX_COLUMN_WIDGETS, MAX_DOCUMENT_WIDGETS } from './builder-layout'
@@ -22,7 +23,8 @@ const PART_KEY = /^tabBlock\d+p\d+$/
 // and half-entered URLs while typing.
 export function readTabBlocks(row: JsonItem, normalize: (block: TabBlock) => TabBlock) {
   const result: TabBlock[] = []
-  if ((!row.templateId && !blankColumns(row)) || !row.tabBlock0p0) return result
+  const columns = tabCanvas(row)?.flatMap(panelColumns)
+  if ((!row.templateId && !columns) || !row.tabBlock0p0) return result
   const ids = new Set<string>()
   for (let i = 0; i < TAB_BLOCK_LIMIT; i++) {
     let raw = ''
@@ -40,8 +42,7 @@ export function readTabBlocks(row: JsonItem, normalize: (block: TabBlock) => Tab
       || !widget.props || typeof widget.props !== 'object' || Array.isArray(widget.props)
       || Object.values(widget.props).some(value => typeof value !== 'string')) throw new Error('Invalid panel block')
     ids.add(widget.id)
-    const count = blankColumns(row)
-    if (count && !Array.from({ length: count }, (_, n) => panelColumn(n + 1)).includes(block.columnId)) {
+    if (columns && !columns.includes(block.columnId)) {
       throw new Error('Invalid panel column')
     }
     const { id, type, props, style } = widget
@@ -64,27 +65,59 @@ export function withTabBlocks(row: JsonItem, blocks: readonly TabBlock[]) {
   return next
 }
 
-export function resizeTabCanvas(row: JsonItem, count: number) {
-  const before = blankColumns(row)
-  if (!before || before === count || !Number.isInteger(count) || count < 1 || count > 4) return row
-  const resized = normalizeTabCanvas({ ...row, tabColumns: String(count), tabWidths: '' })
-  if (count > before) return resized
-  const kept = new Set(Array.from({ length: count }, (_, i) => panelColumn(i + 1)))
+function rehome(row: JsonItem, rows: PanelSection[], fallback: string) {
+  const kept = new Set(rows.flatMap(panelColumns))
   const flows = tabFlows(row)
   for (const key of flows.keys()) if (!kept.has(key)) flows.delete(key)
-  // Preserve both the original and the displayed column when a move spans
-  // the cut. An undo can then restore the entire previous layout in one step.
   const moves = tabParents(row)
   const parents = new Map<string, string>()
   const blocks = readTabBlocks(row, ({ columnId, widget }) => {
     const suffix = ':' + widget.type + ':' + widget.id
     const target = moves.get(columnId + suffix)?.split(':')[0] || columnId
-    const origin = kept.has(columnId) ? columnId : panelColumn(count)
-    const dest = kept.has(target) ? target : panelColumn(count)
+    const origin = kept.has(columnId) ? columnId : fallback
+    const dest = kept.has(target) ? target : fallback
     if (dest !== origin) parents.set(origin + suffix, dest + ':')
     return { columnId: origin, widget }
   })
+  const resized = withPanelSections(row, rows)
   return withTabBlocks(withTabParents(withTabFlows(resized, flows), parents), blocks)
+}
+
+export function resizeTabCanvas(row: JsonItem, count: number, id = 1) {
+  const rows = tabCanvas(row)
+  const current = rows?.find(r => r.id === id)
+  if (!rows || !current || current.columns === count || !Number.isInteger(count) || count < 1 || count > 4) return row
+  const before = current.columns
+  current.columns = count
+  current.widths = equalWidths(count)
+  if (count === 1) {
+    current.gap = 'md'
+    current.mobile = 'stack'
+  }
+  return count > before ? withPanelSections(row, rows) : rehome(row, rows, panelColumn(count, id))
+}
+
+export function removePanelSection(row: JsonItem, id: number) {
+  const rows = tabCanvas(row)
+  if (!rows || rows.length < 2) return row
+  const at = rows.findIndex(r => r.id === id)
+  if (at < 0) return row
+  rows.splice(at, 1)
+  const neighbor = rows[at - 1] ?? rows[0]
+  return rehome(row, rows, panelColumn(at ? neighbor.columns : 1, neighbor.id))
+}
+
+export function movePanelBlock(row: JsonItem, id: string, columnId: string) {
+  const rows = tabCanvas(row)
+  if (!rows?.flatMap(panelColumns).includes(columnId)) return row
+  const blocks = readTabBlocks(row, block => block)
+  const block = blocks.find(b => b.widget.id === id)
+  if (!block) return row
+  block.columnId = columnId
+  const parents = tabParents(row)
+  for (const key of parents.keys()) if (key.endsWith(':' + id)) parents.delete(key)
+  const clean = withTabOrder(row, tabOrder(row).filter(key => key !== id))
+  return withTabBlocks(withTabParents(clean, parents), blocks)
 }
 
 export function removeTabBlock(row: JsonItem, blocks: TabBlock[], id: string) {

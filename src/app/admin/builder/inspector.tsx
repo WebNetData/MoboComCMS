@@ -43,7 +43,7 @@ import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
 import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
 import { withTabBlocks } from '@/modules/site/domain/builder-tab-blocks'
-import { BLANK_PANEL, blankColumns, normalizeTabCanvas } from '@/modules/site/domain/builder-tab-canvas'
+import { BLANK_PANEL, tabCanvas, withPanelSections } from '@/modules/site/domain/builder-tab-canvas'
 import { blankTabDoc } from '@/modules/site/domain/builder-embeds'
 import { withTabParents } from '@/modules/site/domain/builder-tab-parents'
 import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
@@ -775,6 +775,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     onChange={(next, history) => onChange(JSON.stringify(next), history)} />
   const initial = Math.max(0, items.findIndex(item => item.initial === '1'))
   const full = tabs && items.length >= TAB_LIMIT
+  const layouts = tabs ? items.map(tabCanvas) : []
   const setPhoto = (index: number, key: 'photoFocus' | 'maskUse', option: string) => emit(items.map((item, row) => {
     if (row !== index) return item
     const next = { ...item }
@@ -791,13 +792,12 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
   }))
   const changeTemplate = (index: number, templateId: string) => emit(items.map((item, row) => {
     if (row !== index) return item
-    if ((blankColumns(item) ? BLANK_PANEL : item.templateId || '') === templateId) return item
+    if ((layouts[index] ? BLANK_PANEL : item.templateId || '') === templateId) return item
     const content = withTabImages(withTabCopy(item, new Map()), new Map())
     const ordered = withTabOrder(withTabLinks(content, new Map()), [])
     const next = withTabBlocks(withTabParents(withTabFlows(ordered, new Map()), new Map()), [])
     delete next.templateId
-    delete next.tabColumns
-    const clean = normalizeTabCanvas(next)
+    const clean = withPanelSections(next)
     if (templateId === BLANK_PANEL) return { ...clean, tabColumns: '1' }
     return templateId ? { ...clean, templateId } : clean
   }))
@@ -828,19 +828,19 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
         </label>
         <label className="bld-item-row">
           <span>{L(names.template[0], names.template[1])}</span>
-          <TemplateSelect listing={listing} value={blankColumns(item) ? BLANK_PANEL : item.templateId || ''} L={L} mode="tab"
+          <TemplateSelect listing={listing} value={layouts[index] ? BLANK_PANEL : item.templateId || ''} L={L} mode="tab"
             description={`${initialGroup}-text-${index}`} onChange={(next) => changeTemplate(index, next)} />
         </label>
         <small id={`${initialGroup}-text-${index}`}>{L('The text below appears if the layout is empty or unavailable.', 'اگر طرح خالی یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}
           {item.tabBlock0p0 && L(' Switching designs removes local blocks.', ' با تغییر طرح، بلوک‌های اختصاصی حذف می‌شوند.')}</small>
-        {(!!item.templateId || !!blankColumns(item)) && <TabTemplateFields key={item.templateId || BLANK_PANEL} item={item} L={L} pageId={pageId} sections={sections}
+        {(!!item.templateId || !!layouts[index]) && <TabTemplateFields key={item.templateId || BLANK_PANEL} item={item} L={L} pageId={pageId} sections={sections}
           renderBlock={(widget, update) => <>
             <WidgetFields widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
             <BlockStyle compact widget={widget} L={L}
               change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
           </>}
-          doc={blankColumns(item) ? blankTabDoc(blankColumns(item)) : listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
+          doc={layouts[index] ? blankTabDoc(layouts[index]) : listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
       </div>}

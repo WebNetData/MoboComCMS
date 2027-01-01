@@ -1,14 +1,22 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — multiple rows inside standalone panels
+### Next — duplicate an entire standalone row with independent content
 In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
-`rg -n "blankTabDoc|resizeTabCanvas|tabCanvas|panelColumn" src/modules/site/domain src/app/admin/builder`.
-Reuse the current single-row encoding as the default. Keep stable row and column
-identities through insertion, moves, removal and undo. Maintain the expansion,
-size and widget limits. Expect var/studio-panel-rows-unit.log. Independent
-fallback verify guest slide and accordion navigation with the exact disposable
-CMS fixture in var/studio-blank-types-review.cjs.
-Active 667afad8cfb328a4285edd1c9188f97504ec817340b3dd55d20ff520b6f3c8b0. No pending sync.
+`rg -n "addPanelSection|movePanelBlock|tabOrder|tabFlows|TabCanvasFields" src/modules/site/domain src/app/admin/builder/TabCanvasFields.tsx -g 'builder-tab-*.ts' -g TabCanvasFields.tsx`
+Assign fresh block IDs,
+preserve displayed placement, typed content, flow and order, and decline
+a copy atomically at the row, widget or item limit. Expect
+var/studio-panel-duplicate-unit.log. Independent fallback inspect
+`rg -n "sectionMoves|compatible|destinations" src/modules/site/domain/builder-tab-parents.ts`
+for safe transfers across template sections respecting visibility.
+Active be8f59cfa0d77a6dc7c99761444619877dbaa7afdc59ad16fa8c6438018ea34d. No pending sync.
+
+### History — multi-row panel design
+Base 807c3445. Twenty targeted cases, maximum-size relocation, isolated
+PostgreSQL, architecture and types passed. Seven React Doctor inspector
+warnings. Six authenticated editor views and twelve guest panel observations
+passed on mobocom-app:3000 after recovery from a development server restart.
+See var/studio-panel-rows-{unit,pg,doctor,live}.log and var/studio-rows-guest.json.
 
 ### History — standalone panel layouts and nested image transfer
 Base 7334dcd7. Browser candidate 54b0c83cdec0 passed authenticated

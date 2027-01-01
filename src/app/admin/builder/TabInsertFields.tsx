@@ -4,11 +4,13 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { createWidget, tabBlocks, validateWidgetStyle, WIDGET_LABELS, type BuilderWidget } from '@/modules/site/domain/builder'
 import { MAX_COLUMN_WIDGETS, MAX_DOCUMENT_WIDGETS } from '@/modules/site/domain/builder-layout'
 import {
-  insertTabBlocks, readTabBlocks, removeTabBlock, TAB_BLOCK_LIMIT, TAB_BLOCK_TYPES,
+  insertTabBlocks, movePanelBlock, readTabBlocks, removeTabBlock, TAB_BLOCK_LIMIT, TAB_BLOCK_TYPES,
   withTabBlocks, type TabBlock, type TabBlockType,
 } from '@/modules/site/domain/builder-tab-blocks'
 import type { TabFieldProps } from './TabCopyFields'
 import { TabStructureFields } from './TabStructureFields'
+import { panelColumn } from '@/modules/site/domain/builder-tab-canvas'
+import { tabParents } from '@/modules/site/domain/builder-tab-parents'
 
 type Update = (patch: Partial<Pick<BuilderWidget, 'style' | 'props'>>, history?: boolean) => void
 export type TabInsertProps = TabFieldProps & { renderBlock: (widget: BuilderWidget, update: Update) => ReactNode }
@@ -24,11 +26,12 @@ function newBlock(type: TabBlockType, columnId: string, L: Translate): TabBlock 
   return { columnId, widget: { ...widget, type, id: 'local-' + widget.id } }
 }
 
-function AddBlock({ doc, L, add }: {
+function AddBlock({ doc, L, add, start }: {
+  start?: string
   doc: NonNullable<TabFieldProps['doc']>; L: Translate; add: (block: TabBlock) => void
 }) {
   const [type, choose] = useState<TabBlockType>('heading')
-  const [target, select] = useState('')
+  const [target, select] = useState(start ?? '')
   const columns = doc.sections.flatMap((s, index) => s.columns.map((column, c) => ({
     id: column.id, size: column.widgets.length, name: column.layerName,
     label: L(`Section ${index + 1} · Column ${c + 1}`, `ردیف ${index + 1} · ستون ${c + 1}`),
@@ -57,11 +60,12 @@ function AddBlock({ doc, L, add }: {
   </>
 }
 
-function EditBlock({ blocks, active, select, inserted, item, onChange, L, renderBlock }: TabInsertProps & {
+function EditBlock({ blocks, active, select, inserted, item, onChange, L, renderBlock, doc }: TabInsertProps & {
   blocks: TabBlock[]; active: TabBlock; select: (id: string) => void; inserted: boolean
 }) {
   const [tooLong, setTooLong] = useState(false)
   const { widget } = active
+  const destination = tabParents(item).get(active.columnId + ':' + widget.type + ':' + widget.id)?.split(':')[0] || active.columnId
   const update: Update = (patch, history = false) => {
     const next = blocks.map(b => b === active ? { ...b, widget: { ...widget, ...patch } } : b)
     let result
@@ -82,6 +86,14 @@ function EditBlock({ blocks, active, select, inserted, item, onChange, L, render
     </label>
     {!inserted && <small role="status">{L('The original column is unavailable or full. This block is not displayed.',
       'ستون اصلی در دسترس نیست یا پر شده است. این بلوک نمایش داده نمی‌شود.')}</small>}
+    {!item.templateId && doc && doc.sections.length > 1 && <label className="bld-field">
+      <span>{L('Move block to', 'انتقال بلوک به')}</span>
+      <select className="select" data-tab-move-block value={destination}
+        onChange={e => onChange(movePanelBlock(item, widget.id, e.target.value), true)}>
+        {doc.sections.flatMap((row, index) => row.columns.map((column, c) =>
+          <option key={column.id} value={column.id}>{L(`Row ${index + 1} · Column ${c + 1}`, `ردیف ${index + 1} · ستون ${c + 1}`)}</option>))}
+      </select>
+    </label>}
     <div className="bld-tab-editor" data-tab-editor>{renderBlock(widget, update)}</div>
     {tooLong && <small role="alert">{L('Shorten this block before saving.', 'محتوای این بلوک را کوتاه‌تر کنید.')}</small>}
     {invalid && <small role="alert">{L('Check the links and image addresses of local blocks.', 'پیوندها و نشانی تصاویر بلوک‌های اختصاصی را بررسی کنید.')}</small>}
@@ -92,7 +104,7 @@ function EditBlock({ blocks, active, select, inserted, item, onChange, L, render
   </>
 }
 
-export function TabInsertFields(props: TabInsertProps) {
+export function TabInsertFields(props: TabInsertProps & { selectedRow: number }) {
   const { item, doc, L, onChange } = props
   const [selected, select] = useState('')
   const blocks = useMemo(() => {
@@ -109,7 +121,8 @@ export function TabInsertFields(props: TabInsertProps) {
     {design && <details className="bld-tab-insert">
       <summary>{L('Local blocks', 'بلوک‌های اختصاصی')} <bdi>{blocks.length}/{TAB_BLOCK_LIMIT}</bdi></summary>
       <div>
-        {blocks.length < TAB_BLOCK_LIMIT && <AddBlock doc={design} L={L} add={block => {
+        {blocks.length < TAB_BLOCK_LIMIT && <AddBlock key={props.selectedRow}
+          start={item.templateId ? undefined : panelColumn(1, props.selectedRow)} doc={design} L={L} add={block => {
           select(block.widget.id)
           onChange(withTabBlocks(item, [...blocks, block]), true)
         }} />}

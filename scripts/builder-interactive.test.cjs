@@ -1414,6 +1414,71 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel rows keep independent geometry, stable addresses and all local blocks across moves and removal', () => {
+  const { withTabBlocks, resizeTabCanvas, removePanelSection, movePanelBlock } = load('src/modules/site/domain/builder-tab-blocks')
+  const { addPanelSection, movePanelSection, tabCanvas } = load('src/modules/site/domain/builder-tab-canvas')
+  const { tabRows, tabResolver } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const base = {title:'Two rows',tabColumns:'2',tabWidths:'650,350',tabMobile:'reverse',tabFlow0:'panel-2',
+    tabLayout0:'{"dir":"row"}',tabParent0:'panel-1:heading:local-a:panel-2:'}
+  const second = resizeTabCanvas(addPanelSection(base),3,2)
+  const rows = tabCanvas(second)
+  assert.deepEqual(rows.map(r=>r.id),[1,2])
+  const block = (columnId,text) => ({columnId,widget:{...createWidget('heading'),id:'local-'+text,props:{text}}})
+  const item = withTabBlocks(second,[block('panel-1','a'),block('row-2-3','b')])
+  const reordered = movePanelSection(item,2,-1)
+  const toPage = entry => doc([sec([col([w('tabs',{items:JSON.stringify([entry])})])])])
+  const parse = entry => tabRows(toPage(entry).sections[0].columns[0].widgets[0].props.items)[0]
+  const resolve = tabResolver(null)
+  const show = entry => {
+    const parsed = parse(entry)
+    return projectTab(resolve(parsed.designKey,0),parsed).sections
+  }
+  const layout = entry => show(entry).map(r=>r.columns.map(c=>c.widgets.map(w=>w.props.text).join('')))
+  assert.deepEqual(layout(reordered),[['','','b'],['','a']])
+  assert.deepEqual(show(reordered)[1].columns.map(c=>c.width),[65,35])
+  assert.equal(show(reordered)[1].columns[1].layout.dir,'row')
+  assert.equal(show(reordered)[1].style.reverseM,true)
+  const small = resizeTabCanvas(reordered,1,2)
+  assert.deepEqual(layout(small),[['b'],['','a']])
+  const moved = movePanelBlock(small,'local-a','row-2-1')
+  assert.equal(moved.tabParent0,undefined)
+  assert.deepEqual(layout(moved),[['ab'],['','']])
+  assert.equal(movePanelBlock(moved,'local-a','row-8-1'),moved)
+  const only = removePanelSection(moved,2)
+  assert.equal(only.tabSections,undefined)
+  assert.equal(only.tabWidths,'650,350')
+  assert.deepEqual(layout(only),[['ab','']])
+  const remaining = removePanelSection(item,1)
+  assert.deepEqual(layout(remaining),[['a','','b']])
+  assert.equal(remaining.tabFlow0,undefined)
+  assert.deepEqual(layout(addPanelSection(remaining)),[['a','','b'],['']])
+  assert.deepEqual(layout(item),[['','a'],['','','b']])
+  const padded = {...item,tabSections:JSON.stringify([[1,2,[500,500],'sm','keep',24],[2,3,[],'lg','stack',0]])}
+  assert.equal(show(padded)[0].style.paddingY,24)
+  assert.equal(show(padded)[0].style.stackM,'keep')
+  const rich = {...item,tabSections:JSON.stringify([[1,2,[500,500],'sm','keep',24,'dark','center','#183455'],[2,3,[],'lg','stack',0,'bad','no','url(x)']])}
+  const [styled,safe] = show(rich)
+  assert.deepEqual([styled.style.bg,styled.style.tone,styled.style.valign],['#183455','dark','center'])
+  assert.deepEqual([safe.style.bg,safe.style.tone,safe.style.valign],['','none','start'])
+  const max = {...item,tabSections:JSON.stringify(Array.from({length:8},(_,i)=>[i+1,4,[250,250,250,250],'none','reverse',96,'accent','stretch','#183455']))}
+  assert.equal(show(max).length,8)
+  assert.equal(show(max)[7].style.bg,'#183455')
+  assert.equal(show(item)[0].style.paddingY,0)
+  assert.equal(show(item)[0].style.stackM,'stack')
+  let full = item
+  for(let i=3;i<=8;i++) full=resizeTabCanvas(addPanelSection(full),4,i)
+  assert.equal(addPanelSection(full),full)
+  assert.equal(show(full).length,8)
+  const limit = doc(Array.from({length:2},()=>sec(Array.from({length:4},()=>col(
+    Array.from({length:8},()=>w('tabs',{items:JSON.stringify([full,full])})),
+  )))))
+  assert.equal(tabResolver(null,new Set(),limit)(parse(full).designKey,0),undefined)
+  for(const bad of ['[]','[[1,4]]','[[1,1,[],0,0,0],[1,1,[],0,0,0]]','[[9,1,[],0,0,0]]','[[1,5,[],0,0,0]]']) {
+    assert.throws(()=>toPage({...item,tabSections:bad}),/panel rows/i)
+  }
+})
+
 test('per-panel blank layouts work without a library and retain placed blocks on resize', () => {
   const { withTabBlocks, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')
   const { tabRows, tabResolver, linkedTemplates } = load('src/modules/site/domain/builder-embeds')
@@ -1456,7 +1521,7 @@ test('per-panel blank layouts work without a library and retain placed blocks on
   assert.equal(parse(clean({...item,templateId:'shared'})).canvas,undefined)
   assert.equal(parse(clean({...item,tabColumns:'5'})).blocks.length,0)
   assert.throws(()=>clean({...item,tabColumns:'1'}),/column/i)
-  assert.deepEqual(parse(clean({...item,tabWidths:'5,5,990'})).canvas.widths,[334,333,333])
+  assert.deepEqual(parse(clean({...item,tabWidths:'5,5,990'})).canvas[0].widths,[334,333,333])
   assert(portableDesign({kind:'design',fragment:page}))
   const dormant = (entry) => ({kind:'design',fragment:clean(withTabBlocks({...base,title:''},[entry]))})
   assert(portableDesign(dormant(block('image',{src:'/file.png'}))))

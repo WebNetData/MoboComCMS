@@ -25,12 +25,13 @@ export type TabFieldProps = {
 }
 
 export function TabTemplateFields(props: TabInsertProps) {
+  const [selected, select] = useState(1)
   return <>
-    <TabCanvasFields {...props} />
+    <TabCanvasFields {...props} selected={selected} select={select} />
     <TabCopyFields {...props} />
     <TabImageFields {...props} />
     <TabLinkFields {...props} />
-    <TabInsertFields {...props} />
+    <TabInsertFields {...props} selectedRow={selected} />
     <TabFlowFields {...props} />
   </>
 }
