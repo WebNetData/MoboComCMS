@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { DisplayAudience } from '@/modules/site/domain/builder-visibility'
 import { PREVIEW_WIDTH } from './preview-width'
 import PreviewCompareStage from './PreviewCompareStage'
+import IntervalPreview from './IntervalPreview'
+import { useKit } from './kit-panel'
 import './preview-comparison.css'
 
 type Mode = 'draft' | 'history' | 'three'
@@ -138,6 +140,7 @@ function RestoreAction({ version, canRestore, restoring, onRestore, L }: Pick<Pr
 
 function ComparisonDialog(props: Props) {
   const { pageId, sample, audience, displayAt, revision, version, width, L } = props
+  const kit = useKit()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const [selected, setSelected] = useState<number | null>(null)
@@ -216,6 +219,10 @@ function ComparisonDialog(props: Props) {
             <option value="three" disabled={!version || chosenHistory === null}>{L('Three-way comparison', 'مقایسهٔ سه‌طرفه')}</option>
           </select>
         </label>
+        {kit?.intervals?.length ? <label className="bld-compare-option">
+          <span>{L('Interval width (px)', 'عرض بازه (پیکسل)')}</span>
+          <IntervalPreview intervals={kit.intervals} width={selected} onWidth={setSelected} L={L} />
+        </label> : null}
         {(mode === 'history' || mode === 'three') && <>
           <HistoryOption history={history} value={historyVersion} onChange={setHistoryVersion} retry={() => void load()} L={L} />
           <p className="bld-compare-options-note muted">{L(

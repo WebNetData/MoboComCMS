@@ -189,7 +189,7 @@ function KitPanelSession({ L, onClose, onSaved }: Omit<PanelProps, 'open'>) {
           <h3>{L('Shapes', 'فرم‌ها')}</h3>
           {choice('radius', L('Corners', 'گردی گوشه‌ها'), KIT_RADII, RADIUS_NAMES)}
           {choice('buttons', L('Main buttons', 'دکمه‌های اصلی'), KIT_BUTTONS, BUTTON_NAMES)}
-          <KitIntervals value={kit.intervals} disabled={locked} L={L}
+          <KitIntervals key={JSON.stringify(kit.intervals)} value={kit.intervals} disabled={locked} L={L}
             onChange={intervals => setKit(validateKit({ ...kit, intervals }))} />
           <BreakpointEditor key={resetRevision} scope="kit" L={L} disabled={locked}
             current={{ ...GRID_BREAKPOINT_DEFAULTS, ...kit.styleBreakpoints }}

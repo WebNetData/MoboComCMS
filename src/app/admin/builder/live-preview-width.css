@@ -1,3 +1,9 @@
+.bld-zoom-row [data-interval-preview] {
+  flex: 0 1 12rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  text-overflow: ellipsis;
+}
 .builder-workspace .bld-zoom-row:has(.bld-preview-width) {
   flex-wrap: wrap;
   justify-content: flex-start;

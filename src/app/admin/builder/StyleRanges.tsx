@@ -7,7 +7,7 @@ import {
 } from '@/modules/site/domain/builder-style-ranges'
 import { GridPreviewContext } from './grid-preview'
 import IntervalPicker from './IntervalPicker'
-import { readWidth } from './preview-width'
+import { intervalWidths, readWidth } from './preview-width'
 import './style-ranges.css'
 
 type L = (en: string, fa: string) => string
@@ -180,7 +180,7 @@ export default function StyleRanges({ value, container, L, change, batchCount }:
     {ranges.length > 0 && <ul className="bld-style-range-list" role="list">
       {ranges.map(({ min, max }, index) => {
         const widthLabel = min === max ? format(min) : `${format(min)}–${format(max)}`
-        const widths = [...new Set([min - 1, min, min + 1, max - 1, max, max + 1])].sort((left, right) => left - right)
+        const widths = intervalWidths(min, max)
         return <li key={`${min}-${max}`} data-style-range={`${min}-${max}`}>
           <strong><bdi dir="ltr">{widthLabel} px</bdi></strong>
           <div className="bld-style-range-actions">

@@ -7,7 +7,7 @@ import {
 } from '@/modules/site/domain/builder-style-ranges'
 import { GridPreviewContext, type TrackPreview } from './grid-preview'
 import IntervalPicker from './IntervalPicker'
-import { readWidth } from './preview-width'
+import { intervalWidths, readWidth } from './preview-width'
 import './style-ranges.css'
 
 type L = (en: string, fa: string) => string
@@ -101,7 +101,7 @@ function BoundaryPreview({ range, preview, L, format }: {
   range: Range; preview: TrackPreview; L: L; format: Format
 }) {
   const { min, max } = range
-  const widths = [...new Set([min - 1, min, min + 1, max - 1, max, max + 1])].sort((left, right) => left - right)
+  const widths = intervalWidths(min, max)
   const label = rangeLabel(range, format)
   return <div className="bld-style-bands">
     <span>{L('Preview width', 'عرض پیش‌نمایش')}</span>
