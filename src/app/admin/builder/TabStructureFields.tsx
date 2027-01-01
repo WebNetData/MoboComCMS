@@ -15,7 +15,7 @@ type Target = ReturnType<typeof tabParentTargets>[number]
 function Destinations({ field, doc, value, L, change }: Pick<TabFieldProps, 'doc' | 'L'> & {
   field: Target; value: string; change: (value: string) => void
 }) {
-  const columns = doc?.sections[field.section - 1]?.columns ?? []
+  const columns = doc?.sections.flatMap(section => section.columns) ?? []
   const inherited = field.widget.containerId ?? ''
   const current = columns.find(column => column.widgets.some(w => w.id === field.widget.id))
   const active = field.options.find(option => option.value === value)
@@ -28,7 +28,8 @@ function Destinations({ field, doc, value, L, change }: Pick<TabFieldProps, 'doc
         {field.options.map(option => {
           const widgets = columns.find(c => c.id === option.columnId)?.widgets
           const full = option.value !== inherited && option.columnId !== current?.id && (widgets?.length ?? 0) >= MAX_COLUMN_WIDGETS
-          const column = L('Column ', 'ستون ') + option.column + (option.name ? ' · ' + option.name : '')
+          const section = (doc?.sections.length ?? 0) > 1 ? L('Row ', 'ردیف ') + option.section + ' · ' : ''
+          const column = section + L('Column ', 'ستون ') + option.column + (option.name ? ' · ' + option.name : '')
           const path = option.path.map(g => g.name || L('Group ', 'گروه ') + g.index)
           return <option key={option.value} value={option.value} disabled={full}>
             {column} · {path.length ? path.join(' / ') : L('Outside groups', 'بیرون از گروه‌ها')}
@@ -70,9 +71,10 @@ function BlockDestination({ field, parents, select, item, doc, L, onChange }: Pi
 export function TabStructureFields(props: TabFieldProps) {
   const { doc, item, L, onChange } = props
   const [selected, select] = useState('')
-  const fields = useMemo(() => doc ? tabParentTargets(doc) : [], [doc])
+  const across = !!item.templateId
+  const fields = useMemo(() => doc ? tabParentTargets(doc, across) : [], [doc, across])
   const parents = useMemo(() => tabParents(item), [item])
-  const grouped = useMemo(() => doc && projectTabParents(doc, parents), [doc, parents])
+  const grouped = useMemo(() => doc && projectTabParents(doc, parents, across), [doc, parents, across])
   const field = fields.find(f => f.key === selected) ?? fields.find(f => parents.has(f.key)) ?? fields[0]
   const missing = [...parents].filter(([key, target]) => !fields.some(f =>
     f.key === key && f.options.some(option => option.value === target)))
@@ -80,8 +82,11 @@ export function TabStructureFields(props: TabFieldProps) {
     {doc && (field || parents.size > 0) && <details className="bld-tab-parents">
       <summary>{L('Move between columns and groups', 'انتقال بین ستون‌ها و گروه‌ها')} <bdi>{parents.size}/{TAB_PARENT_LIMIT}</bdi></summary>
       <div>
-        <small>{L('Choose a column or group in this section. Only this entry changes. Pinned blocks stay in place.',
-          'ستون یا گروه مقصد را در همین ردیف انتخاب کنید. فقط همین مورد تغییر می‌کند. بلوک‌های سنجاق‌شده ثابت می‌مانند.')}</small>
+        <small>{across
+          ? L('Choose a column or group in a row with matching visibility. Only this entry changes.',
+            'ستون یا گروه را در ردیفی با شرایط نمایش یکسان انتخاب کنید. فقط همین مورد تغییر می‌کند.')
+          : L('Choose a column or group in this row. Pinned blocks stay in place.',
+            'ستون یا گروه را در همین ردیف انتخاب کنید. بلوک‌های سنجاق‌شده ثابت می‌مانند.')}</small>
         {field && <>
           <label className="bld-field"><span>{L('Block', 'بلوک')}</span>
             <select className="select" data-tab-parent-block value={field.key} onChange={e => select(e.target.value)}>

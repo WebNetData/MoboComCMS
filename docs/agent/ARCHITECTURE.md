@@ -39,10 +39,20 @@ in its expansion budget. Insert into surviving columns within column and
 document limits before resolving placement, order and layout. The source
 template stays unchanged. Older renderers ignore local additions.
 
+Duplicating a standalone row snapshots displayed placement and order
+into new block IDs. The copy follows the original and owns its column
+layouts. Row, flow, block and serialized list limits apply atomically.
+Later edits to ranks and destinations on the source cannot move the copy.
+
 Before applying local order, a panel can assign up to 32 direct widgets
-to a group or column root in the same section. Keys match the original
-column, widget type and widget ID. A local group keeps its existing ID.
-Cross-column destinations add a column ID before the optional group.
+to a group or column root. Keys match the original column, widget type
+and widget ID. A local group keeps its existing ID. Cross-column targets
+add a column ID before the optional group. Shared templates allow transfers
+between sections using both section IDs before that column ID. A legacy
+column-only destination stays local. Non-card bundled sections use stable
+IDs across workers. Transfers across sections require matching section
+and column conditions, matching responsive visibility and no owner content
+in either section. The picker and projection resolve the same destinations.
 Pinned and protected widgets stay put. Transfers between columns require
 matching responsive visibility and exclude owner columns. A missing target
 leaves the block in its source. Batch capacity uses the document validator's

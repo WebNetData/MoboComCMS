@@ -1280,6 +1280,10 @@ async function main(){
     const second=domain.createWidget('heading')
     panelTemplate.sections[0].columns.push({id:'panel-destination',width:50,widgets:[second]})
     const columnChoice='panel-destination:heading:'+second.id+':'+panelTemplate.sections[0].columns[0].id+':panel-group'
+    const extraSection=domain.createSection()
+    extraSection.columns[0].widgets.push(domain.createWidget('heading'))
+    panelTemplate.sections.push(extraSection)
+    const acrossChoice='panel-destination:text:local-panel-text:'+panelTemplate.sections[0].id+':'+extraSection.id+':'+extraSection.columns[0].id+':'
     const panelLibrary=withLink(panelTemplate)
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
@@ -1288,9 +1292,12 @@ async function main(){
     localText.id='local-panel-text'
     localText.props.html='<p>Stored local body</p><script>bad()</script>'
     const extra={columnId:'panel-destination',widget:localText}
+    const {duplicatePanelSection}=load('src/modules/site/domain/builder-tab-duplicate')
+    const duplicated=duplicatePanelSection(withTabBlocks({title:'Duplicate',tabColumns:'1'},
+      [{columnId:'panel-1',widget:localText}]),1)
     tabs.props.items=JSON.stringify([withTabBlocks({title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
       tabFlow0:panelTemplate.sections[0].columns[0].id,
-      tabParent0:parentChoice,tabParent1:columnChoice,
+      tabParent0:parentChoice,tabParent1:columnChoice,tabParent2:acrossChoice,
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
       tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
       tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},[extra]),
@@ -1298,7 +1305,7 @@ async function main(){
       withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
         [{columnId:'panel-2',widget:localText}]),
       withTabBlocks({title:'Rows',tabSections:'[[2,1,[1000],"md","stack",16,"dark","center","#183455"],[1,2,[600,400],"lg","reverse",0]]'},
-        [{columnId:'row-2-1',widget:localText}])])
+        [{columnId:'row-2-1',widget:localText}]),duplicated.next])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
@@ -1319,6 +1326,12 @@ async function main(){
     assert.equal(panelRows[1].tabParent0,undefined)
     assert.equal(panelRows[0].tabParent1,columnChoice)
     assert.equal(panelRows[1].tabParent1,undefined)
+    assert.equal(panelRows[0].tabParent2,acrossChoice)
+    assert.equal(panelRows[1].tabParent2,undefined)
+    const {tabRows}=load('src/modules/site/domain/builder-embeds')
+    const {projectTab}=load('src/modules/site/domain/builder-tab-copy')
+    const cross=projectTab(panelTemplate,tabRows(JSON.stringify(panelRows))[0])
+    assert.equal(cross.sections.at(-1).columns[0].widgets.at(-1).id,'local-panel-text')
     const inserted=domain.tabBlocks(panelRows[0])[0]
     assert.equal(inserted.columnId,'panel-destination')
     assert.equal(inserted.widget.id,'local-panel-text')
@@ -1335,6 +1348,11 @@ async function main(){
     const multi=domain.tabBlocks(panelRows[3])[0]
     assert.equal(multi.columnId,'row-2-1')
     assert.equal(multi.widget.props.html,inserted.widget.props.html)
+    const copiedBlocks=domain.tabBlocks(panelRows[4])
+    assert.equal(copiedBlocks.length,2)
+    assert.notEqual(copiedBlocks[0].widget.id,copiedBlocks[1].widget.id)
+    assert.equal(copiedBlocks[1].columnId,'row-2-1')
+    assert.equal(copiedBlocks[1].widget.props.html,inserted.widget.props.html)
     assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
     console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')

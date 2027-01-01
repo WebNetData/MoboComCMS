@@ -834,6 +834,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
         <small id={`${initialGroup}-text-${index}`}>{L('The text below appears if the layout is empty or unavailable.', 'اگر طرح خالی یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}
           {item.tabBlock0p0 && L(' Switching designs removes local blocks.', ' با تغییر طرح، بلوک‌های اختصاصی حذف می‌شوند.')}</small>
         {(!!item.templateId || !!layouts[index]) && <TabTemplateFields key={item.templateId || BLANK_PANEL} item={item} L={L} pageId={pageId} sections={sections}
+          room={BUILDER_ITEMS_LIMIT - value.length}
           renderBlock={(widget, update) => <>
             <WidgetFields widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />

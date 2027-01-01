@@ -104,9 +104,8 @@ function EditBlock({ blocks, active, select, inserted, item, onChange, L, render
   </>
 }
 
-export function TabInsertFields(props: TabInsertProps & { selectedRow: number }) {
-  const { item, doc, L, onChange } = props
-  const [selected, select] = useState('')
+export function TabInsertFields(props: TabInsertProps & { selectedRow: number; selected: string; select: (id: string) => void }) {
+  const { item, doc, L, onChange, selected, select } = props
   const blocks = useMemo(() => {
     try {
       return readTabBlocks(item, ({ columnId, widget }) => ({

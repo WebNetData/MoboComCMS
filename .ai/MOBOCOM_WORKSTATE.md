@@ -1,15 +1,20 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — duplicate an entire standalone row with independent content
-In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
-`rg -n "addPanelSection|movePanelBlock|tabOrder|tabFlows|TabCanvasFields" src/modules/site/domain src/app/admin/builder/TabCanvasFields.tsx -g 'builder-tab-*.ts' -g TabCanvasFields.tsx`
-Assign fresh block IDs,
-preserve displayed placement, typed content, flow and order, and decline
-a copy atomically at the row, widget or item limit. Expect
-var/studio-panel-duplicate-unit.log. Independent fallback inspect
-`rg -n "sectionMoves|compatible|destinations" src/modules/site/domain/builder-tab-parents.ts`
-for safe transfers across template sections respecting visibility.
-Active be8f59cfa0d77a6dc7c99761444619877dbaa7afdc59ad16fa8c6438018ea34d. No pending sync.
+### Next — reuse a standalone panel as a saved design
+In .mobocom/perf-platform-1748 on feat/studio-panel-duplicate-1748 run
+`rg -n "addUserTemplate|saveAs|templateListing|projectTab" src/modules/site/server/http/builder/templates.ts src/app/admin/builder/templates-panel.tsx src/app/admin/builder/template-listing.ts src/modules/site/domain/builder-tab-copy.ts`.
+Save a standalone panel as a new independent library design with the existing
+template API and permissions. Preserve layout and content after revalidation,
+avoid silent loss of fractional widths, refresh choices and leave the original
+untouched. Expect var/studio-panel-library-unit.log. Independent fallback
+inspect the current design export path in src/app/admin/builder/DesignFile.tsx.
+Active fddb66328a7d26ededa9b16b6652fbabd1fbe7bfd6b032c7773dc67567b58fe0. No pending sync.
+
+### History — independent copies and shared-template transfers
+Base 2a54576b. Twenty-two targeted cases, container TypeScript, architecture,
+isolated PostgreSQL, six authenticated views and 18 guest panel observations
+passed. Seven inspector warnings recorded. See var/studio-panel-duplicate-{unit,pg,doctor,live}.log
+and var/studio-duplicate-guest.json.
 
 ### History — multi-row panel design
 Base 807c3445. Twenty targeted cases, maximum-size relocation, isolated

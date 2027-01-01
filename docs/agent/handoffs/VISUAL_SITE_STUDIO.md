@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Duplicate local rows and move across shared sections — 2027-01-01
+
+Candidate fddb66328a7d duplicates the selected standalone row immediately
+after its source. The copy has fresh block IDs, actual displayed order and
+placement, local column layouts and its own styling. The editor selects
+the new row and first copied block. A failed capacity check leaves the
+original intact. Shared-template entries can move eligible blocks across
+compatible sections. Explicit source and destination section IDs preserve
+legacy local behavior. Stable built-in section IDs survive worker changes.
+Protected sections and mismatched visibility are excluded. Older renderers
+ignore cross-section moves. No migration. Reverting the patch leaves copies
+as ordinary rows. Retain a document copy before saving with older readers.
+
+Twenty-two focused cases, architecture and container TypeScript passed.
+Isolated PostgreSQL reloaded separate sanitized blocks and the cross-section
+assignment with an unchanged sibling and library. React Doctor analyzed five
+components without errors or skips and reported seven inspector warnings
+about complexity, a label, list keys and fetching in an effect.
+
+Authenticated Chromium on mobocom-app:3000 duplicated a styled row with
+a column layout, edited the new heading independently, transferred a shared
+heading, restored it and undid the restore in tabs, slides and accordion.
+All six 390/1440 views showed no scoped axe issues, page errors or overflow.
+The editor fixture filtered development refreshes. Guest Chromium checked
+18 panel states on an exact local CMS rule with Enter navigation, original
+and copied headings, moved and untouched shared siblings, control and
+withdrawal. Temporary records were removed. See var/studio-panel-duplicate{,-slides,-accordion}.json
+and var/studio-duplicate-guest.json. Other engines, physical touch and
+full authoring coverage of every block type remain open.
+
 ## Multi-row layouts inside standalone panels — 2027-01-01
 
 Candidate be8f59cfa0d7 builds up to eight rows per standalone tab, slide
