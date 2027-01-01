@@ -1,4 +1,5 @@
 import { db } from '@/platform/database/prisma'
+import { containsLiteral } from '@/shared/text/search'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { itemEngagement } from '@/modules/reviews/server/reviews'
 import { summarizeDistribution } from '@/modules/reviews/domain/reviews'
@@ -14,6 +15,23 @@ const pageNumber = (input: unknown) => Math.min(10000, Math.max(1, Number.isSafe
 const businessesAvailable = async () => await isModuleEnabled('businesses') && await isModuleEnabled('reviews')
 async function on() { if (!await businessesAvailable()) throw new BusinessError('این بخش فعال نیست', 404) }
 export type BusinessCard = Pick<BusinessProfile, 'id' | 'slug' | 'name' | 'kind' | 'domain' | 'website' | 'category' | 'description'> & { average: number | null; reviewCount: number }
+
+/** The static activity route always wins over a legacy profile with this slug. */
+export async function publicBusinessSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  if (!await businessesAvailable()) return []
+  const search = { contains: containsLiteral(query?.trim() ?? ''), mode: 'insensitive' as const }
+  const rows = await db.businessProfile.findMany({
+    where: {
+      ...publicWhere, slug: { not: 'activity' }, id: { in: ids, notIn: exclude },
+      ...(search.contains && { AND: { OR: [{ name: search }, { domain: search }, { slug: search }] } }),
+    },
+    select: { id: true, slug: true, name: true },
+    orderBy: { id: 'desc' }, take: limit,
+  })
+  return rows.map(({ id, slug, name }) => ({ id, slug, title: name }))
+}
 
 export async function businessSitemapRows(limit: number) {
   if (!await businessesAvailable()) return []

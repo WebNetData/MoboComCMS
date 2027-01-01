@@ -8,7 +8,7 @@ import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
 import { templateRenderTime } from './theme-index'
-import { BROWSE_PAGES, isBrowseSurface, isProfileSurface, isStudioSurface, type ProfileSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isPersonalSurface, isProfileSurface, isStudioSurface, type PersonalSurface, type ProfileSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import { studioSources } from '@/modules/studios/server/visibility'
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
@@ -38,7 +38,19 @@ export async function publicProfilesAvailable(reader?: Prisma.TransactionClient)
   return await isModuleEnabled('community', reader) && !(await closedSectionPlugins(reader)).has('community')
 }
 
+export async function businessDesignAvailable(reader?: Prisma.TransactionClient) {
+  const [closed, businesses, reviews] = await Promise.all([
+    closedSectionPlugins(reader), isModuleEnabled('businesses', reader), isModuleEnabled('reviews', reader),
+  ])
+  return businesses && reviews && !closed.has('businesses') && !closed.has('reviews')
+}
+
 export async function profileSamples(surface: ProfileSurface, filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
+  if (surface === 'business-profile') {
+    if (!await businessDesignAvailable()) return []
+    const { publicBusinessSamples } = await import('@/modules/businesses/server/businesses')
+    return publicBusinessSamples(filter)
+  }
   if (surface === 'member-profile') {
     if (!await publicProfilesAvailable()) return []
     const { publicMemberSamples } = await import('@/modules/identity/server/public-handles')
@@ -56,9 +68,9 @@ export async function profileSamples(surface: ProfileSurface, filter: { ids?: nu
   return publicCelebritySamples({ ...filter, ...sources })
 }
 
-const SOURCE: Record<Exclude<BuilderSurface, 'dashboard' | 'account' | 'content-page' | ProfileSurface | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
+const SOURCE: Record<Exclude<BuilderSurface, PersonalSurface | 'content-page' | ProfileSurface | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
 export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[], query?: string) {
-  if (isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account') return []
+  if (isBrowseSurface(surface) || isPersonalSurface(surface)) return []
   if (isProfileSurface(surface)) return profileSamples(surface, { ids, exclude, query, limit: ids ? Math.min(ids.length, 40) : 40 })
   const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
   if (surface === 'content-page') return db.page.findMany({
@@ -73,5 +85,5 @@ export async function surfaceExamples(surface: BuilderSurface, ids?: number[], e
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
   if (surface === 'content-page' || isProfileSurface(surface)) return (await surfaceExamples(surface, [id]))[0] ?? null
-  return isBrowseSurface(surface) || surface === 'dashboard' || surface === 'account' ? null : getBuilderMediaExample(SOURCE[surface], id)
+  return isBrowseSurface(surface) || isPersonalSurface(surface) ? null : getBuilderMediaExample(SOURCE[surface], id)
 }

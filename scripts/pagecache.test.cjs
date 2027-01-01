@@ -40,6 +40,7 @@ test('only guests on listed public pages are cached, as full HTML documents', ()
   assert.equal(p.decide(on(), req({ authorization: true })).reason, 'personal')
   for (const pathname of ['/admin', '/api/x', '/login', '/checkout/1', '/dashboard/orders', '/cart', '/search']) assert.equal(p.decide(on(), req({ pathname })).cache, false, pathname)
   assert.equal(p.decide(on(), req({ pathname: '/unknown' })).reason, 'not-listed')
+  assert.equal(p.decide(on({ include: ['/businesses'] }), req({ pathname: '/businesses/activity/' })).reason, 'private')
   // exclusions win over inclusions
   assert.equal(p.decide(on({ include: ['/blog'], exclude: ['/blog/private'] }), req({ pathname: '/blog/private/x' })).reason, 'excluded')
   assert.equal(p.decide(on(), req({ pathname: '/' })).cache, true)

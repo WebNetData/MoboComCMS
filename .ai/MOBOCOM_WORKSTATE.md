@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — business profiles and personal activity
-In .mobocom/perf-platform-1748 run `rg -n 'publicWhere|businessesAvailable|businessPage' src/modules/businesses/server/queries.ts`. Use public profile IDs and a separate guest-only activity preview with no personal samples. Expected receipt var/studio-business-surfaces.json. Fallback verify the default and sample permission paths.
-Active 9dda4640a1e4b6bff00c9b54aeb788aa4325b904756466c99df7c817ac00091c. No pending source changes.
+### Next — individual public Community posts
+In .mobocom/perf-platform-1748 run `rg -n 'PostPage|visibilityWhere|filterByProfilePrivacy|toViews|profileCards' src/modules/community/server/pages/feed.tsx src/modules/community/server/community.ts`. Keep followers-only, blocked, hidden and private-profile posts with the owner. A preview needs a read-only guest projection without profile provisioning or comment mutations. Target var/studio-community-post.json. Independent fallback review public Prompt template detail ownership.
+Active 4c0b202dfff32b2bd639513ddbde97fc999aa87fef9e710fe9430a4f655dcdde. No pending source files.
+
+### History — business profiles and personal activity
+Isolated PostgreSQL, TypeScript and Doctor in var/studio-repeat-business-final-{pg,ts,doctor}.log. The matching profile and activity receipts in var/studio-business-surfaces.json include 12 checks and two private accounts. The activity-only retry in var/studio-repeat-business-activity.log completed both accounts and cleanup.
 
 ### History — public member profile defaults
 PostgreSQL, TypeScript and Doctor completed in var/studio-repeat-members-*.log.

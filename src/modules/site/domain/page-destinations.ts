@@ -1,4 +1,4 @@
-import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
+import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isBusinessSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -47,6 +47,10 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
       const { section, href } = BROWSE_PAGES[surface]
       const owner = PAGE_DESTINATIONS.find(page => page.id === section)!
       return { ...owner, id: 'surface-' + surface, surface, href, name: SURFACE_LABELS[surface] }
+    }
+    if (isBusinessSurface(surface)) return {
+      id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface], permission: 'businesses.manage',
+      href: surface === 'business-activity' ? '/businesses/activity' : '/businesses', modules: ['businesses'],
     }
     if (surface === 'member-profile') return {
       id: 'surface-member-profile', surface, name: SURFACE_LABELS[surface], href: '/people', modules: ['community'], permission: 'community.moderate',

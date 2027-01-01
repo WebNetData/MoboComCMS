@@ -8,7 +8,7 @@ import { auditAdminStrict } from '@/platform/audit/server'
 import { atDestination, destinationPlacement, destinationPermissions, DESIGN_DESTINATIONS, hasDestinationSamples, hasGeneralInclude, isDestinationDefault, matchesDestinationType, type PageDestination } from '../domain/page-destinations'
 import { emptyPlacement, placementConflict, type ThemeTemplateMeta } from '../domain/theme-templates'
 import type { BundledTemplate } from '../domain/builder-templates'
-import { hasDashboardContent, isBrowseSurface, surfacePreset } from '../domain/builder-surfaces'
+import { hasDashboardContent, isBrowseSurface, isBusinessSurface, surfacePreset } from '../domain/builder-surfaces'
 import { transferFragment } from '../domain/builder-transfer'
 import { safeTransferLinks } from './builder-transfer'
 import { SPECIALIST_HOMES } from '../domain/specialist-homes'
@@ -238,7 +238,7 @@ export async function homepageSettings(req: NextRequest) {
   const allowed = DESIGN_DESTINATIONS.filter(d => destinationPermissions(d).every(p => currentAdminHasPermission(actor, p)))
   const destinations = await Promise.all(allowed.map(async d => ({
     id: d.id, enabled: (d.surface !== 'celebrity' || !closed.has('celebrities'))
-      && (d.surface !== 'studio-reviews' || available('reviews'))
+      && (!(d.surface === 'studio-reviews' || isBusinessSurface(d.surface)) || available('reviews'))
       && (storefront || (d.ownerFrame !== 'single-product' && d.archiveTarget !== 'shop')) && (!d.modules.length || d.modules.some(available)),
     ...(d.surface || d.ownerFrame ? defaultState(list, d) : {}),
     ...((d.ownerFrame || d.surface) && { starters: await destinationStarters(d) }),
@@ -299,7 +299,7 @@ export async function selectHomepage(req: NextRequest, input: Record<string, unk
       const closed = await closedSectionPlugins(tx)
       const available = async (id: string) => !closed.has(id) && await isModuleEnabled(id, tx)
       if (destination.surface === 'celebrity' && closed.has('celebrities')) throw new ThemeIndexError('بخش چهره‌ها در دسترس نیست')
-      if (destination.surface === 'studio-reviews' && !await available('reviews')) throw new ThemeIndexError('بخش دیدگاه‌ها در دسترس نیست')
+      if ((destination.surface === 'studio-reviews' || isBusinessSurface(destination.surface)) && !await available('reviews')) throw new ThemeIndexError('بخش دیدگاه‌ها در دسترس نیست')
       if (destination.modules.length && !(await Promise.all(destination.modules.map(available))).some(Boolean)) throw new ThemeIndexError('مقصد غیرفعال یا در حال نگهداری است')
       if (chosen.solution && !await available(chosen.solution)) throw new ThemeIndexError('بخش این طرح غیرفعال یا در حال نگهداری است')
       const row = await tx.setting.findUnique({ where: { key: builderKey(chosen.id) } })

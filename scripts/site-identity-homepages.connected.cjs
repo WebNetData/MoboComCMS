@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto'),{Prisma
 async function main(){let user,perms=new Set(['settings.manage','cms.pages']),actor
 const req=new NextRequest('https://owned.test/api/admin/homepage',{headers:{Origin:'https://owned.test'}})
 try{
- for(const key of ['storeEnabled','site.config.v1','theme.templates.v1','page.builder.home','extension.page-builder.state.v1','extension.hosting.state.v1']){backups.set(key,await db.setting.findUnique({where:{key}}));await db.setting.deleteMany({where:{key}})}
+ for(const key of ['storeEnabled','site.config.v1','theme.templates.v1','page.builder.home','extension.page-builder.state.v1','extension.hosting.state.v1','extension.businesses.state.v1']){backups.set(key,await db.setting.findUnique({where:{key}}));await db.setting.deleteMany({where:{key}})}
  user=await db.user.create({data:{email:stamp+'@invalid.test',passwordHash:'owned-unused',name:stamp,role:'ADMIN',status:'ACTIVE'}});actor={...user,roleId:null,permissions:null}
  await require('./public-reads.cases.cjs')(db)
  const mocks={'@/platform/database/prisma':{db},'@/platform/cache/kv':{cached:async(k,t,fn)=>fn(),invalidate:async()=>{}},'@/modules/identity/server/access':{currentAdminHasPermission:(user,p)=>!!user&&perms.has(p),requirePerm:async(r,p)=>perms.has(p)?actor:null},'@/modules/site/server/maintenance':{closedSectionPlugins:async()=>new Set()},'@/modules/account/server/item-audience':{audienceClause:async()=>({audienceGroups:''}),opensAudience:async()=>true}},load=loadSource(mocks),store=load('src/modules/site/config/store.ts'),identity=load('src/modules/site/server/identity-settings.ts'),home=load('src/modules/site/server/homepage-settings.ts'),templates=load('src/modules/site/server/theme-templates.ts'),builder=load('src/modules/site/server/builder.ts'),{SPECIALIST_HOMES}=load('src/modules/site/domain/specialist-homes.ts')
@@ -472,6 +472,9 @@ try{
  await require('./site-public-members.cases.cjs')({
   db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
  })
+ await require('./site-business-designs.cases.cjs')({
+  db,stamp,actor,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)
@@ -617,6 +620,7 @@ try{
   }
   const sharedPermissions = surface==='celebrity' ? ['cinema.manage','music.manage']
     : surface==='member-profile' ? ['community.moderate']
+    : surface==='business-profile'||surface==='business-activity' ? ['businesses.manage']
     : surface==='studio' ? ['games.manage','software.manage']
     : surface==='studio-reviews' ? ['games.manage','software.manage','reviews.moderate'] : null
   if(sharedPermissions){

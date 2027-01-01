@@ -1,5 +1,35 @@
 # Visual site studio — 2026-11-07
 
+## Business profiles and private activity — 2027-01-02
+
+The existing Businesses directory keeps its separate design. The two new
+surfaces require `businesses.manage` for publication and edits to a live
+document. Both rely on Businesses and Reviews being available. The profile
+picker reuses the published status and active seller constraints. The reserved
+`activity` path is excluded. Preview rechecks the selected ID against the
+guest result. Only title, canonical route, category and excerpt are bound.
+The owner still renders the reviews and controls, with account-specific
+controls and forms omitted in preview.
+
+The activity layout accepts only general rules. The preview always renders
+the inert guest prompt. Requests, proofs and reports remain in the private
+owner component. The guest page cache skips this route even with a broad
+Businesses prefix. Clearing the defaults and withdrawing individual profile
+rules restores the original presentation without a migration.
+
+On `mobocom-app:3000` the isolated PostgreSQL suite covered default and
+exact publication, seller suspension, disabled module, reserved slug,
+permission checks and withdrawal. Three targeted domain cases and TypeScript
+passed. React Doctor completed ten files with zero errors and 14 warnings.
+Chromium on the same source recorded eight profile and four activity checks
+at 390 and 1440 px, guest previews, four scoped Admin axe checks and two
+accounts with mutually private requests. The first activity runs reached
+profile completion and a development reload. The activity-only retry used
+complete synthetic accounts and finished cleanup. No proof uploads or real
+reviews were submitted. See `var/studio-business-surfaces.json`,
+`var/studio-repeat-business-final-browser.log` and
+`var/studio-repeat-business-activity.log`.
+
 ## Public member profiles — 2027-01-02
 
 The member-profile surface uses the existing Community page and Identity

@@ -150,6 +150,7 @@ function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
   if (isMediaTerm(surface)) return TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' + slug
   const segment = encodeURIComponent(slug)
   if (surface === 'member-profile') return '/u/' + segment
+  if (surface === 'business-profile') return '/businesses/' + segment
   if (type === 'single-post') return contentPath('post', slug)
   if (type === 'single-product') return contentPath('product', slug)
   if (!hasSurfaceSamples(surface)) return

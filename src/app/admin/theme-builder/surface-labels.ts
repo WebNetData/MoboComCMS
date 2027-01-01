@@ -27,6 +27,8 @@ export function englishSurfaceName(surface: BuilderSurface, fallback: string) {
   if (surface === 'browse-forum-studio') return 'Studio questions and discussions'
   if (surface === 'celebrity') return 'Celebrity profile'
   if (surface === 'member-profile') return 'Public member profile'
+  if (surface === 'business-profile') return 'Public business profile'
+  if (surface === 'business-activity') return 'My business activity'
   if (surface === 'studio') return 'Studio profile'
   if (surface === 'studio-reviews') return 'Studio product reviews'
   return fallback
