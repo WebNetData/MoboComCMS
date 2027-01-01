@@ -1507,7 +1507,7 @@ test('per-panel library copies preserve native counters, progress and countdown 
   const item = withTabBlocks({ title: 'Native widgets', initial: '1', tabColumns: '1' }, [
     native('counters', { items: JSON.stringify([{ value: '1200', suffix: '+', label: 'مشتری' }]) }),
     native('progress', { items: JSON.stringify([{ value: '75', label: 'پشتیبانی' }]) }),
-    native('countdown', { until: '2099-03-20T20:00:00+03:30', title: 'تا شروع', done: 'شروع شد!' }),
+    native('countdown', { until: '2099-03-20T20:00:00+03:30', title: 'تا شروع', done: 'شروع شد!', expiry:'button', label:'ورود', href:'/blog' }),
   ])
   const copy = standaloneTemplate(item)
   const widgets = copy.sections.flatMap(section => section.columns.flatMap(column => column.widgets))
@@ -1515,6 +1515,26 @@ test('per-panel library copies preserve native counters, progress and countdown 
   assert.equal(JSON.parse(widgets[0].props.items)[0].value, '1200')
   assert.equal(JSON.parse(widgets[1].props.items)[0].value, '75')
   assert.equal(widgets[2].props.until, '2099-03-20T20:00:00+03:30')
+  assert.equal(widgets[2].props.href, '/blog')
+  const { detachTabTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { tabBlocks } = load('src/modules/site/domain/builder')
+  const detached = tabBlocks(detachTabTemplate({title:'Again', templateId:'source'},copy))
+  assert.deepEqual(detached[2].widget.props, widgets[2].props)
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const publication = props => builderPublicationHtml(doc([sec([col([w('countdown',{...widgets[2].props,...props})])])]),{},new Map())
+  assert.match(publication({}),/href="\/blog"/)
+  for (const patch of [{expiry:'hide'},{expiry:'message'},{label:''},{until:''}]) {
+    assert.doesNotMatch(publication(patch),/href=/)
+  }
+  const local = props => tabBlocks(withTabBlocks({title:'Action',tabColumns:'1'},[native('countdown',props)]))[0].widget.props
+  const legacy = {until:'2031-08-01T20:30',title:'',titleEn:'',done:'',doneEn:''}
+  assert.deepEqual(local(legacy),legacy)
+  assert.equal(local({ expiry:'unexpected' }).expiry,'message')
+  assert.equal(local({ expiry:'hide',href:'unfinished' }).href,'')
+  for (const href of ['javascript:void(0)','//invalid','https://user:pass@example.invalid/','/'+ 'a'.repeat(600)]) {
+    assert.throws(()=>local({expiry:'button',href}),/Invalid URL/)
+    assert.throws(()=>validateBuilderDoc(doc([sec([col([w('countdown',{expiry:'button',href})])])])),/Invalid URL/)
+  }
   assert.notEqual(widgets[0].id, 'local-counters')
 })
 

@@ -386,7 +386,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'counters':
       return frame(widget, ctx, <div className="br-stats br-counters">
-        {keyedRows(indexedItemsOf(props.items)).map(({ value: { item, at }, key }) => { const typed = latinDigits(String(item.value || '')).replace(/[,٬\s]/g, ''), value = /^-?\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN; return <div className="br-stat" key={key}>
+        {keyedRows(indexedItemsOf(props.items)).map(({ value: { item, at }, key }) => { const typed = latinDigits(String(item.value || '')).replace('٫', '.').replace(/[,٬\s]/g, ''), value = /^-?\d+(\.\d+)?$/.test(typed) ? Number(typed) : NaN; return <div className="br-stat" key={key}>
           <strong>{Number.isFinite(value) ? <BuilderCounter value={value} suffix={(item.suffix || '').slice(0, 6)} locale={locale} /> : item.value || ''}</strong>
           <span data-bld-copy={itemKey(at, 'label')}>{pick(locale, item.label, item.labelEn)}</span>
         </div> })}
@@ -552,7 +552,15 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     case 'countdown': {
       const title = pick(locale, props.title, props.titleEn)
       if (!Number.isFinite(Date.parse(props.until || ''))) return ctx.preview ? frame(widget, ctx, <div className="br-img-ph br-video-ph">{locale === 'fa' ? 'تاریخ شمارش معکوس را تعیین کنید' : 'Set the countdown date'}</div>) : null
-      return frame(widget, ctx, <div className="br-countdown-wrap">{title && <h3>{title}</h3>}<BuilderCountdown until={props.until} done={pick(locale, props.done, props.doneEn)} locale={locale} /></div>)
+      const hide = props.expiry === 'hide'
+      const label = pick(locale, props.label, props.labelEn).trim()
+      const href = safeHref(props.href)
+      const done = hide && ctx.preview
+        ? (locale === 'fa' ? 'شمارش پایان یافته و بلوک برای بازدیدکنندگان مخفی است.' : 'Expired. This block is hidden from visitors.')
+        : pick(locale, props.done, props.doneEn)
+      return frame(widget, ctx, <BuilderCountdown title={title} until={props.until} done={done} locale={locale} hide={hide && !ctx.preview}>
+        {props.expiry === 'button' && label && href !== '#' && <Link className="btn btn-primary" href={href}>{label}</Link>}
+      </BuilderCountdown>)
     }
     case 'social':
       return frame(widget, ctx, <ul className="br-social">
@@ -560,9 +568,9 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
       </ul>)
     case 'progress':
       return frame(widget, ctx, <div className="br-progress">
-        {keyedRows(indexedItemsOf(props.items)).map(({ value: { item, at }, key }) => { const value = Math.max(0, Math.min(100, Math.round(Number(item.value) || 0))); const label = pick(locale, item.label, item.labelEn); return <div className="br-bar" key={key}>
+        {keyedRows(indexedItemsOf(props.items)).map(({ value: { item, at }, key }) => { const value = Math.max(0, Math.min(100, Math.round(Number(latinDigits(item.value || '').replace('٫', '.')) || 0))); const label = pick(locale, item.label, item.labelEn); return <div className="br-bar" key={key}>
           <div className="br-bar-head"><span data-bld-copy={itemKey(at, 'label')}>{label}</span><b className="num">{value.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}٪</b></div>
-          <div className="br-bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={label}><span style={{ inlineSize: `${value}%` }} /></div>
+          <div className="br-bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-label={label || (locale === 'fa' ? 'پیشرفت' : 'Progress')}><span style={{ inlineSize: `${value}%` }} /></div>
         </div> })}
       </div>)
     case 'html': {

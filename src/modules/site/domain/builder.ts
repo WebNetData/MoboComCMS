@@ -336,7 +336,10 @@ const WIDGET_PROPS: Record<WidgetType, Record<string, PropRule>> = {
   gallery: { items: { json: 24 }, columns: { enum: ['3', '2', '4', '5'] } },
   carousel: { items: { json: 16 } },
   pricing: { title: TEXT(300), titleEn: TEXT(300), items: { json: 6 } },
-  countdown: { until: TEXT(40), title: TEXT(300), titleEn: TEXT(300), done: TEXT(300), doneEn: TEXT(300) },
+  countdown: {
+    until: TEXT(40), title: TEXT(300), titleEn: TEXT(300), done: TEXT(300), doneEn: TEXT(300),
+    expiry: { enum: ['message', 'button', 'hide'] }, label: TEXT(100), labelEn: TEXT(100), href: { url: 'link', max: 600 },
+  },
   social: { items: { json: 12 } },
   progress: { items: { json: 12 } },
   accordion: { items: { json: 20 }, look: { enum: ['cards', 'lines', 'boxed'] }, single: { enum: ['1', '0'] }, first: { enum: ['1', '0'] }, icon: { enum: ['chevron', 'plus'] } },
@@ -423,7 +426,10 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
   const spec = WIDGET_PROPS[type]
   const source = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {}
   const props: Record<string, string> = {}
+  // Keep old countdowns at their original size in bounded panel rows.
+  const legacyCountdown = type === 'countdown' && source.expiry === undefined
   for (const [key, rule] of Object.entries(spec)) {
+    if (legacyCountdown && ['expiry', 'label', 'labelEn', 'href'].includes(key)) continue
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
     else if (rule.json !== undefined) {
@@ -431,6 +437,11 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
       if (type === 'tabs' && props[key].length > BUILDER_ITEMS_LIMIT) throw new Error('Items list too large')
     }
     else if (rule.url) {
+      if (type === 'countdown' && typeof raw === 'string' && raw.trim() && !validTabLink(raw.trim(), validBuilderLink)) {
+        if (source.expiry === 'button') throw new Error('Invalid URL')
+        props[key] = ''
+        continue
+      }
       try { props[key] = safeUrl(raw, rule.max || 2048) }
       catch (error) {
         // A discarded, half-typed URL must not block saving a hidden or section link.
@@ -487,6 +498,11 @@ export function tabBlocks(row: JsonItem) {
     for (const [key, rule] of Object.entries(WIDGET_PROPS[type])) {
       const value = widget.props[key]
       if (!value) continue
+      if (type === 'countdown' && rule.url) {
+        // The countdown applies the same strict link policy on both canvases.
+        input[key] = value
+        continue
+      }
       if (rule.url && (!validBuilderLink(value, rule.max || 2048)
         || (rule.url === 'image' && !safeSrc(value)) || (rule.url === 'link' && !validTabLink(value.trim(), validBuilderLink)))) {
         throw new Error('Invalid panel block address')

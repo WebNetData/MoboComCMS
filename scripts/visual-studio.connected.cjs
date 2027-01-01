@@ -1309,7 +1309,12 @@ async function main(){
       withTabBlocks({title:'Blank',tabColumns:'2',tabMobile:'reverse',tabGap:'lg',tabWidths:'600,400'},
         [{columnId:'panel-2',widget:localText}]),
       withTabBlocks({title:'Rows',tabSections:'[[2,1,[1000],"md","stack",16,"dark","center","#183455"],[1,2,[600,400],"lg","reverse",0]]'},
-        [{columnId:'row-2-1',widget:localText}]),duplicated.next])
+        [{columnId:'row-2-1',widget:localText}]),duplicated.next,
+      withTabBlocks({title:'Stats',tabColumns:'1'},['counters','progress','countdown'].map(type=>({
+        columnId:'panel-1',widget:{...domain.createWidget(type),id:'local-'+type,props:type==='countdown'
+          ? {until:'2099-03-20T20:00:59.123+03:30',done:'پایان',expiry:'button',label:'ورود',href:'/blog'}
+          : {items:JSON.stringify([{value:'۷۵',label:'اول'},{value:'42.5',label:'دوم'}])}},
+      })))])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
     const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
@@ -1358,6 +1363,13 @@ async function main(){
     assert.equal(copiedBlocks[1].columnId,'row-2-1')
     assert.equal(copiedBlocks[1].widget.props.html,inserted.widget.props.html)
     assert.deepEqual(copiedBlocks.map(block=>block.widget.adv),[panelStyle,panelStyle])
+    const stats=domain.tabBlocks(panelRows[5]).map(block=>block.widget)
+    assert.deepEqual(stats.map(widget=>widget.type),['counters','progress','countdown'])
+    for(const widget of stats.slice(0,2)) assert.deepEqual(JSON.parse(widget.props.items),[{value:'۷۵',label:'اول'},{value:'42.5',label:'دوم'}])
+    assert.equal(stats[2].props.until,'2099-03-20T20:00:59.123+03:30')
+    assert.equal(stats[2].props.done,'پایان')
+    assert.equal(stats[2].props.expiry,'button')
+    assert.equal(stats[2].props.href,'/blog')
     assert.deepEqual(JSON.parse(panelRows[3].tabSections),[[2,1,[1000],'md','stack',16,'dark','center','#183455'],[1,2,[600,400],'lg','reverse',0]])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
     const {standaloneTemplate}=load('src/modules/site/domain/builder-tab-library')

@@ -746,9 +746,15 @@ reorder it, set vertical padding, surface color and vertical alignment,
 or place a new block. Move an existing local block to any row and column.
 Deleting a row retains its content in the previous row, or the next one
 when deleting the first. The eight-block limit applies to the whole entry.
-Local panel blocks can use the native counters, progress bars and countdown
-widgets. Countdown dates have a date/time input and bounded timezone choices
-while older offset-free values remain compatible.
+Local panels support counters (eight rows), progress bars (twelve rows)
+and independent countdowns. Counters preserve fractions on completion.
+Progress accepts Persian and Arabic digits. A new deadline starts in UTC.
+Fixed offsets from UTC−12 to UTC+14 include fractional offsets. The editor
+retains seconds and subsecond precision when changing offsets and keeps
+older visitor-local dates. Completion can show the existing message, show
+a message with a validated link button or hide the public block while
+preserving a selectable editor notice. Named daylight-saving zones,
+evergreen timers and server-side workflow triggers remain open.
 Set one to four columns, adjust proportional widths and spacing, and choose
 stacked, reversed or side-by-side mobile display. Changing the count
 equalizes widths and moves displaced blocks to the final column. Undo

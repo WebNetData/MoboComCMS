@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import BuilderDeck from './BuilderDeck'
 import { deckOptions, type DeckOptions, type SlideEffect } from '@/modules/site/domain/builder-deck'
 
@@ -71,7 +71,10 @@ export function BuilderCounter({ value, suffix, locale }: { value: number; suffi
   const [shown, setShown] = useState(value)
   useEffect(() => {
     const el = node.current
-    if (!el || still() || !('IntersectionObserver' in window) || !Number.isFinite(value) || value === 0) return
+    if (!el || still() || !('IntersectionObserver' in window) || !Number.isFinite(value) || value === 0) {
+      setShown(value)
+      return
+    }
     let frame = 0
     setShown(0)
     const watch = new IntersectionObserver((entries) => {
@@ -80,7 +83,7 @@ export function BuilderCounter({ value, suffix, locale }: { value: number; suffi
       const started = performance.now(), length = 1400
       const tick = (now: number) => {
         const t = Math.min(1, (now - started) / length), eased = 1 - Math.pow(1 - t, 3)
-        setShown(Math.round(value * eased))
+        setShown(t === 1 ? value : Math.round(value * eased))
         if (t < 1) frame = requestAnimationFrame(tick)
       }
       frame = requestAnimationFrame(tick)
@@ -93,20 +96,70 @@ export function BuilderCounter({ value, suffix, locale }: { value: number; suffi
 
 const PARTS: [number, string, string][] = [[86_400_000, 'روز', 'days'], [3_600_000, 'ساعت', 'hours'], [60_000, 'دقیقه', 'minutes'], [1000, 'ثانیه', 'seconds']]
 
-export function BuilderCountdown({ until, done, locale }: { until: string; done: string; locale: string }) {
+// One timer per document, even when a deck keeps every panel mounted.
+const clocks = new Map<(time: number) => void, number>()
+let interval: number | undefined
+
+function stopIdleClock() {
+  if (clocks.size || interval === undefined) return
+  window.clearInterval(interval)
+  interval = undefined
+}
+
+function tickClocks() {
+  const time = Date.now()
+  for (const [update, deadline] of clocks) {
+    update(time)
+    if (time >= deadline) clocks.delete(update)
+  }
+  stopIdleClock()
+}
+
+export function BuilderCountdown({ until, done, locale, hide, title, children }: {
+  until: string; done: string; locale: string; hide?: boolean; title?: string; children?: ReactNode
+}) {
   const target = Date.parse(until)
-  // The first paint is the same on the server and in the browser (no clock yet); the clock starts after mounting.
   const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
-    setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
+    const time = Date.now()
+    setNow(time)
+    if (!(target > time)) return
+    clocks.set(setNow, target)
+    interval ??= window.setInterval(tickClocks, 1000)
+    return () => {
+      clocks.delete(setNow)
+      stopIdleClock()
+    }
+  }, [target])
+  // Use the stored text until hydration. The viewer may be in a different zone.
+  const language = locale === 'fa' ? 'fa-IR' : 'en-US'
+  const mounted = now !== null
+  const label = useMemo(() => mounted ? new Date(target).toLocaleString(language) : until, [mounted, target, language, until])
   if (!Number.isFinite(target)) return null
-  const left = now === null ? null : Math.max(0, target - now)
-  if (left === 0) return <p className="br-countdown-done" role="status">{done}</p>
+  const left = now === null ? null : Math.max(0, Math.ceil((target - now) / 1000) * 1000)
+  if (left === 0 && hide) return <span hidden data-countdown-expired />
+  const heading = title && <h3>{title}</h3>
+  if (left === 0) return <div className="br-countdown-wrap">
+    {heading}
+    {done && <p className="br-countdown-done" role="status">{done}</p>}
+    {children}
+  </div>
+  return <div className="br-countdown-wrap">
+    {heading}
+    <RemainingTime left={left} label={label} language={language} />
+  </div>
+}
+
+function RemainingTime({ left, label, language }: { left: number | null; label: string; language: string }) {
   let rest = left ?? 0
-  return <div className="br-countdown" role="timer" aria-live="off" aria-label={new Date(target).toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US')}>
-    {PARTS.map(([size, fa, en]) => { const count = Math.floor(rest / size); rest -= count * size; return <div key={en} className="br-countdown-part"><strong className="num">{left === null ? '–' : count.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US', { minimumIntegerDigits: 2 })}</strong><span>{locale === 'fa' ? fa : en}</span></div> })}
+  return <div className="br-countdown" role="timer" aria-live="off" aria-label={label}>
+    {PARTS.map(([size, fa, en]) => {
+      const count = Math.floor(rest / size)
+      rest -= count * size
+      return <div key={en} className="br-countdown-part">
+        <strong className="num">{left === null ? '–' : count.toLocaleString(language, { minimumIntegerDigits: 2 })}</strong>
+        <span>{language === 'fa-IR' ? fa : en}</span>
+      </div>
+    })}
   </div>
 }

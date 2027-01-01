@@ -695,7 +695,8 @@ test('advanced style: only bounded values are stored, and the CSS written from t
   assert.deepEqual(builder.cloneSections(saved.sections)[0].columns[0].widgets[0].adv, { fontSize: 44 })
   // The renderer writes the rules beside the element and the inspector edits them through the same validation.
   const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8')
-  assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /styleTag\(widget\.id, widget\.adv\)\}\{renderWidget\(widget, ctx\)\}/)
+  const renderer = read('src/components/content/builder/BuilderRenderer.tsx')
+  assert.match(renderer, /const id = widget\.adv && ctx\.localStyles\?\.has\(widget\.adv\)[\s\S]*?: widget\.id\s+return \{\s+className: advClass\(id, widget\.adv\),\s+content: <>\{styleTag\(id, widget\.adv\)\}\{renderWidget\(widget, ctx\)\}/)
   assert.match(read('src/components/content/builder/BuilderRenderer.tsx'), /\{styleTag\(section\.id, section\.adv, !!clock\)\}/)
   assert.match(read('src/app/admin/builder/advanced-style.tsx'), /onChange\(patchLinkedStyle\(value, linked \|\| undefined, change\), history\)/)
   const { patchLinkedStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles.ts')
@@ -874,13 +875,34 @@ test('showcase blocks: each is a real block of the document, offered in the pale
 })
 
 test('countdown date editor keeps legacy values and adds explicit offsets', () => {
-  const { splitCountdownDate, joinCountdownDate } = load('src/modules/site/domain/builder-countdown.ts')
+  const { COUNTDOWN_OFFSETS, splitCountdownDate, joinCountdownDate } = load('src/modules/site/domain/builder-countdown.ts')
+  const offsets = new Map(COUNTDOWN_OFFSETS.map(option => [option.value, option]))
+  for (const value of ['-12:00', '-03:30', '+03:30', '+05:45', '+09:30', '+12:45', '+13:45', '+14:00']) assert.ok(offsets.has(value), value)
+  assert.equal(offsets.get('-05:00').en, 'UTC-05:00')
+  assert.match(offsets.get('+03:30').fa, /تهران/)
   assert.deepEqual(splitCountdownDate(''), { local: '', offset: 'Z' })
   assert.deepEqual(splitCountdownDate('2027-03-20T20:00'), { local: '2027-03-20T20:00', offset: 'legacy' })
-  assert.deepEqual(splitCountdownDate('2027-03-20T20:00:00+03:30'), { local: '2027-03-20T20:00', offset: '+03:30' })
+  assert.deepEqual(splitCountdownDate('2027-03-20T20:00:00+03:30'), { local: '2027-03-20T20:00:00', offset: '+03:30' })
   assert.equal(joinCountdownDate('2027-03-20T20:00', 'legacy'), '2027-03-20T20:00')
   assert.equal(joinCountdownDate('2027-03-20T20:00', '+03:30'), '2027-03-20T20:00:00+03:30')
   assert.equal(joinCountdownDate('bad', '+03:30'), '')
+  assert.equal(joinCountdownDate('2027-03-20T20:00', '+24:00'), '')
+  assert.equal(joinCountdownDate('2027-03-20T20:00', '-05:60'), '')
+  assert.equal(joinCountdownDate('2027-03-20T20:00', ''), '')
+  const longestFixedDate = '2028-02-29T20:00:59.12345678901234'
+  assert.equal(joinCountdownDate(longestFixedDate, '+05:45').length, 40)
+  assert.equal(joinCountdownDate(`${longestFixedDate}5`, '+05:45'), '')
+  const longestLocalDate = '2028-02-29T20:00:59.12345678901234567890'
+  assert.equal(joinCountdownDate(longestLocalDate, 'legacy'), longestLocalDate)
+  assert.equal(joinCountdownDate(longestLocalDate, 'Z'), '')
+  for (const value of ['2000-02-29T23:59:59.12345+05:45', '2028-02-29T01:02:03.120Z', '2027-03-20T20:00:00.000-00:00', '2027-03-20T20:00:05.090']) {
+    const { local, offset } = splitCountdownDate(value)
+    assert.equal(joinCountdownDate(local, offset), value)
+    assert.ok(Number.isFinite(Date.parse(value)))
+  }
+  for (const value of ['March 20, 2027', ' 2027-03-20T20:00Z ', '1900-02-29T20:00Z', '2027-04-31T20:00Z', '2027-04-00T20:00Z', '0000-01-01T00:00Z', '2027-04-30T24:00Z', '2027-04-30T20:00:60Z', '2027-04-30T20:00+24:00']) {
+    assert.deepEqual(splitCountdownDate(value), { local: '', offset: 'Z', raw: value })
+  }
 })
 
 // ---- article templates with a page style (owner, 2026-10-28)

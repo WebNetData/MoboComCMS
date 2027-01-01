@@ -4,6 +4,15 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+The studio stores a countdown deadline in the existing 40-character
+`until` property. The editor distinguishes visitor-local wall time from
+fixed offsets. Existing unrecognized strings survive unrelated edits.
+BuilderCountdown uses the stored string during hydration and formats the
+accessible deadline in the viewer's locale after mounting. Active deadlines
+share a one-second ticker per client module. Expiration and unmount remove
+subscriptions. These clocks only affect presentation. They have no effect
+on release windows, access, or caching decisions.
+
 Motion timing on ordinary layers and local blocks shares one device map.
 Numeric overrides for load duration, delay, loop period and hover duration
 inherit independently. Explicit zero is preserved. The renderer groups
