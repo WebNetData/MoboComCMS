@@ -293,10 +293,11 @@ function CreateDialog({ L, presets, onClose, onCreated }: { L: L; presets: Recor
         </button>)}
       </div> : <>
         {type === 'surface' && <label className="bld-field">بخش طراحی<select className="select" value={surface} onChange={event => { const next = event.target.value as BuilderSurface; setSurface(next); setPreset(surfacePreset(next)) }}>{BUILDER_SURFACES.map(value => <option key={value} value={value}>{surfaceName(value, L)}</option>)}</select></label>}
-        {type === 'surface' && isBrowseSurface(surface) && <p className="muted text-sm">{L(
-          'This layout applies to the selected browse page. Place its results, filters and pagination with the main content block.',
-          'این چیدمان برای صفحهٔ مرور انتخاب‌شده است. با بلوک «محتوای اصلی همین بخش»، جای نتایج، فیلترها و صفحه‌بندی را تعیین کنید.',
-        )}</p>}
+        {type === 'surface' && isBrowseSurface(surface) && <p className="muted text-sm">{surface === 'browse-forum-topic'
+          ? L('Use the main content block to place a public topic, its replies, and the forum reply controls.',
+            'با بلوک «محتوای اصلی همین بخش» جای موضوع عمومی، پاسخ‌ها و ابزار پاسخ‌گویی انجمن را تعیین کنید.')
+          : L('This layout applies to the selected browse page. Place its results, filters and pagination with the main content block.',
+            'این چیدمان برای صفحهٔ مرور انتخاب‌شده است. با بلوک «محتوای اصلی همین بخش»، جای نتایج، فیلترها و صفحه‌بندی را تعیین کنید.')}</p>}
         <div className="tb-form-row">
           <label><span>{L('Name (FA)', 'نام (فارسی)')}</span><input className="input" autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder={type === 'single-post' ? 'مثلاً: قالب نقد فیلم' : type === 'page' ? 'مثلاً: بخش گیمینگ' : ''} /></label>
           <label><span>{L('Name (EN)', 'نام (انگلیسی)')}</span><input className="input" dir="ltr" value={nameEn} onChange={(event) => setNameEn(event.target.value)} /></label>
@@ -377,6 +378,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
+  else if (scope === 'browse-forum-group') labels.entry = L('One public group', 'یک گروه عمومی')
+  else if (scope === 'browse-forum-badge') labels.entry = L('One badge', 'یک نشان')
+  else if (scope === 'browse-forum-topic') labels.entry = L('One public topic', 'یک موضوع عمومی')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
@@ -512,6 +516,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'browse-music-playlist'
           ? L('Choose a published public playlist. Personal and members-only playlists keep their own layout.',
             'یک پلی‌لیست عمومی منتشرشده انتخاب کنید. پلی‌لیست‌های شخصی و ویژهٔ اعضا طرح خودشان را حفظ می‌کنند.')
+          : scope === 'browse-forum-topic'
+          ? L('Search listed public topics by title or ID. The “Main content of this section” block keeps the forum posts, replies, and reply controls in place.',
+            'موضوع‌های عمومیِ قابل نمایش در فهرست را با عنوان یا شناسه جست‌وجو کنید. بلوک «محتوای اصلی همین بخش» نوشته‌ها، پاسخ‌ها و ابزار پاسخ‌گویی انجمن را حفظ می‌کند.')
           : isMediaTerm(scope)
           ? L('Choose a category to override the section default. Subcategories have separate rules. Exclusions take precedence.',
             'برای طرح اختصاصی یک دسته را انتخاب کنید. هر زیردسته شرط جداگانه دارد و استثناها اولویت دارند.')

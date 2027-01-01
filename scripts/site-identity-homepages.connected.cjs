@@ -458,6 +458,9 @@ try{
    tags.push(tag)
    await db.forumThread.create({data:{categoryId:cat.id,userId:user.id,title:stamp,listed,tags:{create:{tagId:tag.id}}}})
   }
+  await require('./site-forum-topics.cases.cjs')({
+   db,stamp,user,load,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,forumCategory,vip,
+  })
   for(const [scope,id] of scopedDrafts){
    const byTag=scope==='browse-forum-tag'
    const meta=await templates.getThemeTemplate(id)
@@ -523,6 +526,44 @@ try{
   await db.forumThread.deleteMany({where:{userId:user.id,title:stamp}})
   await db.forumTag.deleteMany({where:{id:{in:tags.map(tag=>tag.id)}}})
   await db.forumCategory.deleteMany({where:{id:{in:[forumCategory.id,vip.id]}}})
+ }
+ // A scoped design must not make a hidden badge or restricted group discoverable.
+ for(const [scope,table,path,hidden] of [
+  ['browse-forum-badge',db.forumBadge,'/forum/badges/',{enabled:false}],
+  ['browse-forum-group',db.forumGroup,'/forum/g/',{visibility:'MEMBERS'}],
+ ]){
+  const general=await surfaceDraft(scope),specific=await surfaceDraft(scope)
+  scopedDrafts.set(scope,general)
+  await select(scope,general,403)
+  const row=await table.create({data:{slug:stamp,name:stamp+' title'}})
+  const key='entry:'+row.id
+  const publish=async(status,expected)=>{
+   const res=await themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{method:'PATCH',
+    headers:{Origin:'https://owned.test','Content-Type':'application/json'},body:JSON.stringify({
+     id:specific,status,conditions:[{mode:'include',target:key}],
+    })}))
+   assert.equal(res.status,expected,await res.clone().text())
+  }
+  try{
+   await publish('published',403)
+   perms.add('forum.moderate')
+   await select(scope,general)
+   await publish('published',200)
+   assert.deepEqual(await lookupSample(general,stamp.toUpperCase()),[{key,title:row.name,path:path+stamp}])
+   assert.equal((await resolvePreviewTarget(specific,key)).sample,stamp)
+   assert.equal((await resolveSurfaceTemplate(scope,row.id)).meta.id,specific)
+   assert.equal((await resolveSurfaceTemplate(scope,row.id+1000)).meta.id,general)
+   await publish('draft',200)
+   assert.equal((await resolveSurfaceTemplate(scope,row.id)).meta.id,general)
+   await table.update({where:{id:row.id},data:hidden})
+   assert.deepEqual(await lookupSample(general,stamp),[])
+   assert.equal((await resolvePreviewTarget(specific,key)).sample,null)
+   await publish('published',400)
+   await select(scope,null)
+  }finally{
+   perms.delete('forum.moderate')
+   await table.deleteMany({where:{id:row.id,slug:stamp}})
+  }
  }
  const forumDraft=await surfaceDraft('browse-forum-users')
  assert(!(await home.homepageSettings(req)).destinations.some(d=>d.id==='surface-browse-forum-users'))

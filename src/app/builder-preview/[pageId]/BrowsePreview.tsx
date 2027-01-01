@@ -1,13 +1,16 @@
 import TopicListPage from '@/components/forum/TopicListPage'
+import TopicPage from '@/app/forum/t/[id]/BrowseView'
 import ForumLayout from '@/app/forum/layout'
 import UsersPage from '@/app/forum/users/BrowseView'
 import ForumCategoriesPage from '@/app/forum/categories/BrowseView'
 import LeaderboardPage from '@/app/forum/leaderboard/BrowseView'
 import BadgesPage from '@/app/forum/badges/BrowseView'
+import BadgePage from '@/app/forum/badges/[slug]/BrowseView'
 import ClubsPage from '@/app/forum/clubs/BrowseView'
 import ForumSearchPage from '@/app/forum/search/BrowseView'
 import ForumActivityPage from '@/app/forum/activity/BrowseView'
 import GroupsPage from '@/app/forum/g/BrowseView'
+import GroupPage from '@/app/forum/g/[slug]/BrowseView'
 import ForumStaffPage from '@/app/forum/staff/BrowseView'
 import ForumFilterPage from '@/app/forum/[filter]/BrowseView'
 import GameFranchise from '@/app/games/franchise/[slug]/BrowseView'
@@ -46,10 +49,13 @@ export default function BrowsePreview({ surface, preview, q, sample }: {
       'browse-forum-categories': () => <ForumCategoriesPage preview={preview} />,
       'browse-forum-leaderboard': () => <LeaderboardPage {...defaults} />,
       'browse-forum-badges': () => <BadgesPage preview={preview} />,
+      'browse-forum-badge': () => sample && <BadgePage preview={preview} params={Promise.resolve({ slug: sample })} />,
       'browse-forum-clubs': () => <ClubsPage preview={preview} />,
       'browse-forum-search': () => <ForumSearchPage {...search} />,
       'browse-forum-activity': () => <ForumActivityPage {...defaults} />,
       'browse-forum-groups': () => <GroupsPage preview={preview} />,
+      'browse-forum-group': () => sample && <GroupPage {...defaults} params={Promise.resolve({ slug: sample })} />,
+      'browse-forum-topic': () => sample && <TopicPage {...defaults} params={Promise.resolve({ id: sample })} />,
       'browse-forum-staff': () => <ForumStaffPage preview={preview} />,
       'browse-forum-category': () => sample && <TopicListPage categorySlug={sample} preview={preview} />,
       'browse-forum-tag': () => sample && <TopicListPage tag={sample} preview={preview} />,

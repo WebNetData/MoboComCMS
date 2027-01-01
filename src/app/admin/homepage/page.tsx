@@ -8,7 +8,7 @@ import BrowseCopy from './BrowseCopy'
 import { WindowSummary } from '../theme-builder/TemplateWindow'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
-import { COLLECTION_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
+import { COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -63,6 +63,9 @@ function destinationDescription(target: PageDestination) {
   if (isMediaTerm(target.surface)) return 'برای همهٔ دسته‌های این بخش طرح پیش‌فرض بسازید. در قالب‌ساز می‌توانید برای هر دسته یا زیردسته طرح جدا انتخاب کنید. بلوک «محتوای اصلی همین بخش» مسیر دسته، فهرست و صفحه‌بندی را حفظ می‌کند.'
   if (target.surface === 'browse-forum-category') return 'این طرح برای فهرست موضوع‌های هر دسته و زیرانجمن است. با انتخاب یک دستهٔ عمومی در پیش‌نمایش، جای عنوان، زیرانجمن‌ها و فهرست را در بلوک «محتوای اصلی همین بخش» ببینید.'
   if (target.surface === 'browse-forum-tag') return 'این طرح برای صفحهٔ هر برچسب انجمن است. در پیش‌نمایش یک برچسب عمومی انتخاب کنید. فهرست موضوع‌ها و فیلترهای آن در بلوک «محتوای اصلی همین بخش» قرار می‌گیرند.'
+  if (target.surface === 'browse-forum-badge') return 'برای همهٔ نشان‌های فعال یک طرح بسازید یا نشان خاصی را انتخاب کنید. بلوک «محتوای اصلی همین بخش» توضیحات نشان و فهرست دریافت‌کنندگان را نمایش می‌دهد.'
+  if (target.surface === 'browse-forum-group') return 'برای گروه‌های عمومی انجمن طرح پیش‌فرض بگذارید یا یک گروه را انتخاب کنید. فهرست اعضا و ابزارهای هر گروه مطابق دسترسی بازدیدکننده نمایش داده می‌شوند. این طرح شامل باشگاه‌ها و گروه‌های خصوصی نمی‌شود.'
+  if (target.surface === 'browse-forum-topic') return 'برای موضوع‌های عمومیِ قابل نمایش در فهرست انجمن طرح پیش‌فرض بسازید یا یک موضوع را انتخاب کنید. بلوک «محتوای اصلی همین بخش» نوشته‌ها، پاسخ‌ها و ابزار پاسخ‌گویی انجمن را مطابق دسترسی بازدیدکننده نمایش می‌دهد.'
   if (isForumBrowse(target.surface)) return 'با بلوک «محتوای اصلی همین بخش» جای فهرست و ابزارهای آن را در صفحه تعیین کنید. هر بازدیدکننده فقط محتوایی را می‌بیند که به آن دسترسی دارد.'
   if (isBrowseSurface(target.surface)) return 'چیدمان این صفحهٔ مرور را مستقل از سایر صفحه‌های رسانه طراحی کنید. بلوک «محتوای اصلی همین بخش» جای نتایج، فیلترها و صفحه‌بندی همین فهرست را مشخص می‌کند.'
   if (target.surface) return 'ظاهر صفحات جزئیات این بخش را طراحی کنید. از داده‌های پویا و بلوک «محتوای اصلی همین بخش» برای نمایش اطلاعات و ابزارهای همان مورد استفاده کنید.'
@@ -70,12 +73,19 @@ function destinationDescription(target: PageDestination) {
   return 'برای هر بخش یک طرح مستقل انتخاب کنید. تا وقتی آن را منتشر نکنید، بازدیدکننده همان طرح قبلی را می‌بیند.'
 }
 
+const forumDirectoryLabels = {
+  'browse-forum-category': 'فهرست دسته‌های انجمن',
+  'browse-forum-tag': 'آخرین موضوع‌های انجمن',
+  'browse-forum-badge': 'فهرست نشان‌های انجمن',
+  'browse-forum-group': 'فهرست گروه‌های انجمن',
+  'browse-forum-topic': 'آخرین موضوع‌های انجمن',
+}
+
 function discoveryPath({ surface, href }: PageDestination) {
   if (surface === 'studio') return '/studios/'
   if (surface === 'studio-reviews') return '/studios/{id}/reviews /studios/reviews'
   if (surface === 'celebrity') return '/celebrities/'
-  if (surface === 'browse-forum-category') return '/forum/c/'
-  if (surface === 'browse-forum-tag') return '/forum/tag/'
+  if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface]
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface]
   return isMediaTerm(surface) ? TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' : href
 }
@@ -248,7 +258,7 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           {target.archiveTarget !== 'blog' && <Link className="btn btn-ghost" href="/products?sort=cheap" target="_blank" rel="noreferrer"
             data-design-archive-preview="shop">مشاهدهٔ فهرست فروشگاه</Link>}
         </> : target.href && <Link className="btn btn-ghost" href={target.href} target="_blank" rel="noreferrer">{isForumScope(target.surface)
-          ? target.surface === 'browse-forum-category' ? 'فهرست دسته‌های انجمن' : 'آخرین موضوع‌های انجمن'
+          ? forumDirectoryLabels[target.surface]
           : target.surface === 'studio' || target.surface === 'studio-reviews' ? 'مشاهدهٔ فهرست سازندگان'
           : target.surface === 'celebrity' ? 'مشاهدهٔ فهرست چهره‌ها'
           : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'

@@ -30,6 +30,12 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Game franchise', 'مجموعهٔ بازی'), L('Search game franchises', 'جست‌وجوی مجموعهٔ بازی')]
     case 'browse-music-playlist':
       return [L('Public playlist', 'پلی‌لیست عمومی'), L('Search public playlists', 'جست‌وجوی پلی‌لیست عمومی')]
+    case 'browse-forum-badge':
+      return [L('Forum badge', 'نشان انجمن'), L('Search active badges', 'جست‌وجوی نشان‌های فعال')]
+    case 'browse-forum-group':
+      return [L('Public group', 'گروه عمومی'), L('Search public groups', 'جست‌وجوی گروه‌های عمومی')]
+    case 'browse-forum-topic':
+      return [L('Public topic', 'موضوع عمومی'), L('Search public topics by title or ID', 'جست‌وجوی موضوع‌های عمومی با عنوان یا شناسه')]
     case 'browse-forum-tag':
       return [L('Forum tag', 'برچسب انجمن'), L('Search public tags', 'جست‌وجوی برچسب عمومی')]
     default:
@@ -51,7 +57,7 @@ type Props = {
 /** Keep the stored choice independent of search and of temporary request failures. */
 export default function ForumScopePicker({ surface, value, onChange, fa, optional }: Props) {
   const [query, setQuery] = useState('')
-  const tag = surface === 'browse-forum-tag'
+  const titleOnly = surface === 'browse-forum-tag' || isMediaTerm(surface)
   const L = (en: string, persian: string) => fa ? persian : en
   const manual = !isSampleScope(surface)
   const invalid = manual && !!value && !surfaceCondition('entry:' + value)
@@ -71,7 +77,7 @@ export default function ForumScopePicker({ surface, value, onChange, fa, optiona
       <option value="">{optional ? L('General default', 'پیش‌فرض عمومی') : choice}</option>
       {missing && <option value={value} disabled>{rows ? L('Unavailable', 'خارج از فهرست عمومی') : choice} · {value}</option>}
       {rows?.map(row => <option dir="auto" key={row.id} value={row.id}>
-        {tag || isMediaTerm(surface) ? row.title : row.title + ' · ' + row.slug}
+        {titleOnly || (surface === 'browse-forum-topic' && row.title === row.slug) ? row.title : row.title + ' · ' + row.slug}
       </option>)}
     </select>
     {manual && <label className="tb-record-id">

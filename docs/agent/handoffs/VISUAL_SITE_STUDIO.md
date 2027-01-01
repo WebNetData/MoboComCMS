@@ -1,5 +1,70 @@
 # Visual site studio — 2026-11-07
 
+## Public Forum topic layouts — 2027-01-01
+
+The 74th destination uses the existing Forum permission, selection rules,
+sample picker and the real thread owner for /forum/t/[id]. The public
+page retains its native post stream, viewer and pagination. An unlisted
+thread or a thread with an unavailable opening post, status or category
+does not receive a layout. A preview uses the guest projection and disables
+interactions. Topic reads with trackRead=false, including metadata and PDF
+lookups, no longer initialize profiles or persist a due timer. They return
+the stored view count. Hidden reply targets and solutions are omitted
+from the data for viewers who cannot access those posts.
+
+Local source 50422aa34119 passed 25 homepage/Forum tests, architecture,
+TypeScript and isolated PostgreSQL. The connected test exercised section
+permissions, shared and exact priority, withdrawal, unavailable samples,
+hidden solution and reply references, lock expiry and preview state.
+Chromium on mobocom-app:3000 checked both Admin selectors and scoped axe
+at 390 px, a real preview without incrementing views, marking read, adding
+history or closing a timed topic, then a live visit with the expected
+increment and persisted closure. Eight guest checks covered publication
+at 390 and 1440, page two with post 26, nonmatch, exclusion, another match
+and withdrawal. No overflow. Temporary topics and account were removed.
+See var/studio-forum-topics.json and var/studio-forum-topic{-units,-pg,-type,-architecture,-doctor,s-run}.log.
+Doctor completed seven React files with zero errors and 38 warnings,
+including component complexity, formatting, dialogs and form controls.
+
+Signed-in reply and moderation flows, a downloaded PDF, translated pages
+and physical devices were not browser tested. Clear assignments before
+reverting the change. Preserve the template index because previous editors
+do not recognize the scope.
+
+## Forum badge and public group pages — 2027-01-01
+
+After #777, the [inventory](../../specs/visual-site-studio/DESTINATION_EVIDENCE.md)
+maps 73 registry IDs to routes, module owners and receipt names. Prior
+observations span multiple candidates. The two new scopes reuse the
+existing ForumShell, default assignment, record picker and rule system.
+The public badge and group directories remain separate. Group eligibility
+uses the Forum public SEO predicate, including automatic-group limits and
+club exclusion. Restricted group views keep their original viewer checks.
+
+The seven identity/homepage tests and architecture boundaries passed.
+Isolated PostgreSQL verified both section permission denials, default and
+exact selection, switching back, case-insensitive sample search, resolved
+preview paths and loss of visibility after disabling a badge or restricting
+a group. A dev memory restart interrupted a draft PUT in the first browser
+run. The group checks and cleanup finished. The final run on source
+075126a4531d verified the Admin directory links, condition pickers,
+selected samples and 15 guest observations with temporary exact assignments.
+Both routes preserved the native heading in the Forum shell, excluded and
+nonmatching records kept the original layout, and withdrawal restored
+the matching record. Group pagination retained the template. No overflow
+at 390 or 1440 pixels. Scoped Admin axe passed at 1440 for the badge and
+390 for the group. Both fixtures removed. TypeScript passed. React Doctor
+reviewed eight files with no skips, zero errors and 15 warnings in four
+files including complexity, fetch effects, response handling and dialog
+semantics. Receipts in var/studio-forum-verified.json and
+var/studio-forum-{verified-run,units,architecture,pg,type-final,doctor-final}.log.
+
+Combined general and exact rules were checked only in isolated PostgreSQL.
+Other engines, physical devices, translated routes and restricted signed-in
+group rendering remain outside the browser evidence. Roll back by clearing
+these assignments before reverting the code. Preserve the template index
+and designs because older editors do not recognize the new surface IDs.
+
 ## Per-entry template overrides — 2027-01-01
 
 On PR #777, direct fields cover 17 widget types and destinations cover eight.

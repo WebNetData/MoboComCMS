@@ -2,7 +2,7 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { contentPath } from '@/platform/routing/aliases'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type RecordSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type RecordSurface } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
@@ -75,6 +75,15 @@ export async function recordSamples(surface: RecordSurface, filter: {
           slug: chain.map(node => encodeURIComponent(node.slug)).join('/') }
       })
   }
+  if (surface === 'browse-forum-topic') {
+    const { publicForumTopicRows } = await import('@/modules/forum/server/seo-sources')
+    return publicForumTopicRows(limit, filter)
+  }
+  if (surface === 'browse-forum-badge' || surface === 'browse-forum-group') {
+    const { publicForumPageRows } = await import('@/modules/forum/server/seo-sources')
+    const rows = await publicForumPageRows(surface === 'browse-forum-badge' ? 'badge' : 'group', limit, filter)
+    return rows.map(({ id, name, slug }) => ({ id, title: name, slug }))
+  }
   if (surface === 'browse-forum-tag') {
     const { publicForumTagRows } = await import('@/modules/forum/server/seo-sources')
     const query = filter.query?.replace(/^#/, '').toLowerCase()
@@ -129,7 +138,7 @@ function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
   if (type === 'single-product') return contentPath('product', slug)
   if (!hasSurfaceSamples(surface)) return
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface] + segment
-  if (isForumScope(surface)) return (surface === 'browse-forum-category' ? '/forum/c/' : '/forum/tag/') + segment
+  if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface] + segment
   if (surface === 'content-page') return contentPath('page', slug)
   if (surface === 'movie' || surface === 'series') return contentPath('title', slug)
   return contentPath(surface, slug, { artist: artist?.slug })

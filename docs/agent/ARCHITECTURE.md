@@ -4,6 +4,22 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Forum topics use a separate scoped template identified by the thread ID.
+Require a visible, listed thread in a guest-visible category with a visible
+opening post. Public rendering keeps the actual viewer and ForumShell.
+Builder preview supplies GUEST and a nontracking read. It omits history
+tracking, suppresses topic navigation and shortcuts, and disables the
+interactive post stream. Nontracking reads calculate expiry in memory,
+use existing author profiles and return the stored view count. Solution
+and reply references respect the viewer's post scope.
+
+Forum badge and group details use scoped browse templates inside ForumShell.
+The Forum owner supplies enabled badges and the public group set shared with
+SEO, excluding clubs and restricted groups. Only those IDs can be selected
+or previewed. The group route retains its own viewer authorization even
+without a design. The profile slot receives native controls and pagination.
+The directory template is independent of individual badge and group pages.
+
 The studio stores a countdown deadline in the existing 40-character
 `until` property. The editor distinguishes visitor-local wall time from
 fixed offsets. Existing unrecognized strings survive unrelated edits.

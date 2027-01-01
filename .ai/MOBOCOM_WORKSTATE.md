@@ -1,14 +1,32 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — close published destination coverage
-In .mobocom/perf-platform-1748 run
-`rg -n "surface|entry:|published|match|withdraw" var/studio-single-defaults-browser.cjs var/studio-archive-defaults-browser.cjs src/modules/site/domain/builder-surfaces.ts`.
-Map each of the 71 destinations to a real route, owner, publication and withdrawal evidence.
-Reuse the working isolated exact-rule fixture in var/studio-clock-copy-guest.cjs.
-Capture gaps in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md and run the
-first missing public route family with scoped synthetic records. Do not change owner defaults.
-Fallback inspect audio/video bundle references in the transfer owner.
-Active 5222b07a4d402b84487965f643b2e03c2ec985fcb6314c24bb1b390f5d9a2982. No pending sync.
+### Next — release details in the software section
+In .mobocom/perf-platform-1748 check the PR and run
+`rg -n "getSoftwareRelease|publicSoftwareReleaseSitemapRows|download|requireModule|preview|DesignSurface" "src/app/software/[slug]/releases/[id]/page.tsx" src/modules/software src/modules/site/server/preview-samples.ts`.
+Extend the existing destination registry with public software version pages.
+Keep each software page and the global release directory separate.
+Use release identity and the owning published app for sample eligibility,
+build the canonical URL with the actual app slug, retain download guards,
+and prevent downloads during preview. Verify two synthetic public releases
+with exact selection, a nonmatch, withdrawal and hidden-owner rejection.
+Expected var/studio-software-release.json. Fallback inspect unresolved
+audio/video transfer rules and the current preview route owner.
+Active 50422aa3411954b57ae2cd540dca6509b67213c8c8665b99e51a00f7889e7860. No pending sync.
+
+### History — Forum topic layouts
+Backup /tmp/widthvis1748-XwI7tj. All 74 registry IDs mapped to the destination inventory.
+25 tests, architecture, TypeScript, PostgreSQL and eight guest observations passed.
+See var/studio-forum-topics.json, var/studio-forum-topics-run.log and
+var/studio-forum-topic-{pg,units,architecture,type,doctor}.log. Preview has no
+read, history, lock or view write. Temporary fixtures removed.
+
+### History — badge and group templates
+73 destinations mapped including two new Forum routes. Backup /tmp/widthvis1748-uztJU1.
+Admin selectors, owner preview and 15 guest observations passed with fixture cleanup.
+See var/studio-forum-verified.json and var/studio-forum-{units,architecture,pg,type-final,doctor-final,verified-run}.log.
+Site identity Postgres checked general and exact precedence, withdrawal and stale access.
+The initial pre-polish draft write lost its connection during a Next memory restart.
+Recovered and cleaned both generated fixtures. No changes to existing default assignments.
 
 ### History — shared panel overrides, PR #777
 Source verified in mobocom-app:3000. Backup /tmp/widthvis1748-WxUbsn.
