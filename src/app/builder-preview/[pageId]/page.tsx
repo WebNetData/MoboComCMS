@@ -1,5 +1,6 @@
 import '@/app/ticket-center.css'
 import '@/app/celebrities.css'
+import '@/app/community.css'
 import '@/app/journal-design.css'
 import '@/app/journal-post-styles.css'
 import '@/app/shipping.css'
@@ -25,6 +26,7 @@ import { getServerLocale } from '@/i18n/server'
 import DashboardDesign from '@/app/dashboard/DesignView'
 import TitlePage from '@/app/cinema/[slug]/detail-view'
 import CelebrityPage from '@/app/celebrities/[slug]/detail-view'
+import { ProfilePage } from '@/modules/community/server/pages/profile'
 import StudioPage from '@/app/studios/[id]/detail-view'
 import StudioReviewsPage from '@/app/studios/[id]/reviews/detail-view'
 import TrackPage from '@/app/music/track/[slug]/detail-view'
@@ -199,6 +201,7 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
     body = meta.surface === 'account' ? <DesignSurface design={{surface:'account',entryId:0,preview:withTemplate}} locale={await getServerLocale()}><DashboardHome /></DesignSurface>
       : meta.surface === 'dashboard' ? <DashboardDesign preview={withTemplate} />
       : meta.surface === 'content-page' ? <CustomPage {...props} samplePageId={target.contentPageId} />
+      : meta.surface === 'member-profile' ? target.memberId && <ProfilePage username={sample || ''} memberId={target.memberId} preview={withTemplate} />
       : meta.surface === 'celebrity' ? <CelebrityPage {...props} />
       : meta.surface === 'studio' ? <StudioPage params={Promise.resolve({ id: sample || '' })} preview={withTemplate} />
       : meta.surface === 'studio-reviews' ? <StudioReviewsPage params={Promise.resolve({ id: sample || '' })} searchParams={Promise.resolve({})} preview={withTemplate} />

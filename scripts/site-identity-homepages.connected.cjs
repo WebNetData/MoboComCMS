@@ -469,6 +469,9 @@ try{
  await require('./site-forum-archives.cases.cjs')({
   db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
  })
+ await require('./site-public-members.cases.cjs')({
+  db,stamp,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)
@@ -613,6 +616,7 @@ try{
    assert.equal(await resolveSurfaceTemplate(surface,0),null)
   }
   const sharedPermissions = surface==='celebrity' ? ['cinema.manage','music.manage']
+    : surface==='member-profile' ? ['community.moderate']
     : surface==='studio' ? ['games.manage','software.manage']
     : surface==='studio-reviews' ? ['games.manage','software.manage','reviews.moderate'] : null
   if(sharedPermissions){

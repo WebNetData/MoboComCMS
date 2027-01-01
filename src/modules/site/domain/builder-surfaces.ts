@@ -100,12 +100,12 @@ export function isScopedBrowse(value: unknown): value is ScopedBrowse {
 
 /** Searchable entry rules include public detail records as well as scoped listings. */
 export type StudioSurface = 'studio' | 'studio-reviews'
-export type ProfileSurface = 'celebrity' | StudioSurface
+export type ProfileSurface = 'celebrity' | 'member-profile' | StudioSurface
 export function isStudioSurface(value: unknown): value is StudioSurface {
   return value === 'studio' || value === 'studio-reviews'
 }
 export function isProfileSurface(value: unknown): value is ProfileSurface {
-  return value === 'celebrity' || isStudioSurface(value)
+  return value === 'celebrity' || value === 'member-profile' || isStudioSurface(value)
 }
 export type SampleScope = ScopedBrowse | ProfileSurface
 export function isSampleScope(value: unknown): value is SampleScope {
@@ -117,12 +117,13 @@ export function cinemaBrowseSurface(kind?: string) {
 }
 
 /** Closed presentation contexts. Owners still supply authorized content/actions. */
-export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'celebrity', 'studio', 'studio-reviews', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
+export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'member-profile', 'celebrity', 'studio', 'studio-reviews', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
 export type BuilderSurface = typeof BUILDER_SURFACES[number]
 export function surfacePreset(surface: BuilderSurface) {
   if (surface === 'dashboard') return 'surface-dashboard'
   if (surface === 'account') return 'surface-account'
   if (surface === 'content-page') return 'surface-content-page'
+  if (surface === 'member-profile') return 'surface-member-profile'
   if (surface === 'celebrity') return 'surface-profile'
   if (isStudioSurface(surface)) return 'surface-' + surface
   if (isBrowseSurface(surface)) return 'surface-browse'
@@ -195,6 +196,7 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
   })) }
 }
 export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', celebrity: 'پروفایل چهره‌ها', studio: 'پروفایل سازندگان', 'studio-reviews': 'دیدگاه‌های محصولات سازندگان', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
+  'member-profile': 'پروفایل عمومی اعضا',
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
   'browse-music-albums': 'آلبوم‌های موسیقی',

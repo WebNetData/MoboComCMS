@@ -48,6 +48,9 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
       const owner = PAGE_DESTINATIONS.find(page => page.id === section)!
       return { ...owner, id: 'surface-' + surface, surface, href, name: SURFACE_LABELS[surface] }
     }
+    if (surface === 'member-profile') return {
+      id: 'surface-member-profile', surface, name: SURFACE_LABELS[surface], href: '/people', modules: ['community'], permission: 'community.moderate',
+    }
     if (surface === 'celebrity') return {
       id: 'surface-celebrity', surface, name: SURFACE_LABELS[surface], href: '/celebrities', modules: ['cinema', 'music'],
     }

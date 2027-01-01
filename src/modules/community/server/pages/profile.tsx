@@ -2,6 +2,10 @@ import type { Metadata } from 'next'
 import Link from '@/components/AppLink'
 import MediaShell from '@/components/media/MediaShell'
 import MemberProfileMarkup from '@/components/site/MemberProfileMarkup'
+import DesignSurface from '@/components/content/builder/DesignSurface'
+import { getServerLocale } from '@/i18n/server'
+import type { BuilderPreview } from '@/modules/site/server/builder-preview'
+import { publicProfilesAvailable } from '@/modules/site/server/builder-surfaces'
 import { toPublicPath } from '@/platform/routing/aliases'
 import { profileByUsername, profileCards, relationBetween, suggestions, followList } from '@/modules/identity/server/profile'
 import { LINK_KINDS, canMessage, canViewProfile } from '@/modules/identity/domain/profile'
@@ -37,19 +41,30 @@ export async function profileMeta(username: string, filtered: boolean): Promise<
 /** A part of the profile that another module owns (the forum's), shown as one more tab. Built only when it is the tab asked for. */
 export type ProfilePart = { key: string; label: string; icon: string; body: () => Promise<React.ReactNode> }
 
-export async function ProfilePage({ username, tab: tabParam, viewerId, forum, part = null, unfiltered }: { username: string; tab?: string; viewerId: number | null; forum: boolean; part?: ProfilePart | null; unfiltered: boolean }) {
+type ProfileRequest = { username: string; tab?: string; viewerId: number | null; forum: boolean; part?: ProfilePart | null; unfiltered: boolean }
+  | { username: string; preview: BuilderPreview; memberId: number }
+
+export async function ProfilePage(request: ProfileRequest) {
+  const { username } = request
+  const preview = 'preview' in request ? request.preview : undefined
+  // Never reuse the editor's viewer, tab or forum permissions for a sample.
+  const { viewerId, tab: tabParam, part, forum, unfiltered } = 'preview' in request
+    ? { viewerId: null, tab: undefined, part: null, forum: false, unfiltered: false } : request
   const found = await profileByUsername(username)
   if (!found) return null
   const { profile: p, privacy } = found
   const relation = await relationBetween(viewerId, p.userId)
   const visible = canViewProfile(privacy, relation)
+  const eligible = visible && found.publicHandle && !relation.blocked && !relation.blockedBy
+    && await publicProfilesAvailable()
+  if ('preview' in request && (!eligible || request.memberId !== p.userId)) return null
   const onPart = !!part && tabParam === part.key
   const tab: Tab = (TABS.some(([key]) => key === tabParam) ? tabParam : 'activity') as Tab
   const [settings, shelves, me, suggested] = await Promise.all([
     communitySettings(),
     visible ? profileShelves(p.userId, privacy, viewerId) : null,
     viewerId ? profileCards([viewerId]).then((cards) => cards.get(viewerId) || null) : null,
-    suggestions(viewerId, 5),
+    preview ? [] : suggestions(viewerId, 5),
   ])
   const own = relation.self
   let shownPart = false
@@ -63,7 +78,8 @@ export async function ProfilePage({ username, tab: tabParam, viewerId, forum, pa
     shownPart = body !== null
   }
   if (visible && !shownPart) { if (tab === 'activity') {
-    const [items, pinned] = await Promise.all([activityFor(p.userId, privacy, viewerId, 40), pinnedPost(found.pinnedPostId, viewerId)])
+    // Pinned cards and suggestions may provision profiles for other members.
+    const [items, pinned] = await Promise.all([activityFor(p.userId, privacy, viewerId, 40), preview ? null : pinnedPost(found.pinnedPostId, viewerId)])
     body = <>
       {pinned && <PostCard post={pinned} signedIn={!!viewerId} meId={viewerId} />}
       {own && me && settings.postsEnabled && <Feed initial={[]} next={null} source={`/api/people/${p.username}/posts`} signedIn me={me} composer={{ allowFollowers: settings.followersOnlyAllowed, allowImages: settings.imagesEnabled, maxLength: settings.maxPostLength }} empty={null} />}
@@ -100,9 +116,7 @@ export async function ProfilePage({ username, tab: tabParam, viewerId, forum, pa
     ...(shelves?.showsLibrary ? [['بازی', shelves.games.length, `/u/${p.username}?tab=games`] as [string, number, string]] : []),
   ]
   const online = p.lastSeenAt && Date.now() - new Date(p.lastSeenAt).getTime() < 15 * 60_000
-  return <MediaShell section="community">
-    {unfiltered && visible && privacy.profile === 'PUBLIC' && <MemberProfileMarkup path={`/u/${p.username}`} name={p.name} username={p.username} />}
-    <div className="cm-profile">
+  const content = <div className="cm-profile" inert={preview ? true : undefined}>
       <section className="cm-hero">
         <div className="cm-cover-img" style={p.cover ? { backgroundImage: `url("${p.cover.replace(/"/g, '%22')}")` } : { ['--cm-seed' as string]: p.avatarColor }} role="img" aria-label={`تصویر کاور ${p.name}`} />
         <div className="container cm-hero-inner">
@@ -143,5 +157,13 @@ export async function ProfilePage({ username, tab: tabParam, viewerId, forum, pa
         </aside>
       </div>
     </div>
+  const publicTab = !onPart && (tab === 'games' ? privacy.showLibrary : tab === 'favorites' ? privacy.showFavorites
+    : tab === 'followers' || tab === 'following' ? privacy.showFollows : true)
+  const url = `/u/${p.username}`
+  return <MediaShell section="community">
+    {unfiltered && visible && privacy.profile === 'PUBLIC' && <MemberProfileMarkup path={url} name={p.name} username={p.username} />}
+    {eligible && publicTab
+      ? <DesignSurface design={{ surface: 'member-profile', entryId: p.userId, preview, values: { title: p.name, url } }} locale={await getServerLocale()}>{content}</DesignSurface>
+      : content}
   </MediaShell>
 }

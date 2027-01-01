@@ -1,5 +1,33 @@
 # Visual site studio — 2026-11-07
 
+## Public member profiles — 2027-01-02
+
+The member-profile surface uses the existing Community page and Identity
+user ID. Only the guest projection of an existing public handle is selectable.
+The picker reads active, unerased members in batches and checks stored privacy
+before counting results. A rename follows the same ID. The preview rechecks
+the ID and uses guest activity with inert controls. It omits suggested users,
+pinned cards and the Forum tab to avoid provisioning profiles or using the
+editor's own permissions. Dynamic bindings receive only the name and URL.
+
+Community retains the profile markup, tabs, posts and all authorization.
+Blocked relationships, private profiles, hidden collections and the Forum tab
+keep their native layout. Published writes require `community.moderate` in
+addition to the existing builder guards. To withdraw, clear the destination
+default and unpublish any matching individual rules. No schema changes.
+
+The isolated PostgreSQL homepage scenario checked publication permissions,
+username reuse, access changes, malformed privacy and inactive accounts.
+Container TypeScript passed. React Doctor completed six files with zero
+errors and 15 warnings, mainly complexity and existing Admin patterns.
+After an interrupted run, the verified fixture was removed and the full
+Chromium scenario finished on localhost:3000 with 11 guest checks, including
+exact publication at 390 and 1440 px, exclusion, withdrawal and restoration.
+The authorized preview excluded the followers-only sentinel, made no profile
+feed request and left the profile count unchanged. The two scoped Admin axe
+checks passed. See `var/studio-member-profile.json` and
+`var/studio-repeat-members-recovery.log`. The rerun removed its own fixture.
+
 ## Forum archives for games, software and studios — 2027-01-01
 
 The existing Forum surface registry now separates three types of related
