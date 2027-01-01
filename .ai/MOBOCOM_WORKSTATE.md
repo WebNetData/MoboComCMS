@@ -1,17 +1,17 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — release details in the software section
-In .mobocom/perf-platform-1748 check the PR and run
-`rg -n "getSoftwareRelease|publicSoftwareReleaseSitemapRows|download|requireModule|preview|DesignSurface" "src/app/software/[slug]/releases/[id]/page.tsx" src/modules/software src/modules/site/server/preview-samples.ts`.
-Extend the existing destination registry with public software version pages.
-Keep each software page and the global release directory separate.
-Use release identity and the owning published app for sample eligibility,
-build the canonical URL with the actual app slug, retain download guards,
-and prevent downloads during preview. Verify two synthetic public releases
-with exact selection, a nonmatch, withdrawal and hidden-owner rejection.
-Expected var/studio-software-release.json. Fallback inspect unresolved
-audio/video transfer rules and the current preview route owner.
-Active 50422aa3411954b57ae2cd540dca6509b67213c8c8665b99e51a00f7889e7860. No pending sync.
+### Next — expand reusable responsive design controls
+In .mobocom/perf-platform-1748 run `rg -n 'SHARED_GROUPS|styleRanges|widthVisibility' src/modules/site/domain/builder-style.ts src/modules/site/domain/builder-linked-styles.ts src/app/admin/builder`
+to identify which range fields are safe to share without changing local visibility or order.
+Record the scoped review in var/studio-shared-ranges.md before changing the shared style allowlist.
+Active d268487791f10c20ff1cf3b3f58186a71918312b4dc9e6cc39c478670a213db2. No pending sync.
+Fallback review the remaining related-entity archive in src/app/forum/related/[type]/[id]/page.tsx.
+
+### History — software release details
+Backup /tmp/widthvis1748-QfDlo3. All 75 registry IDs mapped. Three focused checks, architecture,
+TypeScript and isolated PostgreSQL passed. Authenticated Chromium preview and two scoped axe checks,
+seven guest observations and two zero click counts passed. Fixtures removed.
+See var/studio-version-browser.json and var/studio-version-{browser,pg,type,guards,architecture,doctor-final}.log.
 
 ### History — Forum topic layouts
 Backup /tmp/widthvis1748-XwI7tj. All 74 registry IDs mapped to the destination inventory.

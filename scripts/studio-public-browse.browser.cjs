@@ -46,6 +46,7 @@ async function sample(context, item, paths) {
   const taxonomy = MEDIA_TERM_TAXONOMIES[surface]
   const prefix = taxonomy ? TAXONOMY_INFO[taxonomy].base + '/' : COLLECTION_PATHS[surface] ??
     FORUM_SCOPE_PATHS[surface]
+  if (surface === 'browse-software-release') return paths.find(path => /^\/software\/[^/]+\/releases\/[1-9]\d*$/.test(path))
   if (!prefix) throw new Error('Missing public path for ' + surface)
   const matches = path => path.startsWith(prefix) && path.length > prefix.length && !path.endsWith('/')
   const found = paths.find(matches)

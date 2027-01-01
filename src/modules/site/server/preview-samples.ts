@@ -53,6 +53,10 @@ export async function recordSamples(surface: RecordSurface, filter: {
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
 
+  if (surface === 'browse-software-release') {
+    const { publicSoftwareReleaseSamples } = await import('@/modules/media/server/queries')
+    return publicSoftwareReleaseSamples({ ...filter, limit })
+  }
   if (surface === 'browse-games-franchise') {
     const { publicFranchiseSamples } = await import('@/modules/games/server/portal')
     return publicFranchiseSamples({ ...filter, limit })
@@ -137,6 +141,7 @@ function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
   if (type === 'single-post') return contentPath('post', slug)
   if (type === 'single-product') return contentPath('product', slug)
   if (!hasSurfaceSamples(surface)) return
+  if (surface === 'browse-software-release') return `/software/${segment}/releases/${id}`
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface] + segment
   if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface] + segment
   if (surface === 'content-page') return contentPath('page', slug)

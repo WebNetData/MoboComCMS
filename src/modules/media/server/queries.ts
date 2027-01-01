@@ -7,7 +7,7 @@ export type { TitleCard, PublicLink } from '@/modules/media/server/queries/cinem
 export { toGame, getGamesHome, browseGames, gameFacets, gamePosts, getGame } from '@/modules/media/server/queries/games'
 export type { GameCard } from '@/modules/media/server/queries/games'
 export { softwareReleaseFeed, getSoftwareRelease, softwareFeed, softwareSidebar, softwareShowcase, getSoftwareHome, browseSoftware, softwareStats, softwareSuggestions, techNews, softwareShelf, getSoftware } from '@/modules/media/server/queries/software'
-export { publicSoftwareReleaseSitemapRows, softwareReleaseIndexable } from '@/modules/media/server/queries/software'
+export { publicSoftwareReleaseSitemapRows, publicSoftwareReleaseSamples, publicSoftwareReleasePreview, softwareReleaseIndexable } from '@/modules/media/server/queries/software'
 export type { SoftwareCard, SoftwareTree } from '@/modules/media/server/queries/software'
 export { getBuilderMedia, getBuilderMediaChoices, getBuilderMediaExample, getBuilderMediaExamples } from '@/modules/media/server/queries/page-builder-feed'
 export type { BuilderMediaFeed } from '@/modules/media/server/queries/page-builder-feed'

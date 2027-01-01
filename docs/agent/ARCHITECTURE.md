@@ -4,6 +4,12 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Software release designs use the release ID, independently of the software
+title and release directory. Media owns publication, visibility, file access
+and the canonical parent slug. The public route passes live controls into
+ReleaseView. The editor passes a public release projection without link
+handles and cannot supply purchase or download controls in preview mode.
+
 Forum topics use a separate scoped template identified by the thread ID.
 Require a visible, listed thread in a guest-visible category with a visible
 opening post. Public rendering keeps the actual viewer and ForumShell.

@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Software version layouts — 2027-01-01
+
+On d268487791f1, the 75th destination uses software.manage and existing
+template guards. The version ID distinguishes releases with the same parent.
+The sample list accepts title, slug, version and ID. The public software
+and release publication checks apply to both sample lookup and preview.
+The release directory and software title have independent defaults.
+
+The connected suite covered scope, fallback, withdrawal, hidden and future
+records and link isolation. Three targeted assertions, architecture and
+TypeScript passed. React Doctor checked all six React files with zero errors
+and 15 warnings including complexity in ReleaseView. Independent QA reviewed
+the owner guards and the preview projection. Local authenticated Chromium
+checked both admin panels with axe at 390, the version picker and the second
+version preview. Seven guest checks included native, exact at 390 and 1440,
+nonmatch, exclusion, remaining match and withdrawal. No horizontal overflow.
+The public file kept a local control and the member file kept its guest lock.
+No raw asset URL appeared and both click counts stayed zero. Fixtures removed.
+Receipts in var/studio-version-browser.json and var/studio-version-*.log.
+No purchase, download, additional browser engine or production test.
+Withdraw the rule or clear the default to return to the owner layout.
+
 ## Public Forum topic layouts — 2027-01-01
 
 The 74th destination uses the existing Forum permission, selection rules,

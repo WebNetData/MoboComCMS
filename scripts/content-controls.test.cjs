@@ -1582,7 +1582,8 @@ test('nothing is members-only while the VIP module is off, and prices keep the r
   assert.deepEqual(await membership.getViewer(), { userId: null, member: false, endsAt: null, opens: true })
   assert.deepEqual([await membership.opensMembersOnly(null), await membership.opensMembersOnly(7, false)], [true, true])
   // Every place that decides access asks "opens", never "member".
-  for (const file of ['src/app/cinema/[slug]/detail-view.tsx', 'src/app/games/[slug]/detail-view.tsx', 'src/app/music/album/[slug]/detail-view.tsx', 'src/app/music/playlist/[slug]/page.tsx', 'src/app/music/track/[slug]/detail-view.tsx', 'src/app/software/[slug]/detail-view.tsx', 'src/app/software/[slug]/releases/[id]/page.tsx', 'src/modules/site/server/http/public/cms/route.ts', 'src/modules/checkout/server/pages/checkout/page.tsx', 'src/modules/checkout/server/pages/product/page.tsx']) {
+  assert.match(sourceOf('src/app/music/playlist/[slug]/page.tsx'), /<BrowseView\b/)
+  for (const file of ['src/app/cinema/[slug]/detail-view.tsx', 'src/app/games/[slug]/detail-view.tsx', 'src/app/music/album/[slug]/detail-view.tsx', 'src/app/music/playlist/[slug]/BrowseView.tsx', 'src/app/music/track/[slug]/detail-view.tsx', 'src/app/software/[slug]/detail-view.tsx', 'src/app/software/[slug]/releases/[id]/page.tsx', 'src/modules/site/server/http/public/cms/route.ts', 'src/modules/checkout/server/pages/checkout/page.tsx', 'src/modules/checkout/server/pages/product/page.tsx']) {
     assert.match(sourceOf(file), /viewer\.opens/, file)
     const accessSource = sourceOf(file).replace(/viewer\.member && [a-zA-Z.]*[mM]emberPriceMinor|viewer\.member && memberMinor/g, '').replace(/unitPrice\(product, variant, viewer\.member,/g, 'unitPrice(product, variant, priceMembership,')
     assert.doesNotMatch(accessSource, /viewer\.member/, `${file} decides access by a paid membership`)
@@ -1592,7 +1593,9 @@ test('nothing is members-only while the VIP module is off, and prices keep the r
   for (const file of ['src/modules/store/server/cart.ts', 'src/modules/store/server/bundles.ts', 'src/modules/checkout/server/checkout.ts']) assert.doesNotMatch(sourceOf(file), /access === 'MEMBERS' && !member\b/, file)
   assert.match(sourceOf('src/modules/forum/server/community.ts'), /member: member \|\| open, moderates/)
   // The marks are hidden from one place, and both selling modules start switched off.
-  assert.match(sourceOf('src/app/layout.tsx'), /data-vip=\{pathDisabled\('\/vip', extensions\) \? 'off' : undefined\}/)
+  const layout = sourceOf('src/app/layout.tsx')
+  assert.match(layout, /<html [^>]*\{\.\.\.documentAttributes\(page\)\}/)
+  assert.match(layout, /'data-vip': pathDisabled\('\/vip', extensions\) \? 'off' : undefined/)
   assert.match(sourceOf('src/app/media-design.css'), /html\[data-vip='off'\] :is\(\.vip-chip,/)
   for (const id of ['membership', 'paywall']) assert.equal(JSON.parse(sourceOf(`src/plugins/${id}/manifest.json`)).defaultEnabled, false, id)
 })
