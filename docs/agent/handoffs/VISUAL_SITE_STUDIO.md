@@ -1,5 +1,34 @@
 # Visual site studio — 2026-11-07
 
+## Panel library round trip — 2027-01-01
+
+Candidate b2a659f0d9d1 lets authors save an entire standalone panel through
+the existing page-template API. Template selectors refresh without editing
+the source. Compare-and-set writes retain unrelated library records. An
+independent copy of a compatible linked design includes displayed overrides.
+The entry retains its title, fallback and slide settings. Unsupported layouts
+and protected content stay linked. Saving a shared copy does not assign it
+or publish the source. Existing 20-template and eight-local-block limits apply.
+
+Twenty-three focused cases, architecture and container TypeScript passed.
+Isolated PostgreSQL covered simultaneous saves, sanitized content, removal,
+draft preservation and conversion. React Doctor analyzed five files with no
+errors or skips. Ten warnings concern inspector and template panel complexity,
+effects, labels and keys.
+
+Authenticated Chromium on mobocom-app:3000 saved a two-row design and checked
+the refreshed selector, local conversion, persisted undo and reuse in a
+second unassigned draft for tabs, slides and accordion. The preview retained
+61.2 and 38.8 column widths. The controls passed scoped axe checks, with no
+overflow on the save panel at 390 and 1440. No browser page errors. A dev
+server memory restart interrupted the first integrated run. The retry passed
+and temporary fixtures were removed. No physical device or guest publication
+was used for these controls.
+
+No migration. Revert the patch together to remove the controls. Earlier
+editors can round fractional widths on save. Preserve the design before
+editing with an earlier version.
+
 ## Duplicate local rows and move across shared sections — 2027-01-01
 
 Candidate fddb66328a7d duplicates the selected standalone row immediately

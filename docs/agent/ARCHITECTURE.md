@@ -4,6 +4,17 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+A standalone panel can be saved as a native BuilderDoc. The library adapter
+projects the rendered layout, clones identities and runs submission validation.
+Column widths retain tenths of a percent. Library writes compare the stored
+setting before replacing it and preserve unrelated records. Concurrent first
+inserts use the unique setting key. In-flight selector refreshes ignore stale
+responses. Saving a copy never assigns a theme or updates its source draft.
+Detaching a linked entry projects its current overrides and rebuilds local
+rows, column flows and blocks. A normalized round trip must match the projected
+document except for generated node IDs. Incompatible entries stay linked.
+The conversion is one editor history operation.
+
 Tabs, accordion entries and slides share one projection for rendering,
 description extraction and publication checks. Each entry can override
 eight direct button and image destinations. Type, ID and property must

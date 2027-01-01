@@ -1,14 +1,19 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — reuse a standalone panel as a saved design
-In .mobocom/perf-platform-1748 on feat/studio-panel-duplicate-1748 run
-`rg -n "addUserTemplate|saveAs|templateListing|projectTab" src/modules/site/server/http/builder/templates.ts src/app/admin/builder/templates-panel.tsx src/app/admin/builder/template-listing.ts src/modules/site/domain/builder-tab-copy.ts`.
-Save a standalone panel as a new independent library design with the existing
-template API and permissions. Preserve layout and content after revalidation,
-avoid silent loss of fractional widths, refresh choices and leave the original
-untouched. Expect var/studio-panel-library-unit.log. Independent fallback
-inspect the current design export path in src/app/admin/builder/DesignFile.tsx.
-Active fddb66328a7d26ededa9b16b6652fbabd1fbe7bfd6b032c7773dc67567b58fe0. No pending sync.
+### Next — advanced styles on local panel blocks
+In .mobocom/perf-platform-1748 on feat/studio-panel-library-1748 run
+`rg -n "validateAdvancedStyle|validateWidgetStyle|AdvancedStyleFields|readTabBlocks" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-blocks.ts src/app/admin/builder/advanced-style.tsx`.
+Extend local block controls with a bounded subset of native typography, borders
+and shadows. Preserve styles through duplicates, library snapshots and detach.
+Exclude script, hidden content and external bindings. Expect var/studio-panel-style-unit.log.
+Independent fallback inspect renderer motion scopes and reduced motion controls.
+Active b2a659f0d9d1102772bbf78d8744b066f33f46823662397799f4b6289076ae8e. No pending sync.
+
+### History — panel library and independent templates
+Base 7d060b57. Twenty-three focused tests, container TypeScript, architecture,
+isolated PostgreSQL and authenticated Chromium passed. See var/studio-panel-library-{unit,pg,doctor,live}.log
+and var/studio-panel-library{,-slides,-accordion}.json. Ten React Doctor warnings,
+zero errors and no skipped files. Source parity differs only in local tsconfig.json.
 
 ### History — independent copies and shared-template transfers
 Base 2a54576b. Twenty-two targeted cases, container TypeScript, architecture,

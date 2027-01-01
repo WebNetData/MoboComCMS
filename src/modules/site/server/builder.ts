@@ -353,9 +353,12 @@ async function assertTabTemplates(doc: BuilderDoc, tx?: Prisma.TransactionClient
 
 async function readTemplatesRow(tx?: Prisma.TransactionClient): Promise<UserTemplate[]> {
   const row = await (tx ?? db).setting.findUnique({ where: { key: USER_TEMPLATES_KEY } })
-  if (!row) return []
+  return row ? decodeTemplates(row.value) : []
+}
+
+function decodeTemplates(value: string): UserTemplate[] {
   try {
-    const parsed = JSON.parse(row.value)
+    const parsed = JSON.parse(value)
     if (!Array.isArray(parsed)) return []
     return parsed.flatMap((entry): UserTemplate[] => {
       if (!entry || typeof entry !== 'object') return []
@@ -385,11 +388,30 @@ export async function listUserTemplates(tx?: Prisma.TransactionClient): Promise<
   return readTemplatesRow(tx)
 }
 
+// Preserve unrelated entries, including legacy metadata.
+// Competing editors must never overwrite a newer snapshot of the library.
+async function templateSnapshot() {
+  const key = USER_TEMPLATES_KEY
+  const row = await db.setting.findUnique({ where: { key } })
+  let raw: unknown
+  try { raw = row ? JSON.parse(row.value) : [] } catch { throw new Error('Invalid template library') }
+  const list = row ? decodeTemplates(row.value) : []
+  if (!Array.isArray(raw) || raw.length !== list.length) throw new Error('Invalid template library')
+  const write = async (entries: unknown[]) => {
+    const value = JSON.stringify(entries)
+    const result = row
+      ? await db.setting.updateMany({ where: { key, value: row.value }, data: { value } })
+      : await db.setting.createMany({ data: [{ key, value }], skipDuplicates: true })
+    if (result.count !== 1) throw new Error('Template library changed. Please retry.')
+  }
+  return { raw, list, write }
+}
+
 export async function addUserTemplate(input: { name: string; nameEn?: string; doc: BuilderDoc; kind?: TemplateKind }): Promise<{ saved: boolean; count: number }> {
   const doc = sanitizeBuilderDoc(input.doc)
   await assertTabTemplates(doc)
   if (JSON.stringify(doc).length > MAX_TEMPLATE_DOC) throw new Error('Template too large')
-  const list = await readTemplatesRow()
+  const { raw, list, write } = await templateSnapshot()
   if (list.length >= MAX_USER_TEMPLATES) throw new Error('Template limit reached')
   const template: UserTemplate = {
     id: `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -399,18 +421,16 @@ export async function addUserTemplate(input: { name: string; nameEn?: string; do
     kind: input.kind === 'post' ? 'post' : 'page',
     doc,
   }
-  const value = JSON.stringify([...list, template])
-  await db.setting.upsert({ where: { key: USER_TEMPLATES_KEY }, create: { key: USER_TEMPLATES_KEY, value }, update: { value } })
+  await write([...raw, template])
   return { saved: true, count: list.length + 1 }
 }
 
 export async function removeUserTemplate(id: string): Promise<{ removed: boolean }> {
   const clean = String(id || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  const list = await readTemplatesRow()
-  const next = list.filter((entry) => entry.id !== clean)
+  const { raw, list, write } = await templateSnapshot()
+  const next = raw.filter((_, index) => list[index].id !== clean)
   if (next.length === list.length) return { removed: false }
-  const value = JSON.stringify(next)
-  await db.setting.upsert({ where: { key: USER_TEMPLATES_KEY }, create: { key: USER_TEMPLATES_KEY, value }, update: { value } })
+  await write(next)
   return { removed: true }
 }
 

@@ -87,7 +87,10 @@ export async function DELETE(req: NextRequest) {
   const admin = await requirePerm(req, permFor(pageId))
   if (!admin) return err('forbidden', 403)
   const id = String(req.nextUrl.searchParams.get('id') || '')
-  const result = await removeUserTemplate(id)
+  let result
+  try { result = await removeUserTemplate(id) } catch {
+    return err('Could not update the template library. Please retry.', 409)
+  }
   if (!result.removed) return err('Template not found', 404)
   await auditAdmin({ req, actor: admin, action: 'page.builder.template.delete', targetType: 'Setting', targetId: id, metadata: { pageId } })
   return ok(result)
