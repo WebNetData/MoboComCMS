@@ -25,6 +25,8 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Studio', 'سازنده'), L('Search studios by name or ID', 'جست‌وجوی سازنده با نام یا شناسه')]
     case 'celebrity':
       return [L('Celebrity profile', 'پروفایل چهره'), L('Search celebrities by name or slug', 'جست‌وجوی نام یا نامک چهره')]
+    case 'member-profile':
+      return [L('Public member profile', 'پروفایل عمومی کاربر'), L('Search by name or username', 'جست‌وجو با نام یا نام کاربری')]
     case 'browse-music-language':
       return [L('Language or dialect', 'زبان یا گویش'), L('Search languages and dialects', 'جست‌وجوی زبان یا گویش')]
     case 'browse-games-franchise':

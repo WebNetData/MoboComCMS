@@ -18,7 +18,7 @@ export type PreviewTarget =
   | { kind: 'post'; slug: string }
   | { kind: 'product'; slug: string }
   | { kind: 'page'; slug: string }
-  | { kind: 'template'; meta: ThemeTemplateMeta; sample: string | null; contentPageId?: number }
+  | { kind: 'template'; meta: ThemeTemplateMeta; sample: string | null; contentPageId?: number; memberId?: number }
   | { kind: 'missing'; pageId: string }
 
 export function validPreviewPageId(pageId: string): boolean {
@@ -91,6 +91,7 @@ export async function resolvePreviewTarget(pageId: string, choice?: unknown): Pr
     if (!meta) return { kind: 'missing', pageId }
     const example = selectDetail(await availableDetails(meta, { choice }), choice)
     return { kind: 'template', meta, sample: meta.surface === 'browse-software-release' && example ? String(example.id) : example?.slug ?? null,
+      ...(meta.surface === 'member-profile' && example && { memberId: example.id }),
       ...(meta.surface === 'content-page' && example && { contentPageId: example.id }) }
   }
   if (pageId === 'home') return { kind: 'home' }

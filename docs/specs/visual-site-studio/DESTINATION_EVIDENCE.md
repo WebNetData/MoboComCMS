@@ -1,6 +1,6 @@
 # Page builder destination coverage
 
-The 78 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
+The 79 rows follow `DESIGN_DESTINATIONS` from `src/modules/site/domain/page-destinations.ts`.
 The URL column uses the built-in routes before site-specific aliases.
 A directory used to discover a sample can differ from the actual page.
 A slash in the module column separates the owning modules. The registry and
@@ -40,6 +40,7 @@ its own current-candidate evidence.
 | `surface-dashboard` | `/dashboard` | member dashboard | public-members |
 | `surface-account` | `/dashboard/profile` | identity | public-members |
 | `surface-content-page` | `/p/[slug]` | CMS | clock-copy-guest |
+| `surface-member-profile` | `/u/[username]` | community and identity | member-profile |
 | `surface-celebrity` | `/celebrities/[slug]` | cinema/music | public-profile-precedence |
 | `surface-studio` | `/studios/[id]` | games/software | public-profile-precedence |
 | `surface-studio-reviews` | `/studios/[id]/reviews` | games/software | public-profile-precedence |

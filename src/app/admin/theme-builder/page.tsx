@@ -27,6 +27,7 @@ const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
 function generalProfileLabel(surface: ProfileSurface, L: L) {
   if (surface === 'studio') return L('All studio profiles', 'همهٔ پروفایل‌های سازندگان')
   if (surface === 'studio-reviews') return L('Product reviews for all studios', 'دیدگاه‌های محصولات همهٔ سازندگان')
+  if (surface === 'member-profile') return L('All public member profiles', 'همهٔ پروفایل‌های عمومی کاربران')
   return L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
 }
 
@@ -377,6 +378,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
     labels.all = L('All entries', 'همهٔ موارد این بخش')
   } else if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
   else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
+  else if (scope === 'member-profile') labels.entry = L('One public member profile', 'پروفایل عمومی یک کاربر')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-software-release') labels.entry = L('One software release', 'یک نسخهٔ نرم‌افزار')
@@ -513,6 +515,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'celebrity'
           ? L('Choose one public profile to override the default for that celebrity. Exclusions take precedence.',
             'برای طرح اختصاصی یک چهره، پروفایل عمومی او را انتخاب کنید. استثناها اولویت دارند.')
+          : scope === 'member-profile'
+          ? L('Search public profiles by name or username. Exclusions take precedence.',
+            'پروفایل‌های عمومی را با نام یا نام کاربری پیدا کنید. استثناها اولویت دارند.')
           : scope === 'browse-music-language'
           ? L('Each dialect has its own rule. Choosing a language applies the design only to its own page.',
             'طرح هر زبان فقط روی صفحهٔ همان زبان اعمال می‌شود. برای هر گویش می‌توانید شرط جداگانه تعیین کنید.')

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { hasPublicHandle } from './public-handles'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { db } from '@/platform/database/prisma'
@@ -102,10 +103,11 @@ const USER_SELECT = { id: true, name: true, avatarColor: true, role: true, statu
 export async function profileByUsername(username: string) {
   const name = String(username || '').trim().replace(/^@/, '').toLowerCase()
   if (!/^[a-z0-9_]{3,20}$/.test(name)) return null
-  const profile = await db.userProfile.findUnique({ where: { username: name }, include: { user: { select: USER_SELECT } } })
+  const profile = await db.userProfile.findUnique({ where: { username: name }, include: { user: { select: { ...USER_SELECT, erasedAt: true } } } })
   if (!profile || profile.user.status !== 'ACTIVE') return null
   const privacy = normalizePrivacy(profile.privacy)
-  return { profile: toPublicProfile(profile, profile.user, privacy), privacy, pinnedPostId: profile.pinnedPostId }
+  return { profile: toPublicProfile(profile, profile.user, privacy), privacy, pinnedPostId: profile.pinnedPostId,
+    publicHandle: profile.user.erasedAt === null && hasPublicHandle(profile) }
 }
 
 /** Compact identities for many users (feeds, lists, comments). */

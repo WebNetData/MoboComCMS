@@ -13,6 +13,7 @@ import {
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { recordSamples } from '@/modules/site/server/preview-samples'
+import { publicProfilesAvailable } from '@/modules/site/server/builder-surfaces'
 import { singleRuleSamples } from '@/modules/site/server/single-preview-samples'
 import { probeEntry } from '@/modules/site/server/entry-probe'
 import { profileSources } from '@/modules/celebrities/server/visibility'
@@ -199,6 +200,7 @@ export async function PATCH(req: NextRequest) {
       const ids = [...new Set(rules.flatMap(rule =>
         rule.target.startsWith('entry:') ? [Number(rule.target.slice(6))] : []))]
       if (ids.length && (await recordSamples(existing.surface, { ids })).length !== ids.length) {
+        if (existing.surface === 'member-profile') return err('پروفایل انتخاب‌شده دیگر عمومی نیست یا در دسترس نیست.', 400)
         if (existing.surface === 'celebrity') return err('چهرهٔ انتخاب‌شده دیگر پروفایل عمومی در دسترس ندارد.', 400)
         if (isStudioSurface(existing.surface)) return err('سازندهٔ انتخاب‌شده دیگر محصول عمومی در دسترس ندارد یا بخش غیرفعال است.', 400)
         if (existing.surface === 'browse-games-franchise') return err('مجموعهٔ انتخاب‌شده بازی عمومی ندارد یا در دسترس نیست.', 400)
@@ -212,6 +214,8 @@ export async function PATCH(req: NextRequest) {
     }
     const meta = await updateThemeTemplate(existing.id, patch, async (tx, updated, previous) => {
       await checkWrite(req, tx, previous, updated)
+      if (updated.surface === 'member-profile' && updated.status === 'published' && previous.status !== 'published'
+        && !await publicProfilesAvailable(tx)) throw new ThemeIndexError('بخش جامعه در دسترس نیست')
       if (updated.surface === 'celebrity' && updated.status === 'published' && previous.status !== 'published') {
         const { cinema, music } = await profileSources(tx)
         if (!cinema && !music) throw new ThemeIndexError('بخش چهره‌ها در دسترس نیست')

@@ -1,10 +1,12 @@
-## Visual studio continuation — 2027-01-01
+## Visual studio continuation — 2027-01-02
 
-### Next — public member profile defaults
-In .mobocom/perf-platform-1748 run `rg -n 'profileByUsername|canViewProfile|peopleDirectory|ProfilePage|profileMeta' src/modules/identity/server/profile.ts src/modules/community/server/pages/profile.tsx src/app/u`.
-Use the existing public profile and canonical ID. Keep hidden, blocked and private tabs with the owner.
-Expected next receipt var/studio-public-members.json. Fallback review the native business activity listing.
-Active ac0b121993cc20ad140cd00950e4850a3d938f5cde34d153cfc898751e1e546c. No pending runtime changes.
+### Next — business profiles and personal activity
+In .mobocom/perf-platform-1748 run `rg -n 'publicWhere|businessesAvailable|businessPage' src/modules/businesses/server/queries.ts`. Use public profile IDs and a separate guest-only activity preview with no personal samples. Expected receipt var/studio-business-surfaces.json. Fallback verify the default and sample permission paths.
+Active 9dda4640a1e4b6bff00c9b54aeb788aa4325b904756466c99df7c817ac00091c. No pending source changes.
+
+### History — public member profile defaults
+PostgreSQL, TypeScript and Doctor completed in var/studio-repeat-members-*.log.
+After interrupted fixture recovery the browser passed 11 guest observations and two scoped axe checks. See var/studio-member-profile.json and var/studio-repeat-members-recovery.log.
 
 ### History — Forum related archives
 Two scoped cases, connected PG and TypeScript passed. React Doctor checked seven files (0 errors, 15 warnings).

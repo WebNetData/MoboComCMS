@@ -1,4 +1,6 @@
 import { profileSources } from '@/modules/celebrities/server/visibility'
+import type { Prisma } from '@prisma/client'
+import { closedSectionPlugins } from './maintenance'
 import { db } from '@/platform/database/prisma'
 import { containsLiteral } from '@/shared/text/search'
 import { listThemeTemplates, type ResolvedTemplate } from './theme-templates'
@@ -32,7 +34,16 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   return general ? { meta: fallback, doc: general } : null
 }
 
+export async function publicProfilesAvailable(reader?: Prisma.TransactionClient) {
+  return await isModuleEnabled('community', reader) && !(await closedSectionPlugins(reader)).has('community')
+}
+
 export async function profileSamples(surface: ProfileSurface, filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
+  if (surface === 'member-profile') {
+    if (!await publicProfilesAvailable()) return []
+    const { publicMemberSamples } = await import('@/modules/identity/server/public-handles')
+    return publicMemberSamples(db, filter)
+  }
   if (isStudioSurface(surface)) {
     const catalogs = await studioSources(surface === 'studio-reviews')
     if (!catalogs.games && !catalogs.software) return []
