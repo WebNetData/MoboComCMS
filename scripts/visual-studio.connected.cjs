@@ -1265,15 +1265,20 @@ async function main(){
     const panelLibrary=withLink(panelTemplate)
     await db.setting.update({where:{key:templateKey},data:{value:panelLibrary}})
     const nestedTitle='heading:'+d2.sections[0].columns[0].widgets[0].id+':text:Local heading'
-    tabs.props.items=JSON.stringify([{title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
+    const {withTabBlocks}=load('src/modules/site/domain/builder-tab-blocks.ts')
+    const localText=domain.createWidget('text')
+    localText.id='local-panel-text'
+    localText.props.html='<p>Stored local body</p><script>bad()</script>'
+    const extra={columnId:'panel-destination',widget:localText}
+    tabs.props.items=JSON.stringify([withTabBlocks({title:'Template',templateId:stamp,initial:'1',text:'Fallback',tabCopy0:nestedTitle,
       tabFlow0:panelTemplate.sections[0].columns[0].id,
       tabParent0:parentChoice,tabParent1:columnChoice,
       tabLayout0:JSON.stringify({dir:'grid',tracks:{desktop:2,tablet:2,mobile:1},widths:{desktop:[650,350]}}),
       tabImage0:'image:'+picture.id,tabSrc0:'/local.png',tabAlt0:'Only this panel',
-      tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},
+      tabLink0:'image:'+picture.id+':href',tabHref0:'/local',tabRank0:picture.id,tabRank1:d2.sections[0].columns[0].widgets[0].id},[extra]),
       {title:'Sibling',templateId:stamp,text:'Other fallback'}])
     tabDoc.sections[0].columns[0].widgets.push(tabs)
-    const tabVersion=await builder.saveBuilderDraft(pageId,tabDoc,owner.id,source.revision)
+    const tabVersion=await builder.saveBuilderDraft(pageId,builder.sanitizeBuilderDoc(domain.validateBuilderDoc(tabDoc)),owner.id,source.revision)
     const panelRows=JSON.parse((await builder.getBuilderDraft(pageId,owner.id)).doc.sections[0].columns[0].widgets.at(-1).props.items)
     assert.equal(panelRows[0].tabCopy0,nestedTitle)
     assert.equal(panelRows[1].tabCopy0,undefined)
@@ -1292,8 +1297,14 @@ async function main(){
     assert.equal(panelRows[1].tabParent0,undefined)
     assert.equal(panelRows[0].tabParent1,columnChoice)
     assert.equal(panelRows[1].tabParent1,undefined)
+    const inserted=domain.tabBlocks(panelRows[0])[0]
+    assert.equal(inserted.columnId,'panel-destination')
+    assert.equal(inserted.widget.id,'local-panel-text')
+    assert.match(inserted.widget.props.html,/Stored local body/)
+    assert.doesNotMatch(inserted.widget.props.html,/script|bad\(\)/)
+    assert.deepEqual(domain.tabBlocks(panelRows[1]),[])
     assert.equal((await db.setting.findUnique({where:{key:templateKey}})).value,panelLibrary)
-    console.log('Studio panel column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
+    console.log('Studio sanitized local block, column, group, layout, order, link, image, alternative text and heading persisted without changing sibling or template')
     const tabCopy=await copy(pageId,tabVersion,all)
     assert.equal(tabCopy.status,200)
     const indirect=structuredClone(d2)

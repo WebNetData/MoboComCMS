@@ -42,6 +42,7 @@ import { templateListing, type PageTemplateListing } from './template-listing'
 import { withTabCopy } from '@/modules/site/domain/builder-tab-copy'
 import { withTabImages } from '@/modules/site/domain/builder-tab-images'
 import { withTabFlows } from '@/modules/site/domain/builder-tab-flow'
+import { withTabBlocks } from '@/modules/site/domain/builder-tab-blocks'
 import { withTabParents } from '@/modules/site/domain/builder-tab-parents'
 import { withTabLinks, withTabOrder } from '@/modules/site/domain/builder-tab-layout'
 import { TabTemplateFields } from './TabCopyFields'
@@ -791,7 +792,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     if (item.templateId === templateId) return item
     const content = withTabImages(withTabCopy(item, new Map()), new Map())
     const ordered = withTabOrder(withTabLinks(content, new Map()), [])
-    const next = withTabParents(withTabFlows(ordered, new Map()), new Map())
+    const next = withTabBlocks(withTabParents(withTabFlows(ordered, new Map()), new Map()), [])
     if (templateId) return { ...next, templateId }
     delete next.templateId
     return next
@@ -828,6 +829,12 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
         </label>
         <small id={`${initialGroup}-text-${index}`}>{L('The text below is used if a template is unavailable or none is selected.', 'اگر الگویی انتخاب نشود یا در دسترس نباشد، متن زیر نمایش داده می‌شود.')}</small>
         {item.templateId && <TabTemplateFields key={item.templateId} item={item} L={L} pageId={pageId} sections={sections}
+          renderBlock={(widget, update) => <>
+            <WidgetFields widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
+              onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
+            <BlockStyle compact widget={widget} L={L}
+              change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
+          </>}
           doc={listing?.data?.mine?.find(entry => entry.id === item.templateId)?.doc
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
@@ -1159,6 +1166,59 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
   })}{media && <MediaMoreFields key={widget.id} props={widget.props} L={L} onProp={onProp} />}</>
 }
 
+function BlockStyle({ widget, L, change, compact }: {
+  widget: BuilderWidget; L: L; compact?: boolean
+  change: (patch: Partial<BuilderWidget['style']>, history?: boolean) => void
+}) {
+  return <details className="bld-style" open={!compact}>
+    <summary>{L('Style', 'استایل')}</summary>
+    <label className="bld-field"><span>{L('Alignment', 'چیدمان')}</span>
+      <select className="select" value={widget.style.align} onChange={(event) => change({ align: event.target.value as never }, false)}>
+        <option value="start">{L('Start', 'ابتدا')}</option>
+        <option value="center">{L('Center', 'وسط')}</option>
+        <option value="end">{L('End', 'انتها')}</option>
+      </select>
+    </label>
+    <div className="bld-field"><span>{L('Block width', 'عرض بلوک')} · {widget.style.width ? `${widget.style.width}%` : L('full', 'تمام ستون')}</span>
+      <span className="bld-range-row" dir="ltr"><input type="range" min={0} max={100} step={1} value={widget.style.width} aria-label={L('Block width in percent', 'عرض بلوک به درصد')} onChange={(event) => change({ width: Number(event.target.value) }, false)} />
+        <input className="input num" type="number" min={0} max={100} value={widget.style.width || ''} placeholder="100" aria-label={L('Block width in percent', 'عرض بلوک به درصد')} onChange={(event) => change({ width: Math.max(0, Math.min(100, Number(event.target.value) || 0)) }, false)} /></span>
+    </div>
+    <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {widget.style.paddingY}px</span>
+      <input type="range" min={0} max={160} step={4} value={widget.style.paddingY} onChange={(event) => change({ paddingY: Number(event.target.value) }, false)} />
+    </label>
+    {(widget.type === 'image' || widget.type === 'hero' || hasImageSequence(widget.type) ||
+      (widget.type === 'dynamic-value' && widget.props.field === 'cover')) &&
+      <MaskFields key={widget.id} value={widget.style.mask} L={L}
+        pattern={widget.style.maskPattern}
+        onPattern={hasImageSequence(widget.type) ? maskPattern => change({ maskPattern }, true) : undefined}
+        onChange={(mask, history) => {
+          const pattern = widget.style.maskPattern
+          const maskPattern = mask && pattern && acceptsPattern(mask, pattern) ? pattern : undefined
+          change({ mask, maskPattern }, history)
+        }} />}
+    <label className="bld-field"><span>{L('Corner radius', 'گردی گوشه')} · {widget.style.radius}px</span>
+      <input type="range" min={0} max={48} step={2} value={widget.style.radius} onChange={(event) => change({ radius: Number(event.target.value) }, false)} />
+    </label>
+    <label className="bld-field"><span>{L('Surface', 'پس‌زمینه')}</span>
+      <select className="select" value={widget.style.tone} onChange={(event) => change({ tone: event.target.value as never }, false)}>
+        <option value="none">{L('None', 'بدون')}</option>
+        <option value="light">{L('Light card', 'کارت روشن')}</option>
+        <option value="dark">{L('Dark card', 'کارت تیره')}</option>
+        <option value="accent">{L('Accent card', 'کارت رنگی')}</option>
+      </select>
+    </label>
+    <label className="bld-field"><span>{L('Visibility', 'نمایش')}</span>
+      <select className="select" value={widget.style.hideOn || 'none'} onChange={(event) => change({ hideOn: event.target.value as never })}>{visibilityOptions(L)}</select>
+    </label>
+    <div className="bld-field"><span>{L('Text color', 'رنگ متن')}</span>
+      <div className="bld-color" dir="ltr">
+        <input type="color" aria-label={L('Text color', 'رنگ متن')} value={widget.style.color || '#000000'} onChange={(event) => change({ color: event.target.value }, false)} />
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => change({ color: '' })}>{L('Auto', 'خودکار')}</button>
+      </div>
+    </div>
+  </details>
+}
+
 const visibilityOptions = (L: L) => <>
   <option value="none">{L('All devices', 'همه دستگاه‌ها')}</option>
   <option value="mobile">{L('Hide on mobile', 'مخفی در موبایل')}</option>
@@ -1366,53 +1426,8 @@ export default function Inspector({ pageId, surface, doc, sel, L, pinCover, onBu
           onChange(patchWidget(doc, ref, { props }), sel, true)
         }} />}
       {widget.type === 'html' && <AiCodePanel target="widget" L={L} current={{ html: widget.props.html || '', css: widget.props.css || '', js: widget.props.js || '' }} onApply={(code) => onChange(patchWidget(doc, ref, { props: { ...widget.props, html: code.html, css: code.css, js: code.js, advanced: code.js.trim() ? '1' : widget.props.advanced } }), sel, false)} />}
-      <details className="bld-style" open>
-        <summary>{L('Style', 'استایل')}</summary>
-        <label className="bld-field"><span>{L('Alignment', 'چیدمان')}</span>
-          <select className="select" value={widget.style.align} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { align: event.target.value as never }), sel, false)}>
-            <option value="start">{L('Start', 'ابتدا')}</option>
-            <option value="center">{L('Center', 'وسط')}</option>
-            <option value="end">{L('End', 'انتها')}</option>
-          </select>
-        </label>
-        <div className="bld-field"><span>{L('Block width', 'عرض بلوک')} · {widget.style.width ? `${widget.style.width}%` : L('full', 'تمام ستون')}</span>
-          <span className="bld-range-row" dir="ltr"><input type="range" min={0} max={100} step={1} value={widget.style.width} aria-label={L('Block width in percent', 'عرض بلوک به درصد')} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { width: Number(event.target.value) }), sel, false)} />
-            <input className="input num" type="number" min={0} max={100} value={widget.style.width || ''} placeholder="100" aria-label={L('Block width in percent', 'عرض بلوک به درصد')} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { width: Math.max(0, Math.min(100, Number(event.target.value) || 0)) }), sel, false)} /></span>
-        </div>
-        <label className="bld-field"><span>{L('Vertical padding', 'فاصله عمودی')} · {widget.style.paddingY}px</span>
-          <input type="range" min={0} max={160} step={4} value={widget.style.paddingY} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { paddingY: Number(event.target.value) }), sel, false)} />
-        </label>
-        {(widget.type === 'image' || widget.type === 'hero' || hasImageSequence(widget.type) ||
-          (widget.type === 'dynamic-value' && widget.props.field === 'cover')) &&
-          <MaskFields key={widget.id} value={widget.style.mask} L={L}
-            pattern={widget.style.maskPattern}
-            onPattern={hasImageSequence(widget.type) ? maskPattern => onChange(applyWidgetStyle(doc, ref, { maskPattern }), sel, true) : undefined}
-            onChange={(mask, history) => {
-              const pattern = widget.style.maskPattern
-              const maskPattern = mask && pattern && acceptsPattern(mask, pattern) ? pattern : undefined
-              onChange(applyWidgetStyle(doc, ref, { mask, maskPattern }), sel, history)
-            }} />}
-        <label className="bld-field"><span>{L('Corner radius', 'گردی گوشه')} · {widget.style.radius}px</span>
-          <input type="range" min={0} max={48} step={2} value={widget.style.radius} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { radius: Number(event.target.value) }), sel, false)} />
-        </label>
-        <label className="bld-field"><span>{L('Surface', 'پس‌زمینه')}</span>
-          <select className="select" value={widget.style.tone} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { tone: event.target.value as never }), sel, false)}>
-            <option value="none">{L('None', 'بدون')}</option>
-            <option value="light">{L('Light card', 'کارت روشن')}</option>
-            <option value="dark">{L('Dark card', 'کارت تیره')}</option>
-            <option value="accent">{L('Accent card', 'کارت رنگی')}</option>
-          </select>
-        </label>
-        <label className="bld-field"><span>{L('Visibility', 'نمایش')}</span>
-          <select className="select" value={widget.style.hideOn || 'none'} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { hideOn: event.target.value as never }), sel)}>{visibilityOptions(L)}</select>
-        </label>
-        <label className="bld-field"><span>{L('Text color', 'رنگ متن')}</span>
-          <div className="bld-color" dir="ltr">
-            <input type="color" value={widget.style.color || '#000000'} onChange={(event) => onChange(applyWidgetStyle(doc, ref, { color: event.target.value }), sel, false)} />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(applyWidgetStyle(doc, ref, { color: '' }), sel)}>{L('Auto', 'خودکار')}</button>
-          </div>
-        </label>
-      </details>
+      <BlockStyle widget={widget} L={L}
+        change={(patch, history) => onChange(applyWidgetStyle(doc, ref, patch), sel, history)} />
       <DisplayRules key={'display-' + widget.id} value={widget.display} L={L} onChange={display => onChange(patchWidget(doc, ref, { display }), sel, true)} />
       <AdvancedStyleFields key={widget.id} value={widget.adv} L={L}
         protectedContent={protectedWidget(widget.type)}

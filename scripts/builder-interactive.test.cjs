@@ -1414,6 +1414,78 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel insertions keep native content, styles, order, movement and publication isolated', () => {
+  const { TAB_BLOCK_TYPES, withTabBlocks, removeTabBlock, insertTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const left = col([w('heading',{text:'Left'})]), right = col([w('heading',{text:'Right'})])
+  const shared = validateBuilderDoc(doc([sec([left,right])])), before = structuredClone(shared)
+  const library = new Map([['shared',shared]])
+  const base = {title:'Entry',templateId:'shared'}
+  const local = (type,props={}) => ({columnId:left.id,widget:{...createWidget(type),id:'local-'+type,props}})
+  const clean = rows => validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(rows)})])])]))
+  const parse = design => tabRows(design.sections[0].columns[0].widgets[0].props.items)
+  for (const type of TAB_BLOCK_TYPES) {
+    const entry = local(type,createWidget(type).props)
+    const [row] = parse(clean([withTabBlocks(base,[entry])]))
+    assert.equal(row.blocks[0].widget.type,type)
+  }
+  const title = local('heading',{text:'Inserted',level:'h3',textSource:'title',js:'bad'})
+  title.widget.style = {width:42,tone:'accent',color:'red;position:fixed'}
+  const body = local('text',{html:'<p>'+('توضیح 🟦 '.repeat(320))+'End</p>'})
+  const image = local('image',{src:'/local.png',alt:'New picture',href:'/image'})
+  const button = local('button',{label:'Details',href:'/entry'})
+  const custom = withTabBlocks({...base,tabParent0:left.id+':heading:local-heading:'+right.id+':',
+    tabRank0:'local-heading',tabRank1:right.widgets[0].id},[title,body,image,button])
+  assert(Object.values(custom).every(v=>v.length<=600))
+  const design = clean([custom,base])
+  const [row,sibling] = parse(design)
+  const [a,b] = projectTab(shared,row).sections[0].columns
+  assert.equal(a.widgets[1].props.html,body.widget.props.html)
+  assert.equal(b.widgets[0].props.text,'Inserted')
+  assert.equal(b.widgets[0].props.textSource,undefined)
+  assert.equal(b.widgets[0].props.js,undefined)
+  assert.equal(b.widgets[0].style.width,42)
+  assert.equal(b.widgets[0].style.color,'')
+  assert.equal(projectTab(shared,sibling),shared)
+  const html = builderPublicationHtml(design,{},library)
+  assert.match(html,/href="\/entry"/)
+  assert.match(html,/src="\/local.png" alt="New picture"/)
+  const short = clean([withTabBlocks(base,[title]),base])
+  assert.equal(builderContentText(short,'fa',library).split('Inserted').length,2)
+  const removed = removeTabBlock(custom,row.blocks,title.widget.id)
+  assert.equal(removed.tabParent0,undefined)
+  assert.equal(removed.tabRank0,right.widgets[0].id)
+  assert.equal(parse(clean([removed]))[0].blocks.length,3)
+  const full = col(Array.from({length:12},()=>w('heading',{})))
+  full.id = left.id
+  assert.equal(insertTabBlocks(doc([sec([full])]),row.blocks).sections[0].columns[0].widgets.length,12)
+  assert.deepEqual(insertTabBlocks(shared,[{...title,columnId:'removed'}]),shared)
+  assert.equal(insertTabBlocks(insertTabBlocks(shared,[title]),[title]).sections[0].columns[0].widgets.length,2)
+  assert.deepEqual(shared,before)
+})
+
+test('per-panel insertions reject active code, invalid links, malformed records and duplicate identities', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const base = {templateId:'shared',title:'Entry'}
+  const local = (type,props) => ({columnId:'column',widget:{id:'local-block',type,props}})
+  const bad = [
+    [local('html',{advanced:'1',js:'alert(1)'})], [local('template',{templateId:'nested'})],
+    [local('tabs',{items:'[]'})], [local('post-title',{})], [local('button',{href:'javascript:bad'})],
+    [local('image',{src:'//example.org/img'})], [local('button',{href:'https://name:pw@example.org'})],
+    [local('heading',{}),local('heading',{})],
+  ]
+  for (const row of [...bad.map(b=>withTabBlocks(base,b)),{...base,tabBlock0p0:'{'}]) {
+    const items=JSON.stringify([row])
+    assert.throws(()=>validateBuilderDoc(doc([sec([col([w('tabs',{items})])])])))
+    assert.equal(tabRows(items)[0].blocks.length,0)
+  }
+  assert.throws(()=>withTabBlocks(base,Array(9).fill(local('heading',{}))))
+  assert.throws(()=>withTabBlocks(base,[local('text',{html:'x'.repeat(12000)})]))
+})
+
 test('per-panel transfers keep responsive and guest visibility, spans and references in their own section', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { projectTab } = load('src/modules/site/domain/builder-tab-copy')

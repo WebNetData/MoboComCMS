@@ -13,6 +13,9 @@
   cursor: pointer;
 }
 
+.bld-tab-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.bld-tab-editor > * { min-inline-size: 0; }
+.bld-tab-editor textarea { max-inline-size: 100%; resize: vertical; }
 .bld-tab-initial input { accent-color: var(--accent); }
 .bld-tab-initial span { overflow-wrap: anywhere; }
 .bld-tab-fields select { min-inline-size: 0; inline-size: 100%; }

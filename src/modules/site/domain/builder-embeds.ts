@@ -4,7 +4,7 @@ import { tabImageValues } from './builder-tab-images'
 import { tabFlows } from './builder-tab-flow'
 import { tabParents } from './builder-tab-parents'
 import { tabLinks, tabOrder } from './builder-tab-layout'
-import { safeSrc, TAB_LIMIT, validBuilderLink, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
+import { safeSrc, TAB_LIMIT, tabBlocks, validBuilderLink, type BuilderDoc, type BuilderWidget, type JsonItem } from './builder'
 import { portableWidget } from './builder-transfer'
 import { menuPanels } from './builder-menu'
 
@@ -19,8 +19,10 @@ export function tabRows(raw: string | undefined) {
     const title = field('title'), titleEn = field('titleEn')
     if (!title && !titleEn) return []
     const templateId = /^[a-zA-Z0-9_-]{1,80}$/.test(field('templateId')) ? field('templateId') : ''
+    let blocks: ReturnType<typeof tabBlocks> = []
+    try { blocks = tabBlocks(row) } catch { /* Invalid embedded data cannot replace the shared design. */ }
     return [{ title, titleEn, text: field('text'), textEn: field('textEn'), templateId, copy: tabCopyValues(row),
-      flows: tabFlows(row), parents: tabParents(row),
+      blocks, flows: tabFlows(row), parents: tabParents(row),
       images: tabImageValues(row, safeSrc), links: tabLinks(row, validBuilderLink), order: tabOrder(row),
       index, effect: slideEffect(field('slideEffect')), initial: row.initial === '1' }]
   })
@@ -32,6 +34,12 @@ export function linkedTemplates(widget: BuilderWidget) {
   if (type === 'tabs') return tabRows(props.items).map(row => row.templateId).filter(Boolean)
   if (type === 'content-switch') return [props.templateId, props.otherId].filter(Boolean)
   return (type === 'template' || type === 'panel') && props.templateId ? [props.templateId] : []
+}
+
+function references(widget: BuilderWidget) {
+  if (widget.type === 'tabs') return tabRows(widget.props.items)
+    .filter(row => row.templateId).map(row => ({ id: row.templateId, extra: row.blocks.length }))
+  return linkedTemplates(widget).map(id => ({ id, extra: 0 }))
 }
 
 export function canUseTabTemplate(doc: BuilderDoc | undefined): doc is BuilderDoc {
@@ -64,7 +72,10 @@ export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, e
       for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
         if (--remaining < 0) return false
         if (insideMenu && widget.type === 'nav') return false
-        for (const child of linkedTemplates(widget)) if (!valid(child, level + 1, insideMenu || widget.type === 'nav')) return false
+        for (const { id, extra } of references(widget)) {
+          remaining -= extra
+          if (!valid(id, level + 1, insideMenu || widget.type === 'nav')) return false
+        }
       }
       path.delete(ref)
       return true
@@ -83,12 +94,12 @@ export function tabResolver(templates: ReadonlyMap<string, BuilderDoc> | null, e
       const next = new Map<BuilderDoc, number>()
       for (const [doc, count] of level) {
         for (const section of doc.sections) for (const column of section.columns) for (const widget of column.widgets) {
-          for (const id of linkedTemplates(widget)) {
+          for (const { id, extra } of references(widget)) {
             if (widget.type === 'tabs' || widget.type === 'nav') {
               const menu = widget.type === 'nav'
               if (!resolve(id, depth, menu)) continue
               const key = cacheKey(id, depth, menu)
-              const cost = costs.get(key)! * count
+              const cost = (costs.get(key)! + extra) * count
               if (cost > remaining) cache.set(key, undefined)
               else remaining -= cost
             } else {

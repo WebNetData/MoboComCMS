@@ -1,14 +1,25 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — insert local blocks in a tab, slide or accordion entry
+### Next — start a panel design without a shared template
 In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
-`rg -n "createWidget|validateItems|BUILDER_ITEM_TEXT_LIMIT|MAX_COLUMN_WIDGETS|projectTab" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-copy.ts src/modules/site/domain/builder-tab-parents.ts`.
-Use existing widget validation and inspectors. Preserve template and sibling
-identity, visible text and publication checks. Cover insertion, removal,
-reorder, capacity, stale columns and undo. Expect var/studio-panel-insert-unit.log.
-Independent fallback inspect `rg -n "tabRows|tabResolver|linkedTemplates" src/modules/site/domain/builder-embeds.ts`.
-Active 71b970dd8b832f84ef6a68076556027fec45c7fc72a1f65ed66b893e922fa10c.
+`rg -n "resolveTab|hasTabContent|projectTab|tabReferences|tabRows" src/components/content/builder/BuilderRenderer.tsx src/modules/site/domain/builder-embeds.ts src/modules/site/domain/builder-content.ts src/modules/site/server/builder-publication.ts`.
+Offer an explicit blank layout with local columns. Keep the legacy text
+fallback and existing unavailable-template behavior. Reuse local blocks,
+layout and order controls, preserve transfer and expansion limits and avoid
+creating a shared record for each item. Expect var/studio-panel-blank-unit.log.
+Independent fallback inspect `rg -n "tabBlock|templateId" src/modules/site/domain/builder-transfer.ts`.
+Active fd0ac35a673296a7d8913b2c8953b9b6ab440965490599176b936da7c343944a.
 No pending runtime candidate.
+
+### History — inserting local blocks
+Base 54722880. Fifteen cases, architecture, container TypeScript and isolated
+PostgreSQL passed. The local expansion check accepted 1000 and refused 1010.
+React Doctor examined three components with no errors or skips and six
+inspector warnings. Authenticated Chromium on mobocom-app:3000 verified
+adding and styling a heading in a second column, reordering, removing,
+persisted undo and sibling isolation in tabs, slides and accordion entries.
+Scoped axe and overflow clean at 390/1440. See var/studio-panel-insert-{unit,pg,doctor}.log
+and var/studio-panel-insert{,-slides,-accordion}.json. Fixtures removed.
 
 ### History — transfers between columns
 Base de849302. Fifteen focused cases, architecture, container TypeScript and

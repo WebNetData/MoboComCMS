@@ -6,7 +6,7 @@ import { TAB_COPY_LIMIT, tabCopyFields, tabCopyValues, withTabCopy } from '@/mod
 import { TabFlowFields } from './TabFlowFields'
 import { TabImageFields } from './TabImageFields'
 import { TabLinkFields } from './TabLayoutFields'
-import { TabStructureFields } from './TabStructureFields'
+import { TabInsertFields, type TabInsertProps } from './TabInsertFields'
 
 type Translate = (en: string, fa: string) => string
 const labels: Record<string, [string, string]> = {
@@ -23,12 +23,12 @@ export type TabFieldProps = {
   L: Translate
 }
 
-export function TabTemplateFields(props: TabFieldProps) {
+export function TabTemplateFields(props: TabInsertProps) {
   return <>
     <TabCopyFields {...props} />
     <TabImageFields {...props} />
     <TabLinkFields {...props} />
-    <TabStructureFields {...props} />
+    <TabInsertFields {...props} />
     <TabFlowFields {...props} />
   </>
 }

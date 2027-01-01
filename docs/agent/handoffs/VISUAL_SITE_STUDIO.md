@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Insert and edit local blocks in reusable panels — 2027-01-01
+
+Candidate fd0ac35a6732 lets a tab, slide or accordion entry with a template
+add eight independent blocks. A 14-type allowlist shares content fields,
+the basic style inspector and validation with the main canvas. Rich text
+uses the existing server sanitizer. Local blocks participate in movement,
+ordering, guest descriptions and publication checks. Removing a local block
+clears its rank and placement. Selecting a different template clears local
+blocks. No migration. Older renderers show the original template.
+
+Fifteen focused cases passed including round trips for all 14 types, long
+text, stale targets, capacity, invalid URLs, repeated IDs and rejected
+code or template injection. A boundary check accepted an expanded cost
+of 1000 and rejected 1010. Architecture, TypeScript and isolated PostgreSQL
+passed, including sanitized rich text after draft reload and unchanged
+sibling and library. React Doctor examined three components without errors
+or skips and reported six inspector warnings for labels, keys, effect
+fetching and complexity. Authenticated Chromium on mobocom-app:3000 tested
+all three presentations with a styled heading, second-column insertion,
+ordering before the image, preserved links, unchanged sibling, removal
+and persisted undo. Scoped axe and overflow were clean at 390 and 1440.
+The fixture filtered development reloads and removed temporary records.
+Browser coverage of the other 13 types, blank layouts, published visitor
+checks and physical touch remain open.
+
 ## Moving blocks between panel columns — 2027-01-01
 
 Candidate 71b970dd8b83 extends the group picker to other columns in the

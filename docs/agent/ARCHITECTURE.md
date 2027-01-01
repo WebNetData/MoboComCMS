@@ -13,6 +13,18 @@ Local order stores at most 64 widget IDs and permutes only surviving
 unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
+Local blocks travel with one entry of a reusable tab, slide or accordion.
+The item contains up to eight leaf widgets with local IDs and original
+column IDs. Each JSON record spans up to twenty 600-character string fields.
+The list retains its overall 40,000-character limit. A closed list of 14
+types uses the existing property and basic style validators. Bindings,
+arbitrary code, owner widgets and further template references cannot be
+introduced through these records. Persistence cleans local rich text with
+the same sanitizer as regular blocks. The resolver counts local widgets
+in its expansion budget. Insert into surviving columns within column and
+document limits before resolving placement, order and layout. The source
+template stays unchanged. Older renderers ignore local additions.
+
 Before applying local order, a panel can assign up to 32 direct widgets
 to a group or column root in the same section. Keys match the original
 column, widget type and widget ID. A local group keeps its existing ID.

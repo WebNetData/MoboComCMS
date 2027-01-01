@@ -1,6 +1,7 @@
 import type { BuilderDoc, BuilderWidget, JsonItem } from './builder'
 import { projectTabFlows } from './builder-tab-flow'
 import { projectTabParents } from './builder-tab-parents'
+import { insertTabBlocks, type TabBlock } from './builder-tab-blocks'
 import type { ColumnLayout } from './builder-layout'
 import { tabImageTarget, type TabImage } from './builder-tab-images'
 import { orderedColumn, tabLinkFields } from './builder-tab-layout'
@@ -62,8 +63,9 @@ export function projectTab(doc: BuilderDoc, row: {
   copy: ReadonlyMap<string, string>; images: ReadonlyMap<string, TabImage>
   links: ReadonlyMap<string, string>; order: string[]; flows: ReadonlyMap<string, ColumnLayout>
   parents: ReadonlyMap<string, string>
+  blocks: TabBlock[]
 }) {
-  const grouped = projectTabParents(doc, row.parents)
+  const grouped = projectTabParents(insertTabBlocks(doc, row.blocks), row.parents)
   return projectTabFlows(applyTabCopy(grouped, row.copy, row.images, row.links, row.order), row.flows)
 }
 
