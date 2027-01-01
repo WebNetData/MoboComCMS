@@ -1423,9 +1423,12 @@ test('per-panel advanced styles survive copies, moves, library reuse and detach 
   const style = {fontSize:41,fontSizeT:32,fontSizeM:25,fontWeight:700,lineHeight:145,letterSpacing:3,
     color:'#345678',bg:'#ffbb00',bg2:'#ff4411',bgAngle:55,paddingM:{t:4,r:6,b:4,l:6},
     borderWidth:3,borderColor:'#998811',borderStyle:'dashed',shadow:'lg',surface:'mesh',
-    textFx:'glow',hover:'lift',motion:'fade',loop:'float'}
+    textFx:'glow',hover:'lift',motion:'fade',loop:'float',timing:{trigger:'load',duration:750,delay:90,
+      easing:'ease-out',byDevice:{mobile:{duration:300,delay:0}},disabledByEffect:{loop:['tablet']}}}
   const unsupported = {linkedStyle:'preset_card',customCss:'display:none',classes:['hidden'],hiddenT:true,
-    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,timing:{timeline:'section'},pointer:'tilt'}
+    sticky:'top',scrollFx:'blur',opacity:0,zIndex:10,pointer:'tilt'}
+  assert.equal(tabBlockStyle({motion:'up',timing:{timeline:'section'}}).timing,undefined)
+  assert.deepEqual(tabBlockStyle({motion:'up',timing:{timeline:'linked',sourceSection:'other',entry:[15,75]}}).timing,{entry:[15,75]})
   assert.equal(tabBlockStyle(unsupported),undefined)
   const widget = {...createWidget('heading'),id:'local-heading',adv:{...style,...unsupported}}
   const item = withTabBlocks({title:'Styled',tabColumns:'2',tabParent0:'panel-1:heading:local-heading:panel-2:'},

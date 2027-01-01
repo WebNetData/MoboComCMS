@@ -13,7 +13,7 @@ import { KIT_REF, colorValue } from './builder-color'
 import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
 import { gradientCss, readGradient, type Gradient } from './builder-gradient'
 import { readMotionPath, type MotionPathSpec } from './builder-motion-path'
-import { animationCss, readTiming, disabledDevices, onMotionDevices, type MotionTiming } from './builder-motion'
+import { animationCss, hoverTimingCss, readTiming, disabledDevices, onMotionDevices, type MotionTiming } from './builder-motion'
 
 export const HOVERS = ['lift', 'zoom', 'glow', 'dim', 'tilt', 'shine', 'ring', 'float', 'press', 'colorize'] as const
 export const MOTIONS = ['fade', 'up', 'down', 'start', 'end', 'zoom', 'flip', 'blur', 'rotate', 'pop'] as const
@@ -340,12 +340,13 @@ export function advancedCss(id: string, adv: AdvancedStyle | undefined, previewC
   const motionSel = previewControl ? ':where(:root:not([data-br-reduce])) ' + sel : sel
   if (adv.surface) out.push(surfaceCss(sel, adv.surface, motionSel, timing))
   if (adv.textFx) out.push(textCss(sel, adv.textFx, motionSel, timing, adv.headingFill))
-  if (adv.hover) {
-    const duration = timing?.hoverDuration === undefined ? '.25s' : timing.hoverDuration + 'ms'
+  const hover = adv.hover
+  if (hover) out.push(hoverTimingCss(timing, ms => {
+    const duration = ms === undefined ? '.25s' : ms + 'ms'
     // Shine draws a light across the element; colorize starts grey. Both only where a pointer hovers, so a phone sees the element as it is.
-    const before = adv.hover === 'shine' ? ` ${motionSel} { position: relative; overflow: clip; } ${motionSel}::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%) no-repeat; background-size: 250% 100%; background-position: 130% 0; transition: background-position ${timing?.hoverDuration === undefined ? '.8s' : duration} ease; } ${motionSel}:hover::after { background-position: -30% 0; }` : adv.hover === 'colorize' ? ` ${motionSel} { filter: grayscale(1); }` : ''
-    out.push(onMotionDevices(`@media (hover: hover) { ${motionSel} { transition: transform ${duration} ease, box-shadow ${duration} ease, filter ${duration} ease; } ${motionSel}:hover { ${HOVER_CSS[adv.hover]}; }${before} } @media (prefers-reduced-motion: reduce) { ${motionSel}, ${motionSel}:hover { transition: none; transform: none; }${adv.hover === 'shine' ? ` ${motionSel}::after { transition: none; }` : ''} }`, timing, 'hover'))
-  }
+    const before = hover === 'shine' ? ` ${motionSel} { position: relative; overflow: clip; } ${motionSel}::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / .28) 50%, transparent 65%) no-repeat; background-size: 250% 100%; background-position: 130% 0; transition: background-position ${ms === undefined ? '.8s' : duration} ease; } ${motionSel}:hover::after { background-position: -30% 0; }` : hover === 'colorize' ? ` ${motionSel} { filter: grayscale(1); }` : ''
+    return `@media (hover: hover) { ${motionSel} { transition: transform ${duration} ease, box-shadow ${duration} ease, filter ${duration} ease; } ${motionSel}:hover { ${HOVER_CSS[hover]}; }${before} } @media (prefers-reduced-motion: reduce) { ${motionSel}, ${motionSel}:hover { transition: none; transform: none; }${hover === 'shine' ? ` ${motionSel}::after { transition: none; }` : ''} }`
+  }))
   const animations = animationCss(motionSel, adv, timing)
   if (animations) out.push(animations)
   if (adv.pointer) {

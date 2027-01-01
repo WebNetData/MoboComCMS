@@ -1,13 +1,14 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — timing controls for panel effects
-In .mobocom/perf-platform-1748 on feat/studio-panel-library-1748 run
-`rg -n "readTiming|disabledDevices|timeline|duration|delay" src/modules/site/domain/builder-motion.ts src/app/admin/builder/MotionTiming.tsx src/modules/site/domain/builder-tab-style.ts`.
-Reuse the native duration, delay, easing and device controls for local entrance,
-hover and loop effects. Keep section clocks and remote references outside local
-blocks. Verify reduced motion, copy and detach. Expect var/studio-panel-timing-unit.log.
-Independent fallback inspect nested media transfers in builder-transfer and DesignFile.
-Active 3fcdef2ce78e33111e03b48f373ddc703a06d9e02feef020e26c4ab60fa9cf1d. No pending sync.
+### Next — richer local widgets and countdown dates
+In .mobocom/perf-platform-1748 on feat/studio-panel-timing-1748 run
+`rg -n "TAB_BLOCK_TYPES|countdown|counters|progress|BuilderCountdown" src/modules/site/domain/builder-tab-blocks.ts src/modules/site/domain/builder.ts src/app/admin/builder/inspector.tsx src/components/content/builder/BuilderRenderer.tsx`.
+Reuse native counters, progress and countdown controls in panels. Offer a
+date and time input with an explicit offset for absolute countdown deadlines
+while retaining legacy values. Verify independent guest clocks, expiration,
+library copies and nested list editing. Expect var/studio-panel-countdown-unit.log.
+Independent fallback inspect remaining reusable media bundles in builder-transfer.
+Active bd797d1c505175afc7d5a6e31d926640a5fee97236d3e57bad76c84c9765ef9b. No pending sync.
 
 ### History — local block styles
 Base 6c51e6aa. 24 targeted tests, PostgreSQL, architecture, TypeScript and

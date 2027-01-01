@@ -1,5 +1,29 @@
 # Visual site studio — 2026-11-07
 
+## Local block motion timing — 2027-01-01
+
+Candidate bd797d1c5051 adds a native timing map for local blocks
+and ordinary layers. Page-load duration and delay, loop period, hover
+transition and easing can inherit globally or override desktop, tablet and
+mobile separately. Explicit zero survives validation. Device reset removes
+only that device's overrides. Effect filters keep timing records for later
+re-enabling. Local panel timing omits section and linked timelines.
+
+Forty-two focused cases, architecture, container TypeScript and isolated
+PostgreSQL passed. React Doctor analyzed four files without skipped checks and
+reported three existing complexity warnings. Authenticated Chromium on
+mobocom-app:3000 exercised saved CSS values, device inheritance, zero delay,
+reset, copy/paste and undo for tabs, slides and accordion at 1440 and 390,
+with scoped axe and no overflow. Guest Chromium checked 27 styled panels at
+1440, 900 and 390, including motion durations, delays, easing, finite loops,
+device-specific effects, reduced motion, native content, nonmatching rules
+and withdrawal. Temporary fixtures were removed.
+
+The first browser attempt hit a selector strict-mode error and a dev-server
+memory restart. The selector was corrected and the clean rerun passed. No
+physical-device coverage. No migration. Older readers ignore the new timing
+fields on save, so preserve documents before reverting this change.
+
 ## Local block appearance and motion — 2027-01-01
 
 Tabs, slides and accordion entries reuse the native Advanced controls on

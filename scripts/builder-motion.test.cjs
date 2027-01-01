@@ -31,6 +31,32 @@ test('timing drops unrelated fields, defaults, forged curves and malformed scrol
   assert.equal(validate({ motion:'up', timing:{ entry:[0,45], duration:800 } }).timing, undefined)
 })
 
+test('device times inherit individually, preserve zero, obey disabled effects and share matching CSS', () => {
+  const byDevice = {
+    desktop:{ duration:800, delay:0, loopDuration:3200, hoverDuration:0 },
+    tablet:{ duration:800, delay:0, loopDuration:3200, hoverDuration:0 },
+    mobile:{ duration:9, loopDuration:50000, hoverDuration:'bad', delay:Infinity, customCss:'hidden' },
+    print:{ duration:550 },
+  }
+  const base = { trigger:'load', duration:800, delay:50, hoverDuration:415, byDevice, breakpoints:{mobile:599,tablet:960} }
+  const input = { motion:'pop', loop:'pulse', hover:'lift', timing:base }
+  const style = validate(input)
+  assert.deepEqual(style.timing.byDevice,{desktop:byDevice.desktop,tablet:byDevice.tablet,mobile:{duration:100,loopDuration:30000}})
+  assert.deepEqual(validate(style),style)
+  const css = advancedCss('sample',style)
+  assert.equal(css.split('br-in-pop 800ms ease-out 0ms').length,2)
+  assert.match(css,/min-width: 961px\), \(600px <= width < 961px/)
+  assert.match(css,/br-in-pop 100ms ease-out 50ms backwards, br-loop-pulse 30s/)
+  assert.match(css,/transform 0ms ease/)
+  assert.match(css,/transform 415ms ease/)
+  const off = validate({...input,timing:{...base,disabled:['tablet'],disabledByEffect:{motion:['mobile'],hover:['mobile']}}})
+  assert.deepEqual(off.timing.byDevice,style.timing.byDevice)
+  assert.doesNotMatch(advancedCss('demo',off),/br-in-pop 100ms|415ms|600px <= width/)
+  assert.match(advancedCss('demo',off),/br-loop-pulse 30s/)
+  assert.equal(validate({motion:'up',timing:{byDevice}}).timing,undefined)
+  assert.deepEqual(validate({loop:'float',timing:{byDevice}}).timing.byDevice.mobile,{loopDuration:30000})
+})
+
 test('timed entrance survives missing scroll timeline support and combines with depth and a finite loop', () => {
   const css = advancedCss('a', validate({ motion:'up', parallax:12, scrollFx:'fade', loop:'float',
     timing:{ trigger:'load', duration:925, delay:80, easing:'ease-in', axis:'x', depth:[16,81], exit:[14,94], loopDuration:2100, iterations:4 } }))
