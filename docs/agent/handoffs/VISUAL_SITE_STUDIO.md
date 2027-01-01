@@ -1,5 +1,25 @@
 # Visual site studio — 2026-11-07
 
+## Saved viewport interval previews — 2027-01-02
+
+The existing kit bounds now drive live width shortcuts, page comparison
+and linked style samples. A shared helper lists distinct adjacent pixels
+at both ends, including one-pixel ranges. Editing a preset keeps its order.
+Other edits and removals wait until that row is saved or cancelled.
+Changing the kit through an import resets an unfinished interval edit.
+
+On candidate 3c0ab12c97ab, authenticated Chromium used a temporary layout
+on mobocom-app port 3000 with browser-only kit and style history fixtures.
+It checked overlapping names, 240 and 2560 px extremes, independent style
+samples, editing order and no additional builder writes or preview reloads
+on width changes. Saved and private draft frames matched at 540, 541, 950
+and 951 px in 390 and 1440 px windows. Scoped axe checks passed on the
+width controls. The fixture was removed and the real kit was unchanged.
+Six kit checks, PostgreSQL history with a simulated audit failure and
+TypeScript passed. React Doctor analyzed eight components with ten warnings
+and no errors. Other engines and physical devices remain open.
+Revert this change to remove the shortcuts without altering stored designs.
+
 ## Public Community posts and Prompt Master templates — 2027-01-02
 
 The two public detail surfaces support an independent general layout, exact

@@ -1272,6 +1272,13 @@ layer keeps those numbers, so renaming or removing a kit interval never
 changes a page. Kit import and export validate each name and bound as one
 complete file, and older appearance files preserve the receiver's intervals.
 
+**Saved intervals** in the live toolbar, page comparison and shared style
+history lists each edge and one pixel on either side. Overlapping presets
+stay distinguishable by name. A single-width interval has three choices.
+Changing the preview never applies a range to a layer. Page comparison
+keeps its own width, and unlocking the style samples gives each its own
+selector. With no saved intervals the selectors stay hidden.
+
 Visibility belongs to the layer. Copying a style keeps the destination's
 visibility and shared styles cannot change it. Width rules use CSS. Content
 can still appear in the delivered HTML, so keep private data behind its

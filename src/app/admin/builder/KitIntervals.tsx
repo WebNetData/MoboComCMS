@@ -24,7 +24,10 @@ export default function KitIntervals({ value, disabled, onChange, L }: Props) {
   const save = () => {
     const next = [...intervals]
     const row = { name: name.trim(), min: readWidth(min), max: readWidth(max) }
-    const parsed = validateKitIntervals(next.filter((_, index) => index !== editing).concat(row))
+    if (editing === undefined) return
+    if (editing === -1) next.push(row)
+    else next[editing] = row
+    const parsed = validateKitIntervals(next)
     if (!parsed) {
       setError(L('Use a unique name and whole widths from 241 to 2559 px.', 'نام یکتا و عرض صحیح بین ۲۴۱ تا ۲۵۵۹ پیکسل وارد کنید.'))
       return
@@ -39,8 +42,8 @@ export default function KitIntervals({ value, disabled, onChange, L }: Props) {
       {intervals.map((item, index) => <li key={item.name} data-kit-interval-row="">
         <bdi dir="ltr">{item.name} · {format(item.min)}–{format(item.max)} px</bdi>
         <span className="bld-style-range-actions">
-          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} data-kit-interval-edit="" onClick={() => begin(index)}>{L('Edit', 'ویرایش')}</button>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled} data-kit-interval-remove="" onClick={() => {
+          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || editing !== undefined} data-kit-interval-edit="" onClick={() => begin(index)}>{L('Edit', 'ویرایش')}</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={disabled || editing !== undefined} data-kit-interval-remove="" onClick={() => {
             const next = intervals.filter((_, current) => current !== index)
             onChange(next.length ? next : undefined)
           }}>{L('Remove', 'حذف')}</button>

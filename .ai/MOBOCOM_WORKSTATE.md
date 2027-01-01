@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — reusable viewport ranges in the visual editor
-In .mobocom/perf-platform-1748 run `rg -n 'styleRanges|widthVisibility|breakpoints' src/app/admin/builder/StyleRanges.tsx src/app/admin/builder/advanced-style.tsx src/modules/site/domain/builder-style-ranges.ts`. Extend the existing shared kit with named reusable bounds for individual styles and visibility. Preserve independent local values and owner-slot safety. Expected receipt var/studio-shared-ranges.json. Fallback review personal history routes for Music and Cinema.
-Active d118008621003de3c9ab5f1c6201cb8de5771b52aa15b773504bcb9413495b64. No pending source changes.
+### Next — private listening and viewing history
+In .mobocom/perf-platform-1748 run `rg -n 'isPersonalSurface|business-activity|preserveOwner' src/modules/site/domain src/components/content/builder/DesignSurface.tsx src/app/builder-preview`. Add personal history layouts only around existing authenticated owner content. Preserve login redirects, module guards, noindex, private history and native actions. Preview without querying a visitor's history. Expected receipt var/studio-media-history.json. Fallback cover audience and permission checks for the two destinations.
+Active 3c0ab12c97ab88e6cc7fd3d630ce1aa49dd972125a4440dcd00f41c44eb64e24. No pending source changes.
+
+### History — named interval boundary previews
+The existing kit already stored literal presets. Extended live preview, comparison and linked style history. Local browser receipt var/studio-shared-ranges.json and var/studio-repeat-interval-browser5.log. Use `node var/studio-shared-ranges.cjs` for a focused rerun. Earlier iterations hit a dev reload and needed to wait for draft confirmation and open the tools menu. TypeScript, PostgreSQL history, six kit tests and scoped axe passed. React Doctor reported ten warnings and no errors in eight components. See var/studio-repeat-interval-{ts,kit,history,doctor}.log.
 
 ### History — public Community posts and Prompt templates
 PostgreSQL passed after correcting the synthetic prompt placeholder. Digital pricing passed all nine cases in temporary storage with the isolated test store restored. See var/studio-repeat-post-{pg2,final-pricing,final-ts}.log. Chromium passed 16 public observations on 3d686eada3d7 and four scoped axe checks. Community reran successfully after disabling preview prefetch. See var/studio-post-prompt.json and var/studio-repeat-post-final-browser.log.
