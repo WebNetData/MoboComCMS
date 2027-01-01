@@ -41,6 +41,7 @@ export const DEFAULT_TRACKS: Tracks = { desktop: 3, tablet: 2, mobile: 1 }
 export const DEFAULT_SPAN: GridSpan = { desktop: 1, tablet: 1, mobile: 1, rows: 1 }
 export const MAX_DEPTH = 3
 export const MAX_CONTAINERS = 12
+export const MAX_COLUMN_WIDGETS = 12
 
 const row = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>
 const choice = <T extends string>(raw: unknown, allowed: readonly T[], fallback: T) => allowed.includes(raw as T) ? raw as T : fallback

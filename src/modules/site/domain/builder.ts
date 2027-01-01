@@ -17,7 +17,7 @@ import { authorSelection } from './builder-authors'
 import { readBindings, readPointBindings } from './builder-bindings'
 import { HOTSPOT_LIMIT, normalizePoint } from './builder-hotspots'
 import {
-  COLUMN_ALIGNS, COLUMN_GAPS, canNest, compactContainers, readContainers, readLayout, readSpan,
+  COLUMN_ALIGNS, COLUMN_GAPS, MAX_COLUMN_WIDGETS, canNest, compactContainers, readContainers, readLayout, readSpan,
   type LayoutContainer, type ColumnLayout, type GridSpan,
 } from './builder-layout'
 export { COLUMN_ALIGNS, COLUMN_GAPS, COLUMN_DIRS, COLUMN_JUSTIFY, type ColumnLayout } from './builder-layout'
@@ -682,7 +682,7 @@ export function validateBuilderDoc(input: unknown, source: 'storage' | 'submissi
     const columns: BuilderColumn[] = columnsRaw.map((colRaw) => {
       const col = (colRaw && typeof colRaw === 'object' ? colRaw : {}) as Record<string, unknown>
       const widgetsRaw = Array.isArray(col.widgets) ? col.widgets : []
-      if (widgetsRaw.length > 12) throw new Error('Too many widgets in a column')
+      if (widgetsRaw.length > MAX_COLUMN_WIDGETS) throw new Error('Too many widgets in a column')
       widgetCount += widgetsRaw.length
       if (widgetCount > 200) throw new Error('Too many widgets')
       const groups = readContainers(col.containers)

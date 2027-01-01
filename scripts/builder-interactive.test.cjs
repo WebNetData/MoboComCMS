@@ -1414,6 +1414,76 @@ test('anchored point details respect physical sides, flip at edges and fall back
   assert.equal(detailAnchor('auto',{width:520,height:100},{...pin,left:238,top:28},card),undefined)
 })
 
+test('per-panel transfers keep responsive and guest visibility, spans and references in their own section', () => {
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { tabParentTargets, withTabParents, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const { withTabOrder } = load('src/modules/site/domain/builder-tab-layout')
+  const heading = text => w('heading',{text})
+  const first = heading('First'), last = heading('Last'), anchor = heading('Anchor')
+  first.span = {desktop:3, tablet:2, mobile:1, rows:2}
+  first.containerId = anchor.containerId = 'group'
+  const left = col([first,last]), right = col([anchor]), outside = col([heading('Elsewhere')])
+  left.containers = right.containers = [{id:'group',name:'Group'}]
+  const shared = validateBuilderDoc(doc([sec([left,right]),sec([outside])]))
+  const before = structuredClone(shared)
+  const [field] = tabParentTargets(shared)
+  const key = field.key, target = right.id+':group'
+  assert.deepEqual(field.options.map(o=>o.value),['','group',right.id+':',target])
+  const base = {title:'Panel',templateId:'design'}
+  const custom = withTabOrder(withTabParents(base,new Map([[key,target]])),[first.id,anchor.id])
+  const rows = [custom,base]
+  const design = validateBuilderDoc(doc([sec([col([w('tabs',{items:JSON.stringify(rows)})])])]))
+  const [moved,unchanged] = tabRows(design.sections[0].columns[0].widgets[0].props.items)
+  const [a,b] = projectTab(shared,moved).sections[0].columns
+  assert.deepEqual(a.widgets.map(w=>w.id),[last.id])
+  assert.equal(a.containers,undefined)
+  assert.deepEqual(b.widgets.map(w=>w.id),[first.id,anchor.id])
+  assert.equal(b.widgets[0].containerId,'group')
+  assert.deepEqual(b.widgets[0].span,first.span)
+  assert.equal(projectTab(shared,unchanged),shared)
+  assert.match(builderContentText(design,'fa',new Map([['design',shared]])),/Last.*First.*Anchor.*Elsewhere.*First.*Last.*Anchor/)
+  const root = projectTabParents(shared,new Map([[key,right.id+':']]))
+  assert.equal(root.sections[0].columns[1].widgets.at(-1).containerId,undefined)
+  for (const invalid of [outside.id+':',right.id+':gone','deleted:group']) {
+    assert.deepEqual(projectTabParents(shared,new Map([[key,invalid]])),shared)
+  }
+  for (const side of [0,1]) {
+    const conditional = structuredClone(shared)
+    conditional.sections[0].columns[side].display = {audience:'members'}
+    const guest = visibleDesign(conditional,'fa',{},Date.now(),undefined,'guest')
+    assert.deepEqual(projectTab(guest,moved),guest)
+    const text = builderContentText(design,'fa',new Map([['design',conditional]]))
+    if (side) { assert.match(text,/First.*Last/); assert.doesNotMatch(text,/Anchor/) }
+    else { assert.match(text,/Anchor/); assert.doesNotMatch(text,/First|Last/) }
+    for (const guard of [{adv:{hiddenT:true}},{adv:{widthVisibility:{mode:'only',ranges:[{min:450,max:720}]}}}]) {
+      const bounded = structuredClone(shared)
+      Object.assign(bounded.sections[0].columns[side],guard)
+      assert(!tabParentTargets(bounded)[0].options.some(o=>o.value===target))
+      assert.deepEqual(projectTabParents(bounded,moved.parents),bounded)
+    }
+  }
+  const protectedDoc = structuredClone(shared)
+  protectedDoc.sections[0].columns[1].widgets.push(w('surface-content',{}))
+  assert.deepEqual(projectTabParents(protectedDoc,moved.parents),protectedDoc)
+  assert.deepEqual(shared,before)
+})
+
+test('per-panel full columns allow swaps and reject cascading overflow without dropping a block', () => {
+  const { tabParentTargets, projectTabParents } = load('src/modules/site/domain/builder-tab-parents')
+  const full = name => col(Array.from({length:12},(_,i)=>w('heading',{text:name+i})))
+  const shared = validateBuilderDoc(doc([sec([full('A'), full('B'), full('C')])]))
+  const [a,b,c] = shared.sections[0].columns
+  const fields = tabParentTargets(shared)
+  const next = [[fields[0].key,b.id+':'],[fields[12].key,c.id+':']]
+  assert.deepEqual(projectTabParents(shared,new Map(next)),shared)
+  const cycle = projectTabParents(shared,new Map([...next,[fields[24].key,a.id+':']]))
+  const cols = cycle.sections[0].columns
+  assert.deepEqual(cols.map(c=>c.widgets.at(-1).props.text),['C0','A0','B0'])
+  assert.deepEqual(cols.map(c=>c.widgets.length),[12,12,12])
+  assert.equal(new Set(cols.flatMap(c=>c.widgets.map(w=>w.id))).size,36)
+})
+
 test('per-panel group moves respect column identity, visibility and pins before local ordering', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { projectTab } = load('src/modules/site/domain/builder-tab-copy')

@@ -14,8 +14,15 @@ unpinned siblings inside their own column and container. Reading order
 does not move groups or alter shared template documents.
 
 Before applying local order, a panel can assign up to 32 direct widgets
-to a different group or to the root of their own column. Keys match the
-column, widget type and widget ID. Pinned and protected widgets stay put.
+to a group or column root in the same section. Keys match the original
+column, widget type and widget ID. A local group keeps its existing ID.
+Cross-column destinations add a column ID before the optional group.
+Pinned and protected widgets stay put. Transfers between columns require
+matching responsive visibility and exclude owner columns. A missing target
+leaves the block in its source. Batch capacity uses the document validator's
+12-widget limit and counts departures first. If a destination overflows,
+the last incoming move in template order returns to its source. Each such
+return reduces the pending set until no column overflows.
 The editor and renderer share the container move operation. The panel
 projection retains empty groups during a batch so two groups can exchange
 their last members. Compaction runs after the batch. The picker keeps

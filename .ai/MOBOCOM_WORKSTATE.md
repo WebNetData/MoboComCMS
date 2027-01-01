@@ -1,15 +1,23 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — move eligible blocks between columns of a panel section
+### Next — insert local blocks in a tab, slide or accordion entry
 In .mobocom/perf-platform-1748 on feat/studio-panel-groups-1748 run
-`rg -n "projectTabParents|tabParentTargets|moveToContainer|visibleDesign|compactContainers" src/modules/site/domain/builder-tab-parents.ts src/modules/site/domain/builder-layout.ts src/modules/site/domain/builder-content.ts`.
-Extend existing assignments. Keep column visibility, span and pin rules,
-column capacity, owner slots and sibling isolation. If the source or target
-is missing, retain the original visible content. Verify guest text, draft
-save and preview. Expect var/studio-panel-columns-unit.log. Independent
-fallback inspect `rg -n "cloneSections|column.widgets" src/modules/site/domain/builder.ts`.
-Active b38f5461938a55125b62c02f18e59bdfa979acc9e08a7c410f1d618bfdbf79f7.
+`rg -n "createWidget|validateItems|BUILDER_ITEM_TEXT_LIMIT|MAX_COLUMN_WIDGETS|projectTab" src/modules/site/domain/builder.ts src/modules/site/domain/builder-tab-copy.ts src/modules/site/domain/builder-tab-parents.ts`.
+Use existing widget validation and inspectors. Preserve template and sibling
+identity, visible text and publication checks. Cover insertion, removal,
+reorder, capacity, stale columns and undo. Expect var/studio-panel-insert-unit.log.
+Independent fallback inspect `rg -n "tabRows|tabResolver|linkedTemplates" src/modules/site/domain/builder-embeds.ts`.
+Active 71b970dd8b832f84ef6a68076556027fec45c7fc72a1f65ed66b893e922fa10c.
 No pending runtime candidate.
+
+### History — transfers between columns
+Base de849302. Fifteen focused cases, architecture, container TypeScript and
+isolated PostgreSQL passed. React Doctor checked the changed component
+without skips, errors or warnings. Authenticated Chromium on mobocom-app:3000
+verified tab, slide and accordion transfers, link preservation, ordering,
+unchanged sibling, reset and persisted undo. Scoped axe and overflow clean at
+390/1440. See var/studio-panel-columns-{pg,unit,doctor}.log and
+var/studio-panel-columns{,-slides,-accordion}.json. Fixtures removed.
 
 ### History — local group assignments
 Base 26d4cdbd after PR 772. Thirteen focused tests, guarded sync, TypeScript,

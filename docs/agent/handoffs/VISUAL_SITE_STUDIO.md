@@ -1,5 +1,27 @@
 # Visual site studio — 2026-11-07
 
+## Moving blocks between panel columns — 2027-01-01
+
+Candidate 71b970dd8b83 extends the group picker to other columns in the
+same section, including their nested groups. Each assignment addresses
+the original block. Resolve visibility first, then plan transfers, compact
+groups and apply local ordering. Reject incompatible responsive visibility
+or owner columns. Each column holds up to 12 widgets. Excess transfers
+fall back to their source. Older renderers ignore cross-column choices.
+No migration. Local insertion and moving between sections remain open.
+
+Fifteen focused tests included guest visibility, full-column cycles,
+capacity fallback, span preservation and nested groups. TypeScript,
+architecture and isolated PostgreSQL passed. React Doctor covered the
+changed component without skips, errors or warnings. Chromium on
+mobocom-app:3000 tested tabs, slides and accordion entries. A button
+moved to the image column, kept its custom link, moved before the image
+and returned to its original column on reset. Undo persisted and the
+sibling retained its own link and original column. Scoped axe and overflow
+were clean at 390 and 1440. The authenticated fixture filtered development
+refreshes and cleaned up the drafts and account. Published visitors and
+physical devices were outside this run.
+
 ## Local group assignments in reusable panels — 2027-01-01
 
 Candidate b38f5461938a allows each tab, slide or accordion entry to move
