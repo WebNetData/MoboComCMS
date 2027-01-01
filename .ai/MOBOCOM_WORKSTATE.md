@@ -1,10 +1,16 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — selectively restore linked styles across a selection
-In .mobocom/perf-platform-1748 run `rg -n 'BulkAction|SelectionRanges|kit-breakpoints|bulkWidgetIds' src/app/admin/builder/bulk-operations.ts src/app/admin/builder/bulk-toolbar.tsx`
-then extend the existing bulk editor for linked widgets with available sources only. Respect slot guards and undo.
-Active 35ffb2613bffc34b209f0aee081b4f82f9a27aa8cd96807364c06f5b7628a186. No pending sync.
-Fallback inspect src/app/forum/related/[type]/[id]/page.tsx for a public entity archive design.
+### Next — recurring design schedules
+In .mobocom/perf-platform-1748 run `rg -n 'TemplateWindow|inTemplateWindow|nextTemplate|readWeeklyDisplay|displayWindow' src/modules/site/domain src/modules/site/server src/app/admin/theme-builder`.
+Reuse builder-weekly for theme-template windows, including the next transition and rule simulation.
+Keep draft exclusion and campaign collision guards. Fallback inspect src/app/forum/related/[type]/[id]/page.tsx for public entity archives.
+Active 9df0c7ca2c479141f177dfbbf49507300aec5954084a8e1f8004481af1323565. No pending sync.
+
+### History — group style controls
+Backups /tmp/widthvis1748-uGkvGg and /tmp/widthvis1748-2Elj45. Seven targeted cases, TypeScript,
+local Chromium with PostgreSQL saves and four scoped axe/overflow checks passed.
+See var/studio-inherit-{final-unit,links-type,links-doctor,links-final}.log and var/studio-inherit-links-browser.json.
+Replay with `node var/studio-inherit-links.cjs`. Fixtures removed.
 
 ### History — linked style group restore
 Backup /tmp/widthvis1748-8qX11A. Three linked style cases, a local range transfer case and TypeScript passed.

@@ -4,7 +4,8 @@ import { removeEntry, sequenceEdits, type SequenceOptions } from './motion-seque
 import { wrapWidget } from './container-edits'
 import { cloneSections, isSlotWidget, validateBuilderDoc, type BuilderColumn, type BuilderDoc, type BuilderWidget } from '@/modules/site/domain/builder'
 import { compactContainers } from '@/modules/site/domain/builder-layout'
-import { transferableStyle, validateAdvancedStyle, type AdvancedStyle } from '@/modules/site/domain/builder-style'
+import { detachStyle, linkStyle, inheritStyleFields, linkedOverrides, STARTER_STYLES, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
+import { SHARED_GROUPS, type SharedField, transferableStyle, validateAdvancedStyle, type AdvancedStyle } from '@/modules/site/domain/builder-style'
 
 export type BulkDestination = { sectionId: string; columnId: string }
 export type BulkAction =
@@ -17,6 +18,9 @@ export type BulkAction =
   | { kind: 'style-ranges'; ranges?: StyleRange[] }
   | { kind: 'width-visibility'; value?: WidthVisibility }
   | { kind: 'kit-breakpoints'; follow: boolean }
+  | { kind: 'inherit-style'; fields: SharedField[]; styles: readonly LinkedStyle[] }
+  | { kind: 'link-style'; target: string; styles: readonly LinkedStyle[] }
+  | { kind: 'detach-style'; styles: readonly LinkedStyle[] }
   | { kind: 'style'; style: AdvancedStyle }
   | { kind: 'move'; target: BulkDestination }
 
@@ -27,6 +31,57 @@ export function bulkWidgetIds(doc: BuilderDoc | null) {
     if (widget.type !== 'dashboard-part' && !isSlotWidget(widget.type)) ids.add(widget.id)
   }
   return ids
+}
+
+function styleLookup(styles: readonly LinkedStyle[]) {
+  return new Map([...STARTER_STYLES, ...styles].map(style => [style.id, style]))
+}
+
+/** Missing links may become available again. Preserve them until their source can be read. */
+function styleLinks(styles: readonly LinkedStyle[], targetId?: string) {
+  const sources = styleLookup(styles)
+  const target = targetId ? sources.get(targetId) : undefined
+  function eligibility({ adv }: BuilderWidget) {
+    const current = adv?.linkedStyle ? sources.get(adv.linkedStyle) : undefined
+    const missing = !!adv?.linkedStyle && !current
+    const link = !missing && target && !target.archived && target.id !== current?.id ? target : undefined
+    return { missing, current, link }
+  }
+  return { eligibility, available: !!target && !target.archived }
+}
+
+export function styleLinkSummary(blocks: readonly BuilderWidget[], styles: readonly LinkedStyle[], target: string) {
+  const { eligibility } = styleLinks(styles, target)
+  const result = { link: 0, detach: 0, missing: 0 }
+  for (const block of blocks) {
+    const { missing, current, link } = eligibility(block)
+    if (missing) result.missing++
+    if (current) result.detach++
+    if (link) result.link++
+  }
+  return result
+}
+
+export function inheritanceSummary(blocks: readonly BuilderWidget[], styles: readonly LinkedStyle[]) {
+  const sources = styleLookup(styles)
+  const affected = new Map<SharedField, Set<string>>()
+  let independent = 0, missing = 0
+  for (const { id, adv } of blocks) {
+    if (!adv?.linkedStyle) { independent++; continue }
+    const source = sources.get(adv.linkedStyle)
+    if (!source) { missing++; continue }
+    for (const field of linkedOverrides(adv, source)) {
+      const ids = affected.get(field) ?? new Set<string>()
+      ids.add(id)
+      affected.set(field, ids)
+    }
+  }
+  const counts = new Map<SharedField, number>()
+  for (const [field] of SHARED_GROUPS) {
+    const ids = affected.get(field)
+    if (ids) counts.set(field, ids.size)
+  }
+  return { counts, missing, independent, affected }
 }
 
 /** Preserve unchanged branches so the editor can ignore no-op batches. */
@@ -82,6 +137,30 @@ function performBulkAction(doc: BuilderDoc, selection: ReadonlySet<string>, acti
         selection,
         doc: mapWidgets(doc, selection, widget => widget.style.align === action.align ? widget : { ...widget, style: { ...widget.style, align: action.align } }),
       }
+    case 'link-style':
+    case 'detach-style': {
+      const attach = action.kind === 'link-style'
+      const { eligibility, available } = styleLinks(action.styles, attach ? action.target : undefined)
+      if (attach && !available) return { error: 'stale' }
+      const next = mapWidgets(doc, selection, widget => {
+        const { current, link } = eligibility(widget)
+        if (attach) return link ? { ...widget, adv: linkStyle(widget.adv, link) } : widget
+        return current && widget.adv ? { ...widget, adv: detachStyle(widget.adv, current) } : widget
+      })
+      return next === doc ? { doc, selection } : validatedBatch(next, selection)
+    }
+    case 'inherit-style': {
+      const fields = new Set(action.fields)
+      if (!fields.size || [...fields].some(field => !SHARED_GROUPS.some(group => group[0] === field))) return { error: 'limits' }
+      const sources = styleLookup(action.styles)
+      const next = mapWidgets(doc, selection, widget => {
+        const local = widget.adv
+        if (!local?.linkedStyle || !sources.has(local.linkedStyle)) return widget
+        const adv = inheritStyleFields(local, fields)
+        return adv === local ? widget : { ...widget, adv }
+      })
+      return next === doc ? { doc, selection } : validatedBatch(next, selection)
+    }
     case 'kit-breakpoints':
       return {
         selection,

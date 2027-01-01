@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Shared styles for a selection — 2027-01-01
+
+The existing bulk editor can link, switch and detach styles, or reset a
+subset of visual groups. Link and detach counts use the same eligibility
+check as the action. Restore combines the block IDs for the chosen groups.
+Missing links and unrelated fields stay intact. Archived sources remain
+readable for current users of the style. A no-op retains document identity.
+
+On 9df0c7ca2c47 seven focused tests and TypeScript passed. React Doctor
+analysed six files with zero errors and three warnings in existing grouping
+and single-block controls. Independent review found no blocker. Authenticated
+Chromium used an editor with a read-only kit and a temporary draft on
+mobocom-app:3000. Of five selected blocks three inherited the chosen groups,
+two changed links and four detached. The unavailable link and a sixth,
+unselected block stayed intact. The editor retained each radius and the
+cleared padding. Keyboard focus, undo, redo, PostgreSQL save and reload
+passed. Both panels had zero scoped axe violations and no overflow at 390
+and 1440 CSS px. Fixtures removed and the kit remained unchanged.
+
+See var/studio-inherit-links-browser.json and var/studio-inherit-links-final.log.
+The first saved padding assertion confused the preset's radius and padding.
+The final run compares the four sides to the preset and preserves the
+caret during screenshots to avoid a test-induced hydration warning.
+No physical touch hardware or additional browser engine was tested.
+Undo or restore the prior page revision to reverse the document edit.
+
 ## Restore one linked style group — 2027-01-01
 
 On 35ffb2613bff, the inspector lists local values and cleared groups on

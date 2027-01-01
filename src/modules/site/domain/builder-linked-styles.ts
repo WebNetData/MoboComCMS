@@ -114,10 +114,14 @@ export function linkedOverrides(local: AdvancedStyle | undefined, source: Linked
 
 /** Remove a whole visual group, leaving responsive bands, other overrides and the link intact. */
 export function inheritStyleField(local: AdvancedStyle, field: SharedField) {
-  const keys = groups.find(group => group[0] === field)
-  if (!local.linkedStyle || !keys) return local
-  const next = { ...local, styleOff: local.styleOff?.filter(key => key !== field) }
-  for (const key of keys) delete next[key]
+  return inheritStyleFields(local, new Set([field]))
+}
+
+export function inheritStyleFields(local: AdvancedStyle, fields: ReadonlySet<SharedField>) {
+  const selected = groups.filter(keys => fields.has(keys[0]))
+  if (!local.linkedStyle || !selected.some(keys => local.styleOff?.includes(keys[0]) || keys.some(key => local[key] !== undefined))) return local
+  const next = { ...local, styleOff: local.styleOff?.filter(key => !fields.has(key)) }
+  for (const keys of selected) for (const key of keys) delete next[key]
   return validateAdvancedStyle(next)
 }
 

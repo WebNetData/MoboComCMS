@@ -121,6 +121,92 @@ test('local ranges survive all layer saves and portable transfer alongside kit s
   assert.deepEqual(saved, prior)
 })
 
+test('batch style connections switch only available sources and detach with each resolved appearance intact', () => {
+  const { applyBulkAction, styleLinkSummary } = load('src/app/admin/builder/bulk-operations')
+  const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const { detachStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles')
+  const design = doc([sec([col([w('heading'), w('text'), w('text'), w('heading'), w('heading'), w('dashboard-part')])])])
+  const widgets = design.sections[0].columns[0].widgets
+  const [local, old, same, missing, other, protectedWidget] = widgets
+  const archived = { id: 'ls_' + 'd'.repeat(24), name: 'Previous', version: 1, archived: true, values: { color: '#334455', fontWeight: 600 } }
+  const styles = [archived]
+  local.adv = { color: '#223344', fontSize: 44, hiddenT: true }
+  old.adv = { linkedStyle: archived.id, fontSizeM: 21, styleOff: ['fontWeight'], margin: { t: 8, b: 8, r: 4, l: 4 } }
+  same.adv = { linkedStyle: 'preset_title', fontSizeM: 28 }
+  missing.adv = { linkedStyle: 'ls_' + 'c'.repeat(24), fontSizeM: 30 }
+  other.adv = { linkedStyle: 'preset_panel' }
+  const chosen = widgets.slice(0, 4)
+  const ids = new Set(chosen.map(w => w.id))
+  const before = structuredClone(design)
+  const link = (target, source = design, selection = ids) => applyBulkAction(source, selection, { kind: 'link-style', target, styles })
+  const detach = source => applyBulkAction(source, ids, { kind: 'detach-style', styles })
+  const target = 'preset_title'
+  assert.deepEqual(styleLinkSummary(chosen, styles, target), { link: 2, detach: 2, missing: 1 })
+  assert.equal(styleLinkSummary(chosen, styles, archived.id).link, 0)
+  assert.deepEqual(link(archived.id), { error: 'stale' })
+  assert.deepEqual(link(missing.adv.linkedStyle), { error: 'stale' })
+  assert.deepEqual(link(target, design, new Set([protectedWidget.id])), { error: 'stale' })
+  assert.equal(detach(design).doc.sections[0].columns[0].widgets[1].adv.color, '#334455')
+  const result = link(target)
+  assert.equal(result.selection, ids)
+  const [a, b, c, d, e] = result.doc.sections[0].columns[0].widgets
+  assert.deepEqual(a.adv, { linkedStyle: target, color: '#223344', hiddenT: true })
+  assert.deepEqual(b.adv, { ...old.adv, linkedStyle: target })
+  assert.equal(c, same)
+  assert.equal(d, missing)
+  assert.equal(e, other)
+  assert.equal(link(target, result.doc).doc, result.doc)
+  const independent = detach(result.doc)
+  const unlinked = independent.doc.sections[0].columns[0].widgets
+  for (const [index, block] of [a, b, c].entries()) {
+    assert.deepEqual(unlinked[index].adv, detachStyle(block.adv, STARTER_STYLES.find(s => s.id === target)))
+    assert.equal(unlinked[index].adv.linkedStyle, undefined)
+  }
+  assert.equal(unlinked[1].adv.fontWeight, undefined)
+  assert.equal(unlinked[3], missing)
+  assert.equal(unlinked[4], other)
+  assert.equal(detach(independent.doc).doc, independent.doc)
+  assert.deepEqual(design, before)
+})
+
+test('batch inheritance uses each source and retains unrelated local fields and untouched branches', () => {
+  const { applyBulkAction, inheritanceSummary } = load('src/app/admin/builder/bulk-operations')
+  const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')
+  const { detachStyle, STARTER_STYLES } = load('src/modules/site/domain/builder-linked-styles')
+  const design = doc([sec([col([w('heading'), w('text'), w('text')]), col([w('heading'), w('text'), w('heading'), w('surface-content')])])])
+  const [a, b, standalone, unavailable, inherited, outside, slot] = design.sections[0].columns.flatMap(c => c.widgets)
+  const source = { id: 'ls_' + 'a'.repeat(24), name: 'Secondary', version: 2, archived: true, values: { color: '#334455', fontSizeM: 17 } }
+  const local = { styleRanges: [{ min: 480, max: 600, order: 3 }], widthVisibility: { mode: 'hide', ranges: [{ min: 750, max: 790 }] } }
+  a.adv = { ...local, linkedStyle: 'preset_panel', styleOff: ['borderWidth', 'padding'], color: '#667788' }
+  b.adv = { linkedStyle: source.id, color: source.values.color, fontSizeM: 13, styleOff: ['shadow'] }
+  standalone.adv = { color: '#aaaaaa' }
+  unavailable.adv = { linkedStyle: 'ls_' + 'b'.repeat(24), color: '#bbbbbb' }
+  inherited.adv = { linkedStyle: source.id, fontSizeM: 15 }
+  outside.adv = { linkedStyle: source.id, color: '#ffffff' }
+  const chosen = [a, b, standalone, unavailable, inherited]
+  const ids = new Set(chosen.map(w => w.id))
+  const before = structuredClone(design)
+  const report = inheritanceSummary(chosen, [source])
+  assert.deepEqual([...report.counts], [['color', 2], ['borderWidth', 1], ['shadow', 1], ['padding', 1], ['fontSizeM', 2]])
+  assert.deepEqual([...report.affected.get('color')], [a.id, b.id])
+  assert.deepEqual([report.independent, report.missing], [1, 1])
+  const apply = (doc, fields = ['color', 'borderWidth'], selected = ids) =>
+    applyBulkAction(doc, selected, { kind: 'inherit-style', fields, styles: [source] })
+  const result = apply(design)
+  assert.equal(result.selection, ids)
+  const [one, two, ...rest] = result.doc.sections[0].columns.flatMap(c => c.widgets)
+  assert.deepEqual(one.adv, { ...local, linkedStyle: 'preset_panel', styleOff: ['padding'] })
+  assert.deepEqual(two.adv, { linkedStyle: source.id, fontSizeM: 13, styleOff: ['shadow'] })
+  assert.equal(detachStyle(one.adv, STARTER_STYLES.find(s => s.id === 'preset_panel')).borderWidth, 1)
+  assert.equal(detachStyle(two.adv, { ...source, values: { color: '#778899' } }).color, '#778899')
+  ;[standalone, unavailable, inherited, outside, slot].forEach((widget, i) => assert.equal(rest[i], widget))
+  assert.equal(apply(result.doc).doc, result.doc)
+  assert.deepEqual(apply(design, ['color', 'widthVisibility']), { error: 'limits' })
+  assert.deepEqual(apply(design, [], ids), { error: 'limits' })
+  assert.deepEqual(apply(design, ['color'], new Set([slot.id, a.id])), { error: 'stale' })
+  assert.deepEqual(design, before)
+})
+
 test('a visibility batch keeps device flags, content, style ranges and protected slots independent', () => {
   const { applyBulkAction } = load('src/app/admin/builder/bulk-operations')
   const { doc, sec, col, w } = load('src/modules/site/domain/builder-template-kit')

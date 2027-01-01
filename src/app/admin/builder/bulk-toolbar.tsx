@@ -8,6 +8,8 @@ import { GRID_BREAKPOINT_DEFAULTS } from '@/modules/site/domain/grid-breakpoints
 import { BreakpointEditor } from './GridBreakpointFields'
 import { useKit } from './kit-panel'
 import BulkMotion from './BulkMotion'
+import SelectionInheritance from './SelectionInheritance'
+import SelectionLinks from './SelectionLinks'
 import SelectionRanges from './SelectionRanges'
 import SelectionVisibility from './SelectionVisibility'
 import './bulk-toolbar.css'
@@ -51,6 +53,8 @@ function SelectionBreakpoints({ doc, selected, onAction, L }: Pick<Props, 'doc' 
       </>
         : <p>{L('Select blocks to edit their breakpoints.', 'برای تغییر نقطه‌های شکست، بلوک‌ها را انتخاب کنید.')}</p>}
     </details>
+    {blocks.length > 0 && <SelectionLinks key={'links:' + blocks.map(block => block.id).join(':')} blocks={blocks} onAction={onAction} L={L} />}
+    <SelectionInheritance key={'inherit:' + blocks.map(block => block.id).join(':')} blocks={blocks} onAction={onAction} L={L} />
     {blocks.length > 0 && <SelectionRanges key={blocks.map(block => block.id).join(':')}
       blocks={blocks} onAction={onAction} L={L} />}
     {blocks.length > 0 && <SelectionVisibility key={'visibility:' + blocks.map(block => block.id).join(':')}

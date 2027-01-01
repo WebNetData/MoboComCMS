@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { detachStyle, inheritStyleField, linkedOverrides, linkStyle, sharedValues, STARTER_STYLES, STYLE_LIMIT, type LinkedStyle } from '@/modules/site/domain/builder-linked-styles'
-import type { AdvancedStyle, SharedField } from '@/modules/site/domain/builder-style'
+import type { AdvancedStyle } from '@/modules/site/domain/builder-style'
 import type { BuilderKit } from '@/modules/site/domain/builder-kit'
 import type { ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
 import { styleReviewVersion } from '@/modules/site/domain/builder-style-history'
@@ -10,6 +10,7 @@ import { acceptKit, loadKit, useKit } from './kit-panel'
 import LinkedStyleHistory from './LinkedStyleHistory'
 import StyleFile from './StyleFile'
 import StyleUsage from './StyleUsage'
+import { linkedStyleDisplayName as displayName, linkedStyleGroupLabels } from './linked-style-labels'
 import './linked-styles.css'
 
 type Props = {
@@ -18,38 +19,18 @@ type Props = {
   L: (en: string, fa: string) => string
 }
 
-const starterNames: Record<string, string> = { preset_card: 'Soft card', preset_title: 'Responsive title', preset_panel: 'Fine frame' }
-function displayName(style: LinkedStyle, L: Props['L']) {
-  return starterNames[style.id] ? L(starterNames[style.id], style.name) : style.name
-}
-
-const groupLabels: Record<SharedField, [string, string]> = {
-  bg: ['Background', 'پس‌زمینه'],
-  color: ['Text color', 'رنگ متن'],
-  borderWidth: ['Border', 'حاشیه'],
-  radius: ['Corner radius', 'گردی گوشه‌ها'],
-  shadow: ['Shadow', 'سایه'],
-  padding: ['Padding', 'فاصلهٔ درونی'],
-  paddingT: ['Tablet padding', 'فاصلهٔ درونی تبلت'],
-  paddingM: ['Phone padding', 'فاصلهٔ درونی موبایل'],
-  fontSize: ['Font size', 'اندازهٔ قلم'],
-  fontSizeT: ['Tablet font size', 'اندازهٔ قلم تبلت'],
-  fontSizeM: ['Phone font size', 'اندازهٔ قلم موبایل'],
-  fontWeight: ['Font weight', 'وزن قلم'],
-  letterSpacing: ['Letter spacing', 'فاصلهٔ حروف'],
-  lineHeight: ['Line height', 'ارتفاع خط'],
-}
 
 function StyleOverrides({ local, source, L, onChange }: Omit<Props, 'value'> & { local: AdvancedStyle; source: LinkedStyle }) {
   const fields = linkedOverrides(local, source)
   if (!fields.length) return null
+  const cleared = new Set(local.styleOff)
   return <ul className="bld-linked-overrides" role="list" aria-label={L('Local style overrides', 'تغییرات محلی استایل')}>
     {fields.map(field => {
-      const [en, fa] = groupLabels[field]
+      const [en, fa] = linkedStyleGroupLabels[field]
       return <li key={field}>
         <div>
           <b>{L(en, fa)}</b>
-          <p>{local.styleOff?.includes(field) ? L('Cleared locally', 'در اینجا پاک شده') : L('Set locally', 'در اینجا تنظیم شده')}</p>
+          <p>{cleared.has(field) ? L('Cleared locally', 'در اینجا پاک شده') : L('Set locally', 'در اینجا تنظیم شده')}</p>
         </div>
         <button type="button" className="btn btn-ghost btn-sm" data-style-inherit-field={field}
           aria-label={L(`Inherit ${en.toLowerCase()}`, `ارث‌بری ${fa}`)}

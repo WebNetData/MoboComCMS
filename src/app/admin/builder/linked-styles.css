@@ -53,6 +53,29 @@
   .bld-linked .bld-linked-overrides .btn { min-block-size: 44px; }
 }
 
+.bld-batch-inherit { min-inline-size: 0; border-block-start: 1px solid var(--border); }
+.bld-batch-inherit summary { cursor: pointer; padding-block: .5rem; font-weight: 600; }
+.bld-batch-inherit-body { display: grid; gap: .375rem; }
+.bld-batch-inherit-body p { margin: 0; color: var(--muted); font-size: .75rem; }
+.bld-batch-inherit fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.bld-batch-inherit legend { padding: 0; font-size: .8rem; }
+.bld-batch-inherit label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-block-size: 2rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.bld-batch-inherit input { margin: 0; accent-color: var(--accent, var(--primary)); }
+.bld-batch-inherit .btn { min-inline-size: 0; min-block-size: 38px; white-space: normal; }
+.bld-batch-links .bld-field { display: grid; gap: .25rem; margin: 0; min-inline-size: 0; }
+.bld-batch-links .select { min-inline-size: 0; max-inline-size: 100%; min-block-size: 38px; }
+.bld-batch-inherit :is(summary, input, button, select):focus-visible { outline: 2px solid var(--accent, var(--primary)); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .bld-batch-inherit :is(summary, label, .btn, .select) { min-block-size: 44px; }
+}
+
 .bld-style-history {
   display: grid;
   min-inline-size: 0;
