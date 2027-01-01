@@ -1,9 +1,16 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — Forum related archives
-In .mobocom/perf-platform-1748 run `rg -n 'forum-topic|forum-group|entityArchivePath' src/modules/site src/app/forum src/modules/forum/server/related*`.
-Extend the native archive shell while preserving owner visibility and kind/page. Fallback inspect the Forum topic connected fixture.
-Active dbbf24e092d75fbd52b900b2a578daf63e6bc2731b1e90df778625cd7791ac76. No pending runtime changes.
+### Next — public member profile defaults
+In .mobocom/perf-platform-1748 run `rg -n 'profileByUsername|canViewProfile|peopleDirectory|ProfilePage|profileMeta' src/modules/identity/server/profile.ts src/modules/community/server/pages/profile.tsx src/app/u`.
+Use the existing public profile and canonical ID. Keep hidden, blocked and private tabs with the owner.
+Expected next receipt var/studio-public-members.json. Fallback review the native business activity listing.
+Active ac0b121993cc20ad140cd00950e4850a3d938f5cde34d153cfc898751e1e546c. No pending runtime changes.
+
+### History — Forum related archives
+Two scoped cases, connected PG and TypeScript passed. React Doctor checked seven files (0 errors, 15 warnings).
+Native software long titles now wrap. All three archives passed at 390/1440, 28 guest checks, three previews and
+six scoped Admin axe checks. Receipts var/studio-related-archives.json and var/studio-repeat-related-wrap.log.
+Backups /tmp/widthvis1748-U1bAA0 and /tmp/widthvis1748-4vEtoz. Branch includes #781 (2a2d24bc).
 
 ### History — recurring design schedules
 Eight focused cases and connected PostgreSQL passed on the same scheduling engine. Final UI passed TypeScript and

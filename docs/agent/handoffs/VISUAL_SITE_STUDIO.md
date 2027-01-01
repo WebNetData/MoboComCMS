@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Forum archives for games, software and studios — 2027-01-01
+
+The existing Forum surface registry now separates three types of related
+archives. Each uses its own default and numeric entry rules. The record key
+is the subject ID within that type. Public sample paths use the numeric ID,
+even when the subject has a slug. The Forum owner keeps kind, pagination,
+guest visibility, canonical URLs and the new-topic link. Only the linked
+archive accepts this layout. A preview makes the archive controls inert.
+
+The sample query applies public access and publication filters before
+limiting the result. Studio samples require a visible work in an open catalog.
+Two focused cases passed. Connected PostgreSQL exercised all three subjects,
+Forum permissions, matching overrides and defaults, invalidation of draft
+or restricted samples and withdrawal of the studio's last qualifying work.
+TypeScript passed. React Doctor checked seven files with zero errors and
+15 warnings in four files. The first Chromium pass found one pixel of
+horizontal overflow on an unbroken software title in the native archive.
+The archive now wraps these names in the heading and breadcrumb.
+
+On ac0b121993cc Chromium verified three inert previews and 28 public
+observations with zero horizontal overflow. All three archives passed
+native, exact at 390 and 1440 px, nonmatch, discussion, general default,
+exclusion, retained match and restoration checks. The game archive also
+kept question pagination. Six scoped Admin axe checks passed at 390 px.
+See var/studio-related-archives.json and var/studio-repeat-related-wrap.log.
+Temporary subjects, accounts, designs and topics were removed. Signed-in
+posting, translated paths, other browser engines and production caches remain open.
+
+Before reverting the code, export any needed designs and remove the three
+new surface types through Theme Builder. Older readers cannot use them.
+No database migration or changes to Forum membership or posting permissions.
+
 ## Weekly template windows — 2027-01-01
 
 Theme Builder template windows support an optional recurring weekly display

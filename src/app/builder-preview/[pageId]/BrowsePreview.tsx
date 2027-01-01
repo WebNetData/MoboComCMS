@@ -1,5 +1,6 @@
 import TopicListPage from '@/components/forum/TopicListPage'
 import TopicPage from '@/app/forum/t/[id]/BrowseView'
+import EntityTopicsPage from '@/app/forum/related/[type]/[id]/BrowseView'
 import ForumLayout from '@/app/forum/layout'
 import UsersPage from '@/app/forum/users/BrowseView'
 import ForumCategoriesPage from '@/app/forum/categories/BrowseView'
@@ -57,6 +58,9 @@ export default function BrowsePreview({ surface, preview, q, sample }: {
       'browse-forum-groups': () => <GroupsPage preview={preview} />,
       'browse-forum-group': () => sample && <GroupPage {...defaults} params={Promise.resolve({ slug: sample })} />,
       'browse-forum-topic': () => sample && <TopicPage {...defaults} params={Promise.resolve({ id: sample })} />,
+      'browse-forum-game': () => sample && <EntityTopicsPage {...defaults} params={Promise.resolve({ type: 'game', id: sample })} />,
+      'browse-forum-software': () => sample && <EntityTopicsPage {...defaults} params={Promise.resolve({ type: 'software', id: sample })} />,
+      'browse-forum-studio': () => sample && <EntityTopicsPage {...defaults} params={Promise.resolve({ type: 'studio', id: sample })} />,
       'browse-forum-staff': () => <ForumStaffPage preview={preview} />,
       'browse-forum-category': () => sample && <TopicListPage categorySlug={sample} preview={preview} />,
       'browse-forum-tag': () => sample && <TopicListPage tag={sample} preview={preview} />,
