@@ -42,6 +42,7 @@ import { watchTemplateListing, type PageTemplateListing } from './template-listi
 import { clearTabDesign } from '@/modules/site/domain/builder-tab-library'
 import { BLANK_PANEL, tabCanvas } from '@/modules/site/domain/builder-tab-canvas'
 import { blankTabDoc } from '@/modules/site/domain/builder-embeds'
+import { COUNTDOWN_OFFSETS, joinCountdownDate, splitCountdownDate } from '@/modules/site/domain/builder-countdown'
 import { TabTemplateFields } from './TabCopyFields'
 import './tab-items.css'
 
@@ -49,7 +50,7 @@ type Field = {
   key: string
   en: string
   fa: string
-  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors' | 'journal-tags' | 'feed-entries'
+  kind: 'text' | 'area' | 'rich' | 'url' | 'image' | 'datetime' | 'select' | 'items' | 'toggle' | 'template' | 'post-category' | 'product-category' | 'slide-settings' | 'journal-authors' | 'journal-tags' | 'feed-entries'
   hint?: [string, string]
   ltr?: boolean
   rows?: number
@@ -374,7 +375,7 @@ const FIELDS: Partial<Record<WidgetType, Field[]>> = {
     { key: 'items', en: 'Plans', fa: 'پلن‌ها', kind: 'items' },
   ],
   countdown: [
-    { key: 'until', en: 'Date and time (e.g. 2027-03-20T20:00)', fa: 'تاریخ و ساعت (مثلاً 2027-03-20T20:00)', kind: 'text', ltr: true },
+    { key: 'until', en: 'Date, time and timezone', fa: 'تاریخ، ساعت و منطقهٔ زمانی', kind: 'datetime', ltr: true },
     { key: 'title', en: 'Title (FA)', fa: 'عنوان (فا)', kind: 'text' },
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'done', en: 'Text when it is over (FA)', fa: 'متن پس از پایان (فا)', kind: 'text' },
@@ -1125,6 +1126,7 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
     if (field.kind === 'items') return <ItemsField sections={sections} masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
       image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
       presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
+    if (field.kind === 'datetime' && widget.type === 'countdown' && field.key === 'until') return <CountdownDateField key={field.key} value={value} L={L} onChange={next => onProp(field.key, next, true)} />
     if (field.kind === 'image') return <div className="bld-field" key={field.key}><span>{L(field.en, field.fa)}</span>
       <CoverField mode="section" value={value} title={widget.props.title || widget.props.text || widget.type} onChange={(next) => onProp(field.key, next)} onBusy={onBusy} />
     </div>
@@ -1160,6 +1162,25 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
       {hint}
     </label>
   })}{media && <MediaMoreFields key={widget.id} props={widget.props} L={L} onProp={onProp} />}</>
+}
+
+function CountdownDateField({ value, L, onChange }: { value: string; L: L; onChange: (value: string) => void }) {
+  const [parts, setParts] = useState(() => splitCountdownDate(value))
+  useEffect(() => setParts(splitCountdownDate(value)), [value])
+  const local = parts.local
+  const update = (nextLocal: string, nextOffset: string = parts.offset) => {
+    const next = joinCountdownDate(nextLocal, nextOffset)
+    setParts({ local: nextLocal, offset: nextOffset as typeof parts.offset })
+    onChange(next)
+  }
+  return <div className="bld-field bld-datetime-field">
+    <span>{L('Date, time and timezone', 'تاریخ، ساعت و منطقهٔ زمانی')}</span>
+    <input className="input" type="datetime-local" dir="ltr" value={local} onChange={event => update(event.currentTarget.value)} aria-label={L('Countdown date and time', 'تاریخ و ساعت شمارش معکوس')} />
+    <select className="select" dir="ltr" value={parts.offset} onChange={event => update(local, event.currentTarget.value)} aria-label={L('Countdown timezone', 'منطقهٔ زمانی شمارش معکوس')}>
+      {COUNTDOWN_OFFSETS.map(option => <option key={option.value} value={option.value}>{L(option.en, option.fa)}</option>)}
+    </select>
+    <small className="muted text-sm">{L('New values keep an explicit offset. Existing values without an offset remain visitor-local until you choose one.', 'مقدارهای تازه منطقهٔ زمانی مشخص دارند. مقدارهای قدیمی بدون منطقه تا زمان انتخاب شما محلی باقی می‌مانند.')}</small>
+  </div>
 }
 
 function BlockStyle({ widget, L, change, compact }: {

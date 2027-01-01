@@ -746,6 +746,9 @@ reorder it, set vertical padding, surface color and vertical alignment,
 or place a new block. Move an existing local block to any row and column.
 Deleting a row retains its content in the previous row, or the next one
 when deleting the first. The eight-block limit applies to the whole entry.
+Local panel blocks can use the native counters, progress bars and countdown
+widgets. Countdown dates have a date/time input and bounded timezone choices
+while older offset-free values remain compatible.
 Set one to four columns, adjust proportional widths and spacing, and choose
 stacked, reversed or side-by-side mobile display. Changing the count
 equalizes widths and moves displaced blocks to the final column. Undo

@@ -1,14 +1,29 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — richer local widgets and countdown dates
-In .mobocom/perf-platform-1748 on feat/studio-panel-timing-1748 run
-`rg -n "TAB_BLOCK_TYPES|countdown|counters|progress|BuilderCountdown" src/modules/site/domain/builder-tab-blocks.ts src/modules/site/domain/builder.ts src/app/admin/builder/inspector.tsx src/components/content/builder/BuilderRenderer.tsx`.
-Reuse native counters, progress and countdown controls in panels. Offer a
-date and time input with an explicit offset for absolute countdown deadlines
-while retaining legacy values. Verify independent guest clocks, expiration,
-library copies and nested list editing. Expect var/studio-panel-countdown-unit.log.
-Independent fallback inspect remaining reusable media bundles in builder-transfer.
-Active bd797d1c505175afc7d5a6e31d926640a5fee97236d3e57bad76c84c9765ef9b. No pending sync.
+### Next — countdown lifecycle and reusable local-widget copies
+The current slice admits native counters, progress bars and countdowns into
+local panel blocks. Continue with countdown expiration and independent library
+copy checks, then verify nested list editing and reusable media bundles before
+expanding the widget allowlist again. Keep the eight-block limit and existing
+document validator. No pending source sync after the latest connected browser
+run.
+
+### History — local counters, progress and countdown blocks — 2027-01-01
+Candidate `7b78fd93` adds `counters`, `progress` and `countdown` to the native
+local-block allowlist. The existing renderer and item editor are reused, and
+countdown now has a `datetime-local` control plus a bounded timezone selector.
+Legacy values without an offset remain visitor-local until the editor chooses
+one. The domain helper preserves explicit offsets and rejects malformed input.
+The builder unit suite's new countdown case passed, the complete interactive
+panel suite passed 78 cases, connected PostgreSQL passed, TypeScript and
+architecture checks passed, and Chromium on `mobocom-app:3000` rendered all
+three local widgets with two progress rows. The first browser retry hit a
+transient Next chunk load failure and was rerun cleanly. React Doctor reported
+zero errors and three existing complexity warnings. The full timing editor
+flow remains the previous receipt, while this slice's widget-only browser
+receipt is in `var/studio-panel-timing-live.log`.
+
+Active `7b78fd936ea68b5d6f23dc8944001829eebdfa78`. No pending sync.
 
 ### History — local block styles
 Base 6c51e6aa. 24 targeted tests, PostgreSQL, architecture, TypeScript and

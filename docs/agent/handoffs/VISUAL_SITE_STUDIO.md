@@ -1,5 +1,26 @@
 # Visual site studio — 2026-11-07
 
+## Native counters, progress bars and countdowns in local panels — 2027-01-01
+
+Candidate `7b78fd93` adds the existing `counters`, `progress` and `countdown`
+widgets to standalone local blocks inside tabs, slides and accordions. They
+use the same item editor, renderer, eight-block bound and server-side
+validation as the main canvas. Countdown editing now offers a native date/time
+input and a bounded timezone selector. Existing timestamps without an offset
+remain compatible and explicit offsets are serialized as ISO values with
+seconds.
+
+The helper unit case and the complete interactive panel suite passed. Connected
+PostgreSQL, container TypeScript and architecture checks passed. Chromium on
+`mobocom-app:3000` rendered one counters block, one progress block with two
+bounded progress rows and one countdown block in a real panel preview. The
+first browser attempt hit a transient development chunk load failure. A clean
+widget-only rerun passed and removed its fixture. React Doctor reported zero
+errors and three existing complexity warnings. The editor's full timing flow
+is covered by the preceding timing receipt. Expiration, library-copy clocks,
+nested list editing, physical touch and cross-installation transfer remain
+open.
+
 ## Local block motion timing — 2027-01-01
 
 Candidate bd797d1c5051 adds a native timing map for local blocks

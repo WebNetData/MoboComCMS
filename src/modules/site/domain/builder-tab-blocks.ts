@@ -11,6 +11,7 @@ import { tabParents, withTabParents } from './builder-tab-parents'
 export const TAB_BLOCK_TYPES = [
   'heading', 'text', 'image', 'button', 'hero', 'cta', 'icon-box', 'flip-box',
   'animated-headline', 'marquee', 'alert', 'rating', 'divider', 'spacer',
+  'counters', 'progress', 'countdown',
 ] as const satisfies readonly WidgetType[]
 export type TabBlockType = typeof TAB_BLOCK_TYPES[number]
 export type TabBlock = { columnId: string; widget: BuilderWidget & { type: TabBlockType } }
