@@ -1,8 +1,14 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — individual public Community posts
-In .mobocom/perf-platform-1748 run `rg -n 'PostPage|visibilityWhere|filterByProfilePrivacy|toViews|profileCards' src/modules/community/server/pages/feed.tsx src/modules/community/server/community.ts`. Keep followers-only, blocked, hidden and private-profile posts with the owner. A preview needs a read-only guest projection without profile provisioning or comment mutations. Target var/studio-community-post.json. Independent fallback review public Prompt template detail ownership.
-Active 4c0b202dfff32b2bd639513ddbde97fc999aa87fef9e710fe9430a4f655dcdde. No pending source files.
+### Next — private listening and viewing history
+In .mobocom/perf-platform-1748 run `rg -n 'isPersonalSurface|business-activity|preserveOwner' src/modules/site/domain src/components/content/builder/DesignSurface.tsx src/app/builder-preview`. Add personal history layouts only around existing authenticated owner content. Preserve login redirects, module guards, noindex, private history and native actions. Preview without querying a visitor's history. Expected receipt var/studio-media-history.json. Fallback cover audience and permission checks for the two destinations.
+Active 3c0ab12c97ab88e6cc7fd3d630ce1aa49dd972125a4440dcd00f41c44eb64e24. No pending source changes.
+
+### History — named interval boundary previews
+The existing kit already stored literal presets. Extended live preview, comparison and linked style history. Local browser receipt var/studio-shared-ranges.json and var/studio-repeat-interval-browser5.log. Use `node var/studio-shared-ranges.cjs` for a focused rerun. Earlier iterations hit a dev reload and needed to wait for draft confirmation and open the tools menu. TypeScript, PostgreSQL history, six kit tests and scoped axe passed. React Doctor reported ten warnings and no errors in eight components. See var/studio-repeat-interval-{ts,kit,history,doctor}.log.
+
+### History — public Community posts and Prompt templates
+PostgreSQL passed after correcting the synthetic prompt placeholder. Digital pricing passed all nine cases in temporary storage with the isolated test store restored. See var/studio-repeat-post-{pg2,final-pricing,final-ts}.log. Chromium passed 16 public observations on 3d686eada3d7 and four scoped axe checks. Community reran successfully after disabling preview prefetch. See var/studio-post-prompt.json and var/studio-repeat-post-final-browser.log.
 
 ### History — business profiles and personal activity
 Isolated PostgreSQL, TypeScript and Doctor in var/studio-repeat-business-final-{pg,ts,doctor}.log. The matching profile and activity receipts in var/studio-business-surfaces.json include 12 checks and two private accounts. The activity-only retry in var/studio-repeat-business-activity.log completed both accounts and cleanup.

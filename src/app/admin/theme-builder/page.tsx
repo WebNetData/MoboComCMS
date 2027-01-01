@@ -12,7 +12,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isProfileSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type ProfileSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isPublicDetailSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type PublicDetailSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, SEARCH_STATES, SEARCH_STATE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -24,10 +24,12 @@ type Payload = { editableTypes: ThemeTemplateType[]; ruleLabels?: Record<string,
 type L = (en: string, fa: string) => string
 const AUTHORING_TYPES = THEME_TEMPLATE_TYPES
 
-function generalProfileLabel(surface: ProfileSurface, L: L) {
+function generalDetailLabel(surface: PublicDetailSurface, L: L) {
   if (surface === 'studio') return L('All studio profiles', 'همهٔ پروفایل‌های سازندگان')
   if (surface === 'studio-reviews') return L('Product reviews for all studios', 'دیدگاه‌های محصولات همهٔ سازندگان')
   if (surface === 'member-profile') return L('All public member profiles', 'همهٔ پروفایل‌های عمومی کاربران')
+  if (surface === 'community-post') return L('All public Community posts', 'همهٔ پست‌های عمومی جامعه')
+  if (surface === 'prompt-template') return L('All public prompt templates', 'همهٔ الگوهای عمومی پرامپت')
   if (surface === 'business-profile') return L('All public business profiles', 'همهٔ صفحه‌های عمومی کسب‌وکار')
   return L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
 }
@@ -133,7 +135,7 @@ export default function ThemeBuilderPage() {
       return data.ruleLabels[target]
     }
     if (hasSurfaceSamples(meta.surface)) {
-      if (target === 'all') return isProfileSurface(meta.surface) ? generalProfileLabel(meta.surface, L) : surfaceName(meta.surface, L)
+      if (target === 'all') return isPublicDetailSurface(meta.surface) ? generalDetailLabel(meta.surface, L) : surfaceName(meta.surface, L)
       const name = data?.ruleLabels?.[meta.surface + ':' + target]
       if (name) return name
     }
@@ -380,6 +382,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   } else if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
   else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
   else if (scope === 'member-profile') labels.entry = L('One public member profile', 'پروفایل عمومی یک کاربر')
+  else if (scope === 'community-post') labels.entry = L('One public Community post', 'یک پست عمومی جامعه')
+  else if (scope === 'prompt-template') labels.entry = L('One public prompt template', 'یک الگوی عمومی پرامپت')
   else if (scope === 'business-profile') labels.entry = L('One business', 'یک کسب‌وکار')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
@@ -392,7 +396,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-forum-software') labels.entry = L('One app', 'یک نرم‌افزار')
   else if (scope === 'browse-forum-studio') labels.entry = L('One studio', 'یک سازنده')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
-  if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
+  if (isPublicDetailSurface(scope)) labels.all = generalDetailLabel(scope, L)
   else if (meta.surface === 'business-activity') labels.all = L('My business activity page', 'صفحهٔ فعالیت‌های من')
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface && (!scope || isSampleScope(scope))) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
@@ -521,6 +525,12 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'member-profile'
           ? L('Search public profiles by name or username. Exclusions take precedence.',
             'پروفایل‌های عمومی را با نام یا نام کاربری پیدا کنید. استثناها اولویت دارند.')
+          : scope === 'community-post'
+          ? L('Search public posts by text or ID. Exclusions take precedence.',
+            'پست‌های عمومی را با متن یا شناسه پیدا کنید. استثناها اولویت دارند.')
+          : scope === 'prompt-template'
+          ? L('Search public templates by title or slug. Exclusions take precedence.',
+            'الگوهای عمومی را با عنوان یا نامک پیدا کنید. استثناها اولویت دارند.')
           : scope === 'business-profile'
           ? L('Find a published business by name or domain. Exclusions take precedence.',
             'کسب‌وکار منتشرشده را با نام یا دامنه پیدا کنید. استثناها اولویت دارند.')

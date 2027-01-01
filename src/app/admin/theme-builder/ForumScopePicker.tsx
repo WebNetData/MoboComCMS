@@ -27,6 +27,10 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Celebrity profile', 'پروفایل چهره'), L('Search celebrities by name or slug', 'جست‌وجوی نام یا نامک چهره')]
     case 'member-profile':
       return [L('Public member profile', 'پروفایل عمومی کاربر'), L('Search by name or username', 'جست‌وجو با نام یا نام کاربری')]
+    case 'community-post':
+      return [L('Public Community post', 'پست عمومی جامعه'), L('Search by post text or ID', 'جست‌وجو با متن یا شناسهٔ پست')]
+    case 'prompt-template':
+      return [L('Public prompt template', 'الگوی عمومی پرامپت'), L('Search by title or slug', 'جست‌وجو با عنوان یا نامک الگو')]
     case 'business-profile':
       return [L('Published business', 'کسب‌وکار منتشرشده'), L('Search by business name or domain', 'جست‌وجو با نام یا دامنهٔ کسب‌وکار')]
     case 'browse-music-language':
