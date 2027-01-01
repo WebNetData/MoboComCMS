@@ -377,6 +377,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-music-playlist') labels.entry = L('One public playlist', 'یک پلی‌لیست عمومی')
+  else if (scope === 'browse-forum-group') labels.entry = L('One public group', 'یک گروه عمومی')
+  else if (scope === 'browse-forum-badge') labels.entry = L('One badge', 'یک نشان')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')

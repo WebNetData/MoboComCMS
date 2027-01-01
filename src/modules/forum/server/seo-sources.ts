@@ -60,6 +60,25 @@ export const isPublicForumSeoGroup = cache(async (slug: string) => Boolean(await
   where: { ...publicSeoGroup, slug }, select: { id: true },
 })))
 
+/** Use the same guest visibility as the public badge and group routes.
+ * Keep the search alternatives separate from the automatic-group restriction. */
+export async function publicForumPageRows(kind: 'badge' | 'group', take: number, filter: {
+  ids?: number[]; exclude?: number[]; query?: string
+}) {
+  const term = filter.query?.trim()
+  const search = term && { contains: term, mode: 'insensitive' as const }
+  const options = {
+    select: { id: true, slug: true, name: true }, orderBy: { id: 'asc' as const }, take,
+  }
+  const where = {
+    id: { in: filter.ids, notIn: filter.exclude },
+    ...(search && { OR: [{ name: search }, { slug: search }] }),
+  }
+  return kind === 'group'
+    ? db.forumGroup.findMany({ ...options, where: { AND: [publicSeoGroup, where] } })
+    : db.forumBadge.findMany({ ...options, where: { ...where, enabled: true } })
+}
+
 async function publicTagScope() {
   const categories = await visibleCategories(GUEST)
   return { threads: { some: { thread: listedTopicsInCategories(categories.map(row => row.id)) } } }

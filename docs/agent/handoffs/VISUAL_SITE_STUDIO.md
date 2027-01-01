@@ -1,5 +1,39 @@
 # Visual site studio — 2026-11-07
 
+## Forum badge and public group pages — 2027-01-01
+
+After #777, the [inventory](../../specs/visual-site-studio/DESTINATION_EVIDENCE.md)
+maps 73 registry IDs to routes, module owners and receipt names. Prior
+observations span multiple candidates. The two new scopes reuse the
+existing ForumShell, default assignment, record picker and rule system.
+The public badge and group directories remain separate. Group eligibility
+uses the Forum public SEO predicate, including automatic-group limits and
+club exclusion. Restricted group views keep their original viewer checks.
+
+The seven identity/homepage tests and architecture boundaries passed.
+Isolated PostgreSQL verified both section permission denials, default and
+exact selection, switching back, case-insensitive sample search, resolved
+preview paths and loss of visibility after disabling a badge or restricting
+a group. A dev memory restart interrupted a draft PUT in the first browser
+run. The group checks and cleanup finished. The final run on source
+075126a4531d verified the Admin directory links, condition pickers,
+selected samples and 15 guest observations with temporary exact assignments.
+Both routes preserved the native heading in the Forum shell, excluded and
+nonmatching records kept the original layout, and withdrawal restored
+the matching record. Group pagination retained the template. No overflow
+at 390 or 1440 pixels. Scoped Admin axe passed at 1440 for the badge and
+390 for the group. Both fixtures removed. TypeScript passed. React Doctor
+reviewed eight files with no skips, zero errors and 15 warnings in four
+files including complexity, fetch effects, response handling and dialog
+semantics. Receipts in var/studio-forum-verified.json and
+var/studio-forum-{verified-run,units,architecture,pg,type-final,doctor-final}.log.
+
+Combined general and exact rules were checked only in isolated PostgreSQL.
+Other engines, physical devices, translated routes and restricted signed-in
+group rendering remain outside the browser evidence. Roll back by clearing
+these assignments before reverting the code. Preserve the template index
+and designs because older editors do not recognize the new surface IDs.
+
 ## Per-entry template overrides — 2027-01-01
 
 On PR #777, direct fields cover 17 widget types and destinations cover eight.

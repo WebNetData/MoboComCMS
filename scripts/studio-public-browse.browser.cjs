@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const { chromium } = require('@playwright/test')
 const load = require('./connected-source-loader.cjs')()
 const { DESIGN_DESTINATIONS } = load('src/modules/site/domain/page-destinations')
-const { isBrowseSurface, isScopedBrowse, isForumBrowse, MEDIA_TERM_TAXONOMIES, COLLECTION_PATHS } = load('src/modules/site/domain/builder-surfaces')
+const { isBrowseSurface, isScopedBrowse, isForumBrowse, MEDIA_TERM_TAXONOMIES, COLLECTION_PATHS, FORUM_SCOPE_PATHS } = load('src/modules/site/domain/builder-surfaces')
 const { TAXONOMY_INFO } = load('src/modules/taxonomy/domain/taxonomy')
 const origin = 'http://localhost:3000'
 const selected = new Set(process.argv.slice(2))
@@ -45,7 +45,7 @@ async function sample(context, item, paths) {
   const { surface } = item
   const taxonomy = MEDIA_TERM_TAXONOMIES[surface]
   const prefix = taxonomy ? TAXONOMY_INFO[taxonomy].base + '/' : COLLECTION_PATHS[surface] ??
-    ({ 'browse-forum-category': '/forum/c/', 'browse-forum-tag': '/forum/tag/' })[surface]
+    FORUM_SCOPE_PATHS[surface]
   if (!prefix) throw new Error('Missing public path for ' + surface)
   const matches = path => path.startsWith(prefix) && path.length > prefix.length && !path.endsWith('/')
   const found = paths.find(matches)

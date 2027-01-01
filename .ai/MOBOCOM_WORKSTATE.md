@@ -1,14 +1,23 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — close published destination coverage
-In .mobocom/perf-platform-1748 run
-`rg -n "surface|entry:|published|match|withdraw" var/studio-single-defaults-browser.cjs var/studio-archive-defaults-browser.cjs src/modules/site/domain/builder-surfaces.ts`.
-Map each of the 71 destinations to a real route, owner, publication and withdrawal evidence.
-Reuse the working isolated exact-rule fixture in var/studio-clock-copy-guest.cjs.
-Capture gaps in docs/specs/visual-site-studio/PRO_CAPABILITY_MATRIX.md and run the
-first missing public route family with scoped synthetic records. Do not change owner defaults.
-Fallback inspect audio/video bundle references in the transfer owner.
-Active 5222b07a4d402b84487965f643b2e03c2ec985fcb6314c24bb1b390f5d9a2982. No pending sync.
+### Next — public Forum topic layouts
+In .mobocom/perf-platform-1748 on feat/studio-forum-details-1748 run
+`rg -n "publicThreadReader|listedTopicsInCategories|getTopic|indexable|ForumShell|record|view" src/modules/forum/server/seo-sources.ts "src/app/forum/t/[id]/page.tsx" src/components/forum/ForumShell.tsx`.
+Follow the existing Forum scope and preview registries. Offer general and exact designs
+on listed guest-visible topics. Preserve moderation, private content, post pagination and
+read tracking. Preview must not create a view or mark anything read.
+Reuse var/studio-forum-verified.cjs with synthetic topics and exact-only local assignments.
+Expected var/studio-forum-topics.json. Fallback inspect the non-public route fallback and
+owner data needed to avoid writing preview state.
+Active 075126a4531d2f0d4af558b93e74daaa76e597e3d6ca42f8784f5c86e06c6a2b. No pending sync.
+
+### History — badge and group templates
+73 destinations mapped including two new Forum routes. Backup /tmp/widthvis1748-uztJU1.
+Admin selectors, owner preview and 15 guest observations passed with fixture cleanup.
+See var/studio-forum-verified.json and var/studio-forum-{units,architecture,pg,type-final,doctor-final,verified-run}.log.
+Site identity Postgres checked general and exact precedence, withdrawal and stale access.
+The initial pre-polish draft write lost its connection during a Next memory restart.
+Recovered and cleaned both generated fixtures. No changes to existing default assignments.
 
 ### History — shared panel overrides, PR #777
 Source verified in mobocom-app:3000. Backup /tmp/widthvis1748-WxUbsn.

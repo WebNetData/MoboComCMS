@@ -37,6 +37,8 @@ export const BROWSE_PAGES = {
   // A directory link remains useful even when no public sample exists.
   'browse-forum-category': { section: 'forum', href: '/forum/categories', searchable: false },
   'browse-forum-tag': { section: 'forum', href: '/forum/latest', searchable: false },
+  'browse-forum-badge': { section: 'forum', href: '/forum/badges', searchable: false },
+  'browse-forum-group': { section: 'forum', href: '/forum/g', searchable: false },
   'browse-forum-latest': { section: 'forum', href: '/forum/latest', searchable: false },
   'browse-forum-top': { section: 'forum', href: '/forum/top', searchable: false },
   'browse-forum-unanswered': { section: 'forum', href: '/forum/unanswered', searchable: false },
@@ -62,9 +64,15 @@ export function isMediaTerm(value: unknown): value is MediaTermScope {
   return typeof value === 'string' && Object.hasOwn(MEDIA_TERM_TAXONOMIES, value)
 }
 
-export type ForumScope = 'browse-forum-category' | 'browse-forum-tag'
+export const FORUM_SCOPE_PATHS = {
+  'browse-forum-category': '/forum/c/',
+  'browse-forum-tag': '/forum/tag/',
+  'browse-forum-badge': '/forum/badges/',
+  'browse-forum-group': '/forum/g/',
+} as const satisfies Partial<Record<BrowseSurface, string>>
+export type ForumScope = keyof typeof FORUM_SCOPE_PATHS
 export function isForumScope(value: unknown): value is ForumScope {
-  return value === 'browse-forum-category' || value === 'browse-forum-tag'
+  return typeof value === 'string' && Object.hasOwn(FORUM_SCOPE_PATHS, value)
 }
 
 export const COLLECTION_PATHS = {
@@ -207,6 +215,8 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
   'browse-forum-staff': 'تیم انجمن',
   'browse-forum-category': 'موضوع‌های هر دستهٔ انجمن',
   'browse-forum-tag': 'موضوع‌های هر برچسب انجمن',
+  'browse-forum-badge': 'صفحهٔ هر نشان انجمن',
+  'browse-forum-group': 'صفحهٔ هر گروه عمومی انجمن',
   'browse-forum-latest': 'همهٔ موضوع‌ها',
   'browse-forum-top': 'برترین موضوع‌ها',
   'browse-forum-unanswered': 'موضوع‌های بی‌پاسخ',

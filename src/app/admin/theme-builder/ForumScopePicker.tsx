@@ -30,6 +30,10 @@ function scopeLabels(surface: SampleScope, L: (en: string, fa: string) => string
       return [L('Game franchise', 'مجموعهٔ بازی'), L('Search game franchises', 'جست‌وجوی مجموعهٔ بازی')]
     case 'browse-music-playlist':
       return [L('Public playlist', 'پلی‌لیست عمومی'), L('Search public playlists', 'جست‌وجوی پلی‌لیست عمومی')]
+    case 'browse-forum-badge':
+      return [L('Forum badge', 'نشان انجمن'), L('Search active badges', 'جست‌وجوی نشان‌های فعال')]
+    case 'browse-forum-group':
+      return [L('Public group', 'گروه عمومی'), L('Search public groups', 'جست‌وجوی گروه‌های عمومی')]
     case 'browse-forum-tag':
       return [L('Forum tag', 'برچسب انجمن'), L('Search public tags', 'جست‌وجوی برچسب عمومی')]
     default:

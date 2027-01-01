@@ -4,6 +4,13 @@
 وضعیت اجرای فعلی در
 [ممیزی فاز صفر](audits/2026-12-04-platform-phase-0.md#architecture-blueprint) ثبت است.
 
+Forum badge and group details use scoped browse templates inside ForumShell.
+The Forum owner supplies enabled badges and the public group set shared with
+SEO, excluding clubs and restricted groups. Only those IDs can be selected
+or previewed. The group route retains its own viewer authorization even
+without a design. The profile slot receives native controls and pagination.
+The directory template is independent of individual badge and group pages.
+
 The studio stores a countdown deadline in the existing 40-character
 `until` property. The editor distinguishes visitor-local wall time from
 fixed offsets. Existing unrecognized strings survive unrelated edits.
