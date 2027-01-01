@@ -16,7 +16,7 @@ import Canvas, { CodePane, type DragState } from './canvas'
 import Inspector from './inspector'
 import PreviewReview from './PreviewReview'
 import LayerReviews from './LayerReviews'
-import { editablePreviewRoot, reviewPreview } from './preview-review-data'
+import { editablePreviewRoot, reviewPreview, stalePreview } from './preview-review-data'
 import PreviewSampleFields from './PreviewSampleFields'
 import ScopedSampleFields from './ScopedSampleFields'
 import { validSpecKey } from '@/modules/site/domain/builder-surfaces'
@@ -321,6 +321,25 @@ export default function BuilderEditor({ pageId }: { pageId: string }) {
     doc, saved, pageId, draftPushed, draftVersion, revision,
     loading: loading || busy || tabConflict, setTabConflict, refresh: refreshPreview,
   })
+  // A router refresh may leave the previous server snapshot mounted. Retry once
+  // for this settled edit, never on a new sample, an in-flight write or a conflict.
+  useEffect(() => {
+    if (view !== 'live' || live.state !== 'ready' || !doc || !revision || busy || uploading ||
+        conflict || tabConflict || (dirty && !live.comparisonVersion)) return
+    const frame = iframeRef.current
+    if (!frame) return
+    const src = frame.src
+    const expected = { pageId, sample, audience: previewAudience, displayAt, revision, version: dirty ? live.comparisonVersion : '' }
+    const timer = window.setTimeout(() => {
+      if (frame !== iframeRef.current || frame.src !== src || docRef.current !== doc ||
+          refreshPending.current || !stalePreview(frame, expected, window.location.origin)) return
+      previewReady.current = false
+      setPreviewSrc(previewUrl(pageId, Date.now()))
+    }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [view, live.state, live.comparisonVersion, doc, revision, busy, uploading, conflict, tabConflict,
+    dirty, pageId, sample, previewAudience, displayAt])
+
   const beforeSave = live.beforeSave
   const save = useCallback(async () => {
     // Blur can commit an inspector field in the same event as the save shortcut.

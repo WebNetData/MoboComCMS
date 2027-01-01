@@ -1,6 +1,6 @@
 import type { BuilderDoc } from './builder'
 import { viewportLimits, type ViewportLimits } from './grid-breakpoints'
-import { SHARED_GROUPS as groups, LINKED_STYLE_ID, validateAdvancedStyle, type AdvancedStyle } from './builder-style'
+import { SHARED_GROUPS as groups, LINKED_STYLE_ID, validateAdvancedStyle, type AdvancedStyle, type SharedField } from './builder-style'
 
 export const STYLE_LIMIT = 48
 export type LinkedStyle = {
@@ -102,6 +102,22 @@ export function linkStyle(local: AdvancedStyle | undefined, source: LinkedStyle,
       for (const key of keys) delete next[key]
     }
   }
+  return validateAdvancedStyle(next)
+}
+
+/** Count explicit overrides even when a later shared edit happens to match a local value. */
+export function linkedOverrides(local: AdvancedStyle | undefined, source: LinkedStyle): SharedField[] {
+  if (!local || local.linkedStyle !== source.id) return []
+  return groups.filter(keys => local.styleOff?.includes(keys[0]) || keys.some(key => local[key] !== undefined))
+    .map(keys => keys[0])
+}
+
+/** Remove a whole visual group, leaving responsive bands, other overrides and the link intact. */
+export function inheritStyleField(local: AdvancedStyle, field: SharedField) {
+  const keys = groups.find(group => group[0] === field)
+  if (!local.linkedStyle || !keys) return local
+  const next = { ...local, styleOff: local.styleOff?.filter(key => key !== field) }
+  for (const key of keys) delete next[key]
   return validateAdvancedStyle(next)
 }
 

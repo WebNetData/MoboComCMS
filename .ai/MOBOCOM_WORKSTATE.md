@@ -1,11 +1,16 @@
 ## Visual studio continuation — 2027-01-01
 
-### Next — expand reusable responsive design controls
-In .mobocom/perf-platform-1748 run `rg -n 'SHARED_GROUPS|styleRanges|widthVisibility' src/modules/site/domain/builder-style.ts src/modules/site/domain/builder-linked-styles.ts src/app/admin/builder`
-to identify which range fields are safe to share without changing local visibility or order.
-Record the scoped review in var/studio-shared-ranges.md before changing the shared style allowlist.
-Active d268487791f10c20ff1cf3b3f58186a71918312b4dc9e6cc39c478670a213db2. No pending sync.
-Fallback review the remaining related-entity archive in src/app/forum/related/[type]/[id]/page.tsx.
+### Next — selectively restore linked styles across a selection
+In .mobocom/perf-platform-1748 run `rg -n 'BulkAction|SelectionRanges|kit-breakpoints|bulkWidgetIds' src/app/admin/builder/bulk-operations.ts src/app/admin/builder/bulk-toolbar.tsx`
+then extend the existing bulk editor for linked widgets with available sources only. Respect slot guards and undo.
+Active 35ffb2613bffc34b209f0aee081b4f82f9a27aa8cd96807364c06f5b7628a186. No pending sync.
+Fallback inspect src/app/forum/related/[type]/[id]/page.tsx for a public entity archive design.
+
+### History — linked style group restore
+Backup /tmp/widthvis1748-8qX11A. Three linked style cases, a local range transfer case and TypeScript passed.
+See var/studio-field-{unit,ranges,type-final,doctor-final,recovery,final}.log and var/studio-field-browser.json.
+If dev hot reload interrupts the editor use `node var/studio-field-verify.cjs` to retain messages until editing.
+The earlier interrupted test fixtures were removed. The confirmed draft round trip used local PostgreSQL.
 
 ### History — software release details
 Backup /tmp/widthvis1748-QfDlo3. All 75 registry IDs mapped. Three focused checks, architecture,

@@ -30,6 +30,28 @@
   min-block-size: 38px;
 }
 .bld-linked .btn { white-space: normal; overflow-wrap: anywhere; height: auto; }
+.bld-linked-overrides {
+  display: grid;
+  gap: .375rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bld-linked-overrides > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem .5rem;
+  padding-block: .25rem;
+  border-block-start: 1px solid var(--border);
+}
+.bld-linked-overrides > li > div { min-inline-size: 0; overflow-wrap: anywhere; }
+.bld-linked-overrides b { font-size: .8rem; }
+@media (pointer: coarse) {
+  .bld-linked .bld-linked-overrides .btn { min-block-size: 44px; }
+}
 
 .bld-style-history {
   display: grid;

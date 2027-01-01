@@ -1,5 +1,31 @@
 # Visual site studio — 2026-11-07
 
+## Restore one linked style group — 2027-01-01
+
+On 35ffb2613bff, the inspector lists local values and cleared groups on
+linked layers. Inherit removes only the selected raw group and suppression
+marker. The existing link, other groups, device values and local ranges
+survive. Undo reverses the edit. No new stored format or permission.
+
+On f18741b59068, a successful draft write sometimes left the frame showing
+an older version and CSS until a manual frame reload. See studio-field-frame-live.log.
+The editor now checks the snapshot after three seconds of inactivity. It
+requests one fresh frame only for a mismatched version with the same page,
+sample, audience, time and base revision. Navigation, other edits, conflicts,
+saved-only and comparison frames cancel or bypass this check.
+
+Three linked style tests, a portable range test and two preview guards passed.
+TypeScript passed. React Doctor checked three files with zero errors and
+14 warnings. Local Chromium at 1440 restored a suppressed border
+with Enter, tested undo and redo, and restored a custom dashed border.
+The frame rendered 1px solid borders while keeping 27px and 21px corners.
+Saving to PostgreSQL and reloading preserved both results and the unrelated
+padding suppression in the document. The read-only kit was unchanged.
+Scoped axe reported no violations. The fixture was removed. See
+var/studio-field-browser.json and var/studio-field-final.log. Dev reload
+interrupted the initial check. The final browser held hot updates during
+editing only. Mobile hardware and other browser engines remain untested.
+
 ## Software version layouts — 2027-01-01
 
 On d268487791f1, the 75th destination uses software.manage and existing

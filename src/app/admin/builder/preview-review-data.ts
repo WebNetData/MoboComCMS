@@ -71,18 +71,28 @@ export function previewNetwork(performance: Pick<Performance, 'getEntriesByType'
 
 // Check the actual server snapshot. A successful draft write can precede the
 // router refresh, and preview navigation can replace the frame at any time.
-function matchingDocument(frame: HTMLIFrameElement | null, expected: Snapshot) {
+function previewSnapshot(frame: HTMLIFrameElement | null, expected: Snapshot, origin: string) {
   const doc = frame?.contentDocument
   if (!doc || doc.readyState !== 'complete') return null
   const url = new URL(doc.URL)
   const marker = doc.querySelector<HTMLElement>('span[hidden][data-preview-page]')?.dataset
-  if (url.origin !== window.location.origin || url.pathname !== '/builder-preview/' + encodeURIComponent(expected.pageId)
-    || (url.searchParams.get('sample') ?? '') !== expected.sample || url.searchParams.has('savedOnly')
+  if (url.origin !== origin || url.pathname !== '/builder-preview/' + encodeURIComponent(expected.pageId)
+    || (url.searchParams.get('sample') ?? '') !== expected.sample || url.searchParams.has('savedOnly') || url.searchParams.has('compare')
     || (url.searchParams.get('audience') ?? '') !== expected.audience
     || (url.searchParams.get('displayAt') ?? '') !== expected.displayAt || marker?.previewTime !== expected.displayAt
     || marker?.previewPage !== expected.pageId || marker.previewRevision !== expected.revision
-    || marker.previewVersion !== expected.version || marker.previewAudience !== expected.audience) return null
-  return doc
+    || typeof marker.previewVersion !== 'string' || marker.previewAudience !== expected.audience) return null
+  return { doc, version: marker.previewVersion }
+}
+
+function matchingDocument(frame: HTMLIFrameElement | null, expected: Snapshot) {
+  const snapshot = previewSnapshot(frame, expected, window.location.origin)
+  return snapshot?.version === expected.version ? snapshot.doc : null
+}
+
+export function stalePreview(frame: HTMLIFrameElement | null, expected: Snapshot, origin: string) {
+  const snapshot = previewSnapshot(frame, expected, origin)
+  return !!snapshot && snapshot.version !== expected.version
 }
 
 function editableBlocks(doc: Document, design: BuilderDoc) {
