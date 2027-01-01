@@ -20,7 +20,9 @@ import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
 import BrowsePreview from './BrowsePreview'
 import { BROWSE_PAGES, isBrowseSurface, isBusinessSurface, isScopedBrowse, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
-import { businessDesignAvailable } from '@/modules/site/server/builder-surfaces'
+import { businessDesignAvailable, promptDesignAvailable, publicProfilesAvailable } from '@/modules/site/server/builder-surfaces'
+import { CommunityPostPreview } from '@/modules/community/server/pages/feed'
+import { PromptTemplatePreview } from '@/app/prompts/templates/[slug]/PromptTemplateView'
 import { BusinessProfilePreview } from '@/app/businesses/[slug]/BusinessProfileView'
 import { BusinessActivityPreview } from '@/app/businesses/activity/BusinessActivityView'
 import SectionThemeScope from '@/components/site/SectionThemeScope'
@@ -200,7 +202,19 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
       </SectionThemeScope>
     }
   }
-  const missingEntry = business || (!sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account')
+  const post = meta.type === 'surface' && meta.surface === 'community-post'
+  const prompt = meta.type === 'surface' && meta.surface === 'prompt-template'
+  if (sample && target.entryId) {
+    if (post && await publicProfilesAvailable()) {
+      const view = await CommunityPostPreview({ id: target.entryId, preview: withTemplate })
+      if (view) return view
+    }
+    if (prompt && await promptDesignAvailable()) {
+      const view = await PromptTemplatePreview({ slug: sample, templateId: target.entryId, preview: withTemplate })
+      if (view) return <div data-public-section="prompts">{view}</div>
+    }
+  }
+  const missingEntry = business || post || prompt || (!sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account')
   if (missingEntry || meta.type === 'archive' || meta.type === 'search') {
     // Keep an editable canvas even without a public sample. Avoid querying an unrelated item.
     const locale = await getServerLocale()

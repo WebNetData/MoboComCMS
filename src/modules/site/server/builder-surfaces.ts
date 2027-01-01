@@ -8,7 +8,7 @@ import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
 import { templateRenderTime } from './theme-index'
-import { BROWSE_PAGES, isBrowseSurface, isPersonalSurface, isProfileSurface, isStudioSurface, type PersonalSurface, type ProfileSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isPersonalSurface, isPublicDetailSurface, isStudioSurface, type PersonalSurface, type ProfileSurface, type PublicDetailSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import { studioSources } from '@/modules/studios/server/visibility'
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
@@ -45,6 +45,24 @@ export async function businessDesignAvailable(reader?: Prisma.TransactionClient)
   return businesses && reviews && !closed.has('businesses') && !closed.has('reviews')
 }
 
+export async function promptDesignAvailable(reader?: Prisma.TransactionClient) {
+  return await isModuleEnabled('prompt-master', reader) && !(await closedSectionPlugins(reader)).has('prompt-master')
+}
+
+export async function publicDetailSamples(surface: PublicDetailSurface, filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
+  if (surface === 'community-post') {
+    if (!await publicProfilesAvailable()) return []
+    const { publicPostSamples } = await import('@/modules/community/server/community')
+    return publicPostSamples(filter)
+  }
+  if (surface === 'prompt-template') {
+    if (!await promptDesignAvailable()) return []
+    const { publicPromptSamples } = await import('@/modules/prompts/server/prompts')
+    return publicPromptSamples(filter)
+  }
+  return profileSamples(surface, filter)
+}
+
 export async function profileSamples(surface: ProfileSurface, filter: { ids?: number[]; exclude?: number[]; query?: string; limit: number }) {
   if (surface === 'business-profile') {
     if (!await businessDesignAvailable()) return []
@@ -68,10 +86,10 @@ export async function profileSamples(surface: ProfileSurface, filter: { ids?: nu
   return publicCelebritySamples({ ...filter, ...sources })
 }
 
-const SOURCE: Record<Exclude<BuilderSurface, PersonalSurface | 'content-page' | ProfileSurface | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
+const SOURCE: Record<Exclude<BuilderSurface, PersonalSurface | 'content-page' | PublicDetailSurface | BrowseSurface>, string> = { movie: 'cinema-movies', series: 'cinema-series', track: 'music-new', album: 'music-albums', game: 'games-new', software: 'software-new' }
 export async function surfaceExamples(surface: BuilderSurface, ids?: number[], exclude?: number[], query?: string) {
   if (isBrowseSurface(surface) || isPersonalSurface(surface)) return []
-  if (isProfileSurface(surface)) return profileSamples(surface, { ids, exclude, query, limit: ids ? Math.min(ids.length, 40) : 40 })
+  if (isPublicDetailSurface(surface)) return publicDetailSamples(surface, { ids, exclude, query, limit: ids ? Math.min(ids.length, 40) : 40 })
   const search = { contains: containsLiteral(query ?? ''), mode: 'insensitive' as const }
   if (surface === 'content-page') return db.page.findMany({
     where: { status: 'PUBLISHED', id: { ...(ids && { in: ids }), notIn: exclude ?? [] },
@@ -84,6 +102,6 @@ export async function surfaceExamples(surface: BuilderSurface, ids?: number[], e
 }
 
 export async function exactSurfaceExample(surface: BuilderSurface, id: number) {
-  if (surface === 'content-page' || isProfileSurface(surface)) return (await surfaceExamples(surface, [id]))[0] ?? null
+  if (surface === 'content-page' || isPublicDetailSurface(surface)) return (await surfaceExamples(surface, [id]))[0] ?? null
   return isBrowseSurface(surface) || isPersonalSurface(surface) ? null : getBuilderMediaExample(SOURCE[surface], id)
 }

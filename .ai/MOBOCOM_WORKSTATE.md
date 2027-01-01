@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — individual public Community posts
-In .mobocom/perf-platform-1748 run `rg -n 'PostPage|visibilityWhere|filterByProfilePrivacy|toViews|profileCards' src/modules/community/server/pages/feed.tsx src/modules/community/server/community.ts`. Keep followers-only, blocked, hidden and private-profile posts with the owner. A preview needs a read-only guest projection without profile provisioning or comment mutations. Target var/studio-community-post.json. Independent fallback review public Prompt template detail ownership.
-Active 4c0b202dfff32b2bd639513ddbde97fc999aa87fef9e710fe9430a4f655dcdde. No pending source files.
+### Next — reusable viewport ranges in the visual editor
+In .mobocom/perf-platform-1748 run `rg -n 'styleRanges|widthVisibility|breakpoints' src/app/admin/builder/StyleRanges.tsx src/app/admin/builder/advanced-style.tsx src/modules/site/domain/builder-style-ranges.ts`. Extend the existing shared kit with named reusable bounds for individual styles and visibility. Preserve independent local values and owner-slot safety. Expected receipt var/studio-shared-ranges.json. Fallback review personal history routes for Music and Cinema.
+Active d118008621003de3c9ab5f1c6201cb8de5771b52aa15b773504bcb9413495b64. No pending source changes.
+
+### History — public Community posts and Prompt templates
+PostgreSQL passed after correcting the synthetic prompt placeholder. Digital pricing passed all nine cases in temporary storage with the isolated test store restored. See var/studio-repeat-post-{pg2,final-pricing,final-ts}.log. Chromium passed 16 public observations on 3d686eada3d7 and four scoped axe checks. Community reran successfully after disabling preview prefetch. See var/studio-post-prompt.json and var/studio-repeat-post-final-browser.log.
 
 ### History — business profiles and personal activity
 Isolated PostgreSQL, TypeScript and Doctor in var/studio-repeat-business-final-{pg,ts,doctor}.log. The matching profile and activity receipts in var/studio-business-surfaces.json include 12 checks and two private accounts. The activity-only retry in var/studio-repeat-business-activity.log completed both accounts and cleanup.

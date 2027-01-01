@@ -115,7 +115,21 @@ export async function profileCards(userIds: number[]) {
   const ids = [...new Set(userIds)].filter((id) => Number.isSafeInteger(id) && id > 0)
   if (!ids.length) return new Map<number, ProfileCard>()
   await ensureUserProfiles(ids)
-  const rows = await db.userProfile.findMany({ where: { userId: { in: ids } }, include: { user: { select: USER_SELECT } } })
+  return readCards(ids, false)
+}
+
+/** Preview never provisions handles for authors or commenters. */
+export async function publicProfileCards(userIds: number[]) {
+  return readCards([...new Set(userIds)], true)
+}
+
+async function readCards(ids: number[], publicOnly: boolean) {
+  if (!ids.length) return new Map<number, ProfileCard>()
+  const found = await db.userProfile.findMany({
+    where: { userId: { in: ids }, ...(publicOnly && { user: { status: 'ACTIVE', erasedAt: null } }) },
+    include: { user: { select: USER_SELECT } },
+  })
+  const rows = publicOnly ? found.filter(hasPublicHandle) : found
   return new Map(rows.map((row) => [row.userId, { userId: row.userId, username: row.username, name: row.user.name || row.username, avatar: row.avatar, avatarColor: row.user.avatarColor, headline: row.headline, verified: row.verified, staff: row.user.role === 'ADMIN', followers: row.followerCount }]))
 }
 export type ProfileCard = { userId: number; username: string; name: string; avatar: string; avatarColor: string; headline: string; verified: boolean; staff: boolean; followers: number }

@@ -475,6 +475,9 @@ try{
  await require('./site-business-designs.cases.cjs')({
   db,stamp,actor,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
  })
+ await require('./site-post-prompt-designs.cases.cjs')({
+  db,stamp,load,perms,surfaceDraft,select,themeApi,lookupSample,resolvePreviewTarget,resolveSurfaceTemplate,
+ })
  const scopedDrafts=new Map()
  for(const scope of ['browse-forum-category','browse-forum-tag']){
   const id=await surfaceDraft(scope)
@@ -619,7 +622,8 @@ try{
    assert.equal(await resolveSurfaceTemplate(surface,0),null)
   }
   const sharedPermissions = surface==='celebrity' ? ['cinema.manage','music.manage']
-    : surface==='member-profile' ? ['community.moderate']
+    : surface==='member-profile'||surface==='community-post' ? ['community.moderate']
+    : surface==='prompt-template' ? ['prompts.manage']
     : surface==='business-profile'||surface==='business-activity' ? ['businesses.manage']
     : surface==='studio' ? ['games.manage','software.manage']
     : surface==='studio-reviews' ? ['games.manage','software.manage','reviews.moderate'] : null

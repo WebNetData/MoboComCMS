@@ -9,7 +9,9 @@ import { closedSectionPlugins } from '@/modules/site/server/maintenance'
 import { createInboxEvent } from '@/modules/notifications/server/inbox'
 import { itemCards, type ItemCard } from '@/modules/content/server/registry'
 import { isItemType, itemKey, type ItemRef } from '@/modules/content/domain/items'
-import { blockedIds, ensureUserProfiles, followingIds, profileCards, relationBetween, type ProfileCard } from '@/modules/identity/server/profile'
+import { blockedIds, ensureUserProfiles, followingIds, profileCards, publicProfileCards, relationBetween, type ProfileCard } from '@/modules/identity/server/profile'
+import { hasPublicHandle } from '@/modules/identity/server/public-handles'
+import { containsLiteral } from '@/shared/text/search'
 import { canViewProfile, normalizePrivacy, type Privacy } from '@/modules/identity/domain/profile'
 import {
   CommunityError, canEdit, communityTagPath, hashtagsIn, mentionsIn, mergeActivity, normalizeCommunitySettings, normalizeReason, normalizeTag, parseCursor, renderBody, validateComment, validatePost,
@@ -57,7 +59,7 @@ async function visibleComments(viewerId: number | null) {
   return { status: 'VISIBLE', ...(hidden.length ? { authorId: { notIn: hidden } } : {}) }
 }
 
-async function toViews(rows: PostRow[], viewerId: number | null, withComments = 2): Promise<PostView[]> {
+async function toViews(rows: PostRow[], viewerId: number | null, withComments = 2, preview = false): Promise<PostView[]> {
   if (!rows.length) return []
   const ids = rows.map((row) => row.id)
   const commentWhere = withComments ? await visibleComments(viewerId) : null
@@ -67,7 +69,11 @@ async function toViews(rows: PostRow[], viewerId: number | null, withComments = 
     db.userProfile.findMany({ where: { pinnedPostId: { in: ids } }, select: { pinnedPostId: true } }),
   ])
   const refs = rows.flatMap((row) => (row.itemId && isItemType(row.itemType) ? [{ type: row.itemType, id: row.itemId } as ItemRef] : []))
-  const [cards, items] = await Promise.all([profileCards([...rows.map((row) => row.authorId), ...comments.map((c) => c.authorId)]), itemCards(refs).catch(() => new Map<string, ItemCard>())])
+  const readCards = preview ? publicProfileCards : profileCards
+  const [cards, items] = await Promise.all([
+    readCards([...rows.map((row) => row.authorId), ...comments.map((c) => c.authorId)]),
+    preview ? new Map<string, ItemCard>() : itemCards(refs).catch(() => new Map<string, ItemCard>()),
+  ])
   const likedSet = new Set(liked.map((row) => row.postId))
   const pinnedSet = new Set(pinned.map((row) => row.pinnedPostId))
   const byPost = new Map<number, typeof comments>()
@@ -203,12 +209,73 @@ export async function pinnedPost(postId: number | null, viewerId: number | null)
 }
 
 export async function getPost(id: number, viewerId: number | null) {
-  const row = await db.communityPost.findFirst({ where: { id, ...(await visibilityWhere(viewerId)) } })
+  return (await getPostPage(id, viewerId)).post
+}
+
+const postAuthor = { select: {
+  status: true, erasedAt: true, userProfile: { select: { username: true, privacy: true } },
+} } as const
+type AuthorRow = Prisma.UserGetPayload<typeof postAuthor>
+const publicAuthor = (author: AuthorRow) => author.status === 'ACTIVE' && author.erasedAt === null
+  && !!author.userProfile && hasPublicHandle(author.userProfile)
+
+export async function getPostPage(id: number, viewerId: number | null) {
+  const row = await db.communityPost.findFirst({
+    where: { id, ...(await visibilityWhere(viewerId)) }, include: { author: postAuthor },
+  })
   if (!row || !(await filterByProfilePrivacy([row], viewerId)).length) throw new CommunityError('پست پیدا نشد', 404, 'NOT_FOUND')
-  const [view] = await toViews([row], viewerId, 0)
-  const comments = await db.communityComment.findMany({ where: { postId: id, ...(await visibleComments(viewerId)) }, orderBy: { createdAt: 'asc' }, take: 300 })
-  const cards = await profileCards(comments.map((c) => c.authorId))
+  const post = await postWithComments(row, viewerId, false)
+  if (!post) throw new CommunityError('پست پیدا نشد', 404, 'NOT_FOUND')
+  return { post, publicDesign: row.visibility === 'PUBLIC' && publicAuthor(row.author) }
+}
+
+async function postWithComments(row: PostRow, viewerId: number | null, preview: boolean) {
+  const [view] = await toViews([row], viewerId, 0, preview)
+  if (!view) return null
+  const comments = await db.communityComment.findMany({ where: { postId: row.id, ...(await visibleComments(viewerId)) }, orderBy: { createdAt: 'asc' }, take: 300 })
+  const cards = await (preview ? publicProfileCards : profileCards)(comments.map((c) => c.authorId))
   return { ...view, all: comments.flatMap((comment) => (cards.get(comment.authorId) ? [{ id: comment.id, html: renderBody(comment.content), createdAt: comment.createdAt.toISOString(), author: cards.get(comment.authorId)!, own: comment.authorId === viewerId }] : [])) }
+}
+
+const publicPostWhere = { status: 'VISIBLE', visibility: 'PUBLIC',
+  author: { status: 'ACTIVE', erasedAt: null, userProfile: { isNot: null } } } as const
+
+export async function publicPostPreview(id: number) {
+  if (!await isModuleEnabled('community')) return null
+  const row = await db.communityPost.findFirst({ where: { ...publicPostWhere, id }, include: { author: postAuthor } })
+  return row && publicAuthor(row.author) ? postWithComments(row, null, true) : null
+}
+
+export async function publicPostSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  if (!await isModuleEnabled('community')) return []
+  const text = query?.trim() ?? ''
+  const searchId = /^#?[1-9]\d{0,8}$/.test(text) ? Number(text.replace(/^#/, '')) : null
+  const samples: { id: number; slug: string; title: string }[] = []
+  let before: number | undefined
+  while (samples.length < limit) {
+    const rows = await db.communityPost.findMany({
+      where: {
+        ...publicPostWhere, id: { in: ids, notIn: exclude, lt: before },
+        ...(text && { OR: [
+          { content: { contains: containsLiteral(text), mode: 'insensitive' as const } },
+          ...(searchId ? [{ id: searchId }] : []),
+        ] }),
+      },
+      select: { id: true, content: true, author: postAuthor },
+      orderBy: { id: 'desc' }, take: 100,
+    })
+    for (const row of rows) {
+      if (!publicAuthor(row.author)) continue
+      const snippet = row.content.replace(/\s+/g, ' ').trim().slice(0, 90)
+      samples.push({ id: row.id, slug: String(row.id), title: '#' + row.id + (snippet ? ' · ' + snippet : '') })
+      if (samples.length === limit) break
+    }
+    if (rows.length < 100) break
+    before = rows[rows.length - 1].id
+  }
+  return samples
 }
 
 export async function trendingTags(days = 7, take = 8) {

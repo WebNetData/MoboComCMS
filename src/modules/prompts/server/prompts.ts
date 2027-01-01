@@ -1,4 +1,4 @@
-export { studioState, templateDirectory, templateBySlug, templateFacets, memberHistory, publicTemplateWhere, waitingTemplates } from './queries'
+export { studioState, templateDirectory, templateBySlug, templatePageBySlug, publicPromptPreview, publicPromptSamples, templateFacets, memberHistory, publicTemplateWhere, waitingTemplates } from './queries'
 export { saveTemplate, deleteTemplate, restoreTemplate, changeHistory } from './commands'
 export { generatePrompt } from './generation'
 export { writePromptTemplate } from './commands'

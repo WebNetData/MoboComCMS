@@ -52,6 +52,12 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
       id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface], permission: 'businesses.manage',
       href: surface === 'business-activity' ? '/businesses/activity' : '/businesses', modules: ['businesses'],
     }
+    if (surface === 'community-post') return {
+      id: 'surface-community-post', surface, name: SURFACE_LABELS[surface], href: '/feed', modules: ['community'], permission: 'community.moderate',
+    }
+    if (surface === 'prompt-template') return {
+      id: 'surface-prompt-template', surface, name: SURFACE_LABELS[surface], href: '/prompts/library', modules: ['prompt-master'], permission: 'prompts.manage',
+    }
     if (surface === 'member-profile') return {
       id: 'surface-member-profile', surface, name: SURFACE_LABELS[surface], href: '/people', modules: ['community'], permission: 'community.moderate',
     }
