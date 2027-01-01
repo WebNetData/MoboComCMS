@@ -1500,6 +1500,24 @@ test('per-panel library snapshots preserve visible geometry, order and style wit
   }
 })
 
+test('per-panel library copies preserve native counters, progress and countdown props', () => {
+  const { standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const native = (type, props) => ({ columnId: 'panel-1', widget: { ...createWidget(type), id: 'local-' + type, props } })
+  const item = withTabBlocks({ title: 'Native widgets', initial: '1', tabColumns: '1' }, [
+    native('counters', { items: JSON.stringify([{ value: '1200', suffix: '+', label: 'مشتری' }]) }),
+    native('progress', { items: JSON.stringify([{ value: '75', label: 'پشتیبانی' }]) }),
+    native('countdown', { until: '2099-03-20T20:00:00+03:30', title: 'تا شروع', done: 'شروع شد!' }),
+  ])
+  const copy = standaloneTemplate(item)
+  const widgets = copy.sections.flatMap(section => section.columns.flatMap(column => column.widgets))
+  assert.deepEqual(widgets.map(widget => widget.type), ['counters', 'progress', 'countdown'])
+  assert.equal(JSON.parse(widgets[0].props.items)[0].value, '1200')
+  assert.equal(JSON.parse(widgets[1].props.items)[0].value, '75')
+  assert.equal(widgets[2].props.until, '2099-03-20T20:00:00+03:30')
+  assert.notEqual(widgets[0].id, 'local-counters')
+})
+
 test('per-panel duplicate snapshots displayed order, custom flows and content without sharing references', () => {
   const { duplicatePanelSection } = load('src/modules/site/domain/builder-tab-duplicate')
   const { withTabBlocks, removePanelSection, resizeTabCanvas } = load('src/modules/site/domain/builder-tab-blocks')
