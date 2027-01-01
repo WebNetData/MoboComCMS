@@ -1,5 +1,37 @@
 # Visual site studio — 2026-11-07
 
+## Private media history defaults — 2027-01-02
+
+Both /music/history and /cinema/history keep the live section, login and
+history queries in the owner route. The MediaShell design places the native
+content once. The empty preview uses the section appearance without mounting
+account controls, navigation or real history. Both routes bypass guest page
+caching. Only general rules are accepted. Existing music.manage and
+cinema.manage permissions apply independently alongside the builder guards.
+
+Candidate cd6a11010d75 passed the eight cache tests and the connected
+site-identity-homepages PostgreSQL scenario. Checks include disabled modules,
+rejected entry conditions, missing section permission, active edits and
+withdrawal. Two browser runs exposed a last-played hydration error on the
+native and designed Music pages. Server UTC and browser local time differed.
+The final change passes a serialized initial label to the track list and
+renders viewer-local time after hydration.
+
+On fef2aea4a6ba Chromium verified guest login redirects, the empty inert
+previews with forged sample IDs, separate signed-in histories at 390 and
+1440 px, personal controls, noindex, local last-played time and withdrawal.
+Four scoped Admin axe checks passed. The run used temporary local media
+and two accounts including an America/New_York browser. The test removed
+its fixtures. See var/studio-media-history.json and
+var/studio-repeat-history-final2.log. TypeScript passed. React Doctor
+completed nine components with zero errors and sixteen warnings including
+complexity, dialog and meter patterns. The registry matches 85 inventory
+entries. This run covers the two new destinations only. No playback or
+clearing action was triggered. Other engines and devices remain open.
+
+To roll back, withdraw the two templates before reverting their registry
+entries. Keep all history and stored design documents.
+
 ## Saved viewport interval previews — 2027-01-02
 
 The existing kit bounds now drive live width shortcuts, page comparison

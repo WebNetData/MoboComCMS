@@ -8,7 +8,7 @@ import BrowseCopy from './BrowseCopy'
 import { WindowSummary } from '../theme-builder/TemplateWindow'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
-import { COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
+import { COLLECTION_PATHS, isPersonalSurface, FORUM_SCOPE_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -23,7 +23,7 @@ const framePresets = { 'single-post': 'post-classic', 'single-product': 'product
 const icons: Record<string, string> = { hosting: 'server', journal: 'book', store: 'bag', music: 'music', cinema: 'film', software: 'download', games: 'gamepad' }
 
 function memberDestination(target: PageDestination) {
-  return target.surface === 'account' || target.surface === 'dashboard' || target.surface === 'business-activity'
+  return isPersonalSurface(target.surface)
 }
 
 function singleEntry(target: PageDestination) {
@@ -60,6 +60,8 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'community-post') return 'طرح صفحهٔ پست‌های عمومی را تعیین کنید. متن پست و دیدگاه‌ها در بلوک «محتوای اصلی همین بخش» قرار دارند. برای طراحی یک پست، آن را در شرط‌های قالب‌ساز انتخاب کنید.'
   if (target.surface === 'prompt-template') return 'طرح صفحهٔ الگوهای عمومی پرامپت را تعیین کنید. معرفی، نمونه‌ها و ابزارهای الگو در بلوک «محتوای اصلی همین بخش» جای می‌گیرند.'
   if (target.surface === 'business-profile') return 'طرح پیش‌فرض صفحه‌های عمومی کسب‌وکار را تعیین کنید. معرفی و تجربه‌های کاربران در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای هر کسب‌وکار طرح اختصاصی بسازید.'
+  if (target.surface === 'music-history') return 'جای آهنگ‌های اخیر و ادامهٔ پخش را با بلوک «محتوای اصلی همین بخش» تعیین کنید. پیش‌نمایش فهرست خالی است و هر کاربر فقط سابقهٔ خودش را می‌بیند.'
+  if (target.surface === 'cinema-history') return 'جای فیلم‌ها و قسمت‌ها و پیشرفت تماشا را با بلوک «محتوای اصلی همین بخش» تعیین کنید. پیش‌نمایش فهرست خالی است و هر کاربر فقط سابقهٔ خودش را می‌بیند.'
   if (target.surface === 'business-activity') return 'چیدمان صفحهٔ «فعالیت‌های من» را برای همهٔ حساب‌ها تعیین کنید. درخواست‌ها و ابزارهای پیگیری در بلوک «محتوای اصلی همین بخش» قرار دارند و پیش‌نمایش، حالت مهمان را نشان می‌دهد.'
   if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
   if (target.surface === 'browse-software-release') return 'برای نسخه‌های عمومی نرم‌افزار طرح مشترک بسازید یا نسخه‌ای را با نام نرم‌افزار، شمارهٔ نسخه یا شناسهٔ انتشار انتخاب کنید. بلوک «محتوای اصلی همین بخش» مشخصات نسخه و فایل‌ها را با دسترسی اصلی نشان می‌دهد. خرید و دانلود در پیش‌نمایش غیرفعال است.'

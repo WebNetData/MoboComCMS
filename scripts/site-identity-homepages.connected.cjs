@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),crypto=require('node:crypto'),{Prisma
 async function main(){let user,perms=new Set(['settings.manage','cms.pages']),actor
 const req=new NextRequest('https://owned.test/api/admin/homepage',{headers:{Origin:'https://owned.test'}})
 try{
- for(const key of ['storeEnabled','site.config.v1','theme.templates.v1','page.builder.home','extension.page-builder.state.v1','extension.hosting.state.v1','extension.businesses.state.v1']){backups.set(key,await db.setting.findUnique({where:{key}}));await db.setting.deleteMany({where:{key}})}
+ for(const key of ['storeEnabled','site.config.v1','theme.templates.v1','page.builder.home','extension.page-builder.state.v1','extension.hosting.state.v1','extension.businesses.state.v1','extension.music.state.v1','extension.cinema.state.v1']){backups.set(key,await db.setting.findUnique({where:{key}}));await db.setting.deleteMany({where:{key}})}
  user=await db.user.create({data:{email:stamp+'@invalid.test',passwordHash:'owned-unused',name:stamp,role:'ADMIN',status:'ACTIVE'}});actor={...user,roleId:null,permissions:null}
  await require('./public-reads.cases.cjs')(db)
  const mocks={'@/platform/database/prisma':{db},'@/platform/cache/kv':{cached:async(k,t,fn)=>fn(),invalidate:async()=>{}},'@/modules/identity/server/access':{currentAdminHasPermission:(user,p)=>!!user&&perms.has(p),requirePerm:async(r,p)=>perms.has(p)?actor:null},'@/modules/site/server/maintenance':{closedSectionPlugins:async()=>new Set()},'@/modules/account/server/item-audience':{audienceClause:async()=>({audienceGroups:''}),opensAudience:async()=>true}},load=loadSource(mocks),store=load('src/modules/site/config/store.ts'),identity=load('src/modules/site/server/identity-settings.ts'),home=load('src/modules/site/server/homepage-settings.ts'),templates=load('src/modules/site/server/theme-templates.ts'),builder=load('src/modules/site/server/builder.ts'),{SPECIALIST_HOMES}=load('src/modules/site/domain/specialist-homes.ts')
@@ -614,6 +614,21 @@ try{
  })
  for(const surface of BUILDER_SURFACES){
   const id=surface==='browse-forum-users'?forumDraft:scopedDrafts.get(surface)??await surfaceDraft(surface)
+  if(surface==='music-history'||surface==='cinema-history'){
+   const section=surface.split('-')[0]
+   const key='extension.'+section+'.state.v1'
+   const publish=target=>themeApi.PATCH(new NextRequest('https://owned.test/api/admin/theme-templates',{
+    method:'PATCH',headers:{Origin:'https://owned.test','Content-Type':'application/json'},
+    body:JSON.stringify({id,status:'published',conditions:[{mode:'include',target}]}),
+   }))
+   assert.equal((await publish('entry:'+user.id)).status,400)
+   assert.equal((await resolvePreviewTarget(id,'entry:'+user.id)).sample,null)
+   await db.setting.create({data:{key,value:JSON.stringify({enabled:false,settings:{}})}})
+   try{
+    await select(surface,id,409)
+    assert.equal((await publish('all')).status,409)
+   }finally{await db.setting.delete({where:{key}})}
+  }
   if(surface==='browse-movie'){
    perms.delete('cinema.manage')
    await select(surface,id,403)
@@ -623,6 +638,8 @@ try{
   }
   const sharedPermissions = surface==='celebrity' ? ['cinema.manage','music.manage']
     : surface==='member-profile'||surface==='community-post' ? ['community.moderate']
+    : surface==='music-history' ? ['music.manage']
+    : surface==='cinema-history' ? ['cinema.manage']
     : surface==='prompt-template' ? ['prompts.manage']
     : surface==='business-profile'||surface==='business-activity' ? ['businesses.manage']
     : surface==='studio' ? ['games.manage','software.manage']

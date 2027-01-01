@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — private listening and viewing history
-In .mobocom/perf-platform-1748 run `rg -n 'isPersonalSurface|business-activity|preserveOwner' src/modules/site/domain src/components/content/builder/DesignSurface.tsx src/app/builder-preview`. Add personal history layouts only around existing authenticated owner content. Preserve login redirects, module guards, noindex, private history and native actions. Preview without querying a visitor's history. Expected receipt var/studio-media-history.json. Fallback cover audience and permission checks for the two destinations.
-Active 3c0ab12c97ab88e6cc7fd3d630ce1aa49dd972125a4440dcd00f41c44eb64e24. No pending source changes.
+### Next — additional native blocks in tabs, accordions and slides
+In .mobocom/perf-platform-1748 run `rg -n 'TAB_BLOCK_TYPES|testimonials|timeline|steps|renderBlock=' src/modules/site/domain/builder-tab-blocks.ts src/modules/site/domain/builder.ts src/app/admin/builder/inspector.tsx scripts/builder-interactive.test.cjs`. Current registry has 17 local types. Review static list widgets and extend insertion, projection and transfer with existing fields, bounds and URL policy. Expected receipt var/studio-panel-lists.json. Fallback review transfer and publication references before adding media-bearing types.
+Active fef2aea4a6ba1f3d88033d0295b7f0670e786d6f004208a2e371c5108593e7d7. No pending source changes.
+
+### History — private listening and viewing history
+Connected permissions, cache and module-off passed on cd6a11010d75. Browser exposed UTC versus local time in TrackList. Retested both accounts and routes on fef2aea4a6ba with local time assertions. See var/studio-repeat-history-{pg,cache,final2,check0,check1}.log and var/studio-media-history.json. Eight observations plus guest, preview and scoped axe. Temporary data removed. Inventory matches all 85 destinations.
 
 ### History — named interval boundary previews
 The existing kit already stored literal presets. Extended live preview, comparison and linked style history. Local browser receipt var/studio-shared-ranges.json and var/studio-repeat-interval-browser5.log. Use `node var/studio-shared-ranges.cjs` for a focused rerun. Earlier iterations hit a dev reload and needed to wait for draft confirmation and open the tools menu. TypeScript, PostgreSQL history, six kit tests and scoped axe passed. React Doctor reported ten warnings and no errors in eight components. See var/studio-repeat-interval-{ts,kit,history,doctor}.log.

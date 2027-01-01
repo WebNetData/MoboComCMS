@@ -30,6 +30,8 @@ export function englishSurfaceName(surface: BuilderSurface, fallback: string) {
   if (surface === 'community-post') return 'Public Community post'
   if (surface === 'prompt-template') return 'Public prompt template'
   if (surface === 'business-profile') return 'Public business profile'
+  if (surface === 'music-history') return 'Listening history'
+  if (surface === 'cinema-history') return 'Watch history'
   if (surface === 'business-activity') return 'My business activity'
   if (surface === 'studio') return 'Studio profile'
   if (surface === 'studio-reviews') return 'Studio product reviews'

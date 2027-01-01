@@ -12,7 +12,7 @@ import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
 import { useRouter } from '@/platform/routing/navigation'
 import { useI18n } from '@/i18n/LocaleProvider'
-import { BUILDER_SURFACES, hasSurfaceSamples, isBrowseSurface, isSampleScope, isPublicDetailSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type PublicDetailSurface } from '@/modules/site/domain/builder-surfaces'
+import { BUILDER_SURFACES, isPersonalSurface, hasSurfaceSamples, isBrowseSurface, isSampleScope, isPublicDetailSurface, isStudioSurface, isMediaTerm, SURFACE_LABELS, surfaceCondition, surfacePreset, type BuilderSurface, type PublicDetailSurface } from '@/modules/site/domain/builder-surfaces'
 import {
   THEME_TEMPLATE_TYPES, THEME_TYPE_LABELS, SEARCH_STATES, SEARCH_STATE_LABELS, describeTarget,
   type ConditionRule, type Placement, type ThemeTemplateMeta, type ThemeTemplateType,
@@ -357,7 +357,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const invalidWeekly = invalidTemplateWeek(schedule?.weekly)
   const missingBounds = !!meta.campaign && (!schedule?.startsAt || !schedule.endsAt)
   const [saving, setSaving] = useState(false)
-  const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account' || meta.surface === 'business-activity'))
+  const allOnly = browse || (meta.type === 'surface' && isPersonalSurface(meta.surface))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
   if (meta.type === 'search') {
@@ -397,6 +397,8 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-forum-studio') labels.entry = L('One studio', 'یک سازنده')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isPublicDetailSurface(scope)) labels.all = generalDetailLabel(scope, L)
+  else if (meta.surface === 'music-history') labels.all = L('Listening history', 'تاریخچهٔ پخش موسیقی')
+  else if (meta.surface === 'cinema-history') labels.all = L('Watch history', 'تاریخچهٔ تماشای فیلم و سریال')
   else if (meta.surface === 'business-activity') labels.all = L('My business activity page', 'صفحهٔ فعالیت‌های من')
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface && (!scope || isSampleScope(scope))) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`

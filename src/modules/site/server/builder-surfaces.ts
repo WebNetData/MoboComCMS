@@ -8,7 +8,7 @@ import { getBuilderDoc } from './builder'
 import { isModuleEnabled } from '@/extensions/server/modules'
 import { pickTemplate } from '../domain/theme-templates'
 import { templateRenderTime } from './theme-index'
-import { BROWSE_PAGES, isBrowseSurface, isPersonalSurface, isPublicDetailSurface, isStudioSurface, type PersonalSurface, type ProfileSurface, type PublicDetailSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, HISTORY_SECTIONS, type HistorySurface, isBrowseSurface, isPersonalSurface, isPublicDetailSurface, isStudioSurface, type PersonalSurface, type ProfileSurface, type PublicDetailSurface, type BrowseSurface, hasDashboardContent, type BuilderSurface } from '../domain/builder-surfaces'
 import { studioSources } from '@/modules/studios/server/visibility'
 import type { BuilderPreview } from './builder-preview'
 import { getBuilderMediaExamples, getBuilderMediaExample } from '@/modules/media/server/queries'
@@ -32,6 +32,11 @@ export async function resolveSurfaceTemplate(surface: BuilderSurface, entryId: n
   if (!fallback) return null
   const general = await getBuilderDoc(fallback.id)
   return general ? { meta: fallback, doc: general } : null
+}
+
+export async function historyDesignAvailable(surface: HistorySurface, reader?: Prisma.TransactionClient) {
+  const section = HISTORY_SECTIONS[surface]
+  return await isModuleEnabled(section, reader) && !(await closedSectionPlugins(reader)).has(section)
 }
 
 export async function publicProfilesAvailable(reader?: Prisma.TransactionClient) {

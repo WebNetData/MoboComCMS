@@ -13,12 +13,12 @@ import {
 import { THEME_TEMPLATE_TYPES, TYPE_CODE, validateConditions, type ThemeTemplateMeta, type ThemeTemplateType } from '@/modules/site/domain/theme-templates'
 import { SURFACE_PRESETS } from '@/modules/site/domain/builder-surface-presets'
 import { recordSamples } from '@/modules/site/server/preview-samples'
-import { businessDesignAvailable, promptDesignAvailable, publicProfilesAvailable } from '@/modules/site/server/builder-surfaces'
+import { businessDesignAvailable, historyDesignAvailable, promptDesignAvailable, publicProfilesAvailable } from '@/modules/site/server/builder-surfaces'
 import { singleRuleSamples } from '@/modules/site/server/single-preview-samples'
 import { probeEntry } from '@/modules/site/server/entry-probe'
 import { profileSources } from '@/modules/celebrities/server/visibility'
 import { studioSources } from '@/modules/studios/server/visibility'
-import { hasSurfaceSamples, isBuilderSurface, isBusinessSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
+import { hasSurfaceSamples, isHistorySurface, isBuilderSurface, isBusinessSurface, isForumScope, isMediaTerm, isSampleScope, isStudioSurface, BUILDER_SURFACES, surfacePreset } from '@/modules/site/domain/builder-surfaces'
 import { OWNER_FRAME_PRESETS, POST_TEMPLATES, PRODUCT_TEMPLATES, THEME_PRESETS, type BundledTemplate } from '@/modules/site/domain/builder-templates'
 
 const TYPE_PERMISSION = (type: ThemeTemplateType) => permFor(`tpl-${TYPE_CODE[type]}-xxxx`)
@@ -217,6 +217,8 @@ export async function PATCH(req: NextRequest) {
     }
     const meta = await updateThemeTemplate(existing.id, patch, async (tx, updated, previous) => {
       await checkWrite(req, tx, previous, updated)
+      if (isHistorySurface(updated.surface) && updated.status === 'published' && previous.status !== 'published'
+        && !await historyDesignAvailable(updated.surface, tx)) throw new ThemeIndexError('بخش رسانه در دسترس نیست')
       if (isBusinessSurface(updated.surface) && updated.status === 'published' && previous.status !== 'published'
         && !await businessDesignAvailable(tx)) throw new ThemeIndexError('بخش تجربهٔ خرید در دسترس نیست')
       if (updated.surface === 'prompt-template' && updated.status === 'published' && previous.status !== 'published'
