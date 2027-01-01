@@ -3,6 +3,7 @@
 import { discoveryTerms, matchesDiscovery } from '../builder/discovery-search'
 import TemplateProbe from './TemplateProbe'
 import { TemplateWindowFields, WindowSummary } from './TemplateWindow'
+import { invalidTemplateWeek } from '../builder/weekly-display'
 import ForumScopePicker from './ForumScopePicker'
 import { recordLabel, surfaceName } from './surface-labels'
 
@@ -349,6 +350,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const [placement, setPlacement] = useState<Placement>(meta.placement)
   const [schedule, setSchedule] = useState(meta.window)
   const invalidSchedule = !!(schedule?.startsAt && schedule.endsAt && schedule.endsAt <= schedule.startsAt)
+  const invalidWeekly = invalidTemplateWeek(schedule?.weekly)
   const missingBounds = !!meta.campaign && (!schedule?.startsAt || !schedule.endsAt)
   const [saving, setSaving] = useState(false)
   const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
@@ -534,11 +536,11 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : L('The most specific matching rule wins: a section or category beats “all posts”, which beats “entire site”.', 'دقیق‌ترین شرط برنده است: بخش یا دسته از «همهٔ پست‌ها» و آن هم از «کل سایت» مهم‌تر است.')}</p>
       </>}
 
-      <TemplateWindowFields fa={fa} value={schedule} invalid={invalidSchedule} onChange={setSchedule} />
+      <TemplateWindowFields fa={fa} value={schedule} invalid={invalidSchedule} invalidWeekly={invalidWeekly} onChange={setSchedule} />
       {missingBounds && <p role="alert">{L('A campaign needs both start and end times.', 'زمان شروع و پایان طرح موقت لازم است.')}</p>}
       <footer className="tb-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose}>{L('Cancel', 'انصراف')}</button>
-        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || missingBounds || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
+        <button type="button" className="btn btn-primary" disabled={saving || invalidSchedule || invalidWeekly || missingBounds || !!needsTarget || (placement.kind === 'section' && !placement.slug)} onClick={() => void save()}>{saving ? L('Saving…', 'در حال ذخیره…') : L('Save', 'ذخیره')}</button>
       </footer>
     </div>
   </div>

@@ -1,4 +1,5 @@
 import type { WeeklyDisplay, WeeklyWindow } from '@/modules/site/domain/builder-weekly'
+import { weeklyClock, weeklyDays, weeklyWindows } from './weekly-display'
 import './weekly-display.css'
 
 type Props = {
@@ -7,15 +8,12 @@ type Props = {
   L: (en: string, fa: string) => string
 }
 
-const days = [
-  ['Sunday', 'یکشنبه'], ['Monday', 'دوشنبه'], ['Tuesday', 'سه‌شنبه'], ['Wednesday', 'چهارشنبه'],
-  ['Thursday', 'پنج‌شنبه'], ['Friday', 'جمعه'], ['Saturday', 'شنبه'],
-] as const
 const offsets = Array.from({ length: 105 }, (_, index) => index * 15 - 720)
 const timeZones = ['', 'UTC', 'Asia/Tehran', 'Asia/Tokyo', 'Europe/Berlin', 'America/New_York', 'America/Los_Angeles']
-const digits = (number: number) => String(number).padStart(2, '0')
-const clock = (minutes: number) => digits(Math.floor(minutes / 60)) + ':' + digits(minutes % 60)
-const windowsOf = (value: WeeklyDisplay): WeeklyWindow[] => value.windows ?? [{ from: value.from, until: value.until }]
+const intervalSlots = [
+  ['First interval', 'بازهٔ اول'], ['Second interval', 'بازهٔ دوم'],
+  ['Third interval', 'بازهٔ سوم'], ['Fourth interval', 'بازهٔ چهارم'],
+] as const
 const withWindows = (value: WeeklyDisplay, windows: WeeklyWindow[]): WeeklyDisplay => ({
   ...value, from: windows[0].from, until: windows[0].until, ...(windows.length > 1 ? { windows } : { windows: undefined }),
 })
@@ -50,37 +48,38 @@ export default function WeeklyDisplayFields({ value, onChange, L }: Props) {
               <input type="checkbox" data-weekday={day} checked={selected} disabled={selected && value.days.length === 1}
                 onChange={() => onChange({ ...value, days: selected
                   ? value.days.filter(item => item !== day) : [...value.days, day].sort((a, b) => a - b) })} />
-              {L(days[day][0], days[day][1])}
+              {L(weeklyDays[day][0], weeklyDays[day][1])}
             </label>
           })}
         </div>
       </fieldset>
-      {windowsOf(value).map((window, index) => <div className="bld-weekly-grid" key={window.from + ':' + window.until} data-weekly-window={index}>
+      {weeklyWindows(value).map((window, index) => <fieldset className="bld-weekly-grid" key={intervalSlots[index][0]} data-weekly-window={index}>
+        <legend>{L(intervalSlots[index][0], intervalSlots[index][1])}</legend>
         {(['from', 'until'] as const).map(key => <label key={key} className="bld-field">
           <span>{key === 'from' ? L('From', 'از ساعت') : L('Until', 'تا ساعت')}</span>
-          <input className="input" type="time" dir="ltr" data-weekly-time={key} value={clock(window[key])}
+          <input className="input" type="time" dir="ltr" data-weekly-time={key} value={weeklyClock(window[key])}
             onChange={event => {
               const ms = event.currentTarget.valueAsNumber
               if (!Number.isFinite(ms)) return
-              const next = windowsOf(value).map((item, itemIndex) => itemIndex === index ? { ...item, [key]: Math.floor(ms / 60000) } : item)
+              const next = weeklyWindows(value).map((item, itemIndex) => itemIndex === index ? { ...item, [key]: Math.floor(ms / 60000) } : item)
               onChange(withWindows(value, next))
             }} />
         </label>)}
-        {windowsOf(value).length > 1 && <button type="button" className="btn btn-ghost btn-sm"
-          data-weekly-remove={index} onClick={() => onChange(withWindows(value, windowsOf(value).filter((_, itemIndex) => itemIndex !== index)))}>
+        {weeklyWindows(value).length > 1 && <button type="button" className="btn btn-ghost btn-sm"
+          data-weekly-remove={index} onClick={() => onChange(withWindows(value, weeklyWindows(value).filter((_, itemIndex) => itemIndex !== index)))}>
           {L('Remove interval', 'حذف بازه')}</button>}
         {window.until <= window.from && <p role="status">{window.until === window.from
-          ? L('Each run lasts 24 hours.', 'هر نوبت ۲۴ ساعت طول می‌کشد.')
+          ? L('Ends at the same local time tomorrow.', 'پایان در همین ساعت از روز بعد است.')
           : L('Ends the next day.', 'پایان در روز بعد است.')}</p>}
-      </div>)}
-      {windowsOf(value).length < 4 && <button type="button" className="btn btn-ghost btn-sm" data-weekly-add=""
-        onClick={() => onChange(withWindows(value, [...windowsOf(value), nextWindow(windowsOf(value))]))}>
+      </fieldset>)}
+      {weeklyWindows(value).length < intervalSlots.length && <button type="button" className="btn btn-ghost btn-sm" data-weekly-add=""
+        onClick={() => onChange(withWindows(value, [...weeklyWindows(value), nextWindow(weeklyWindows(value))]))}>
         {L('Add another interval', 'افزودن بازهٔ دیگر')}</button>}
       <label className="bld-field">
         <span>{L('Fixed UTC offset', 'اختلاف ثابت با ساعت جهانی')}</span>
-        <select className="select" dir="ltr" data-weekly-offset="" value={value.offset}
+        <select className="select" dir="ltr" data-weekly-offset="" value={value.offset} disabled={!!value.timeZone}
           onChange={event => onChange({ ...value, offset: Number(event.currentTarget.value) })}>
-          {offsets.map(offset => <option key={offset} value={offset}>UTC{offset < 0 ? '−' : '+'}{clock(Math.abs(offset))}</option>)}
+          {offsets.map(offset => <option key={offset} value={offset}>UTC{offset < 0 ? '−' : '+'}{weeklyClock(Math.abs(offset))}</option>)}
         </select>
       </label>
       <label className="bld-field">
@@ -89,12 +88,13 @@ export default function WeeklyDisplayFields({ value, onChange, L }: Props) {
           onChange={event => onChange({ ...value, timeZone: event.currentTarget.value || undefined })}>
           <option value="">{L('Use fixed UTC offset', 'استفاده از اختلاف ثابت')}</option>
           {timeZones.filter(Boolean).map(zone => <option key={zone} value={zone}>{zone}</option>)}
+          {value.timeZone && !timeZones.includes(value.timeZone) && <option value={value.timeZone}>{value.timeZone}</option>}
         </select>
       </label>
       <p>{L('Named zones apply daylight-saving rules. Fixed offset stays unchanged year round.',
         'منطقهٔ نام‌دار تغییر ساعت فصل را اعمال می‌کند. اختلاف ثابت در تمام سال تغییر نمی‌کند.')}</p>
-      <p>{L('Only within the dates above. Does not adjust for daylight saving.',
-        'تکرار در محدودهٔ تاریخ‌های بالا است. ساعت به‌طور خودکار با تغییر فصل عوض نمی‌شود.')}</p>
+      <p>{L('Weekly times apply within any start and end dates you set.',
+        'ساعت‌های هفتگی در محدودهٔ تاریخ‌های شروع و پایان تعیین‌شده اعمال می‌شوند.')}</p>
     </>}
   </div>
 }

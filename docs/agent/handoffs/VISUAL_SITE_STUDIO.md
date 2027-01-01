@@ -1,5 +1,32 @@
 # Visual site studio — 2026-11-07
 
+## Weekly template windows — 2027-01-01
+
+Theme Builder template windows support an optional recurring weekly display
+with all weekdays, full-day and overnight runs, up to four independent
+intervals, a fixed UTC offset or a named IANA zone, and optional absolute
+start and end dates. The server validates the stored MoboCom document,
+rejects duplicate or invalid intervals, clips public runs to the absolute
+envelope and keeps drafts out of public resolution. Named zones include the
+previous local day for overnight runs and use the server time-zone catalog.
+
+Focused domain checks passed for fixed-offset overnight runs, consecutive
+full days, multiple intervals, DST transitions, template fallback and
+temporary campaigns. Connected PostgreSQL passed the invalid, unauthorized,
+stale, deadline, fallback and bounded-campaign scenarios. Chromium on the
+existing `mobocom-app:3000` editor verified the weekly controls at 1440 and
+390 px with zero overflow and zero scoped axe violations, then verified
+future, active, expired, excluded weekday, cleared and restored public states.
+The preview matched the exact UTC boundary and the guest deadline.
+Duplicate intervals disabled saving. TypeScript and eight targeted cases
+passed. React Doctor checked four files, zero errors and eleven warnings in
+the existing Theme Builder page. Final UI candidate dbbf24e092d7. Receipt is
+`var/studio-weekly-template-browser.json` and the fixture was removed.
+
+Before downgrading, remove weekly schedules from the template index via
+the editor. Earlier versions reject the weekly field. Keep absolute dates
+for active campaigns. No migration or new permission.
+
 ## Shared styles for a selection — 2027-01-01
 
 The existing bulk editor can link, switch and detach styles, or reset a
