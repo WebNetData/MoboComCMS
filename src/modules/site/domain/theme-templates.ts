@@ -14,7 +14,7 @@ import { inTemplateWindow, readTemplateWindow, type TemplateWindow } from './tem
  * page id `tpl-<type>-<suffix>`, so the visual editor edits templates unchanged.
  */
 
-import { isBrowseSurface, isScopedBrowse, isBuilderSurface, surfaceCondition, currentSurfaceScore, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, isScopedBrowse, isBuilderSurface, isPersonalSurface, surfaceCondition, currentSurfaceScore, type BuilderSurface } from '@/modules/site/domain/builder-surfaces'
 
 export const THEME_TEMPLATE_TYPES = ['header', 'footer', 'page', 'single-post', 'single-product', 'archive', 'search', 'not-found', 'surface'] as const
 export type ThemeTemplateType = typeof THEME_TEMPLATE_TYPES[number]
@@ -250,7 +250,7 @@ export function validateTemplateMeta(input: unknown, existing?: ThemeTemplateMet
   if (type === 'surface' && !isBuilderSurface(surface)) throw new Error('نوع بخش طراحی معتبر نیست')
   const conditions = validateConditions(type, m.conditions ?? existing?.conditions ?? [])
   if (type === 'surface' && isBrowseSurface(surface) && !isScopedBrowse(surface) && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب فهرست فقط شرط عمومی دارد')
-  if (type === 'surface' && (surface === 'dashboard' || surface === 'account') && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب حساب کاربری فقط شرط عمومی دارد')
+  if (type === 'surface' && isPersonalSurface(surface) && conditions.some(rule => rule.target !== 'all')) throw new Error('قالب حساب کاربری فقط شرط عمومی دارد')
   const now = new Date().toISOString()
   const name = text(m.name ?? existing?.name, 80)
   if (!name) throw new Error('نام قالب لازم است / Template name is required')

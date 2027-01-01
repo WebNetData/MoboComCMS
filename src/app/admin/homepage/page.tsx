@@ -23,7 +23,7 @@ const framePresets = { 'single-post': 'post-classic', 'single-product': 'product
 const icons: Record<string, string> = { hosting: 'server', journal: 'book', store: 'bag', music: 'music', cinema: 'film', software: 'download', games: 'gamepad' }
 
 function memberDestination(target: PageDestination) {
-  return target.surface === 'account' || target.surface === 'dashboard'
+  return target.surface === 'account' || target.surface === 'dashboard' || target.surface === 'business-activity'
 }
 
 function singleEntry(target: PageDestination) {
@@ -57,6 +57,8 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'studio-reviews') return 'طرح صفحهٔ دیدگاه‌های محصولات سازندگان را مشخص کنید. فهرست دیدگاه‌ها و ابزارهای آن در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای یک سازنده طرح جداگانه بسازید.'
   if (target.surface === 'celebrity') return 'طرح صفحهٔ هر چهره را مشخص کنید. معرفی و آثار او در بلوک «محتوای اصلی همین بخش» نمایش داده می‌شوند. در قالب‌ساز می‌توانید برای یک چهرهٔ عمومی طرح جداگانه تعیین کنید.'
   if (target.surface === 'member-profile') return 'طرح پیش‌فرض پروفایل‌های عمومی را تعیین کنید. معرفی، تب‌ها و ابزارهای پروفایل در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای یک کاربر طرح اختصاصی بسازید.'
+  if (target.surface === 'business-profile') return 'طرح پیش‌فرض صفحه‌های عمومی کسب‌وکار را تعیین کنید. معرفی و تجربه‌های کاربران در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای هر کسب‌وکار طرح اختصاصی بسازید.'
+  if (target.surface === 'business-activity') return 'چیدمان صفحهٔ «فعالیت‌های من» را برای همهٔ حساب‌ها تعیین کنید. درخواست‌ها و ابزارهای پیگیری در بلوک «محتوای اصلی همین بخش» قرار دارند و پیش‌نمایش، حالت مهمان را نشان می‌دهد.'
   if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
   if (target.surface === 'browse-software-release') return 'برای نسخه‌های عمومی نرم‌افزار طرح مشترک بسازید یا نسخه‌ای را با نام نرم‌افزار، شمارهٔ نسخه یا شناسهٔ انتشار انتخاب کنید. بلوک «محتوای اصلی همین بخش» مشخصات نسخه و فایل‌ها را با دسترسی اصلی نشان می‌دهد. خرید و دانلود در پیش‌نمایش غیرفعال است.'
   if (target.surface === 'browse-music-playlist') return 'طرح صفحهٔ پلی‌لیست‌های عمومی را تعیین کنید. فهرست آهنگ‌ها و کنترل‌های پخش در بلوک «محتوای اصلی همین بخش» قرار دارند. پلی‌لیست‌های شخصی و ویژهٔ اعضا تغییر نمی‌کنند.'
@@ -93,6 +95,8 @@ function discoveryPath({ surface, href }: PageDestination) {
   if (surface === 'studio-reviews') return '/studios/{id}/reviews /studios/reviews'
   if (surface === 'celebrity') return '/celebrities/'
   if (surface === 'member-profile') return '/u/ /people'
+  if (surface === 'business-profile') return '/businesses/{slug}'
+  if (surface === 'business-activity') return '/businesses/activity'
   if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface]
   if (surface === 'browse-software-release') return '/software/{slug}/releases/{id}'
   if (isCollectionScope(surface)) return COLLECTION_PATHS[surface]
@@ -271,6 +275,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           : target.surface === 'studio' || target.surface === 'studio-reviews' ? 'مشاهدهٔ فهرست سازندگان'
           : target.surface === 'celebrity' ? 'مشاهدهٔ فهرست چهره‌ها'
           : target.surface === 'member-profile' ? 'مشاهدهٔ فهرست کاربران'
+          : target.surface === 'business-profile' ? 'مشاهدهٔ فهرست کسب‌وکارها'
+          : target.surface === 'business-activity' ? 'مشاهدهٔ صفحهٔ فعالیت‌های من'
           : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'
           : target.surface === 'browse-software-release' ? 'مشاهدهٔ فهرست نسخه‌های نرم‌افزار'
           : target.surface === 'browse-music-playlist' ? 'مشاهدهٔ فهرست پلی‌لیست‌ها'

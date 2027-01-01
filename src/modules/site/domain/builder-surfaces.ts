@@ -100,12 +100,19 @@ export function isScopedBrowse(value: unknown): value is ScopedBrowse {
 
 /** Searchable entry rules include public detail records as well as scoped listings. */
 export type StudioSurface = 'studio' | 'studio-reviews'
-export type ProfileSurface = 'celebrity' | 'member-profile' | StudioSurface
+export type ProfileSurface = 'celebrity' | 'member-profile' | 'business-profile' | StudioSurface
+export function isBusinessSurface(value: unknown): value is 'business-profile' | 'business-activity' {
+  return value === 'business-profile' || value === 'business-activity'
+}
+export type PersonalSurface = 'dashboard' | 'account' | 'business-activity'
+export function isPersonalSurface(value: unknown): value is PersonalSurface {
+  return value === 'dashboard' || value === 'account' || value === 'business-activity'
+}
 export function isStudioSurface(value: unknown): value is StudioSurface {
   return value === 'studio' || value === 'studio-reviews'
 }
 export function isProfileSurface(value: unknown): value is ProfileSurface {
-  return value === 'celebrity' || value === 'member-profile' || isStudioSurface(value)
+  return value === 'celebrity' || value === 'member-profile' || value === 'business-profile' || isStudioSurface(value)
 }
 export type SampleScope = ScopedBrowse | ProfileSurface
 export function isSampleScope(value: unknown): value is SampleScope {
@@ -117,13 +124,14 @@ export function cinemaBrowseSurface(kind?: string) {
 }
 
 /** Closed presentation contexts. Owners still supply authorized content/actions. */
-export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'member-profile', 'celebrity', 'studio', 'studio-reviews', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
+export const BUILDER_SURFACES = ['dashboard', 'account', 'content-page', 'member-profile', 'business-profile', 'business-activity', 'celebrity', 'studio', 'studio-reviews', 'movie', 'series', 'track', 'album', 'game', 'software', ...BROWSE_SURFACES] as const
 export type BuilderSurface = typeof BUILDER_SURFACES[number]
 export function surfacePreset(surface: BuilderSurface) {
   if (surface === 'dashboard') return 'surface-dashboard'
   if (surface === 'account') return 'surface-account'
   if (surface === 'content-page') return 'surface-content-page'
   if (surface === 'member-profile') return 'surface-member-profile'
+  if (isBusinessSurface(surface)) return 'surface-' + surface
   if (surface === 'celebrity') return 'surface-profile'
   if (isStudioSurface(surface)) return 'surface-' + surface
   if (isBrowseSurface(surface)) return 'surface-browse'
@@ -197,6 +205,8 @@ export function dashboardSurfaceDoc(doc: BuilderDoc): BuilderDoc {
 }
 export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفحات حساب کاربری', dashboard: 'پیشخوان کاربر', 'content-page': 'صفحه‌های سفارشی', celebrity: 'پروفایل چهره‌ها', studio: 'پروفایل سازندگان', 'studio-reviews': 'دیدگاه‌های محصولات سازندگان', movie: 'فیلم', series: 'سریال', track: 'تک‌آهنگ', album: 'آلبوم', game: 'بازی', software: 'نرم‌افزار',
   'member-profile': 'پروفایل عمومی اعضا',
+  'business-profile': 'پروفایل کسب‌وکارها',
+  'business-activity': 'فعالیت‌های من در تجربهٔ خرید',
   'browse-cinema': 'مرور فیلم و سریال', 'browse-movie': 'مرور فیلم‌ها', 'browse-series': 'مرور سریال‌ها',
   'browse-games': 'مرور بازی‌ها', 'browse-music': 'مرور موسیقی', 'browse-software': 'مرور نرم‌افزارها',
   'browse-music-albums': 'آلبوم‌های موسیقی',
@@ -241,9 +251,9 @@ export const SURFACE_LABELS: Record<BuilderSurface, string> = { account: 'صفح
 export const isBuilderSurface = (value: unknown): value is BuilderSurface => (BUILDER_SURFACES as readonly unknown[]).includes(value)
 
 /** Only surfaces whose owner can supply public records for a preview. */
-export type RecordSurface = Exclude<BuilderSurface, BrowseSurface | 'dashboard' | 'account'> | ScopedBrowse
+export type RecordSurface = Exclude<BuilderSurface, BrowseSurface | PersonalSurface> | ScopedBrowse
 export function hasSurfaceSamples(value: unknown): value is RecordSurface {
-  return isBuilderSurface(value) && value !== 'dashboard' && value !== 'account'
+  return isBuilderSurface(value) && !isPersonalSurface(value)
     && (!isBrowseSurface(value) || isScopedBrowse(value))
 }
 

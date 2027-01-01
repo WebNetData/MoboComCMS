@@ -28,6 +28,7 @@ function generalProfileLabel(surface: ProfileSurface, L: L) {
   if (surface === 'studio') return L('All studio profiles', 'همهٔ پروفایل‌های سازندگان')
   if (surface === 'studio-reviews') return L('Product reviews for all studios', 'دیدگاه‌های محصولات همهٔ سازندگان')
   if (surface === 'member-profile') return L('All public member profiles', 'همهٔ پروفایل‌های عمومی کاربران')
+  if (surface === 'business-profile') return L('All public business profiles', 'همهٔ صفحه‌های عمومی کسب‌وکار')
   return L('All celebrity profiles', 'همهٔ پروفایل‌های چهره‌ها')
 }
 
@@ -354,7 +355,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   const invalidWeekly = invalidTemplateWeek(schedule?.weekly)
   const missingBounds = !!meta.campaign && (!schedule?.startsAt || !schedule.endsAt)
   const [saving, setSaving] = useState(false)
-  const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account'))
+  const allOnly = browse || (meta.type === 'surface' && (meta.surface === 'dashboard' || meta.surface === 'account' || meta.surface === 'business-activity'))
   const kinds = meta.type === 'page' ? [] : allOnly ? ['all'] : RULE_KINDS[meta.type]
   const labels = KIND_LABEL(L)
   if (meta.type === 'search') {
@@ -379,6 +380,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   } else if (isStudioSurface(scope)) labels.entry = L('One studio', 'یک سازنده')
   else if (scope === 'celebrity') labels.entry = L('One celebrity', 'یک چهره')
   else if (scope === 'member-profile') labels.entry = L('One public member profile', 'پروفایل عمومی یک کاربر')
+  else if (scope === 'business-profile') labels.entry = L('One business', 'یک کسب‌وکار')
   else if (scope === 'browse-music-language') labels.entry = L('One language or dialect', 'یک زبان یا گویش')
   else if (scope === 'browse-games-franchise') labels.entry = L('One game franchise', 'یک مجموعهٔ بازی')
   else if (scope === 'browse-software-release') labels.entry = L('One software release', 'یک نسخهٔ نرم‌افزار')
@@ -391,6 +393,7 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
   else if (scope === 'browse-forum-studio') labels.entry = L('One studio', 'یک سازنده')
   else if (scope) labels.entry = scope === 'browse-forum-tag' ? L('One tag', 'یک برچسب') : L('One category', 'یک دسته')
   if (isProfileSurface(scope)) labels.all = generalProfileLabel(scope, L)
+  else if (meta.surface === 'business-activity') labels.all = L('My business activity page', 'صفحهٔ فعالیت‌های من')
   else if (browse) labels.all = L('Selected browse page', 'همین صفحهٔ مرور')
   else if (meta.surface && (!scope || isSampleScope(scope))) labels.all = `همهٔ موارد ${SURFACE_LABELS[meta.surface]}`
   const sections = data.templates.filter((entry) => entry.type === 'page' && entry.placement.kind === 'section')
@@ -518,6 +521,9 @@ function RulesDialog({ L, fa, meta, data, onClose, onSave }: { L: L; fa: boolean
           : scope === 'member-profile'
           ? L('Search public profiles by name or username. Exclusions take precedence.',
             'پروفایل‌های عمومی را با نام یا نام کاربری پیدا کنید. استثناها اولویت دارند.')
+          : scope === 'business-profile'
+          ? L('Find a published business by name or domain. Exclusions take precedence.',
+            'کسب‌وکار منتشرشده را با نام یا دامنه پیدا کنید. استثناها اولویت دارند.')
           : scope === 'browse-music-language'
           ? L('Each dialect has its own rule. Choosing a language applies the design only to its own page.',
             'طرح هر زبان فقط روی صفحهٔ همان زبان اعمال می‌شود. برای هر گویش می‌توانید شرط جداگانه تعیین کنید.')

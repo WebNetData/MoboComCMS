@@ -19,10 +19,16 @@ import DesignSurface from '@/components/content/builder/DesignSurface'
 import BuilderRenderer from '@/components/content/builder/BuilderRenderer'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
 import BrowsePreview from './BrowsePreview'
-import { BROWSE_PAGES, isBrowseSurface, isScopedBrowse, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
+import { BROWSE_PAGES, isBrowseSurface, isBusinessSurface, isScopedBrowse, ownerSurfaceDoc } from '@/modules/site/domain/builder-surfaces'
+import { businessDesignAvailable } from '@/modules/site/server/builder-surfaces'
+import { BusinessProfilePreview } from '@/app/businesses/[slug]/BusinessProfileView'
+import { BusinessActivityPreview } from '@/app/businesses/activity/BusinessActivityView'
+import SectionThemeScope from '@/components/site/SectionThemeScope'
+import { getPublicSiteConfig } from '@/modules/site/config/store'
+import businessStyles from '@/components/businesses/BusinessExperience.module.css'
 import { THEME_TYPE_LABELS } from '@/modules/site/domain/theme-templates'
 import DashboardHome from '@/app/dashboard/OverviewHome'
-import { getServerLocale } from '@/i18n/server'
+import { getServerLocale, getServerTheme } from '@/i18n/server'
 import DashboardDesign from '@/app/dashboard/DesignView'
 import TitlePage from '@/app/cinema/[slug]/detail-view'
 import CelebrityPage from '@/app/celebrities/[slug]/detail-view'
@@ -181,7 +187,20 @@ async function renderTemplate(pageId: string, doc: BuilderPreview['doc'], target
       return <BrowsePreview surface={meta.surface} preview={withTemplate} q={q} sample={sample ?? undefined} />
     }
   }
-  const missingEntry = !sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'
+  const business = meta.type === 'surface' && isBusinessSurface(meta.surface)
+  if (business && await businessDesignAvailable()) {
+    const view = meta.surface === 'business-activity'
+      ? <BusinessActivityPreview preview={withTemplate} />
+      // A listing can disappear between selecting the sample and reading its guest view.
+      : sample && target.businessId && await BusinessProfilePreview({ slug: sample, businessId: target.businessId, preview: withTemplate })
+    if (view) {
+      const [site, appearance] = await Promise.all([getPublicSiteConfig(), getServerTheme()])
+      return <SectionThemeScope target="businesses" site={site} appearance={appearance} className={businessStyles.themeScope}>
+        {view}
+      </SectionThemeScope>
+    }
+  }
+  const missingEntry = business || (!sample && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account')
   if (missingEntry || meta.type === 'archive' || meta.type === 'search') {
     // Keep an editable canvas even without a public sample. Avoid querying an unrelated item.
     const locale = await getServerLocale()

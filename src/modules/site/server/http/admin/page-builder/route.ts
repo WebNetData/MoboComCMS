@@ -27,7 +27,7 @@ async function locate(pageId: string, sample: string | null): Promise<{ title: s
     if (!meta) return { title: pageId, titleEn: pageId, path: '' }
     const p = meta.placement
     const browse = meta.type === 'surface' && isBrowseSurface(meta.surface) ? BROWSE_PAGES[meta.surface] : null
-    const options = (!browse || isScopedBrowse(meta.surface)) && isDetailTemplate(meta.type) && meta.surface !== 'dashboard' && meta.surface !== 'account'
+    const options = isDetailTemplate(meta.type) && (meta.type !== 'surface' || hasSurfaceSamples(meta.surface))
       ? await detailOptions(meta) : undefined
     // A link from the inspector can point past the first window. Keep the
     // automatic sample first and recheck owner visibility and template rules.
