@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — image-bearing blocks in tabs, accordions and slides
-In .mobocom/perf-platform-1748 run `rg -n 'visitBlock|testimonials|before-after|avatar|tabBlocks' src/modules/site/server/http/admin/page-builder/design-images.ts src/modules/site/server/builder-publication.ts src/modules/site/domain/builder.ts`. Extend image rewriting for nested widgets before enabling local before/after comparisons, testimonials and team cards. Check media references, safe URLs, dormant rows and library reuse. Expected receipt var/studio-panel-media.json. Fallback review image bundle tests and existing top-level widget behavior.
-Active 61d82f61777b76c674af0a0872a44a7d8fb1f32633eb37500fd7a0eb860b2500. No pending source changes.
+### Next — photo sequences inside panels
+In .mobocom/perf-platform-1748 run `rg -n 'hasImageSequence|filter-gallery|gallery|carousel' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx`. Check editable fields and keyboard interactions in the nested context. Expected var/studio-panel-gallery.json. Fallback check row address and mask transfer in scripts/builder-transfer.test.cjs.
+Active d3ce6bb27d9395cad5eed9b86d87570656d700ed4dbecdeb787dff0149be52a9. No pending runtime changes. Panel lists PR #788 follows #787 on main.
+
+### History — panel image blocks
+See var/studio-panel-media.json and var/studio-repeat-panel-media-browser4.log. All twelve combinations passed on mobocom-app with PostgreSQL after the preview overflow fix. Six scoped axe and width checks passed. Types and React Doctor passed before CSS-only adjustment. 21 panel tests and three focused transfer cases passed.
 
 ### History — three local list blocks
 21 tests passed via `node --test --test-name-pattern=panel scripts/builder-interactive.test.cjs` on the host after container approval timed out. Types and scoped React Doctor passed. Initial row contrast corrected in nested editor CSS. Authenticated browser on port 3000 verified nine insertions, draft persistence and sibling isolation with six scoped axe checks. See var/studio-panel-lists.json and var/studio-repeat-lists-browser2.log.

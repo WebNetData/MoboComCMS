@@ -1,5 +1,19 @@
 # Visual site studio — 2026-11-07
 
+## Comparisons, testimonials, teams and logos inside panels — 2027-01-02
+
+The local picker offers 24 types. Image transfer visits the same explicit
+slots in local and page widgets, including dormant entries. Keep ordinary
+links separate. The publication checklist reads image and link slots.
+
+Authenticated Chromium on mobocom-app port 3000 verified all four widgets
+in tabs, slides and accordion entries, including PostgreSQL draft reads,
+sibling isolation and preview references. After fixing 316px of overflow in
+the image inspector, all six scoped axe and width checks passed at 390 and
+1440px. The temporary fixtures were removed. External image loading and
+visitor publication were outside this check. See var/studio-panel-media.json.
+No migration. Export and convert these local blocks before downgrading.
+
 ## Steps, timelines and comparisons inside panels — 2027-01-02
 
 Local blocks support 20 choices across tabs, slides and accordion entries.

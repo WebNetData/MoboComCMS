@@ -393,6 +393,15 @@ function validateItems(rule: number, raw: string, type: WidgetType, fields?: rea
       if (type === 'tabs' && /^tab(Src|Href)\d+$/.test(key) && (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) {
         throw new Error('Invalid panel address')
       }
+      if (fields && (key === 'href' || key === 'photo' || key === 'avatar' || key === 'src')) {
+        if (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT) throw new Error('Invalid panel address')
+        const address = value.trim()
+        if (address && (!validTabLink(address, validBuilderLink) || (key !== 'href' && !safeSrc(address)))) {
+          throw new Error('Invalid panel address')
+        }
+        out[key] = address
+        continue
+      }
       if (typeof value === 'string') out[key] = value.slice(0, BUILDER_ITEM_TEXT_LIMIT)
     }
     if (type === 'tabs') {

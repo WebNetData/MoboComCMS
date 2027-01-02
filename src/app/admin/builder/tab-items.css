@@ -29,6 +29,15 @@
 
 .bld-tab-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .bld-tab-editor > * { min-inline-size: 0; }
+.bld-tab-editor .cms-cover-field { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+.bld-tab-editor .cms-cover-controls label { min-inline-size: 0; flex-basis: 100%; }
+.bld-tab-editor .cms-cover-preview {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  aspect-ratio: 16 / 9;
+}
+.bld-tab-editor .cms-cover-preview strong { padding: .5rem; font-size: .875rem; }
 .bld-tab-editor .bld-item-head > b { color: var(--text); font-variant-numeric: tabular-nums; }
 .bld-tab-editor textarea { max-inline-size: 100%; resize: vertical; }
 .bld-tab-editor .bld-adv-device { grid-template-columns: repeat(3, minmax(0, 1fr)); }

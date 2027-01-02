@@ -12,13 +12,17 @@ export const TAB_BLOCK_TYPES = [
   'heading', 'text', 'image', 'button', 'hero', 'cta', 'icon-box', 'flip-box',
   'animated-headline', 'marquee', 'alert', 'rating', 'divider', 'spacer',
   'counters', 'progress', 'countdown', 'steps', 'timeline', 'comparison',
+  'before-after', 'testimonials', 'team', 'logos',
 ] as const satisfies readonly WidgetType[]
 export type TabBlockType = typeof TAB_BLOCK_TYPES[number]
-// Text-only rows must not introduce hidden link or media references during publication.
+// Keep only displayed fields, including the explicit media and link slots.
 export const PANEL_ROW_FIELDS: Partial<Record<TabBlockType, readonly string[]>> = {
   steps: ['title', 'text'],
   timeline: ['date', 'title', 'text'],
   comparison: ['feature', 'v1', 'v2', 'v3', 'v4'],
+  testimonials: ['quote', 'quoteEn', 'name', 'role', 'roleEn', 'avatar'],
+  team: ['name', 'role', 'text', 'photo', 'href'],
+  logos: ['src', 'alt', 'href'],
 }
 export type TabBlock = { columnId: string; widget: BuilderWidget & { type: TabBlockType } }
 export const TAB_BLOCK_LIMIT = 8

@@ -23,6 +23,17 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
   function visitBlock({ type, props, style }: BuilderWidget) {
     artwork(style.mask)
     if (type === 'image' || type === 'hero' || type === 'hotspots') props.src = change(props.src)
+    if (type === 'before-after') {
+      props.before = change(props.before)
+      props.after = change(props.after)
+    }
+    const key = hasImageSequence(type) || type === 'logos' ? 'src'
+      : type === 'testimonials' ? 'avatar' : type === 'team' ? 'photo' : undefined
+    if (key) {
+      const items: JsonItem[] = JSON.parse(props.items)
+      for (const item of items) if (item[key]) item[key] = change(item[key])
+      props.items = JSON.stringify(items)
+    }
     if (type === 'text') {
       for (const key of ['html', 'htmlEn']) {
         const html = mapEditorialImages(props[key], change)
@@ -72,16 +83,6 @@ function visit(doc: BuilderDoc, components: DesignFragment['components'], image:
       }
       if (type === 'dynamic-value' && props.field === 'cover') props.fallback = change(props.fallback)
       if (type === 'video-box') props.cover = change(props.cover)
-      if (type === 'before-after') {
-        props.before = change(props.before)
-        props.after = change(props.after)
-      }
-      const key = hasImageSequence(type) || type === 'logos' ? 'src'
-        : type === 'testimonials' ? 'avatar' : type === 'team' ? 'photo' : undefined
-      if (!key) continue
-      const items: JsonItem[] = JSON.parse(props.items)
-      for (const item of items) if (item[key]) item[key] = change(item[key])
-      props.items = JSON.stringify(items)
     }
   }
 }

@@ -23,6 +23,12 @@ function newBlock(type: TabBlockType, columnId: string, L: Translate): TabBlock 
   if (type === 'text') props.html = L('<p>New paragraph</p>', '<p>پاراگراف تازه</p>')
   if (type === 'button') Object.assign(props, { label: L('Learn more', 'بیشتر بدانید'), href: '/' })
   if (type === 'hero' || type === 'cta') props.title = L('New title', 'عنوان تازه')
+  if (type === 'team') props.items = JSON.stringify([
+    { name: L('Team member', 'نام عضو'), role: L('Role', 'نقش در تیم'), text: '', photo: '', href: '' },
+  ])
+  if (type === 'logos') props.items = JSON.stringify([
+    { alt: L('Brand name', 'نام برند'), src: '', href: '' },
+  ])
   if (type === 'steps') props.items = JSON.stringify([
     { title: L('First step', 'گام اول'), text: L('Describe where to start.', 'نقطهٔ شروع را توضیح دهید.') },
     { title: L('Next step', 'گام بعدی'), text: L('Describe what follows.', 'مرحلهٔ بعد را توضیح دهید.') },
