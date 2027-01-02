@@ -23,6 +23,25 @@ function newBlock(type: TabBlockType, columnId: string, L: Translate): TabBlock 
   if (type === 'text') props.html = L('<p>New paragraph</p>', '<p>پاراگراف تازه</p>')
   if (type === 'button') Object.assign(props, { label: L('Learn more', 'بیشتر بدانید'), href: '/' })
   if (type === 'hero' || type === 'cta') props.title = L('New title', 'عنوان تازه')
+  if (type === 'team') props.items = JSON.stringify([
+    { name: L('Team member', 'نام عضو'), role: L('Role', 'نقش در تیم'), text: '', photo: '', href: '' },
+  ])
+  if (type === 'logos') props.items = JSON.stringify([
+    { alt: L('Brand name', 'نام برند'), src: '', href: '' },
+  ])
+  if (type === 'steps') props.items = JSON.stringify([
+    { title: L('First step', 'گام اول'), text: L('Describe where to start.', 'نقطهٔ شروع را توضیح دهید.') },
+    { title: L('Next step', 'گام بعدی'), text: L('Describe what follows.', 'مرحلهٔ بعد را توضیح دهید.') },
+  ])
+  if (type === 'timeline') props.items = JSON.stringify([
+    { date: L('Day one', 'روز اول'), title: L('Start', 'شروع'), text: '' },
+    { date: L('Day two', 'روز دوم'), title: L('Review', 'بازبینی'), text: '' },
+  ])
+  if (type === 'comparison') {
+    props.names = L('Basic\nPro', 'پایه\nحرفه‌ای')
+    props.items = JSON.stringify([{ feature: L('Support', 'پشتیبانی'), v1: 'yes', v2: 'yes' },
+      { feature: L('Advanced reports', 'گزارش‌های پیشرفته'), v1: 'no', v2: 'yes' }])
+  }
   return { columnId, widget: { ...widget, type, id: 'local-' + widget.id } }
 }
 

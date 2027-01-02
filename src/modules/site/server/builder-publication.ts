@@ -45,11 +45,24 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
       } else link(props.href || props.link)
       link(props.secondaryHref)
       if (widget.type === 'image' || widget.type === 'hero' || widget.type === 'hotspots') image(props.src, props.alt)
-      if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing'].includes(widget.type) && props.items) {
+      if (widget.type === 'before-after' && props.before && props.after) {
+        image(props.before, props.alt)
+        image(props.after, props.alt)
+      }
+      if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing', 'testimonials', 'team', 'logos'].includes(widget.type) && props.items) {
         try {
           const items: unknown = JSON.parse(props.items)
           if (Array.isArray(items)) for (const item of items.slice(0, 100)) {
             if (!item || typeof item !== 'object') continue
+            if (widget.type === 'testimonials') {
+              if (item.quote || item.quoteEn) image(item.avatar, item.name)
+              continue
+            }
+            if (widget.type === 'team') image(item.photo, item.name)
+            if (widget.type === 'logos') {
+              if (!item.src && !item.alt) continue
+              image(item.src, item.alt)
+            }
             if (widget.type !== 'gallery') link(item.href)
             if (widget.type === 'gallery' || widget.type === 'filter-gallery' || widget.type === 'carousel') image(item.src, item.alt)
           }

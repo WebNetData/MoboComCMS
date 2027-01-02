@@ -1,5 +1,123 @@
 # Visual site studio — 2026-11-07
 
+## Comparisons, testimonials, teams and logos inside panels — 2027-01-02
+
+The local picker offers 24 types. Image transfer visits the same explicit
+slots in local and page widgets, including dormant entries. Keep ordinary
+links separate. The publication checklist reads image and link slots.
+
+Authenticated Chromium on mobocom-app port 3000 verified all four widgets
+in tabs, slides and accordion entries, including PostgreSQL draft reads,
+sibling isolation and preview references. After fixing 316px of overflow in
+the image inspector, all six scoped axe and width checks passed at 390 and
+1440px. The temporary fixtures were removed. External image loading and
+visitor publication were outside this check. See var/studio-panel-media.json.
+No migration. Export and convert these local blocks before downgrading.
+
+## Steps, timelines and comparisons inside panels — 2027-01-02
+
+Local blocks support 20 choices across tabs, slides and accordion entries.
+The new three types reuse native editors and renderer. Item validation
+restricts each local list to the fields it displays. It preserves top-level
+behavior and drops hidden link, image and template keys. Existing per-entry
+and document limits still apply. Avoid downgrading while designs still
+contain the new local types. Export a backup and replace those uses first.
+
+On 459b348e27e3 TypeScript passed and React Doctor completed the affected
+component with no diagnostics. Locally all 21 panel tests passed including
+library reuse, detachment, sibling isolation, row limits and hidden links.
+Chromium found 4.12 contrast on row numbers. The only source change in
+61d82f61777b applied the normal text token to nested item numbers.
+Authenticated Chromium saved three temporary layouts on mobocom-app port
+3000 and verified all nine insertion and edit combinations through real
+draft reads and live preview. The sibling entry remained unchanged.
+Scoped editor axe checks and horizontal overflow checks passed in each
+mode at 390 and 1440 px. Fixtures removed. See var/studio-panel-lists.json
+and var/studio-repeat-lists-browser2.log. Published visitor routes and
+additional browser engines were outside this run.
+
+## Private media history defaults — 2027-01-02
+
+Both /music/history and /cinema/history keep the live section, login and
+history queries in the owner route. The MediaShell design places the native
+content once. The empty preview uses the section appearance without mounting
+account controls, navigation or real history. Both routes bypass guest page
+caching. Only general rules are accepted. Existing music.manage and
+cinema.manage permissions apply independently alongside the builder guards.
+
+Candidate cd6a11010d75 passed the eight cache tests and the connected
+site-identity-homepages PostgreSQL scenario. Checks include disabled modules,
+rejected entry conditions, missing section permission, active edits and
+withdrawal. Two browser runs exposed a last-played hydration error on the
+native and designed Music pages. Server UTC and browser local time differed.
+The final change passes a serialized initial label to the track list and
+renders viewer-local time after hydration.
+
+On fef2aea4a6ba Chromium verified guest login redirects, the empty inert
+previews with forged sample IDs, separate signed-in histories at 390 and
+1440 px, personal controls, noindex, local last-played time and withdrawal.
+Four scoped Admin axe checks passed. The run used temporary local media
+and two accounts including an America/New_York browser. The test removed
+its fixtures. See var/studio-media-history.json and
+var/studio-repeat-history-final2.log. TypeScript passed. React Doctor
+completed nine components with zero errors and sixteen warnings including
+complexity, dialog and meter patterns. The registry matches 85 inventory
+entries. This run covers the two new destinations only. No playback or
+clearing action was triggered. Other engines and devices remain open.
+
+To roll back, withdraw the two templates before reverting their registry
+entries. Keep all history and stored design documents.
+
+## Saved viewport interval previews — 2027-01-02
+
+The existing kit bounds now drive live width shortcuts, page comparison
+and linked style samples. A shared helper lists distinct adjacent pixels
+at both ends, including one-pixel ranges. Editing a preset keeps its order.
+Other edits and removals wait until that row is saved or cancelled.
+Changing the kit through an import resets an unfinished interval edit.
+
+On candidate 3c0ab12c97ab, authenticated Chromium used a temporary layout
+on mobocom-app port 3000 with browser-only kit and style history fixtures.
+It checked overlapping names, 240 and 2560 px extremes, independent style
+samples, editing order and no additional builder writes or preview reloads
+on width changes. Saved and private draft frames matched at 540, 541, 950
+and 951 px in 390 and 1440 px windows. Scoped axe checks passed on the
+width controls. The fixture was removed and the real kit was unchanged.
+Six kit checks, PostgreSQL history with a simulated audit failure and
+TypeScript passed. React Doctor analyzed eight components with ten warnings
+and no errors. Other engines and physical devices remain open.
+Revert this change to remove the shortcuts without altering stored designs.
+
+## Public Community posts and Prompt Master templates — 2027-01-02
+
+The two public detail surfaces support an independent general layout, exact
+IDs, exclusions and search. Existing section permissions apply on publication
+and live edits. Community keeps the interactive post, sidebar and comments on
+the live route. Only visible public posts by active members with valid public
+handles are eligible. The inert guest preview skips shared item cards, the
+sidebar and interactive controls, disables feed prefetch and never provisions
+author profiles. It filters comments by public author availability. Dynamic
+fields are title, author and URL.
+
+Prompt Master retains its audience and purchase checks. Only published
+templates with no audience restriction are selectable. The preview verifies
+both slug and ID, uses the canonical guest paywall projection and omits
+purchase, copy, library sync and personal actions. Dynamic bindings receive
+only title, summary, category and URL. A withdrawn record falls back to the
+editable no-sample canvas. Clear the defaults and withdraw exact rules to
+restore both native layouts. No migration or financial state change.
+
+On `mobocom-app:3000`, Chromium checked both destinations at 390 and 1440 px
+with a synthetic authenticated designer, exact and general rules, exclusions,
+nonmatches, restoration and four scoped Admin axe checks. The first run
+recorded 16 public observations on 3d686eada3d7. Community was checked again
+on d11800862100 after disabling preview prefetch. Both runs removed their
+fixtures. Receipts are `var/studio-post-prompt.json` and
+`var/studio-repeat-post-{browser,final-browser}.log`. Two domain cases,
+isolated PostgreSQL, final type checking and nine digital pricing scenarios
+passed. React Doctor reported zero errors and 17 warnings across nine files
+before the link change.
+
 ## Business profiles and private activity — 2027-01-02
 
 The existing Businesses directory keeps its separate design. The two new

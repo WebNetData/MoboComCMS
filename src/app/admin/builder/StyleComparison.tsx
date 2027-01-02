@@ -7,6 +7,7 @@ import { advancedCss, styleClass } from '@/modules/site/domain/builder-style'
 import { restoredAppearance, sharedStyleAtWidth } from '@/modules/site/domain/builder-style-history'
 import { GRID_BREAKPOINT_DEFAULTS, type ViewportLimits } from '@/modules/site/domain/grid-breakpoints'
 import { PREVIEW_MIN_WIDTH, PREVIEW_MAX_WIDTH, PREVIEW_WIDTH, readWidth } from './preview-width'
+import IntervalPreview from './IntervalPreview'
 
 type L = (en: string, fa: string) => string
 type Side = 'current' | 'previous'
@@ -20,7 +21,9 @@ function valid(raw: string) {
   return width >= PREVIEW_MIN_WIDTH && width <= PREVIEW_MAX_WIDTH
 }
 
-function WidthField({ side, raw, change, L }: { side: Side; raw: string; change: (raw: string) => void; L: L }) {
+function WidthField({ side, raw, change, intervals, L }: {
+  side: Side; raw: string; change: (raw: string) => void; intervals: BuilderKit['intervals']; L: L
+}) {
   const hint = useId()
   const presets = [
     [PREVIEW_WIDTH.desktop, L('Desktop', 'دسکتاپ')],
@@ -33,6 +36,7 @@ function WidthField({ side, raw, change, L }: { side: Side; raw: string; change:
       {presets.map(([width, label]) => <button key={width} type="button" aria-pressed={readWidth(raw) === width}
         className="btn btn-ghost btn-sm" data-style-preset={width} onClick={() => change(String(width))}>{label}</button>)}
     </div>
+    <IntervalPreview intervals={intervals} width={readWidth(raw)} onWidth={value => change(String(value))} L={L} />
     <input className="input" inputMode="numeric" dir="ltr" data-style-width={side} value={raw}
       aria-label={side === 'current' ? L('Current sample width in pixels', 'عرض نمونهٔ فعلی به پیکسل') : L('Restored sample width in pixels', 'عرض نمونهٔ بازگردانی به پیکسل')}
       aria-invalid={!valid(raw)} aria-describedby={valid(raw) ? undefined : hint} onChange={event => change(event.currentTarget.value)} />
@@ -80,13 +84,13 @@ export default function StyleComparison({ current, previous, kit, limits = GRID_
     <p>{L('These samples use the selected layer’s breakpoints and current palette. Local overrides are excluded.',
       'نمونه‌ها با نقاط شکست لایهٔ انتخابی و رنگ‌های فعلی سایت نمایش داده می‌شوند. تغییرات محلی در نمونه‌ها اعمال نمی‌شوند.')}</p>
     {parent && <p>{L('Both use the current parent', 'والد فعلی هر دو نمونه')} · <bdi>{parent.name}</bdi></p>}
-    <WidthField side="current" raw={width} change={setWidth} L={L} />
+    <WidthField side="current" raw={width} change={setWidth} intervals={kit.intervals} L={L} />
     <label className="bld-compare-lock">
       <input type="checkbox" checked={independent === null} data-style-sync-width=""
         onChange={event => setIndependent(event.currentTarget.checked ? null : width)} />
       {L('Use the same width for both', 'عرض یکسان برای هر دو نمونه')}
     </label>
-    {independent !== null && <WidthField side="previous" raw={independent} change={setIndependent} L={L} />}
+    {independent !== null && <WidthField side="previous" raw={independent} change={setIndependent} intervals={kit.intervals} L={L} />}
     {ready && <div className="bld-style-comparison">
       <Sample side="current" style={current} raw={width} limits={limits} kit={kit} L={L} />
       <Sample side="previous" style={restored} raw={other} limits={limits} kit={kit} L={L} />
