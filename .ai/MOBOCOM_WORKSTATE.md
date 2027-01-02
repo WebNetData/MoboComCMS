@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — linked cards inside panels
-In .mobocom/perf-platform-1748 run `rg -n 'list:|pricing:|social:|item.href' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/server/builder-publication.ts`. Audit link fields against actual rendered cards, plans and social network items. Keep purchase flows outside these presentation blocks. Expected var/studio-panel-links.json. Fallback compare supported rows with the existing library snapshot and detach scenarios.
-Active 79b3017d90a1f22f2afbee665e93e6f7cea5bc78c31d49d2e2492f61a78a3859. No pending sync. PRs #788 and #789 follow #787 on main.
+### Next — interactive images and video lightboxes inside panels
+In .mobocom/perf-platform-1748 run `rg -n 'hotspots|video-box|toEmbedUrl|readPointBindings' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/server/http/admin/page-builder/design-images.ts`. Check static versus bound fields, allowed video providers, cover transfer and nested gestures. Expected var/studio-panel-interactive.json. Fallback compare current iframe policy with VideoBox and the public renderer.
+Active 327c25f690300e176bba2dfcfd451ddb00179129590f782af79bc2791a167780. No pending sync. PR #790 open against main.
+
+### History — local cards and social links
+22 panel tests passed including all five types, link projection, detachment and isolation. TypeScript passed and React Doctor completed three components with six warnings. Authenticated PostgreSQL draft and Chromium preview checks passed across all fifteen combinations, including FAQ keyboard interaction and six scoped axe and overflow checks. See var/studio-repeat-links-{unit,types,react,browser1}.log and var/studio-panel-links.json. Fixtures removed.
 
 ### History — local photo collections
 Types and 23 panel cases passed. React Doctor showed five warnings. Browser3 exposed the browser harness forcing eager loading before hydration. Restored native lazy behavior, asserted the Persian fallback and made hydration errors fatal. Tabs passed in browser4. Next reloaded during slide input. Slides and accordion passed in browser5. See var/studio-repeat-gallery-{browser4,browser5,unit,types3,react3}.log and var/studio-panel-gallery.json. Nine stored block combinations and six scoped width and axe checks passed. Fixtures removed.

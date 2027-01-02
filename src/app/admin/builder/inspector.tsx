@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { mediaRelationsFor, type MediaRelation } from '@/modules/media/domain/builder-relations'
 import { DASHBOARD_PARTS, DASHBOARD_LABELS, DYNAMIC_FIELDS } from '@/modules/site/domain/builder-surfaces'
-import { BOX_ICONS, BUILDER_ITEMS_LIMIT, BUILDER_ITEM_TEXT_LIMIT, galleryFields, widgetItemLimit, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
+import { BOX_ICONS, SOCIAL_NETWORKS, BUILDER_ITEMS_LIMIT, BUILDER_ITEM_TEXT_LIMIT, galleryFields, widgetItemLimit, WIDGET_LABELS, type BuilderDoc, type BuilderWidget, type WidgetType } from '@/modules/site/domain/builder'
 import { deckFields, slideEffect, type SlideEffect } from '@/modules/site/domain/builder-deck'
 import { retiredTemplates, tabResolver } from '@/modules/site/domain/builder-embeds'
 import { isLoopTemplate } from '@/modules/site/domain/builder-loop'
@@ -663,6 +663,7 @@ const ITEM_KEYS: Record<string, Field[]> = {
     { key: 'titleEn', en: 'Title (EN)', fa: 'عنوان (EN)', kind: 'text', ltr: true },
     { key: 'text', en: 'Text (FA)', fa: 'متن (فا)', kind: 'area', rows: 2 },
     { key: 'textEn', en: 'Text (EN)', fa: 'متن (EN)', kind: 'area', rows: 2, ltr: true },
+    { key: 'href', en: 'Read more link (optional)', fa: 'پیوند بیشتر بخوانید (اختیاری)', kind: 'text', ltr: true },
   ],
   faq: [
     { key: 'q', en: 'Question (FA)', fa: 'پرسش (فا)', kind: 'text' },
@@ -745,9 +746,28 @@ function MediaRelationField({ field, source, surface, value, L, onChange }: { fi
   </Row>
 }
 
+function PanelChoice({ field, value, change, L }: {
+  field: string; value: string; change: (value: string) => void; L: L
+}) {
+  if (field === 'featured') return <label className="bld-item-row">
+    <span>{L('Highlight this plan', 'برجسته کردن این طرح')}</span>
+    <select className="select" value={value === '1' ? '1' : ''} onChange={event => change(event.target.value)}>
+      <option value="">{L('Standard', 'عادی')}</option>
+      <option value="1">{L('Highlighted', 'برجسته')}</option>
+    </select>
+  </label>
+  return <label className="bld-item-row">
+    <span>{L('Network', 'شبکه')}</span>
+    <select className="select" value={value || 'website'} onChange={event => change(event.target.value)}>
+      {SOCIAL_NETWORKS.map(network => <option key={network} value={network}>{network === 'email'
+        ? L('Email', 'ایمیل') : network === 'website' ? L('Website', 'وب‌سایت') : network}</option>)}
+    </select>
+  </label>
+}
+
 function galleryImageTitle(item: Record<string, string>, L: L) {
-  const title = item.title?.trim()
-  const english = item.titleEn?.trim()
+  const title = typeof item.title === 'string' && item.title.trim()
+  const english = typeof item.titleEn === 'string' && item.titleEn.trim()
   return L(english || title || 'Gallery image', title || english || 'تصویر گالری')
 }
 
@@ -861,7 +881,10 @@ function ItemsField({ panel, value, onBusy, onChange, widgetType, image, pageId,
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
       </div>}
-      {keys.map((key) => key.key === 'src' && (widgetType === 'filter-gallery' || (panel && hasImageSequence(widgetType)))
+      {keys.map((key) => panel && (key.key === 'network' || key.key === 'featured')
+        ? <PanelChoice key={key.key} field={key.key} value={item[key.key]} L={L}
+          change={value => emit(items.map((entry, i) => i === index ? { ...entry, [key.key]: value } : entry))} />
+        : key.key === 'src' && (widgetType === 'filter-gallery' || (panel && hasImageSequence(widgetType)))
         ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={galleryImageTitle(item, L)} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
         : key.kind === 'area'
         ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>

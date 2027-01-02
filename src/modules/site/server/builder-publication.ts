@@ -1,6 +1,6 @@
 import { tabResolver, tabRows } from '@/modules/site/domain/builder-embeds'
 import { projectTab } from '@/modules/site/domain/builder-tab-copy'
-import type { BuilderDoc } from '@/modules/site/domain/builder'
+import { socialDestination, type BuilderDoc } from '@/modules/site/domain/builder'
 import { builderWidgetModule, linkedTemplates } from '@/modules/site/domain/builder-content'
 
 const attribute = (value: string) => value.slice(0, 2048).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -49,11 +49,16 @@ export function builderPublicationHtml(doc: BuilderDoc, modules: Record<string, 
         image(props.before, props.alt)
         image(props.after, props.alt)
       }
-      if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing', 'testimonials', 'team', 'logos'].includes(widget.type) && props.items) {
+      if (['gallery', 'filter-gallery', 'hotspots', 'carousel', 'list', 'pricing', 'social', 'testimonials', 'team', 'logos'].includes(widget.type) && props.items) {
         try {
           const items: unknown = JSON.parse(props.items)
           if (Array.isArray(items)) for (const item of items.slice(0, 100)) {
             if (!item || typeof item !== 'object') continue
+            if (widget.type === 'social') {
+              link(socialDestination(item.network, item.href))
+              continue
+            }
+            if (widget.type === 'pricing' && (!(item.title || item.titleEn) || !(item.label || item.labelEn))) continue
             if (widget.type === 'testimonials') {
               if (item.quote || item.quoteEn) image(item.avatar, item.name)
               continue

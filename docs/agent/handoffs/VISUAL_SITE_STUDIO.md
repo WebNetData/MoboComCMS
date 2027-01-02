@@ -1,5 +1,22 @@
 # Visual site studio — 2026-11-07
 
+## Feature cards, plans, social links, stats and FAQ inside panels — 2027-01-02
+
+The local block picker now supports 32 types. Feature cards expose the
+existing read-more link. Social rows support a single email address without
+headers or the usual panel URL rules. The checklist projects social links
+and ignores plan actions without a visible plan name or label. Highlighted
+plans present authored text only. No catalog, payment or schema changes.
+Export and replace the new local types before returning to an older editor.
+
+22 panel tests and container TypeScript passed. React Doctor analyzed
+three files with zero errors and six warnings (complexity, list keys and
+effect fetching). Authenticated Chromium on mobocom-app:3000 verified all
+15 combinations via PostgreSQL draft reads and previews, sibling isolation,
+card and plan destinations, email links, and FAQ keyboard open and close.
+Six scoped axe and overflow checks passed at 390 and 1440px. Temporary
+data was removed. No email was sent or visitor design published.
+
 ## Local gallery and carousel controls — 2027-01-02
 
 Tabs, slide decks and accordion entries support 27 local block types.

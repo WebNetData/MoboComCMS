@@ -13,10 +13,17 @@ export const TAB_BLOCK_TYPES = [
   'animated-headline', 'marquee', 'alert', 'rating', 'divider', 'spacer',
   'counters', 'progress', 'countdown', 'steps', 'timeline', 'comparison',
   'before-after', 'testimonials', 'team', 'logos', 'gallery', 'filter-gallery', 'carousel',
+  'list', 'pricing', 'social', 'stats', 'faq',
 ] as const satisfies readonly WidgetType[]
 export type TabBlockType = typeof TAB_BLOCK_TYPES[number]
 // Keep only displayed fields, including the explicit media and link slots.
 export const PANEL_ROW_FIELDS: Partial<Record<TabBlockType, readonly string[]>> = {
+  list: ['icon', 'title', 'titleEn', 'text', 'textEn', 'href'],
+  pricing: ['title', 'titleEn', 'price', 'priceEn', 'period', 'periodEn', 'features', 'featuresEn',
+    'label', 'labelEn', 'href', 'featured'],
+  social: ['network', 'href'],
+  stats: ['value', 'label', 'labelEn'],
+  faq: ['q', 'qEn', 'a', 'aEn'],
   steps: ['title', 'text'],
   timeline: ['date', 'title', 'text'],
   comparison: ['feature', 'v1', 'v2', 'v3', 'v4'],

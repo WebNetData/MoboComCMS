@@ -39,7 +39,7 @@ import SiteHeader from '@/components/SiteHeader'
 import SiteFooter from '@/components/SiteFooter'
 import LowDataEmbed from '@/components/media/LowDataEmbed'
 import { getModuleStates } from '@/extensions/server/modules'
-import { safeSrc, SOCIAL_NETWORKS, toEmbedUrl, type BuilderCode, type BuilderDoc, type BuilderSection, type BuilderWidget, type SlotWidgetType } from '@/modules/site/domain/builder'
+import { safeSrc, SOCIAL_NETWORKS, socialDestination, toEmbedUrl, type BuilderCode, type BuilderDoc, type BuilderSection, type BuilderWidget, type SlotWidgetType } from '@/modules/site/domain/builder'
 import { BUNDLED_TEMPLATES } from '@/modules/site/domain/builder-templates'
 import { listUserTemplates } from '@/modules/site/server/builder'
 import { PlanCards, PublicForm } from '@/components/site/OptionalSections'
@@ -564,7 +564,7 @@ function renderWidget(widget: BuilderWidget, ctx: Ctx): ReactNode {
     }
     case 'social':
       return frame(widget, ctx, <ul className="br-social">
-        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const network = (SOCIAL_NETWORKS as readonly string[]).includes(item.network) ? item.network : 'website'; const href = network === 'email' && item.href && !/^mailto:/.test(item.href) ? `mailto:${item.href}` : item.href; return href && safeHref(href) !== '#' ? <li key={key}><a href={safeHref(href)} target="_blank" rel="noopener noreferrer me" aria-label={SOCIAL_NAME[network] || network} title={SOCIAL_NAME[network] || network}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SOCIAL_PATH[network] || SOCIAL_PATH.website} /></svg></a></li> : null })}
+        {keyedItems(itemsOf(props.items)).map(({ value: item, key }) => { const network = (SOCIAL_NETWORKS as readonly string[]).includes(item.network) ? item.network : 'website'; const href = socialDestination(network, item.href); return href && safeHref(href) !== '#' ? <li key={key}><a href={safeHref(href)} target="_blank" rel="noopener noreferrer me" aria-label={SOCIAL_NAME[network] || network} title={SOCIAL_NAME[network] || network}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={SOCIAL_PATH[network] || SOCIAL_PATH.website} /></svg></a></li> : null })}
       </ul>)
     case 'progress':
       return frame(widget, ctx, <div className="br-progress">

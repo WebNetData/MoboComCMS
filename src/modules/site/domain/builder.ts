@@ -221,6 +221,19 @@ export const BOX_ICONS = ['sparkles', 'shield', 'bolt', 'heart', 'star', 'check'
 /** Networks the social block knows a mark for. */
 export const SOCIAL_NETWORKS = ['telegram', 'instagram', 'x', 'youtube', 'aparat', 'linkedin', 'whatsapp', 'github', 'email', 'website'] as const
 
+export function socialDestination(network: string, href: string) {
+  return network === 'email' && href && !/^mailto:/.test(href) ? 'mailto:' + href : href
+}
+
+function panelEmail(address: string) {
+  const mailbox = address.replace(/^mailto:/i, '')
+  // Only a single recipient. URI parameters and encoded headers are not panel fields.
+  if (mailbox.length > 254 || !/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(mailbox)) {
+    throw new Error('Invalid panel address')
+  }
+  return address === mailbox ? mailbox : 'mailto:' + mailbox
+}
+
 type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: 'image' | 'link' | 'any' }
 const TEXT = (max: number): PropRule => ({ max })
 
@@ -396,6 +409,10 @@ function validateItems(rule: number, raw: string, type: WidgetType, fields?: rea
       if (fields && (key === 'href' || key === 'photo' || key === 'avatar' || key === 'src')) {
         if (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT) throw new Error('Invalid panel address')
         const address = value.trim()
+        if (address && type === 'social' && key === 'href' && (entry as JsonItem).network === 'email') {
+          out.href = panelEmail(address)
+          continue
+        }
         if (address && (!validTabLink(address, validBuilderLink) || (key !== 'href' && !safeSrc(address)))) {
           throw new Error('Invalid panel address')
         }
@@ -403,6 +420,9 @@ function validateItems(rule: number, raw: string, type: WidgetType, fields?: rea
         continue
       }
       if (typeof value === 'string') out[key] = value.slice(0, BUILDER_ITEM_TEXT_LIMIT)
+    }
+    if (fields && type === 'social' && !SOCIAL_NETWORKS.some(network => network === out.network)) {
+      out.network = 'website'
     }
     if (type === 'tabs') {
       if (!slideEffect(out.slideEffect)) delete out.slideEffect

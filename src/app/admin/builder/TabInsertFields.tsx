@@ -23,6 +23,14 @@ function newBlock(type: TabBlockType, columnId: string, L: Translate): TabBlock 
   if (type === 'text') props.html = L('<p>New paragraph</p>', '<p>پاراگراف تازه</p>')
   if (type === 'button') Object.assign(props, { label: L('Learn more', 'بیشتر بدانید'), href: '/' })
   if (type === 'hero' || type === 'cta') props.title = L('New title', 'عنوان تازه')
+  if (type === 'faq') props.items = JSON.stringify([
+    { q: 'پرسش اول', qEn: 'First question', a: 'پاسخ را اینجا بنویسید.', aEn: 'Write your answer here.' },
+  ])
+  if (type === 'pricing') props.items = JSON.stringify([
+    { title: 'طرح پایه', titleEn: 'Basic plan', price: '', priceEn: '', href: '', label: '', labelEn: '' },
+  ])
+  if (type === 'stats') props.items = JSON.stringify([{ value: '0', label: 'تعداد', labelEn: 'Count' }])
+  if (type === 'social') props.items = JSON.stringify([{ network: 'website', href: '' }])
   if (type === 'gallery' || type === 'carousel' || type === 'filter-gallery') {
     props.items = JSON.stringify([{ src: '', alt: '' }])
   }
