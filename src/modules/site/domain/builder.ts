@@ -1,6 +1,6 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
-import { readTabBlocks, withTabBlocks } from './builder-tab-blocks'
+import { PANEL_ROW_FIELDS, readTabBlocks, withTabBlocks } from './builder-tab-blocks'
 import { normalizeTabCanvas } from './builder-tab-canvas'
 import { tabImageValues, withTabImages } from './builder-tab-images'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
@@ -221,6 +221,19 @@ export const BOX_ICONS = ['sparkles', 'shield', 'bolt', 'heart', 'star', 'check'
 /** Networks the social block knows a mark for. */
 export const SOCIAL_NETWORKS = ['telegram', 'instagram', 'x', 'youtube', 'aparat', 'linkedin', 'whatsapp', 'github', 'email', 'website'] as const
 
+export function socialDestination(network: string, href: string) {
+  return network === 'email' && href && !/^mailto:/.test(href) ? 'mailto:' + href : href
+}
+
+function panelEmail(address: string) {
+  const mailbox = address.replace(/^mailto:/i, '')
+  // Only a single recipient. URI parameters and encoded headers are not panel fields.
+  if (mailbox.length > 254 || !/^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(mailbox)) {
+    throw new Error('Invalid panel address')
+  }
+  return address === mailbox ? mailbox : 'mailto:' + mailbox
+}
+
 type PropRule = { max?: number; json?: number; enum?: readonly string[]; url?: 'image' | 'link' | 'any' }
 const TEXT = (max: number): PropRule => ({ max })
 
@@ -380,7 +393,7 @@ export function widgetLinkLimit(type: WidgetType, key: string) {
   return rule?.url === 'link' ? rule.max || 2048 : undefined
 }
 
-function validateItems(rule: number, raw: string, type: WidgetType): string {
+function validateItems(rule: number, raw: string, type: WidgetType, fields?: readonly string[]): string {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '[]') } catch { throw new Error('Invalid items list') }
   if (!Array.isArray(parsed) || parsed.length > rule) throw new Error('Invalid items list')
@@ -389,11 +402,27 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Invalid items list')
     const out: JsonItem = {}
     for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
-      if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
+      if (fields ? !fields.includes(key) : !/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
       if (type === 'tabs' && /^tab(Src|Href)\d+$/.test(key) && (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) {
         throw new Error('Invalid panel address')
       }
+      if (fields && (key === 'href' || key === 'photo' || key === 'avatar' || key === 'src')) {
+        if (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT) throw new Error('Invalid panel address')
+        const address = value.trim()
+        if (address && type === 'social' && key === 'href' && (entry as JsonItem).network === 'email') {
+          out.href = panelEmail(address)
+          continue
+        }
+        if (address && (!validTabLink(address, validBuilderLink) || (key !== 'href' && !safeSrc(address)))) {
+          throw new Error('Invalid panel address')
+        }
+        out[key] = address
+        continue
+      }
       if (typeof value === 'string') out[key] = value.slice(0, BUILDER_ITEM_TEXT_LIMIT)
+    }
+    if (fields && type === 'social' && !SOCIAL_NETWORKS.some(network => network === out.network)) {
+      out.network = 'website'
     }
     if (type === 'tabs') {
       if (!slideEffect(out.slideEffect)) delete out.slideEffect
@@ -422,7 +451,7 @@ export function queryOverrideKeys(type: 'posts' | 'products', keys: string[]) {
   return queryKeys.filter(key => Object.hasOwn(WIDGET_PROPS[type], key) && keys.includes(key))
 }
 
-function validateProps(type: WidgetType, input: unknown): Record<string, string> {
+function validateProps(type: WidgetType, input: unknown, itemFields?: readonly string[]): Record<string, string> {
   const spec = WIDGET_PROPS[type]
   const source = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {}
   const props: Record<string, string> = {}
@@ -433,7 +462,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
     else if (rule.json !== undefined) {
-      props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type)
+      props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type, itemFields)
       if (type === 'tabs' && props[key].length > BUILDER_ITEMS_LIMIT) throw new Error('Items list too large')
     }
     else if (rule.url) {
@@ -509,7 +538,7 @@ export function tabBlocks(row: JsonItem) {
       }
       input[key] = value
     }
-    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style),
+    return { columnId, widget: { id, type, props: validateProps(type, input, PANEL_ROW_FIELDS[type]), style: validateWidgetStyle(widget.style),
       ...(widget.adv && { adv: widget.adv }) } }
   })
 }

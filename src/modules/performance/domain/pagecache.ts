@@ -128,7 +128,8 @@ export function decide(config: PageCacheConfig, req: RequestInfo): Decision {
   if (/(^|[?&])_rsc=/.test(req.search)) return { cache: false, reason: 'rsc' }
   if (req.authorization || PERSONAL_COOKIE.test(req.cookie || '')) return { cache: false, reason: 'personal' }
   const path = req.pathname.length > 1 ? req.pathname.replace(/\/+$/, '') : req.pathname
-  if (under(path, '/cloud/dashboard') || under(path, '/businesses/activity')) return { cache: false, reason: 'private' }
+  if (under(path, '/cloud/dashboard') || under(path, '/businesses/activity') ||
+      under(path, '/music/history') || under(path, '/cinema/history')) return { cache: false, reason: 'private' }
   if (config.exclude.some((prefix) => under(path, prefix))) return { cache: false, reason: 'excluded' }
   if (!config.include.some((prefix) => under(path, prefix))) return { cache: false, reason: 'not-listed' }
   // Only the parameters that are part of the page take part in the key.

@@ -2142,6 +2142,98 @@ test('per-panel images and alt text use stable local targets, survive reordering
   assert.equal(tabImageValues({ ...local, templateId:'' }, safeSrc).size, 0)
 })
 
+test('panel steps, timelines and comparisons survive reuse and keep only displayed text fields', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { projectTab } = load('src/modules/site/domain/builder-tab-copy')
+  const { detachTabTemplate, standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const rows = {
+    steps: { title: 'مرحله', text: 'Step description' },
+    timeline: { date: '۱۴۰۵', title: 'Release', text: 'Version one' },
+    comparison: { feature: 'پشتیبانی', v1: 'yes', v2: 'no', v3: 'Daily', v4: 'Monthly' },
+  }
+  const blocks = Object.entries(rows).map(([type, row]) => ({
+    columnId: 'panel-1',
+    widget: { ...createWidget(type), id: 'local-' + type, props: { ...createWidget(type).props,
+      items: JSON.stringify([{ ...row, href: '/unshown', src: '/unseen.png', templateId: 'hidden' }]) } },
+  }))
+  const entry = withTabBlocks({ title: 'Info', tabColumns: '1' }, blocks)
+  const widgets = d => d.sections[0].columns[0].widgets
+  const clean = (presentation, item) => validateBuilderDoc(doc([sec([col([w('tabs', {
+    presentation, items: JSON.stringify([item, { title: 'Other', text: 'Independent' }]),
+  })])])]))
+  for (const mode of ['tabs', 'accordion', 'slides']) {
+    const design = clean(mode, entry)
+    const [first, other] = tabRows(widgets(design)[0].props.items)
+    assert.equal(other.blocks.length, 0)
+    assert.deepEqual(first.blocks.map(b => JSON.parse(b.widget.props.items)[0]), Object.values(rows))
+    assert.doesNotMatch(builderPublicationHtml(design, {}, new Map()), /unshown|unseen/)
+    const saved = standaloneTemplate(JSON.parse(widgets(design)[0].props.items)[0])
+    const linked = { title: 'Reused', templateId: 'sample' }
+    const detached = detachTabTemplate(linked, saved)
+    assert.ok(detached)
+    assert.deepEqual(widgets(standaloneTemplate(detached)).map(w => w.props), widgets(saved).map(w => w.props))
+    assert.deepEqual(widgets(projectTab(saved, tabRows(JSON.stringify([linked]))[0])).map(w => w.type), Object.keys(rows))
+  }
+  for (const [index, limit] of [8, 16, 30].entries()) {
+    const block = structuredClone(blocks[index])
+    block.widget.props.items = JSON.stringify(Array(limit + 1).fill({ title: 'x' }))
+    assert.throws(() => clean('tabs', withTabBlocks({ title: 'Overflow', tabColumns: '1' }, [block])), /Invalid items list/)
+  }
+})
+
+test('panel cards, plans and social links survive detachment and publish only visible destinations', () => {
+  const { withTabBlocks } = load('src/modules/site/domain/builder-tab-blocks')
+  const { tabRows } = load('src/modules/site/domain/builder-embeds')
+  const { detachTabTemplate, standaloneTemplate } = load('src/modules/site/domain/builder-tab-library')
+  const { builderPublicationHtml } = load('src/modules/site/server/builder-publication')
+  const rows = {
+    list: [{ title: 'راهنما', titleEn: 'Guide', text: 'Learn', icon: '✨', href: '/guide?a=1&b=2' }],
+    pricing: [{ titleEn: 'Monthly', price: '۱۲', periodEn: 'Month', features: 'A\nB', featured: '1', label: 'بیشتر', href: '#plans' },
+      { title: 'Info only', href: '/hidden-no-label' }, { label: 'No name', href: '/hidden-no-title' }],
+    social: [{ href: 'team+test@example.org', network: 'email' }, { network: 'email', href: 'mailto:hi@example.org' },
+      { network: 'github', href: 'https://github.com/example' }],
+    stats: [{ value: '۳۵٪', label: 'رشد', labelEn: 'Growth' }],
+    faq: [{ q: 'کی؟', a: 'فردا', qEn: 'When?', aEn: 'Tomorrow' }],
+  }
+  const widgets = design => design.sections[0].columns[0].widgets
+  const build = (presentation, data) => {
+    const blocks = Object.entries(data).map(([type, items]) => ({
+      columnId: 'panel-1', widget: { ...createWidget(type), id: 'local-' + type,
+        props: { items: JSON.stringify(items.map(item => ({ ...item, src: '/hidden.jpg', templateId: 'hidden' }))) } },
+    }))
+    const entry = withTabBlocks({ title: 'Info', tabColumns: '1' }, blocks)
+    return validateBuilderDoc(doc([sec([col([w('tabs', {
+      presentation, items: JSON.stringify([entry, { title: 'Other', text: 'Separate' }]),
+    })])])]), 'submission')
+  }
+  for (const mode of ['tabs', 'slides', 'accordion']) {
+    const design = build(mode, { ...rows, faq: [{ ...rows.faq[0], href: '/hidden' }] })
+    const raw = widgets(design)[0].props.items
+    const [first, other] = tabRows(raw)
+    assert.equal(other.blocks.length, 0)
+    assert.deepEqual(first.blocks.map(b => JSON.parse(b.widget.props.items)), Object.values(rows))
+    const html = builderPublicationHtml(design, {}, new Map())
+    assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]), [
+      '/guide?a=1&amp;b=2', '#plans', 'mailto:team+test@example.org', 'mailto:hi@example.org', 'https://github.com/example',
+    ])
+    const template = standaloneTemplate(JSON.parse(raw)[0])
+    const detached = detachTabTemplate({ title: 'Reusable', templateId: 'card-set' }, template)
+    assert.ok(detached)
+    assert.deepEqual(widgets(standaloneTemplate(detached)).map(w => w.props), widgets(template).map(w => w.props))
+  }
+  for (const href of ['user@example.org?bcc=x@y.org', 'two@example.org,hi@example.org',
+    'user%0a@example.org', 'mailto:mailto:hi@example.org', 'https://example.org', 'a@b']) {
+    assert.throws(() => build('tabs', { social: [{ network: 'email', href }] }), /Invalid panel address/)
+  }
+  for (const type of ['social', 'pricing', 'list']) {
+    for (const href of ['javascript:void(0)', '//example.org', 'https://user@example.org', 'mailto:hi@example.org']) {
+      assert.throws(() => build('tabs', { [type]: [{ href }] }), /Invalid panel address/)
+    }
+  }
+})
+
 test('per-panel deadlines and actions survive detaching, ignore dormant or invalid targets and preserve siblings', () => {
   const { tabRows } = load('src/modules/site/domain/builder-embeds')
   const { projectTab, tabCopyFields, tabCopyValues, applyTabCopy } = load('src/modules/site/domain/builder-tab-copy')

@@ -3,7 +3,7 @@ import { currentMediaOf } from '@/modules/media/domain/builder-relations'
 import BuilderRenderer, { type BuilderSlots } from './BuilderRenderer'
 import { resolveSurfaceTemplate } from '@/modules/site/server/builder-surfaces'
 import { docHasSlotWidget } from '@/modules/site/domain/builder'
-import { isBrowseSurface, isProfileSurface, ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
+import { isBrowseSurface, isPersonalSurface, isPublicDetailSurface, ownerSurfaceDoc, type BuilderSurface, type BuilderValues } from '@/modules/site/domain/builder-surfaces'
 import { editableFor, type BuilderPreview } from '@/modules/site/server/builder-preview'
 
 export type SurfaceDesign = { surface: BuilderSurface; entryId: number; values?: BuilderValues; preview?: BuilderPreview }
@@ -15,7 +15,7 @@ export default async function DesignSurface({ design, children, locale, slots }:
   const template = await resolveSurfaceTemplate(design.surface, design.entryId, design.preview)
   if (!template) return children
   const browse = isBrowseSurface(design.surface)
-  const preserveOwner = browse || isProfileSurface(design.surface) || design.surface === 'account' || design.surface === 'business-activity'
+  const preserveOwner = browse || isPublicDetailSurface(design.surface) || (isPersonalSurface(design.surface) && design.surface !== 'dashboard')
   const currentMedia = currentMediaOf(design.surface, design.entryId)
   const doc = preserveOwner ? template.doc : ownerSurfaceDoc(template.doc,
     currentMedia ? 'detail' : design.surface === 'content-page')
