@@ -745,16 +745,27 @@ function MediaRelationField({ field, source, surface, value, L, onChange }: { fi
   </Row>
 }
 
-function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sections, presentation, masked, L }: { sections: BuilderDoc['sections']; masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
+function galleryImageTitle(item: Record<string, string>, L: L) {
+  const title = item.title?.trim()
+  const english = item.titleEn?.trim()
+  return L(english || title || 'Gallery image', title || english || 'تصویر گالری')
+}
+
+function parseInspectorRows(value: string): Record<string, string>[] | null {
+  try {
+    const rows: unknown = JSON.parse(value || '[]')
+    if (!Array.isArray(rows)) return null
+    return rows.map(row => row && typeof row === 'object' && !Array.isArray(row) ? row : {})
+  } catch {
+    return null
+  }
+}
+
+function ItemsField({ panel, value, onBusy, onChange, widgetType, image, pageId, sections, presentation, masked, L }: { panel?: boolean; sections: BuilderDoc['sections']; masked?: boolean; image?: string; pageId: string; presentation?: string; onBusy: (busy: boolean) => void; value: string; onChange: (next: string, history?: boolean) => void; widgetType: WidgetType; L: L }) {
   const initialGroup = useId()
   const [tooLong, setTooLong] = useState(false)
-  let items: Record<string, string>[] = []
-  let broken = false
-  try {
-    const parsed = JSON.parse(value || '[]')
-    if (Array.isArray(parsed)) items = parsed.map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as Record<string, string>) : {}))
-    else broken = true
-  } catch { broken = true }
+  const parsed = parseInspectorRows(value)
+  const items = parsed ?? []
   const tabs = widgetType === 'tabs'
   const listing = useTabListing(tabs && items.length ? pageId : null)
   const mode = tabPresentation(presentation)
@@ -769,12 +780,13 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
     if (tooLong) setTooLong(false)
     onChange(serialized, history)
   }
-  if (broken) {
-    return <label className="bld-field is-error"><span>{L('Items (JSON array)', 'موارد (آرایه JSON)')}</span>
-      <textarea className="textarea bld-json" dir="ltr" rows={6} value={value} onChange={(event) => onChange(event.target.value)} />
-      <small>{L('Invalid JSON — fix it or click reset.', 'JSON نامعتبر است — اصلاح کنید یا بازنشانی کنید.')}</small>
+  if (!parsed) {
+    return <div className="bld-field is-error">
+      <label htmlFor={initialGroup}>{L('Items (JSON array)', 'موارد (آرایه JSON)')}</label>
+      <textarea id={initialGroup} aria-invalid="true" aria-describedby={initialGroup + '-error'} className="textarea bld-json" dir="ltr" rows={6} value={value} onChange={(event) => onChange(event.target.value)} />
+      <small id={initialGroup + '-error'}>{L('Invalid JSON. Fix the list or reset it.', 'فهرست JSON نامعتبر است. آن را اصلاح یا بازنشانی کنید.')}</small>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => emit([{}])}>{L('Reset', 'بازنشانی')}</button>
-    </label>
+    </div>
   }
   if (widgetType === 'hotspots') return <HotspotField items={items} image={image} L={L}
     onChange={(next, history) => onChange(JSON.stringify(next), history)} />
@@ -838,7 +850,7 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
         {(!!item.templateId || !!layouts[index]) && <TabTemplateFields key={item.templateId || BLANK_PANEL} item={item} L={L} pageId={pageId} sections={sections}
           room={BUILDER_ITEMS_LIMIT - value.length}
           renderBlock={(widget, update) => <>
-            <WidgetFields widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
+            <WidgetFields panel widget={widget} sections={sections} L={L} pageId={pageId} onBusy={onBusy}
               onProp={(key, value, history) => update({ props: { ...widget.props, [key]: value } }, history)} />
             <BlockStyle compact widget={widget} L={L}
               change={(patch, history) => update({ style: { ...widget.style, ...patch } }, history)} />
@@ -849,8 +861,8 @@ function ItemsField({ value, onBusy, onChange, widgetType, image, pageId, sectio
             ?? listing?.data?.bundled?.find(entry => entry.id === item.templateId)?.doc}
           onChange={(next, history) => emit(items.map((entry, i) => i === index ? next : entry), history)} />}
       </div>}
-      {keys.map((key) => key.key === 'src' && widgetType === 'filter-gallery'
-        ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={item.title || 'gallery'} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
+      {keys.map((key) => key.key === 'src' && (widgetType === 'filter-gallery' || (panel && hasImageSequence(widgetType)))
+        ? <CoverField key={key.key} mode="section" onBusy={onBusy} role="gallery" title={galleryImageTitle(item, L)} value={item.src || ''} onChange={(src) => emit(items.map((entry, i) => i === index ? { ...entry, src } : entry))} />
         : key.kind === 'area'
         ? <label key={key.key} className="bld-item-row"><span>{L(key.en, key.fa)}</span><textarea dir={key.ltr ? 'ltr' : undefined} rows={key.rows || 2} value={item[key.key] || ''} onChange={(event) => emit(items.map((entry, i) => (i === index ? { ...entry, [key.key]: event.target.value } : entry)), false)} /></label>
         : <label key={key.key} className="bld-item-row"><span>{tabs && key.key === 'title'
@@ -1065,7 +1077,7 @@ function SlideSettings({ props, L, onProp, feed }: {
   </>
 }
 
-function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, onBusy }: { sections: BuilderDoc['sections']; widget: BuilderWidget; pinCover?: string; pageId: string; surface?: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
+function WidgetFields({ panel, widget, pinCover, pageId, sections, surface, L, onProp, onBusy }: { panel?: boolean; sections: BuilderDoc['sections']; widget: BuilderWidget; pinCover?: string; pageId: string; surface?: string; L: L; onProp: (key: string, value: string, history?: boolean) => void; onBusy: (busy: boolean) => void }) {
   const media = widget.type === 'media'
   const mediaSource = widget.props.source || 'music-new'
   const feed = media || widget.type === 'posts' || widget.type === 'products'
@@ -1137,7 +1149,7 @@ function WidgetFields({ widget, pinCover, pageId, sections, surface, L, onProp, 
     if (field.key === 'js' && widget.type === 'html' && widget.props.advanced !== '1') return <label className="bld-field is-disabled" key={field.key}><span>{L(field.en, field.fa)}</span>
       <textarea className="textarea bld-code mono" dir="ltr" rows={3} value="" readOnly placeholder={L('Enable advanced mode to run JavaScript.', 'برای اجرای جاوااسکریپت حالت پیشرفته را روشن کنید.')} />
     </label>
-    if (field.kind === 'items') return <ItemsField sections={sections} masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
+    if (field.kind === 'items') return <ItemsField panel={panel} sections={sections} masked={!!widget.style.mask} key={widget.id + field.key} onBusy={onBusy} value={value} widgetType={widget.type} pageId={pageId}
       image={widget.type === 'hotspots' && widget.props.srcSource === 'cover' && pinCover ? pinCover : widget.props.src}
       presentation={widget.props.presentation} L={L} onChange={(next, history) => onProp(field.key, next, history)} />
     if (field.kind === 'datetime' && widget.type === 'countdown' && field.key === 'until') return <CountdownDateField key={widget.id} value={value} L={L} onChange={next => onProp(field.key, next, true)} />

@@ -4,6 +4,8 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 
 import { PREVIEW_MAX_WIDTH, PREVIEW_MIN_WIDTH, PREVIEW_WIDTH, readWidth } from './preview-width'
 import './live-preview-width.css'
+import IntervalPreview from './IntervalPreview'
+import { useKit } from './kit-panel'
 
 type Device = keyof typeof PREVIEW_WIDTH
 type L = (en: string, fa: string) => string
@@ -16,6 +18,7 @@ function ViewportWidth({ device, width, onWidth, L }: {
   const current = draft.device === device && draft.width === width ? draft : initial
   if (current !== draft) setDraft(initial)
   const hint = useId()
+  const kit = useKit()
   const locale = L('en-US', 'fa-IR')
   const number = (value: number) => value.toLocaleString(locale, { useGrouping: false })
   const min = number(PREVIEW_MIN_WIDTH), max = number(PREVIEW_MAX_WIDTH)
@@ -61,6 +64,7 @@ function ViewportWidth({ device, width, onWidth, L }: {
       data-preview-width-range="" aria-label={L('Adjust viewport width', 'تنظیم عرض پیش‌نمایش')}
       aria-valuetext={L(`${number(width)} pixels`, `${number(width)} پیکسل`)}
       onChange={event => commit(event.currentTarget.valueAsNumber)} />
+    <IntervalPreview intervals={kit?.intervals} width={width} onWidth={commit} L={L} />
     {current.invalid && <p className="bld-preview-width-error" id={hint} role="alert" data-preview-width-error="">
       {L(`Enter a whole number from ${min} to ${max}.`, `عددی صحیح از ${min} تا ${max} وارد کنید.`)}
     </p>}

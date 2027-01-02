@@ -1,3 +1,18 @@
+## Prompt design previews — 2027-01-02
+
+The live prompt route keeps its audience and entitlement checks and native
+BuyContent control. The editor selects by public ID and slug with an empty
+audience and calls the existing guest paywall projection. Price, entitlement,
+financial writes, API shapes and order state transitions are unchanged.
+Independent review found no change to purchase authority or money state.
+
+The isolated PostgreSQL digital pricing suite checked redaction of source,
+example and defaults for a VIP editor, grant and refund behavior and audited
+price updates. It used disposable private storage and synthetic accounts.
+Chromium on localhost:3000 verified the locked guest preview and public
+response. No external provider, live payment or production deployment ran.
+Withdraw the layout rules to revert presentation.
+
 ## Software release page design — 2027-01-01
 
 The public release route still owns viewer access, paywall, VIP, BuyContent

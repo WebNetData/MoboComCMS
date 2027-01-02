@@ -11,9 +11,22 @@ import { tabParents, withTabParents } from './builder-tab-parents'
 export const TAB_BLOCK_TYPES = [
   'heading', 'text', 'image', 'button', 'hero', 'cta', 'icon-box', 'flip-box',
   'animated-headline', 'marquee', 'alert', 'rating', 'divider', 'spacer',
-  'counters', 'progress', 'countdown',
+  'counters', 'progress', 'countdown', 'steps', 'timeline', 'comparison',
+  'before-after', 'testimonials', 'team', 'logos', 'gallery', 'filter-gallery', 'carousel',
 ] as const satisfies readonly WidgetType[]
 export type TabBlockType = typeof TAB_BLOCK_TYPES[number]
+// Keep only displayed fields, including the explicit media and link slots.
+export const PANEL_ROW_FIELDS: Partial<Record<TabBlockType, readonly string[]>> = {
+  steps: ['title', 'text'],
+  timeline: ['date', 'title', 'text'],
+  comparison: ['feature', 'v1', 'v2', 'v3', 'v4'],
+  testimonials: ['quote', 'quoteEn', 'name', 'role', 'roleEn', 'avatar'],
+  team: ['name', 'role', 'text', 'photo', 'href'],
+  logos: ['src', 'alt', 'href'],
+  gallery: ['src', 'alt', 'photoFocus', 'maskUse'],
+  'filter-gallery': ['src', 'alt', 'photoFocus', 'maskUse', 'title', 'titleEn', 'group', 'groupEn'],
+  carousel: ['src', 'alt', 'photoFocus', 'maskUse', 'title', 'titleEn', 'href'],
+}
 export type TabBlock = { columnId: string; widget: BuilderWidget & { type: TabBlockType } }
 export const TAB_BLOCK_LIMIT = 8
 const PART_SIZE = 600

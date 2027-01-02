@@ -1,8 +1,26 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — individual public Community posts
-In .mobocom/perf-platform-1748 run `rg -n 'PostPage|visibilityWhere|filterByProfilePrivacy|toViews|profileCards' src/modules/community/server/pages/feed.tsx src/modules/community/server/community.ts`. Keep followers-only, blocked, hidden and private-profile posts with the owner. A preview needs a read-only guest projection without profile provisioning or comment mutations. Target var/studio-community-post.json. Independent fallback review public Prompt template detail ownership.
-Active 4c0b202dfff32b2bd639513ddbde97fc999aa87fef9e710fe9430a4f655dcdde. No pending source files.
+### Next — linked cards inside panels
+In .mobocom/perf-platform-1748 run `rg -n 'list:|pricing:|social:|item.href' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/server/builder-publication.ts`. Audit link fields against actual rendered cards, plans and social network items. Keep purchase flows outside these presentation blocks. Expected var/studio-panel-links.json. Fallback compare supported rows with the existing library snapshot and detach scenarios.
+Active 79b3017d90a1f22f2afbee665e93e6f7cea5bc78c31d49d2e2492f61a78a3859. No pending sync. PRs #788 and #789 follow #787 on main.
+
+### History — local photo collections
+Types and 23 panel cases passed. React Doctor showed five warnings. Browser3 exposed the browser harness forcing eager loading before hydration. Restored native lazy behavior, asserted the Persian fallback and made hydration errors fatal. Tabs passed in browser4. Next reloaded during slide input. Slides and accordion passed in browser5. See var/studio-repeat-gallery-{browser4,browser5,unit,types3,react3}.log and var/studio-panel-gallery.json. Nine stored block combinations and six scoped width and axe checks passed. Fixtures removed.
+
+### History — panel image blocks
+See var/studio-panel-media.json and var/studio-repeat-panel-media-browser4.log. All twelve combinations passed on mobocom-app with PostgreSQL after the preview overflow fix. Six scoped axe and width checks passed. Types and React Doctor passed before CSS-only adjustment. 21 panel tests and three focused transfer cases passed.
+
+### History — three local list blocks
+21 tests passed via `node --test --test-name-pattern=panel scripts/builder-interactive.test.cjs` on the host after container approval timed out. Types and scoped React Doctor passed. Initial row contrast corrected in nested editor CSS. Authenticated browser on port 3000 verified nine insertions, draft persistence and sibling isolation with six scoped axe checks. See var/studio-panel-lists.json and var/studio-repeat-lists-browser2.log.
+
+### History — private listening and viewing history
+Connected permissions, cache and module-off passed on cd6a11010d75. Browser exposed UTC versus local time in TrackList. Retested both accounts and routes on fef2aea4a6ba with local time assertions. See var/studio-repeat-history-{pg,cache,final2,check0,check1}.log and var/studio-media-history.json. Eight observations plus guest, preview and scoped axe. Temporary data removed. Inventory matches all 85 destinations.
+
+### History — named interval boundary previews
+The existing kit already stored literal presets. Extended live preview, comparison and linked style history. Local browser receipt var/studio-shared-ranges.json and var/studio-repeat-interval-browser5.log. Use `node var/studio-shared-ranges.cjs` for a focused rerun. Earlier iterations hit a dev reload and needed to wait for draft confirmation and open the tools menu. TypeScript, PostgreSQL history, six kit tests and scoped axe passed. React Doctor reported ten warnings and no errors in eight components. See var/studio-repeat-interval-{ts,kit,history,doctor}.log.
+
+### History — public Community posts and Prompt templates
+PostgreSQL passed after correcting the synthetic prompt placeholder. Digital pricing passed all nine cases in temporary storage with the isolated test store restored. See var/studio-repeat-post-{pg2,final-pricing,final-ts}.log. Chromium passed 16 public observations on 3d686eada3d7 and four scoped axe checks. Community reran successfully after disabling preview prefetch. See var/studio-post-prompt.json and var/studio-repeat-post-final-browser.log.
 
 ### History — business profiles and personal activity
 Isolated PostgreSQL, TypeScript and Doctor in var/studio-repeat-business-final-{pg,ts,doctor}.log. The matching profile and activity receipts in var/studio-business-surfaces.json include 12 checks and two private accounts. The activity-only retry in var/studio-repeat-business-activity.log completed both accounts and cleanup.

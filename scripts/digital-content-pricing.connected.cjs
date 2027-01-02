@@ -31,8 +31,13 @@ function load(file){if(cache.has(file))return cache.get(file).exports;let source
 async function request(user,url='/api/admin/paywall',method='GET',body,extra={}){const headers={Origin:'http://localhost:3000',Host:'localhost:3000',...extra};if(user)headers.cookie=`next-auth.session-token=${await encode({secret,token:{uid:String(user.id),authAt:Date.now()}})}`;if(body!==undefined&&!headers['Content-Type'])headers['Content-Type']='application/json';return new NextRequest('http://localhost:3000'+url,{method,headers,...(body!==undefined?{body:typeof body==='string'||Buffer.isBuffer(body)?body:JSON.stringify(body)}:{})})}
 async function makeUser(kind,role){let roleId=null;if(role){const row=await db.role.create({data:{name:prefix+'-'+kind,permissions:role}});roles.push(row.id);roleId=row.id}const row=await db.user.create({data:{email:prefix+'-'+kind+'@example.invalid',name:kind,passwordHash:'test-only',role:role?'ADMIN':'CUSTOMER',roleId}});users.push(row.id);return row}
 const mark=name=>{checks.push(name);console.log('ok '+name)}
-async function main(){let nativeFile
+async function main(){let nativeFile,fixtureStore
  try{
+  // Checkout also checks the opt-in storefront flag on a fresh test database.
+  const storeKey={key:'storeEnabled'}
+  if(!await db.setting.findUnique({where:storeKey})){
+    fixtureStore=await db.setting.create({data:{...storeKey,value:'true'}})
+  }
   const admin=await makeUser('admin','cms.products,prompts.manage,cms.posts'),outsider=await makeUser('outsider'),member=await makeUser('member'),vip=await makeUser('vip'),buyer=await makeUser('buyer'),wrong=await makeUser('wrong','music.manage')
   const adminReq=await request(admin)
   for(let i=0;i<2;i++){const row=await db.userGroup.create({data:{name:prefix+'-group'+i}});groups.push(row.id);await db.userGroupMember.create({data:{userId:member.id,groupId:row.id}})}
@@ -92,6 +97,14 @@ async function main(){let nativeFile
   const listing=await query.templateDirectory({q:prefix});assert.equal(listing.templates.find(row=>row.id===prompt.id).content,'')
   await assert.rejects(async()=>load('src/modules/prompts/server/generation.ts').generatePrompt(await request(outsider),{idea:'A detailed product photograph for a campaign',kind:'TEXT',templateSlug:prompt.slug}),e=>e.status===402)
   viewerId=vip.id;assert.ok((await query.templateBySlug(prompt.slug)).content.includes('SENSITIVE PROMPT'))
+  const preview=await query.publicPromptPreview(prompt.slug,prompt.id)
+  assert.equal(preview.paywall.open,false)
+  assert.equal(preview.content,'')
+  assert.equal(preview.example,'')
+  assert.equal(preview.defaults,'{}')
+  assert.deepEqual(await query.publicPromptSamples({ids:[prompt.id],query:'SENSITIVE',limit:1}),[])
+  assert.equal(await query.publicPromptPreview(prompt.slug,prompt.id+1),null)
+  mark('A privileged editor sees only a guest-safe locked prompt sample')
   viewerId=buyer.id
   const quote=await pay.quoteContent({ownerType:'prompt',ownerId:prompt.id},{userId:buyer.id,member:false});assert.equal(quote.amountMinor,85000n)
   const contentPaid=await checkout.executeCheckout({userId:buyer.id,contentKey:'prompt:'+prompt.id,payWith:'wallet',idempotencyKey:prefix+'-prompt',expectedQuote:{amountMinor:'85000',currency:'IRT'}});assert.equal(contentPaid.ok,true,JSON.stringify(contentPaid))
@@ -113,6 +126,7 @@ async function main(){let nativeFile
   console.log('PASS digital-content-pricing '+checks.length+' connected scenarios; no external provider invoked')
  } finally {
   failAudit=false;viewerId=0
+  if(fixtureStore)await db.setting.deleteMany({where:{key:fixtureStore.key,value:fixtureStore.value}})
   const orderIds=(await db.order.findMany({where:{userId:{in:users}},select:{id:true}})).map(row=>row.id)
   await db.auditLog.deleteMany({where:{actorUserId:{in:users}}});await db.contentPurchase.deleteMany({where:{userId:{in:users}}});await db.paidItem.deleteMany({where:{OR:[{ownerType:'prompt',ownerId:{in:prompts}},{ownerType:'post',ownerId:{in:posts}}]}})
   await db.fulfillmentJob.deleteMany({where:{orderId:{in:orderIds}}});await db.payment.deleteMany({where:{userId:{in:users}}});await db.walletTx.deleteMany({where:{userId:{in:users}}});await db.invoice.deleteMany({where:{userId:{in:users}}});await db.inventoryReservation.deleteMany({where:{orderId:{in:orderIds}}});await db.order.deleteMany({where:{userId:{in:users}}})
