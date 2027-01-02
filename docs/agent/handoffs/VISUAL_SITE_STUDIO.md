@@ -1,5 +1,30 @@
 # Visual site studio — 2026-11-07
 
+## Local gallery and carousel controls — 2027-01-02
+
+Tabs, slide decks and accordion entries support 27 local block types.
+The photo lists use CoverField in the local inspector and preserve focus
+and mask choices per photo. Only the carousel exposes a separate destination.
+Filtered collections retain both localized captions and groups. No new
+model, permission or storage owner. Convert or remove these local blocks
+before returning to a version that rejects them.
+
+23 focused panel tests passed. The transfer fixture covers 16 image slots
+across visible and dormant entries. Container TypeScript passed. React
+Doctor analyzed both changed components with zero errors and five warnings
+in inspector.tsx (complexity, list keys and effect fetching). The invalid
+JSON textarea and reset button now have separate labels.
+
+Authenticated Chromium with PostgreSQL on mobocom-app:3000 passed all
+nine insertions, draft reads, sibling isolation, localized placeholder
+and native image decoding. The filtered collection handled keyboard
+selection, open, Escape and focus restoration in every mode. Six scoped
+axe and overflow checks passed at 390 and 1440px. Browser4 covers tabs,
+browser5 covers slides and accordion after a Next development restart.
+The earlier forced eager loading in the test was removed. The final runs
+fail on hydration errors. Fixtures were removed. The checks used local
+image URLs, without library uploads, external loading or public activation.
+
 ## Comparisons, testimonials, teams and logos inside panels — 2027-01-02
 
 The local picker offers 24 types. Image transfer visits the same explicit

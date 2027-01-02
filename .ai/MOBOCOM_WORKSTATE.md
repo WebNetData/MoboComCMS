@@ -1,8 +1,11 @@
 ## Visual studio continuation — 2027-01-02
 
-### Next — photo sequences inside panels
-In .mobocom/perf-platform-1748 run `rg -n 'hasImageSequence|filter-gallery|gallery|carousel' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx`. Check editable fields and keyboard interactions in the nested context. Expected var/studio-panel-gallery.json. Fallback check row address and mask transfer in scripts/builder-transfer.test.cjs.
-Active d3ce6bb27d9395cad5eed9b86d87570656d700ed4dbecdeb787dff0149be52a9. No pending runtime changes. Panel lists PR #788 follows #787 on main.
+### Next — linked cards inside panels
+In .mobocom/perf-platform-1748 run `rg -n 'list:|pricing:|social:|item.href' src/modules/site/domain/builder.ts src/components/content/builder/BuilderRenderer.tsx src/modules/site/server/builder-publication.ts`. Audit link fields against actual rendered cards, plans and social network items. Keep purchase flows outside these presentation blocks. Expected var/studio-panel-links.json. Fallback compare supported rows with the existing library snapshot and detach scenarios.
+Active 79b3017d90a1f22f2afbee665e93e6f7cea5bc78c31d49d2e2492f61a78a3859. No pending sync. PRs #788 and #789 follow #787 on main.
+
+### History — local photo collections
+Types and 23 panel cases passed. React Doctor showed five warnings. Browser3 exposed the browser harness forcing eager loading before hydration. Restored native lazy behavior, asserted the Persian fallback and made hydration errors fatal. Tabs passed in browser4. Next reloaded during slide input. Slides and accordion passed in browser5. See var/studio-repeat-gallery-{browser4,browser5,unit,types3,react3}.log and var/studio-panel-gallery.json. Nine stored block combinations and six scoped width and axe checks passed. Fixtures removed.
 
 ### History — panel image blocks
 See var/studio-panel-media.json and var/studio-repeat-panel-media-browser4.log. All twelve combinations passed on mobocom-app with PostgreSQL after the preview overflow fix. Six scoped axe and width checks passed. Types and React Doctor passed before CSS-only adjustment. 21 panel tests and three focused transfer cases passed.

@@ -323,6 +323,9 @@ test('local panel pictures transfer in hidden and visible entries while ordinary
     ['testimonials',{items:JSON.stringify([{avatar:src,quote:'Hello',name:'Customer',href:'/hidden'}])}],
     ['team',{items:JSON.stringify([{photo:src,name:'Member',href:src}])}],
     ['logos',{items:JSON.stringify([{src,alt:'Brand',href:'/company'}])}],
+    ['gallery',{items:JSON.stringify([{src,alt:'First',href:'/hidden',photoFocus:'left',maskUse:'off'}])}],
+    ['filter-gallery',{items:JSON.stringify([{src,title:'عکس',titleEn:'Photo',group:'گل',groupEn:'Flower',href:'/hidden'}])}],
+    ['carousel',{items:JSON.stringify([{src,href:'/slide',title:'View',maskUse:'bad',photoFocus:'bad'}])}],
   ].map(([type,props])=>({columnId:'panel-1',widget:{...createWidget(type),id:'local-'+type,props}}))
   const tabs=createWidget('tabs')
   column.widgets=[tabs]
@@ -332,21 +335,26 @@ test('local panel pictures transfer in hidden and visible entries while ordinary
   }
   const design=build()
   const review=await designImages(design,undefined,()=>assert.fail())
-  assert.deepEqual(review.imageSources,[{url:src,count:10,mask:false}])
+  assert.deepEqual(review.imageSources,[{url:src,count:16,mask:false}])
   const id=require('node:crypto').randomUUID()
   const apply=url=>designImages(design,[{assetId:id,revision:1,source:0}],async()=>new Map([[id,{revision:1,url}]]))
   const mapped=await apply(dest)
   for(const row of JSON.parse(mapped.fragment.sections[0].columns[0].widgets[0].props.items)){
-    const [pair,quote,team,logos]=tabBlocks(row).map(block=>block.widget.props)
+    const [pair,quote,team,logos,gallery,filtered,carousel]=tabBlocks(row).map(block=>block.widget.props)
+    assert.deepEqual(JSON.parse(gallery.items),[{src:dest,alt:'First',photoFocus:'left',maskUse:'off'}])
+    assert.deepEqual(JSON.parse(filtered.items),[{src:dest,title:'عکس',titleEn:'Photo',group:'گل',groupEn:'Flower'}])
+    assert.deepEqual(JSON.parse(carousel.items),[{src:dest,href:'/slide',title:'View'}])
     assert.deepEqual([pair.before,pair.after,JSON.parse(quote.items)[0].avatar,JSON.parse(team.items)[0].photo,
       JSON.parse(logos.items)[0].src,JSON.parse(team.items)[0].href],[dest,dest,dest,dest,dest,src])
   }
   const html=builderPublicationHtml(mapped.fragment,{},new Map())
-  assert.equal(html.split(dest).length-1,5)
+  assert.equal(html.split(dest).length-1,8)
+  assert.ok(html.includes('href="/slide"'))
   assert.ok(html.includes('href="/company"'))
   assert.doesNotMatch(html,/hidden/)
   assert.deepEqual(await apply('/images/'+'x'.repeat(650)),{incompatibleImages:true})
   for(const [index,key,value] of [[1,'avatar','http://invalid.test/img'],[2,'href','javascript:void(0)'],
+    [4,'src','//invalid.test/a'],[5,'src','data:text/plain,x'],[6,'href','javascript:void(0)'],
     [3,'src','//invalid.test/a'],[3,'href','https://user@invalid.test'],[2,'photo','/'+'x'.repeat(600)]]){
     const props=blocks[index].widget.props, original=props.items
     props.items=JSON.stringify([{[key]:value}])
