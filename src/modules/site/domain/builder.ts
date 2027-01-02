@@ -1,6 +1,6 @@
 import { deckFields, slideEffect } from './builder-deck'
 import { tabCopyValues, withTabCopy } from './builder-tab-copy'
-import { readTabBlocks, withTabBlocks } from './builder-tab-blocks'
+import { PANEL_ROW_FIELDS, readTabBlocks, withTabBlocks } from './builder-tab-blocks'
 import { normalizeTabCanvas } from './builder-tab-canvas'
 import { tabImageValues, withTabImages } from './builder-tab-images'
 import { tabFlows, withTabFlows } from './builder-tab-flow'
@@ -380,7 +380,7 @@ export function widgetLinkLimit(type: WidgetType, key: string) {
   return rule?.url === 'link' ? rule.max || 2048 : undefined
 }
 
-function validateItems(rule: number, raw: string, type: WidgetType): string {
+function validateItems(rule: number, raw: string, type: WidgetType, fields?: readonly string[]): string {
   let parsed: unknown
   try { parsed = JSON.parse(raw || '[]') } catch { throw new Error('Invalid items list') }
   if (!Array.isArray(parsed) || parsed.length > rule) throw new Error('Invalid items list')
@@ -389,7 +389,7 @@ function validateItems(rule: number, raw: string, type: WidgetType): string {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('Invalid items list')
     const out: JsonItem = {}
     for (const [key, value] of Object.entries(entry as Record<string, unknown>)) {
-      if (!/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
+      if (fields ? !fields.includes(key) : !/^[a-zA-Z][a-zA-Z0-9]{0,20}$/.test(key)) continue
       if (type === 'tabs' && /^tab(Src|Href)\d+$/.test(key) && (typeof value !== 'string' || value.length > BUILDER_ITEM_TEXT_LIMIT)) {
         throw new Error('Invalid panel address')
       }
@@ -422,7 +422,7 @@ export function queryOverrideKeys(type: 'posts' | 'products', keys: string[]) {
   return queryKeys.filter(key => Object.hasOwn(WIDGET_PROPS[type], key) && keys.includes(key))
 }
 
-function validateProps(type: WidgetType, input: unknown): Record<string, string> {
+function validateProps(type: WidgetType, input: unknown, itemFields?: readonly string[]): Record<string, string> {
   const spec = WIDGET_PROPS[type]
   const source = input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {}
   const props: Record<string, string> = {}
@@ -433,7 +433,7 @@ function validateProps(type: WidgetType, input: unknown): Record<string, string>
     const raw = source[key]
     if (rule.enum) { props[key] = enumOf(raw, rule.enum, rule.enum[0]) }
     else if (rule.json !== undefined) {
-      props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type)
+      props[key] = validateItems(rule.json, string(raw, BUILDER_ITEMS_LIMIT), type, itemFields)
       if (type === 'tabs' && props[key].length > BUILDER_ITEMS_LIMIT) throw new Error('Items list too large')
     }
     else if (rule.url) {
@@ -509,7 +509,7 @@ export function tabBlocks(row: JsonItem) {
       }
       input[key] = value
     }
-    return { columnId, widget: { id, type, props: validateProps(type, input), style: validateWidgetStyle(widget.style),
+    return { columnId, widget: { id, type, props: validateProps(type, input, PANEL_ROW_FIELDS[type]), style: validateWidgetStyle(widget.style),
       ...(widget.adv && { adv: widget.adv }) } }
   })
 }

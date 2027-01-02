@@ -8,7 +8,7 @@ import BrowseCopy from './BrowseCopy'
 import { WindowSummary } from '../theme-builder/TemplateWindow'
 import EntryStarterPicker from './EntryStarterPicker'
 import type { EntryStarter } from '@/modules/site/domain/entry-probe'
-import { COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
+import { COLLECTION_PATHS, isPersonalSurface, FORUM_SCOPE_PATHS, isCollectionScope, isBrowseSurface, isForumBrowse, isForumScope, isMediaTerm, MEDIA_TERM_TAXONOMIES } from '@/modules/site/domain/builder-surfaces'
 import { TAXONOMY_INFO } from '@/modules/taxonomy/domain/taxonomy'
 import Link from '@/components/AppLink'
 import Icon from '@/components/site/Icon'
@@ -23,7 +23,7 @@ const framePresets = { 'single-post': 'post-classic', 'single-product': 'product
 const icons: Record<string, string> = { hosting: 'server', journal: 'book', store: 'bag', music: 'music', cinema: 'film', software: 'download', games: 'gamepad' }
 
 function memberDestination(target: PageDestination) {
-  return target.surface === 'account' || target.surface === 'dashboard' || target.surface === 'business-activity'
+  return isPersonalSurface(target.surface)
 }
 
 function singleEntry(target: PageDestination) {
@@ -57,7 +57,11 @@ function destinationDescription(target: PageDestination) {
   if (target.surface === 'studio-reviews') return 'طرح صفحهٔ دیدگاه‌های محصولات سازندگان را مشخص کنید. فهرست دیدگاه‌ها و ابزارهای آن در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای یک سازنده طرح جداگانه بسازید.'
   if (target.surface === 'celebrity') return 'طرح صفحهٔ هر چهره را مشخص کنید. معرفی و آثار او در بلوک «محتوای اصلی همین بخش» نمایش داده می‌شوند. در قالب‌ساز می‌توانید برای یک چهرهٔ عمومی طرح جداگانه تعیین کنید.'
   if (target.surface === 'member-profile') return 'طرح پیش‌فرض پروفایل‌های عمومی را تعیین کنید. معرفی، تب‌ها و ابزارهای پروفایل در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای یک کاربر طرح اختصاصی بسازید.'
+  if (target.surface === 'community-post') return 'طرح صفحهٔ پست‌های عمومی را تعیین کنید. متن پست و دیدگاه‌ها در بلوک «محتوای اصلی همین بخش» قرار دارند. برای طراحی یک پست، آن را در شرط‌های قالب‌ساز انتخاب کنید.'
+  if (target.surface === 'prompt-template') return 'طرح صفحهٔ الگوهای عمومی پرامپت را تعیین کنید. معرفی، نمونه‌ها و ابزارهای الگو در بلوک «محتوای اصلی همین بخش» جای می‌گیرند.'
   if (target.surface === 'business-profile') return 'طرح پیش‌فرض صفحه‌های عمومی کسب‌وکار را تعیین کنید. معرفی و تجربه‌های کاربران در بلوک «محتوای اصلی همین بخش» قرار دارند. در قالب‌ساز می‌توانید برای هر کسب‌وکار طرح اختصاصی بسازید.'
+  if (target.surface === 'music-history') return 'جای آهنگ‌های اخیر و ادامهٔ پخش را با بلوک «محتوای اصلی همین بخش» تعیین کنید. پیش‌نمایش فهرست خالی است و هر کاربر فقط سابقهٔ خودش را می‌بیند.'
+  if (target.surface === 'cinema-history') return 'جای فیلم‌ها و قسمت‌ها و پیشرفت تماشا را با بلوک «محتوای اصلی همین بخش» تعیین کنید. پیش‌نمایش فهرست خالی است و هر کاربر فقط سابقهٔ خودش را می‌بیند.'
   if (target.surface === 'business-activity') return 'چیدمان صفحهٔ «فعالیت‌های من» را برای همهٔ حساب‌ها تعیین کنید. درخواست‌ها و ابزارهای پیگیری در بلوک «محتوای اصلی همین بخش» قرار دارند و پیش‌نمایش، حالت مهمان را نشان می‌دهد.'
   if (target.surface === 'browse-games-franchise') return 'چیدمان معرفی مجموعه و فهرست بازی‌های آن را طراحی کنید. برای هر مجموعه با دست‌کم یک بازی عمومی می‌توانید طرح جداگانه بسازید.'
   if (target.surface === 'browse-software-release') return 'برای نسخه‌های عمومی نرم‌افزار طرح مشترک بسازید یا نسخه‌ای را با نام نرم‌افزار، شمارهٔ نسخه یا شناسهٔ انتشار انتخاب کنید. بلوک «محتوای اصلی همین بخش» مشخصات نسخه و فایل‌ها را با دسترسی اصلی نشان می‌دهد. خرید و دانلود در پیش‌نمایش غیرفعال است.'
@@ -95,6 +99,8 @@ function discoveryPath({ surface, href }: PageDestination) {
   if (surface === 'studio-reviews') return '/studios/{id}/reviews /studios/reviews'
   if (surface === 'celebrity') return '/celebrities/'
   if (surface === 'member-profile') return '/u/ /people'
+  if (surface === 'community-post') return '/feed/p/'
+  if (surface === 'prompt-template') return '/prompts/templates/'
   if (surface === 'business-profile') return '/businesses/{slug}'
   if (surface === 'business-activity') return '/businesses/activity'
   if (isForumScope(surface)) return FORUM_SCOPE_PATHS[surface]
@@ -275,6 +281,8 @@ function DefaultDesign({ target }: { target: PageDestination }) {
           : target.surface === 'studio' || target.surface === 'studio-reviews' ? 'مشاهدهٔ فهرست سازندگان'
           : target.surface === 'celebrity' ? 'مشاهدهٔ فهرست چهره‌ها'
           : target.surface === 'member-profile' ? 'مشاهدهٔ فهرست کاربران'
+          : target.surface === 'community-post' ? 'مشاهدهٔ تازه‌های جامعه'
+          : target.surface === 'prompt-template' ? 'مشاهدهٔ کتابخانهٔ پرامپت'
           : target.surface === 'business-profile' ? 'مشاهدهٔ فهرست کسب‌وکارها'
           : target.surface === 'business-activity' ? 'مشاهدهٔ صفحهٔ فعالیت‌های من'
           : target.surface === 'browse-games-franchise' ? 'مشاهدهٔ مجموعه‌های بازی'

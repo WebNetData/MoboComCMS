@@ -29,6 +29,7 @@
 
 .bld-tab-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .bld-tab-editor > * { min-inline-size: 0; }
+.bld-tab-editor .bld-item-head > b { color: var(--text); font-variant-numeric: tabular-nums; }
 .bld-tab-editor textarea { max-inline-size: 100%; resize: vertical; }
 .bld-tab-editor .bld-adv-device { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .bld-tab-editor .bld-adv-device button { min-block-size: 2.5rem; padding-inline: .125rem; }

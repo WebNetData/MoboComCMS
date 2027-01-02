@@ -2,14 +2,14 @@ import { isModuleEnabled } from '@/extensions/server/modules'
 import { contentPath } from '@/platform/routing/aliases'
 import { isStoreEnabled } from '@/modules/catalog/server/storefront'
 import { parseShopQuery } from '@/modules/store/domain/store'
-import { BROWSE_PAGES, COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isProfileSurface, isStudioSurface, type RecordSurface } from '../domain/builder-surfaces'
+import { BROWSE_PAGES, COLLECTION_PATHS, FORUM_SCOPE_PATHS, isCollectionScope, MEDIA_TERM_TAXONOMIES, hasSurfaceSamples, isForumScope, isMediaTerm, isSampleScope, isPublicDetailSurface, isStudioSurface, type RecordSurface } from '../domain/builder-surfaces'
 import { TAXONOMY_INFO, ancestry } from '@/modules/taxonomy/domain/taxonomy'
 import { conditionsScore } from '@/modules/site/domain/theme-templates'
 import { surfaceDefaultScope } from '@/modules/site/domain/page-destinations'
 import { archiveSamples, detailSampleRules, type ArchiveOption } from '@/modules/site/domain/preview-samples'
 import type { ThemeTemplateMeta } from '@/modules/site/domain/theme-templates'
 import { singleSamples } from './single-preview-samples'
-import { profileSamples, surfaceExamples } from './builder-surfaces'
+import { publicDetailSamples, surfaceExamples } from './builder-surfaces'
 import { closedSectionPlugins } from './maintenance'
 import { getPostCategoryOptions, getProductCategoryOptions } from './theme-templates'
 
@@ -49,7 +49,7 @@ export async function recordSamples(surface: RecordSurface, filter: {
     }
     return surfaceExamples(surface, filter.ids, filter.exclude, filter.query)
   }
-  if (isProfileSurface(surface)) return profileSamples(surface, { ...filter, limit })
+  if (isPublicDetailSurface(surface)) return publicDetailSamples(surface, { ...filter, limit })
   const section = BROWSE_PAGES[surface].section
   if (!await isModuleEnabled(section) || (await closedSectionPlugins()).has(section)) return []
 
@@ -81,7 +81,7 @@ export async function recordSamples(surface: RecordSurface, filter: {
   }
   if (surface === 'browse-forum-studio' || surface === 'browse-forum-game' || surface === 'browse-forum-software') {
     if (surface === 'browse-forum-studio') {
-      const rows = await profileSamples('studio', { ...filter, limit })
+      const rows = await publicDetailSamples('studio', { ...filter, limit })
       return rows.map(({ id, title }) => ({ id, title, slug: String(id) }))
     }
     const source = surface === 'browse-forum-game' ? 'games' : 'software'
@@ -150,6 +150,8 @@ function publicPath({ type, surface }: SampleRules, { id, slug, artist }: {
   if (isMediaTerm(surface)) return TAXONOMY_INFO[MEDIA_TERM_TAXONOMIES[surface]].base + '/' + slug
   const segment = encodeURIComponent(slug)
   if (surface === 'member-profile') return '/u/' + segment
+  if (surface === 'community-post') return '/feed/p/' + id
+  if (surface === 'prompt-template') return '/prompts/templates/' + segment
   if (surface === 'business-profile') return '/businesses/' + segment
   if (type === 'single-post') return contentPath('post', slug)
   if (type === 'single-product') return contentPath('product', slug)

@@ -1,4 +1,4 @@
-import { BROWSE_PAGES, hasSurfaceSamples, isBrowseSurface, isBusinessSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
+import { BROWSE_PAGES, HISTORY_SECTIONS, isHistorySurface, hasSurfaceSamples, isBrowseSurface, isBusinessSurface, isStudioSurface, BUILDER_SURFACES, SURFACE_LABELS, type BuilderSurface } from './builder-surfaces'
 import type { Placement, ThemeTemplateMeta } from './theme-templates'
 
 export type PageDestination = {
@@ -48,9 +48,20 @@ export const DESIGN_DESTINATIONS: PageDestination[] = [
       const owner = PAGE_DESTINATIONS.find(page => page.id === section)!
       return { ...owner, id: 'surface-' + surface, surface, href, name: SURFACE_LABELS[surface] }
     }
+    if (isHistorySurface(surface)) {
+      const section = HISTORY_SECTIONS[surface]
+      const parent = PAGE_DESTINATIONS.find(page => page.id === section)!
+      return { ...parent, id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface], href: '/' + section + '/history' }
+    }
     if (isBusinessSurface(surface)) return {
       id: 'surface-' + surface, surface, name: SURFACE_LABELS[surface], permission: 'businesses.manage',
       href: surface === 'business-activity' ? '/businesses/activity' : '/businesses', modules: ['businesses'],
+    }
+    if (surface === 'community-post') return {
+      id: 'surface-community-post', surface, name: SURFACE_LABELS[surface], href: '/feed', modules: ['community'], permission: 'community.moderate',
+    }
+    if (surface === 'prompt-template') return {
+      id: 'surface-prompt-template', surface, name: SURFACE_LABELS[surface], href: '/prompts/library', modules: ['prompt-master'], permission: 'prompts.manage',
     }
     if (surface === 'member-profile') return {
       id: 'surface-member-profile', surface, name: SURFACE_LABELS[surface], href: '/people', modules: ['community'], permission: 'community.moderate',

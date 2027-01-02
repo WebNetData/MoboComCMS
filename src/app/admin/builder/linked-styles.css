@@ -98,6 +98,13 @@
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, var(--panel, var(--card)));
 }
+.bld-compare-width [data-interval-preview] {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  margin-block-end: .35rem;
+  text-overflow: ellipsis;
+}
 .bld-compare-width .input { box-sizing: border-box; inline-size: 100%; min-block-size: 44px; }
 .bld-compare-lock { display: flex; align-items: center; gap: .5rem; font-size: .8rem; min-block-size: 44px; cursor: pointer; }
 .bld-compare-lock input { margin: 0; }

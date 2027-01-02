@@ -1,4 +1,5 @@
 'use client'
+import { useSyncExternalStore } from 'react'
 import { contentPath } from '@/platform/routing/aliases'
 
 import Link from '@/components/AppLink'
@@ -43,8 +44,19 @@ export function PlayButton({ tracks, index = 0, variant = 'round', label, fromAc
 
 const fmt = (s: number) => (s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '')
 
+type PlayedAt = { iso: string; label: string }
+const subscribeToStaticTime = () => () => {}
+
+// Use the exact server label for hydration, then display the listener's local time.
+function LastPlayed({ value, fa }: { value: PlayedAt; fa: boolean }) {
+  const label = useSyncExternalStore(subscribeToStaticTime,
+    () => new Date(value.iso).toLocaleString(fa ? 'fa-IR' : 'en-US'),
+    () => value.label)
+  return <><time dateTime={value.iso}>{label}</time>{' · '}</>
+}
+
 /** Numbered track list (album, playlist, charts). */
-export function TrackList({ tracks, numbered = true, showCover = true, chart = false, history, reasons, fromAccount = false }: { tracks: PlayerTrack[]; numbered?: boolean; showCover?: boolean; chart?: boolean; reasons?: string[]; fromAccount?: boolean; history?: { lastPlayedAt?: string; playCount?: number; positionSeconds?: number; durationSeconds?: number }[] }) {
+export function TrackList({ tracks, numbered = true, showCover = true, chart = false, history, reasons, fromAccount = false }: { tracks: PlayerTrack[]; numbered?: boolean; showCover?: boolean; chart?: boolean; reasons?: string[]; fromAccount?: boolean; history?: { lastPlayedAt?: PlayedAt; playCount?: number; positionSeconds?: number; durationSeconds?: number }[] }) {
   const player = usePlayer()
   const { locale } = useI18n()
   const fa = locale === 'fa'
@@ -62,7 +74,7 @@ export function TrackList({ tracks, numbered = true, showCover = true, chart = f
               <Link href={contentPath('track', track.slug, { artist: track.artistSlug })}><b>{track.title}</b></Link>
               <Link href={`/music/artist/${track.artistSlug}`} className="muted">{track.artist}</Link>
               {reasons?.[i] && <small className="muted">{reasons[i]}</small>}
-              {history?.[i] && <small className="muted">{history[i].lastPlayedAt && `${new Date(history[i].lastPlayedAt).toLocaleString(fa ? 'fa-IR' : 'en-US')} · `}{history[i].playCount && `${history[i].playCount.toLocaleString(fa ? 'fa-IR' : 'en-US')} ${fa ? 'بار پخش' : 'plays'}`}{history[i].positionSeconds && history[i].durationSeconds && history[i].durationSeconds - history[i].positionSeconds > 5 ? ` · ${fa ? 'ادامه از' : 'Resume at'} ${fmt(history[i].positionSeconds)}` : ''}</small>}
+              {history?.[i] && <small className="muted">{history[i].lastPlayedAt && <LastPlayed value={history[i].lastPlayedAt} fa={fa} />}{history[i].playCount && `${history[i].playCount.toLocaleString(fa ? 'fa-IR' : 'en-US')} ${fa ? 'بار پخش' : 'plays'}`}{history[i].positionSeconds && history[i].durationSeconds && history[i].durationSeconds - history[i].positionSeconds > 5 ? ` · ${fa ? 'ادامه از' : 'Resume at'} ${fmt(history[i].positionSeconds)}` : ''}</small>}
             </span>
             {track.access === 'MEMBERS' && <span className="vip-chip" title="VIP">♛ VIP</span>}
             {track.hasHq && <span className="mu-hq-chip">320</span>}

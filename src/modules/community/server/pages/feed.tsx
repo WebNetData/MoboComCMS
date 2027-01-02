@@ -1,8 +1,12 @@
 import SectionFrame from '@/modules/site/server/pages/section/SectionFrame'
 import Link from '@/components/AppLink'
 import MediaShell from '@/components/media/MediaShell'
+import MediaThemeScope from '@/components/media/MediaThemeScope'
+import DesignSurface from '@/components/content/builder/DesignSurface'
+import { getServerLocale, getServerTheme } from '@/i18n/server'
+import type { BuilderPreview } from '@/modules/site/server/builder-preview'
 import { profileCards, suggestions, peopleDirectory } from '@/modules/identity/server/profile'
-import { communitySettings, getPost, homeFeed, trendingTags } from '@/modules/community/server/community'
+import { communitySettings, getPostPage, homeFeed, publicPostPreview, trendingTags } from '@/modules/community/server/community'
 import { normalizeTag } from '@/modules/community/domain/community'
 import { Avatar, CmIcon } from '@/components/community/CommunityIcons'
 import { Feed, PeopleList, PostCard } from '@/components/community/Social'
@@ -54,9 +58,11 @@ export async function FeedPage({ viewerId, mode, tag: tagParam, unfiltered }: { 
 }
 
 export async function PostPage({ id, viewerId }: { id: number; viewerId: number | null }) {
-  const post = await getPost(id, viewerId).catch(() => null)
-  if (!post) return null
-  return <MediaShell section="community">
+  const result = await getPostPage(id, viewerId).catch(() => null)
+  if (!result) return null
+  const { post, publicDesign } = result
+  const design = publicDesign ? postDesign(post, await getServerLocale()) : undefined
+  return <MediaShell section="community" design={design}>
     <div className="container cm-layout">
       <div className="cm-main">
         <Link href="/feed" className="cm-link cm-back">→ بازگشت به تازه‌ها</Link>
@@ -65,6 +71,60 @@ export async function PostPage({ id, viewerId }: { id: number; viewerId: number 
       <Sidebar viewerId={viewerId} />
     </div>
   </MediaShell>
+}
+
+type PreviewPost = NonNullable<Awaited<ReturnType<typeof publicPostPreview>>>
+
+function postDesign(post: Pick<PreviewPost, 'id' | 'author'>, locale: 'fa' | 'en', preview?: BuilderPreview) {
+  const author = post.author.name
+  return {
+    surface: 'community-post' as const,
+    entryId: post.id,
+    preview,
+    values: { author, title: locale === 'fa' ? `پست ${author}` : `Post by ${author}`, url: `/feed/p/${post.id}` },
+  }
+}
+
+/** The editor shows read-only guest content without mounting the interactive feed. */
+export async function CommunityPostPreview({ id, preview }: { id: number; preview: BuilderPreview }) {
+  const post = await publicPostPreview(id)
+  if (!post) return null
+  const [locale, theme] = await Promise.all([getServerLocale(), getServerTheme()])
+  const date = (iso: string) => new Date(iso).toLocaleDateString(locale === 'fa' ? 'fa-IR' : 'en', { timeZone: 'Asia/Tehran' })
+  return <div className="md-page md-community">
+    <MediaThemeScope section="community" appearance={theme}>
+      <DesignSurface design={postDesign(post, locale, preview)} locale={locale}>
+        <div className="container cm-layout" inert>
+          <div className="cm-main">
+            <Link href="/feed" prefetch={false} className="cm-link cm-back">→ بازگشت به تازه‌ها</Link>
+            <article className="cm-post" aria-labelledby={`post-${post.id}-by`}>
+              <header className="cm-post-head">
+                <Avatar person={post.author} size={44} />
+                <div className="cm-post-who" id={`post-${post.id}-by`}>
+                  <b className="cm-name-link">{post.author.name}</b>
+                  <time className="cm-post-meta" dateTime={post.createdAt}>{date(post.createdAt)}</time>
+                </div>
+              </header>
+              {post.html && <div className="cm-body" dir="auto" dangerouslySetInnerHTML={{ __html: post.html }} />}
+              {post.images.length > 0 && <div className={`cm-images is-${Math.min(post.images.length, 4)}`}>
+                {post.images.map((src, index) => <img key={`${index}-${src}`} src={src} alt="" loading="lazy" />)}
+              </div>}
+              {post.all.length > 0 && <div className="cm-comments">
+                {post.all.map(comment => <div className="cm-comment" key={comment.id}>
+                  <Avatar person={comment.author} size={30} />
+                  <div className="cm-comment-bubble">
+                    <b>{comment.author.name}</b>
+                    <div className="cm-body is-small" dir="auto" dangerouslySetInnerHTML={{ __html: comment.html }} />
+                    <time className="cm-comment-meta" dateTime={comment.createdAt}>{date(comment.createdAt)}</time>
+                  </div>
+                </div>)}
+              </div>}
+            </article>
+          </div>
+        </div>
+      </DesignSurface>
+    </MediaThemeScope>
+  </div>
 }
 
 export async function PeoplePage({ viewerId, q, sort, page, unfiltered }: { unfiltered?: boolean; viewerId: number | null; q?: string; sort?: string; page?: number }) {

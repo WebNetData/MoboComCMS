@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { db } from '@/platform/database/prisma'
+import { containsLiteral } from '@/shared/text/search'
 import { getExtensionState } from '@/extensions/server/state'
 import { moduleGuard, isModuleEnabled } from '@/extensions/server/modules'
 import { publicAiReady } from '@/modules/ai/server/generation'
@@ -77,10 +78,41 @@ export async function templateFacets(samples: boolean) {
   return db.promptTemplate.groupBy({ by: ['kind'], where: { ...publicTemplateWhere(), ...await audienceClause('prompt'), ...(samples ? { showcase: { not: '{}' } } : {}) }, _count: { _all: true } })
 }
 export async function templateBySlug(slug: string, reader: Prisma.TransactionClient = db, viewer?: { userId: number | null; member: boolean }) {
+  const page = await templatePageBySlug(slug, reader, viewer)
+  if (!page) return null
+  const { publicAudience: _publicAudience, ...template } = page
+  return template
+}
+
+export async function templatePageBySlug(slug: string, reader: Prisma.TransactionClient = db, viewer?: { userId: number | null; member: boolean }) {
   const row = await reader.promptTemplate.findFirst({ where: { slug, status: 'PUBLISHED', publishedAt: { lte: new Date() } }, select: { ...publicTemplateSelect, audienceGroups: true } })
   if (!row || !await opensAudience(row.audienceGroups, 'prompt')) return null
-  const { audienceGroups: _audience, ...template } = row
-  return publicSource(template, viewer || await getViewer())
+  const { audienceGroups, ...template } = row
+  return { ...await publicSource(template, viewer || await getViewer()), publicAudience: audienceGroups === '' }
+}
+
+/** Never consult the editor's audience or entitlements when selecting a public example. */
+export async function publicPromptPreview(slug: string, id: number) {
+  if (!await isModuleEnabled('prompt-master')) return null
+  const row = await db.promptTemplate.findFirst({
+    where: { ...publicTemplateWhere(), slug, id }, select: publicTemplateSelect,
+  })
+  return row ? publicSource(row, { userId: null, member: false }) : null
+}
+
+export async function publicPromptSamples({ ids, exclude, query, limit }: {
+  ids?: number[]; exclude?: number[]; query?: string; limit: number
+}) {
+  if (!await isModuleEnabled('prompt-master')) return []
+  const search = { contains: containsLiteral(query?.trim() ?? ''), mode: 'insensitive' as const }
+  return db.promptTemplate.findMany({
+    where: {
+      ...publicTemplateWhere(), id: { in: ids, notIn: exclude },
+      ...(search.contains && { OR: [{ title: search }, { slug: search }] }),
+    },
+    select: { id: true, slug: true, title: true },
+    orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: limit,
+  })
 }
 export async function templateForAdmin(id: number, authorId: number | null = null) {
   const template = await db.promptTemplate.findFirst({ where: { id, ...(authorId ? { createdById: authorId } : {}) }, include: { createdBy: { select: templateAuthor } } })

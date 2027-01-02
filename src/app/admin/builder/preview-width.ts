@@ -4,6 +4,11 @@ export const PREVIEW_MIN_WIDTH = 240
 export const PREVIEW_MAX_WIDTH = 2560
 export const PREVIEW_WIDTH = { desktop: 1440, tablet: 820, mobile: 390 } as const
 
+/** Inclusive interval edges and one pixel on either side, including single-width ranges. */
+export function intervalWidths(min: number, max: number) {
+  return [...new Set([min - 1, min, min + 1, max - 1, max, max + 1])].sort((left, right) => left - right)
+}
+
 export function readWidth(raw: string) {
   const digits = '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'
   const normalized = raw.trim().replace(/[۰-۹٠-٩]/g, digit => String(digits.indexOf(digit) % 10))
